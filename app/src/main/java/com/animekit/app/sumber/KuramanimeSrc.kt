@@ -2,29 +2,38 @@ package com.animekit.app.sumber
 
 import com.animekit.app.config.AturanKuramanime
 import com.animekit.app.config.SumberCfg
-import org.json.JSONArray
-import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import kotlin.random.Random
 
 /**
  * Sumber Kuramanime (pintu utama, prioritas 1 di pintu.json).
  *
- * Beranda/cari/detail: uraikan HTML situs dengan pola longgar berbasis tautan
- * /anime/ dan /episode/ — tahan perubahan tema ringan.
+ * Beranda/cari/detail: uraikan HTML situs dengan pola dari ekstensi sumber
+ * terbuka Aniyomi (Kuramanime.kt) — kartu `div.filter__gallery > a`,
+ * poster `div.set-bg` + `data-setbg`, judul `div > h5`, detail
+ * `div.anime__details__pic` / `p#synopsisField`, episode dari
+ * `a#episodeLists` (data-content berisi HTML daftar).
  *
- * Video: halaman episode -> variabel token MIX_* (nama kuncinya dibaca dari
- * konfigurasi, bukan ditulis keras di sini) -> endpoint auth situs -> alamat
- * aliran KuramaDrive -> MP4 langsung untuk ExoPlayer.
+ * Video: halaman episode -> [data-kps] (nama skrip) -> JS aset
+ * `$baseUrl/assets/js/<nama>.js` -> window.process.env (nilai MIX_*) ->
+ * GET `$baseUrl/<authPath>` dengan header X-CSRF-TOKEN + X-Fuck-ID
+ * ("<MIX_AUTH_KEY>:<MIX_AUTH_TOKEN>") + X-Request-ID acak + X-Request-Index
+ * -> hash -> buka halaman episode + param token & server -> baca
+ * `video#player > source` (KuramaDrive). Server lain (filemoon,
+ * streamwish, streamtape, vidguard, filelions, mega) butuh pengekstrak
+ * JS-nya masing-masing — belum diimplementasikan, dilewati.
  *
- * CATATAN: alur auth ini mengikuti pola ekstensi sumber terbuka (Aniyomi) dan
- * nama kunci dari pintu.json; bentuk persis URL auth + format responsnya BELUM
- * terverifikasi hidup — lihat CATATAN-BANGUN.md.
+ * Alur lama (MIX_* dibaca dari HTML episode + `$baseUrl/auth/...` tanpa
+ * header) adalah DUGAAN yang terbukti salah — itulah kenapa video selalu
+ * gagal ("Aliran video tidak bisa diambil") walau daftar dan detail jalan.
  */
 class KuramanimeSrc(
     private val cfg: SumberCfg,
-    private val aturan: AturanKuramanime?
+    @Suppress("unused") private val aturan: AturanKuramanime?
 ) : Sumber {
 
     override val id: String = cfg.id
@@ -53,20 +62,20 @@ class KuramanimeSrc(
             if (href.contains("/episode/")) continue
             if (hasil.containsKey(href)) continue
 
+            // Poster: div.set-bg + data-setbg DI DALAM tautan (pola resmi).
+            var poster = rapikanUrlGambar(
+                a.selectFirst("div.set-bg")?.attr("data-setbg").orEmpty()
+            ).orEmpty()
             val img: Element? = a.selectFirst("img") ?: a.parent()?.selectFirst("img")
-            var poster = img?.absUrl("src").orEmpty()
+            if (poster.isBlank()) poster = img?.absUrl("src").orEmpty()
             if (poster.isBlank()) poster = img?.absUrl("data-src").orEmpty()
-            // Kuramanime memakai gambar latar CSS (background-image) pada div
-            // di dalam kartu, bukan tag <img> — tanpa ini semua poster kosong.
             if (poster.isBlank()) poster = cariGambarLatar(a).orEmpty()
 
-            var judulTeks = a.attr("title")
+            // Judul: h5 DI DALAM tautan dulu (div > h5), baru heading terdekat.
+            var judulTeks = a.selectFirst("div > h5")?.text().orEmpty()
+            if (judulTeks.isBlank()) judulTeks = a.selectFirst("h1,h2,h3,h4,h5,h6")?.text().orEmpty()
+            if (judulTeks.isBlank()) judulTeks = a.attr("title")
             if (judulTeks.isBlank()) judulTeks = img?.attr("alt").orEmpty()
-            // Judul bersih dari heading kartu (h5 "Fool Night") — dicari dengan
-            // naik dari tautan sampai wadah yang memuat TEPAT SATU heading.
-            // Bila wadah memuat >1 heading, itu wadah bagian bersama (mis.
-            // "Selesai Tayang") — berhenti, jangan pakai heading pertamanya
-            // (dulu membuat semua kartu di satu bagian berjudul sama).
             if (judulTeks.isBlank()) judulTeks = judulDariHeadingTerdekat(a).orEmpty()
             if (judulTeks.isBlank()) judulTeks = a.text()
             if (judulTeks.isBlank()) continue
@@ -183,6 +192,7 @@ class KuramanimeSrc(
     private fun rapikanUrlGambar(url: String): String? {
         var bersih = url.trim()
         if (bersih.startsWith("data:")) return null
+        if (bersih.startsWith("//")) bersih = "https:$bersih"
         if (bersih.startsWith("/")) bersih = baseUrl + bersih
         if (!bersih.startsWith("http")) return null
         return bersih
@@ -193,18 +203,31 @@ class KuramanimeSrc(
     override suspend fun detail(judul: Judul): JudulDetail {
         val dok = HttpKlien.ambilDokumen(judul.alamat, referer = baseUrl)
 
-        val posterMeta = dok.selectFirst("meta[property=og:image]")?.attr("content")
-        val poster = posterMeta?.ifBlank { null } ?: judul.poster
+        var poster = rapikanUrlGambar(
+            dok.selectFirst("div.anime__details__pic")?.attr("data-setbg").orEmpty()
+        )
+        if (poster == null) poster = dok.selectFirst("meta[property=og:image]")?.attr("content")?.ifBlank { null }
+        if (poster == null) poster = judul.poster
 
-        // Sinopsis: utamakan teks panjang yang terlihat di halaman (sinopsis
-        // asli berbahasa Indonesia, mis. "Bumi di masa depan..."). Meta
-        // description situs berisi spam kata kunci SEO ("li xiongmao raised
-        // by demons...") — hanya cadangan bila tidak ada paragraf panjang.
-        var sinopsis = sinopsisDariTeksTerlihat(dok)
+        // Sinopsis: p#synopsisField dulu (teks asli berbahasa Indonesia).
+        // Meta description situs berisi spam kata kunci SEO — hanya cadangan.
+        var sinopsis = dok.selectFirst("p#synopsisField")?.text()?.trim()?.ifBlank { null }
+        if (sinopsis.isNullOrBlank()) sinopsis = sinopsisDariTeksTerlihat(dok)
         if (sinopsis.isNullOrBlank()) {
             sinopsis = dok.selectFirst("meta[name=description]")?.attr("content")
         }
 
+        val episode = episodeDariDetail(dok, judul)
+
+        return JudulDetail(
+            judul = judul.copy(poster = poster),
+            sinopsis = sinopsis?.ifBlank { null },
+            episode = episode
+        )
+    }
+
+    /** Daftar episode: tautan /episode/ langsung, lalu data-content a#episodeLists, lalu pola alamat. */
+    private fun episodeDariDetail(dok: Document, judul: Judul): List<Episode> {
         val petaEp = LinkedHashMap<String, Episode>()
         for (a in dok.select("a[href]")) {
             val href = a.absUrl("href")
@@ -220,10 +243,43 @@ class KuramanimeSrc(
             )
         }
         if (petaEp.isEmpty()) {
-            // Tautan episode tampil di popup sesudah klik "DAFTAR EPISODE" —
-            // di HTML mentah kadang hanya ada sebagai data JSON/skrip, bukan
-            // <a>. Bangun daftar dari pola alamat yang SUDAH terverifikasi
-            // ({alamat}/episode/1..N) hanya bila jumlah episode bisa dibaca.
+            // Daftar episode tampil di popup — di HTML mentah ia tersimpan
+            // sebagai HTML di dalam atribut data-content a#episodeLists.
+            val isi = dok.selectFirst("a#episodeLists")?.attr("data-content").orEmpty()
+            if (isi.isNotBlank()) {
+                val dokEp = Jsoup.parse(isi, judul.alamat)
+                val batas = dokEp.select("a.btn-secondary")
+                if (batas.isEmpty()) {
+                    // 12 episode atau kurang: semua tautan kecuali batch.
+                    for (a in dokEp.select("a")) {
+                        val href = a.absUrl("href")
+                        if (!href.contains("/episode/")) continue
+                        if (href.contains("batch")) continue
+                        if (petaEp.containsKey(href)) continue
+                        val nomor = Regex("""/episode/(\d+)""").find(href)?.groupValues?.get(1)?.toIntOrNull()
+                            ?: Regex("""\d+""").find(a.text())?.value?.toIntOrNull()
+                        val teks = a.text().trim()
+                        petaEp[href] = Episode(
+                            nomor = nomor,
+                            judul = if (teks.isNotBlank()) teks else "Episode ${nomor ?: "?"}",
+                            alamat = href
+                        )
+                    }
+                } else {
+                    // Lebih dari 12 episode: dua batas pertama = awal & akhir.
+                    val angka = batas.eachText().take(2)
+                        .mapNotNull { it.filter(Char::isDigit).toIntOrNull() }
+                    if (angka.size == 2) {
+                        val dasar = judul.alamat.trimEnd('/')
+                        for (n in angka[1] downTo angka[0]) {
+                            val alamatEp = "$dasar/episode/$n"
+                            petaEp[alamatEp] = Episode(nomor = n, judul = "Episode $n", alamat = alamatEp)
+                        }
+                    }
+                }
+            }
+        }
+        if (petaEp.isEmpty()) {
             val maks = episodeTerakhirDariHalaman(dok, judul)
             if (maks != null) {
                 val dasar = judul.alamat.trimEnd('/')
@@ -233,14 +289,8 @@ class KuramanimeSrc(
                 }
             }
         }
-        val episode = petaEp.values.sortedWith(
+        return petaEp.values.sortedWith(
             compareBy<Episode> { it.nomor == null }.thenBy { it.nomor ?: Int.MAX_VALUE }
-        )
-
-        return JudulDetail(
-            judul = judul.copy(poster = poster),
-            sinopsis = sinopsis?.ifBlank { null },
-            episode = episode
         )
     }
 
@@ -288,51 +338,40 @@ class KuramanimeSrc(
 
     // ------------------------------------------------------------------ Video
 
+    /**
+     * Selesaikan halaman episode menjadi alamat aliran yang bisa diputar.
+     * Alur (ekstensi Aniyomi): [data-kps] -> JS aset -> window.process.env
+     * -> GET auth dengan header khusus -> hash -> halaman pemutar ->
+     * video#player > source (KuramaDrive).
+     */
     override suspend fun selesaikanVideo(episode: Episode): List<VideoSumber> {
-        val html = HttpKlien.ambilTeks(episode.alamat, referer = baseUrl)
         val terkumpul = LinkedHashMap<String, VideoSumber>()
-
-        // Jalan pintas: MP4 yang sudah tertulis langsung di halaman episode.
-        for (url in ekstrakMp4(html)) tambah(terkumpul, url, "KuramaDrive")
-
-        // Jalan utama: token MIX_* -> endpoint auth -> daftar server -> MP4.
-        val aturanAktif = aturan
-        if (aturanAktif != null) {
-            val peta = ekstrakVariabelMix(html)
-            val route = peta[aturanAktif.kunciAuth]
-            if (!route.isNullOrBlank()) {
-                val urlAuth = try {
-                    bangunUrlAuth(peta, html, route, aturanAktif)
-                } catch (e: Exception) {
-                    emptyList()
-                }
-                for (alamatAuth in urlAuth) {
-                    try {
-                        val respons = HttpKlien.ambilTeks(alamatAuth, referer = episode.alamat)
-                        val urlServer = kumpulkanUrl(respons)
-                        for (url in urlServer) {
-                            when {
-                                url.contains(".mp4") -> tambah(terkumpul, url, "KuramaDrive")
-                                didukung(url, aturanAktif) -> {
-                                    try {
-                                        val halaman = HttpKlien.ambilTeks(url, referer = episode.alamat)
-                                        for (mp4 in ekstrakMp4(halaman)) {
-                                            tambah(terkumpul, mp4, "KuramaDrive")
-                                        }
-                                    } catch (e: Exception) {
-                                        // Server ini gagal; sumber lain masih dicoba.
-                                    }
-                                }
+        try {
+            val html = HttpKlien.ambilTeks(episode.alamat, referer = baseUrl)
+            // Jalan pintas: MP4 yang sudah tertulis langsung di halaman episode.
+            for (url in ekstrakMp4(html)) tambah(terkumpul, url, "KuramaDrive")
+            if (terkumpul.isEmpty()) {
+                val dok = Jsoup.parse(html, episode.alamat)
+                val data = bacaDataSkrip(dok)
+                val csrf = csrfDari(dok)
+                val server = serverDari(dok)
+                if (data != null && csrf != null && server.isNotEmpty()) {
+                    val hash = mintaHash(data, csrf, episode.alamat)
+                    if (hash != null) {
+                        for ((idServer, namaServer) in server) {
+                            val alamatPemutar = alamatPemutar(episode.alamat, data, hash, idServer)
+                                ?: continue
+                            for (sumber in sumberDariPemutar(alamatPemutar, episode.alamat, namaServer)) {
+                                tambah(terkumpul, sumber.url, sumber.server, sumber.label)
                             }
+                            if (terkumpul.isNotEmpty()) break
                         }
-                        if (terkumpul.isNotEmpty()) break
-                    } catch (e: Exception) {
-                        // Bentuk URL auth ini gagal; coba bentuk berikutnya.
                     }
                 }
             }
+        } catch (e: Exception) {
+            // Jatuh ke pemeriksaan kosong di bawah — UI menampilkan pesan gagal.
         }
-
         if (terkumpul.isEmpty()) {
             throw IllegalStateException(
                 "Tidak ada aliran yang bisa diselesaikan dari halaman episode Kuramanime."
@@ -341,11 +380,138 @@ class KuramanimeSrc(
         return terkumpul.values.sortedByDescending { kualitasDari(it.url) }
     }
 
+    /** Data dari JS aset: jalur auth + token + nama parameter query. */
+    private data class DataSkrip(
+        val authPath: String,
+        val tokenId: String,
+        val tokenParam: String,
+        val serverParam: String
+    )
+
+    /** Baca nilai MIX_* dari JS aset yang dirujuk [data-kps] di halaman episode. */
+    private suspend fun bacaDataSkrip(dok: Document): DataSkrip? {
+        val nama = dok.selectFirst("[data-kps]")?.attr("data-kps")?.trim().orEmpty()
+        if (nama.isBlank()) return null
+        val js = try {
+            HttpKlien.ambilTeks("$baseUrl/assets/js/$nama.js", referer = baseUrl)
+        } catch (e: Exception) {
+            return null
+        }
+        val cocok = Regex("""window\.process\s*=\s*\{[\s\S]*?env:\s*\{([\s\S]*?)\}[\s\S]*?\}""").find(js)
+            ?: return null
+        val nilai = mutableMapOf<String, String>()
+        for (m in Regex("""(\w+):\s*['"]([^'"]+)['"]""").findAll(cocok.groupValues[1])) {
+            nilai[m.groupValues[1]] = m.groupValues[2]
+        }
+        val prefix = nilai["MIX_PREFIX_AUTH_ROUTE_PARAM"].orEmpty()
+        val suffix = nilai["MIX_AUTH_ROUTE_PARAM"].orEmpty()
+        val kunci = nilai["MIX_AUTH_KEY"].orEmpty()
+        val token = nilai["MIX_AUTH_TOKEN"].orEmpty()
+        val paramToken = nilai["MIX_PAGE_TOKEN_KEY"].orEmpty()
+        val paramServer = nilai["MIX_STREAM_SERVER_KEY"].orEmpty()
+        if (suffix.isBlank() || kunci.isBlank() || token.isBlank() ||
+            paramToken.isBlank() || paramServer.isBlank()
+        ) return null
+        return DataSkrip(
+            authPath = prefix + suffix,
+            tokenId = "$kunci:$token",
+            tokenParam = paramToken,
+            serverParam = paramServer
+        )
+    }
+
+    /** Token CSRF dari meta csrf-token (atribut csrf-token, cadangan content). */
+    private fun csrfDari(dok: Document): String? {
+        val meta = dok.selectFirst("meta[name=csrf-token]") ?: return null
+        val nilai = meta.attr("csrf-token").ifBlank { meta.attr("content") }
+        return nilai.ifBlank { null }
+    }
+
+    /** Server pemutar dari select#changeServer — hanya KuramaDrive yang bisa langsung diputar. */
+    private fun serverDari(dok: Document): List<Pair<String, String>> {
+        val didukung = setOf("kuramadrive", "kuramadrive-v2")
+        return dok.select("select#changeServer > option").mapNotNull { opt ->
+            val idServer = opt.attr("value").trim()
+            if (idServer !in didukung) return@mapNotNull null
+            val nama = opt.text().substringBefore(" (").trim().ifBlank { idServer }
+            idServer to nama
+        }
+    }
+
+    /** Minta hash auth: GET $baseUrl/<authPath> dengan header khusus situs. */
+    private suspend fun mintaHash(data: DataSkrip, csrf: String, alamatEpisode: String): String? {
+        val header = mapOf(
+            "Referer" to alamatEpisode,
+            "X-Requested-With" to "XMLHttpRequest",
+            "X-CSRF-TOKEN" to csrf,
+            "X-Fuck-ID" to data.tokenId,
+            "X-Request-ID" to acak(8),
+            "X-Request-Index" to "0"
+        )
+        return try {
+            HttpKlien.ambilTeks("$baseUrl/${data.authPath}", header = header)
+                .trim().trim('"').ifBlank { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Alamat halaman pemutar: URL episode + param token & server. */
+    private fun alamatPemutar(
+        alamatEpisode: String,
+        data: DataSkrip,
+        hash: String,
+        server: String
+    ): String? {
+        return alamatEpisode.toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter(data.tokenParam, hash)
+            ?.addQueryParameter(data.serverParam, server)
+            ?.build()?.toString()
+    }
+
+    /** Baca video#player > source dari halaman pemutar. */
+    private suspend fun sumberDariPemutar(
+        alamatPemutar: String,
+        alamatEpisode: String,
+        namaServer: String
+    ): List<VideoSumber> {
+        val halaman = try {
+            HttpKlien.ambilTeks(
+                alamatPemutar,
+                referer = alamatEpisode,
+                header = mapOf("X-Requested-With" to "XMLHttpRequest")
+            )
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val dok = Jsoup.parse(halaman, alamatPemutar)
+        val hasil = ArrayList<VideoSumber>()
+        for (sumber in dok.select("video#player > source")) {
+            val src = sumber.absUrl("src").ifBlank { sumber.attr("src") }
+            if (src.isBlank()) continue
+            val ukuran = sumber.attr("size")
+                .ifBlank { kualitasDari(src).takeIf { it > 0 }?.toString().orEmpty() }
+            val label = if (ukuran.isBlank()) namaServer else "$ukuran" + "p - $namaServer"
+            hasil.add(VideoSumber(label = label, server = namaServer, url = src))
+        }
+        return hasil
+    }
+
+    /** String acak [a-z0-9] untuk header X-Request-ID. */
+    private fun acak(panjang: Int = 8): String {
+        val huruf = ('a'..'z') + ('0'..'9')
+        return (1..panjang).map { huruf[Random.nextInt(huruf.size)] }.joinToString("")
+    }
+
     private fun tambah(peta: MutableMap<String, VideoSumber>, url: String, server: String) {
+        tambah(peta, url, server, null)
+    }
+
+    private fun tambah(peta: MutableMap<String, VideoSumber>, url: String, server: String, label: String?) {
         if (peta.containsKey(url)) return
         val q = kualitasDari(url)
         peta[url] = VideoSumber(
-            label = if (q > 0) "${q}p" else "SD",
+            label = label ?: if (q > 0) "${q}p" else "SD",
             server = server,
             url = url
         )
@@ -355,110 +521,6 @@ class KuramanimeSrc(
         Regex("""(\d{3,4})p""").find(url)?.let { return it.groupValues[1].toInt() }
         Regex("""\d{3,4}x(\d{3,4})""").find(url)?.let { return it.groupValues[1].toInt() }
         return 0
-    }
-
-    private fun didukung(url: String, aturanAktif: AturanKuramanime): Boolean {
-        if (url.contains("kuramadrive", ignoreCase = true)) return true
-        return aturanAktif.serverDidukung.any { url.contains(it, ignoreCase = true) }
-    }
-
-    /** Ambil semua variabel MIX_* dari teks halaman: nama -> nilai. */
-    private fun ekstrakVariabelMix(html: String): Map<String, String> {
-        val hasil = mutableMapOf<String, String>()
-        val pola = Regex("""(MIX_[A-Z0-9_]+)\s*[:=]\s*["']([^"']*)["']""")
-        for (m in pola.findAll(html)) {
-            val nama = m.groupValues[1]
-            if (!hasil.containsKey(nama)) hasil[nama] = m.groupValues[2]
-        }
-        return hasil
-    }
-
-    /**
-     * Bentuk kandidat URL auth dari variabel MIX.
-     * Nama parameter query diambil dari NILAI variabel kunci di konfigurasi
-     * (mis. nilai MIX_AUTH_KEY menjadi nama parameter untuk nilai MIX_AUTH_TOKEN).
-     */
-    private fun bangunUrlAuth(
-        peta: Map<String, String>,
-        html: String,
-        route: String,
-        aturanAktif: AturanKuramanime
-    ): List<String> {
-        val params = mutableListOf<Pair<String, String>>()
-
-        val namaParamKey = peta[aturanAktif.kunciKey]
-        val token = peta[aturanAktif.kunciToken]
-        if (!namaParamKey.isNullOrBlank() && !token.isNullOrBlank()) {
-            params.add(namaParamKey to token)
-        }
-
-        // Token halaman: nama parameternya dari nilai MIX_PAGE_TOKEN_KEY,
-        // nilainya dicari dari input/meta/variabel bernama sama di halaman.
-        val namaParamToken = peta[aturanAktif.kunciParamToken]
-        if (!namaParamToken.isNullOrBlank()) {
-            val nilaiToken = cariNilaiTokenHalaman(html, namaParamToken)
-            if (!nilaiToken.isNullOrBlank()) params.add(namaParamToken to nilaiToken)
-        }
-
-        val query = params.joinToString("&") { (k, v) ->
-            "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
-        }
-        val prefix = peta[aturanAktif.kunciPrefixAuth].orEmpty()
-        val kandidat = listOf(
-            "$baseUrl/auth/$prefix$route",
-            "$baseUrl/auth/$route"
-        ).distinct()
-        return kandidat.map { if (query.isBlank()) it else "$it?$query" }
-    }
-
-    private fun cariNilaiTokenHalaman(html: String, nama: String): String? {
-        val dok = org.jsoup.Jsoup.parse(html)
-        dok.selectFirst("input[name=$nama]")?.attr("value")?.let {
-            if (it.isNotBlank()) return it
-        }
-        dok.selectFirst("meta[name=$nama]")?.attr("content")?.let {
-            if (it.isNotBlank()) return it
-        }
-        val pola = Regex("""["']?${Regex.escape(nama)}["']?\s*[:=]\s*["']([^"']+)["']""")
-        for (m in pola.findAll(html)) {
-            // Lewati definisi variabel MIX_* itu sendiri.
-            val mulai = (m.range.first - 4).coerceAtLeast(0)
-            if (html.substring(mulai, m.range.first).contains("MIX_")) continue
-            return m.groupValues[1]
-        }
-        return null
-    }
-
-    /** Kumpulkan semua string URL dari respons (JSON rekursif, atau regex bila bukan JSON). */
-    private fun kumpulkanUrl(respons: String): List<String> {
-        val hasil = LinkedHashSet<String>()
-        try {
-            val terpangkas = respons.trim()
-            val akar: Any = if (terpangkas.startsWith("{")) JSONObject(terpangkas)
-            else if (terpangkas.startsWith("[")) JSONArray(terpangkas)
-            else throw IllegalArgumentException("bukan JSON")
-            jalanJson(akar, hasil)
-        } catch (e: Exception) {
-            for (m in Regex("""https?://[^\s"'<>\\]+""").findAll(respons)) {
-                hasil.add(m.value.trimEnd('.', ',', ')'))
-            }
-        }
-        return hasil.toList()
-    }
-
-    private fun jalanJson(node: Any?, hasil: MutableSet<String>) {
-        when (node) {
-            is JSONObject -> {
-                val kunci = node.keys()
-                while (kunci.hasNext()) jalanJson(node.get(kunci.next()), hasil)
-            }
-            is JSONArray -> {
-                for (i in 0 until node.length()) jalanJson(node.get(i), hasil)
-            }
-            is String -> {
-                if (node.startsWith("http")) hasil.add(node)
-            }
-        }
     }
 
     /** Ekstrak alamat MP4 langsung dari teks HTML/JS satu halaman. */

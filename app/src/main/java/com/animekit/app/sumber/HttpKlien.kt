@@ -20,13 +20,18 @@ object HttpKlien {
         .followRedirects(true)
         .build()
 
-    suspend fun ambilTeks(alamat: String, referer: String? = null): String =
+    suspend fun ambilTeks(
+        alamat: String,
+        referer: String? = null,
+        header: Map<String, String> = emptyMap()
+    ): String =
         withContext(Dispatchers.IO) {
             val pembangun = Request.Builder()
                 .url(alamat)
                 .header("User-Agent", AGEN_PENGGUNA)
                 .header("Accept", "text/html,application/json,*/*")
             if (referer != null) pembangun.header("Referer", referer)
+            for ((kunci, nilai) in header) pembangun.header(kunci, nilai)
             okHttp.newCall(pembangun.build()).execute().use { respons ->
                 if (!respons.isSuccessful) {
                     throw IllegalStateException("HTTP ${respons.code} dari $alamat")
