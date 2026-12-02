@@ -64,10 +64,15 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
 
-    // Pemutar Media3 / ExoPlayer 1.11.1 (keputusan pengguna 2026-11-23)
-    implementation("androidx.media3:media3-exoplayer:1.11.1")
-    implementation("androidx.media3:media3-ui:1.11.1")
-    implementation("androidx.media3:media3-common:1.11.1")
+    // Pemutar Media3 / ExoPlayer 1.7.1 — 1.11.1 butuh compileSdk 36
+    // (checkDebugAarMetadata gagal di run #1: 8 isu AAR), sementara proyek
+    // ini compileSdk 35 + AGP 8.7.3. 1.7.1 versi terakhir yang cukup
+    // compileSdk 35; API yang dipakai (ExoPlayer.Builder, MediaItem,
+    // Player.Listener, PlayerView) sama di kedua versi. Naik ke 1.11.1
+    // lagi hanya bila compileSdk + AGP ikut naik.
+    implementation("androidx.media3:media3-exoplayer:1.7.1")
+    implementation("androidx.media3:media3-ui:1.7.1")
+    implementation("androidx.media3:media3-common:1.7.1")
 
     // HTTP, HTML, gambar, korutin
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
