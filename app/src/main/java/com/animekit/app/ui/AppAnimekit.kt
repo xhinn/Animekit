@@ -1,0 +1,181 @@
+package com.animekit.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.animekit.app.config.KonfigurasiPintu
+import com.animekit.app.config.Pintu
+import com.animekit.app.config.TokoLokal
+import com.animekit.app.putar.LayarPutar
+import com.animekit.app.sumber.Episode
+import com.animekit.app.sumber.Judul
+import com.animekit.app.sumber.KuramanimeSrc
+import com.animekit.app.sumber.Sumber
+
+/** Tujuan layar dalam navigasi tumpukan sederhana. */
+sealed interface Tujuan {
+    data object Beranda : Tujuan
+    data object Cari : Tujuan
+    data object Favorit : Tujuan
+    data class Detail(val judul: Judul) : Tujuan
+    data class Putar(val judul: Judul, val episode: Episode) : Tujuan
+    data class Web(val alamat: String) : Tujuan
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AnimekitApp() {
+    val konteks = LocalContext.current
+    val toko = remember { TokoLokal(konteks) }
+
+    var pintu by remember { mutableStateOf<Pintu?>(null) }
+    var galatKonfig by remember { mutableStateOf<String?>(null) }
+    var kunciKonfig by remember { mutableStateOf(0) }
+
+    LaunchedEffect(kunciKonfig) {
+        galatKonfig = null
+        try {
+            pintu = KonfigurasiPintu.muat(konteks)
+        } catch (e: Exception) {
+            galatKonfig = "Konfigurasi tidak bisa diambil. Periksa sambungan internet, lalu coba lagi."
+        }
+    }
+
+    val sumber: Sumber? = remember(pintu) {
+        val p = pintu ?: return@remember null
+        val cfg = p.sumberUtama() ?: return@remember null
+        KuramanimeSrc(cfg, p.aturanKuramanime)
+    }
+
+    var tumpukan by remember { mutableStateOf<List<Tujuan>>(listOf(Tujuan.Beranda)) }
+    val tujuan = tumpukan.last()
+    var segar by remember { mutableStateOf(0) }
+
+    fun dorong(t: Tujuan) {
+        tumpukan = tumpukan + t
+        segar++
+    }
+
+    fun kembali() {
+        if (tumpukan.size > 1) {
+            tumpukan = tumpukan.dropLast(1)
+            segar++
+        }
+    }
+
+    BackHandler(enabled = tumpukan.size > 1) { kembali() }
+
+    val judulBilah = when (tujuan) {
+        is Tujuan.Beranda -> "Animekit"
+        is Tujuan.Cari -> "Cari Anime"
+        is Tujuan.Favorit -> "Favorit"
+        is Tujuan.Detail -> tujuan.judul.judul
+        is Tujuan.Putar -> tujuan.episode.judul
+        is Tujuan.Web -> "Halaman Episode"
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(judulBilah, maxLines = 1) },
+                navigationIcon = {
+                    if (tumpukan.size > 1) {
+                        IconButton(onClick = { kembali() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali"
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (tujuan is Tujuan.Beranda) {
+                        IconButton(onClick = { dorong(Tujuan.Cari) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Cari"
+                            )
+                        }
+                        IconButton(onClick = { dorong(Tujuan.Favorit) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = "Favorit"
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    ) { bantalan ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bantalan)
+        ) {
+            when {
+                galatKonfig != null -> KotakPesan(
+                    pesan = galatKonfig!!,
+                    aksiLabel = "Coba lagi",
+                    onAksi = { kunciKonfig++ }
+                )
+                pintu == null || sumber == null -> CircularProgressIndicator(
+                    modifier = Modifier.padding(24.dp)
+                )
+                else -> when (tujuan) {
+                    is Tujuan.Beranda -> LayarBeranda(
+                        sumber = sumber,
+                        riwayat = toko.daftarRiwayat(),
+                        onBukaJudul = { dorong(Tujuan.Detail(it)) },
+                        onLanjut = { catatan ->
+                            dorong(Tujuan.Putar(catatan.judul, catatan.episode))
+                        }
+                    )
+                    is Tujuan.Cari -> LayarCari(
+                        sumber = sumber,
+                        onBukaJudul = { dorong(Tujuan.Detail(it)) }
+                    )
+                    is Tujuan.Favorit -> LayarFavorit(
+                        favorit = toko.daftarFavorit(),
+                        onBukaJudul = { dorong(Tujuan.Detail(it)) }
+                    )
+                    is Tujuan.Detail -> LayarDetail(
+                        sumber = sumber,
+                        judul = tujuan.judul,
+                        favoritAwal = toko.adalahFavorit(tujuan.judul.id),
+                        onAlihFavorit = { j -> toko.alihFavorit(j) },
+                        onPutar = { j, ep -> dorong(Tujuan.Putar(j, ep)) }
+                    )
+                    is Tujuan.Putar -> LayarPutar(
+                        judul = tujuan.judul,
+                        episode = tujuan.episode,
+                        sumber = sumber,
+                        toko = toko,
+                        onBukaWeb = { alamat -> dorong(Tujuan.Web(alamat)) }
+                    )
+                    is Tujuan.Web -> LayarWeb(alamat = tujuan.alamat)
+                }
+            }
+        }
+    }
+}

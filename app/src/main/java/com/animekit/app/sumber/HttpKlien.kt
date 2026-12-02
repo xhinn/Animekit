@@ -1,0 +1,43 @@
+package com.animekit.app.sumber
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import java.util.concurrent.TimeUnit
+
+/** Klien HTTP bersama: satu OkHttp untuk semua pengambilan halaman. */
+object HttpKlien {
+
+    const val AGEN_PENGGUNA =
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
+
+    val okHttp: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    suspend fun ambilTeks(alamat: String, referer: String? = null): String =
+        withContext(Dispatchers.IO) {
+            val pembangun = Request.Builder()
+                .url(alamat)
+                .header("User-Agent", AGEN_PENGGUNA)
+                .header("Accept", "text/html,application/json,*/*")
+            if (referer != null) pembangun.header("Referer", referer)
+            okHttp.newCall(pembangun.build()).execute().use { respons ->
+                if (!respons.isSuccessful) {
+                    throw IllegalStateException("HTTP ${respons.code} dari $alamat")
+                }
+                respons.body?.string()
+                    ?: throw IllegalStateException("Badan kosong dari $alamat")
+            }
+        }
+
+    suspend fun ambilDokumen(alamat: String, referer: String? = null): Document {
+        val teks = ambilTeks(alamat, referer)
+        return Jsoup.parse(teks, alamat)
+    }
+}
