@@ -16,7 +16,22 @@ android {
         versionName = "1.0"
     }
 
+    // Keystore debug TETAP (kredensial standar android/android — BUKAN rahasia):
+    // semua APK debug dari CI memakai tanda tangan yang sama, bisa diperbarui
+    // tanpa hapus aplikasi. JANGAN hapus/ganti berkas app/debug.keystore.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
