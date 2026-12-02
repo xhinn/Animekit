@@ -31,10 +31,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.animekit.app.config.TokoLokal
 import com.animekit.app.sumber.Episode
+import com.animekit.app.sumber.HttpKlien
 import com.animekit.app.sumber.Judul
 import com.animekit.app.sumber.Sumber
 import com.animekit.app.sumber.VideoSumber
@@ -61,7 +64,18 @@ fun LayarPutar(
     var galat by remember { mutableStateOf<String?>(null) }
     var kunciMuat by remember { mutableStateOf(0) }
 
-    val player = remember { ExoPlayer.Builder(konteks).build() }
+    // Pabrik HTTP pemutar: UA browser (sebagian CDN menolak UA ExoPlayer)
+    // + header per aliran (mis. Referer) yang dibawa VideoSumber.
+    val httpFactory = remember {
+        DefaultHttpDataSource.Factory().setUserAgent(HttpKlien.AGEN_PENGGUNA)
+    }
+    val player = remember {
+        ExoPlayer.Builder(konteks)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(konteks).setDataSourceFactory(httpFactory)
+            )
+            .build()
+    }
 
     // Selesaikan aliran dari halaman episode.
     LaunchedEffect(episode.alamat, kunciMuat) {
@@ -83,6 +97,7 @@ fun LayarPutar(
     // Pasang media setiap aliran aktif berganti; lanjutkan posisi tersimpan.
     LaunchedEffect(player, aktif) {
         val sumberAktif = aktif ?: return@LaunchedEffect
+        httpFactory.setDefaultRequestProperties(sumberAktif.header)
         player.setMediaItem(MediaItem.fromUri(sumberAktif.url))
         val posisi = toko.bacaPosisi(episode.alamat)
         if (posisi > 0) player.seekTo(posisi)

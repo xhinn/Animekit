@@ -80,5 +80,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Mesin JS Rhino — pengekstrak VidGuard menjalankan skrip halaman
+    // untuk membaca alamat daftar putar (port VidGuardExtractor).
+    implementation("org.mozilla:rhino:1.7.14")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

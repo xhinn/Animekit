@@ -27,7 +27,9 @@ data class JudulDetail(
 data class VideoSumber(
     val label: String,
     val server: String,
-    val url: String
+    val url: String,
+    /** Header HTTP yang wajib dikirim pemutar saat mengambil aliran ini (mis. Referer). */
+    val header: Map<String, String> = emptyMap()
 )
 
 /**

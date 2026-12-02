@@ -2,6 +2,8 @@ package com.animekit.app.sumber
 
 import com.animekit.app.config.AturanKuramanime
 import com.animekit.app.config.SumberCfg
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -23,9 +25,11 @@ import kotlin.random.Random
  * GET `$baseUrl/<authPath>` dengan header X-CSRF-TOKEN + X-Fuck-ID
  * ("<MIX_AUTH_KEY>:<MIX_AUTH_TOKEN>") + X-Request-ID acak + X-Request-Index
  * -> hash -> buka halaman episode + param token & server -> baca
- * `video#player > source` (KuramaDrive). Server lain (filemoon,
- * streamwish, streamtape, vidguard, filelions, mega) butuh pengekstrak
- * JS-nya masing-masing — belum diimplementasikan, dilewati.
+ * `video#player > source` (KuramaDrive) atau iframe `div.video-content`
+ * -> pengekstrak hostnya (Filemoon, StreamWish/Filelions, StreamTape,
+ * VidGuard — port dari aniyomi-extensions). Mega dilewati (dikomentari
+ * di referensi). Tiap server dicoba sendiri-sendiri; satu gagal tidak
+ * menggagalkan yang lain.
  *
  * Alur lama (MIX_* dibaca dari HTML episode + `$baseUrl/auth/...` tanpa
  * header) adalah DUGAAN yang terbukti salah — itulah kenapa video selalu
@@ -344,7 +348,13 @@ class KuramanimeSrc(
      * -> GET auth dengan header khusus -> hash -> halaman pemutar ->
      * video#player > source (KuramaDrive).
      */
-    override suspend fun selesaikanVideo(episode: Episode): List<VideoSumber> {
+    override suspend fun selesaikanVideo(episode: Episode): List<VideoSumber> =
+        withContext(Dispatchers.IO) {
+            selesaikanVideoInternal(episode)
+        }
+
+    /** Semua server dicoba satu-satu; satu gagal tidak menggagalkan yang lain. */
+    private suspend fun selesaikanVideoInternal(episode: Episode): List<VideoSumber> {
         val terkumpul = LinkedHashMap<String, VideoSumber>()
         try {
             val html = HttpKlien.ambilTeks(episode.alamat, referer = baseUrl)
@@ -359,12 +369,15 @@ class KuramanimeSrc(
                     val hash = mintaHash(data, csrf, episode.alamat)
                     if (hash != null) {
                         for ((idServer, namaServer) in server) {
-                            val alamatPemutar = alamatPemutar(episode.alamat, data, hash, idServer)
-                                ?: continue
-                            for (sumber in sumberDariPemutar(alamatPemutar, episode.alamat, namaServer)) {
-                                tambah(terkumpul, sumber.url, sumber.server, sumber.label)
+                            try {
+                                val alamatPemutar = alamatPemutar(episode.alamat, data, hash, idServer)
+                                    ?: continue
+                                for (sumber in sumberDariPemutar(alamatPemutar, episode.alamat, idServer, namaServer)) {
+                                    tambah(terkumpul, sumber.url, sumber.server, sumber.label, sumber.header)
+                                }
+                            } catch (e: Exception) {
+                                // Server ini gagal — lanjut ke server berikutnya.
                             }
-                            if (terkumpul.isNotEmpty()) break
                         }
                     }
                 }
@@ -427,9 +440,12 @@ class KuramanimeSrc(
         return nilai.ifBlank { null }
     }
 
-    /** Server pemutar dari select#changeServer — hanya KuramaDrive yang bisa langsung diputar. */
+    /** Server pemutar dari select#changeServer — yang punya pengekstrak. */
     private fun serverDari(dok: Document): List<Pair<String, String>> {
-        val didukung = setOf("kuramadrive", "kuramadrive-v2")
+        val didukung = setOf(
+            "kuramadrive", "kuramadrive-v2",
+            "filemoon", "filelions", "streamwish", "streamtape", "vidguard"
+        )
         return dok.select("select#changeServer > option").mapNotNull { opt ->
             val idServer = opt.attr("value").trim()
             if (idServer !in didukung) return@mapNotNull null
@@ -469,10 +485,11 @@ class KuramanimeSrc(
             ?.build()?.toString()
     }
 
-    /** Baca video#player > source dari halaman pemutar. */
+    /** Baca video dari halaman pemutar: KuramaDrive langsung, host lain lewat pengekstrak. */
     private suspend fun sumberDariPemutar(
         alamatPemutar: String,
         alamatEpisode: String,
+        idServer: String,
         namaServer: String
     ): List<VideoSumber> {
         val halaman = try {
@@ -485,16 +502,32 @@ class KuramanimeSrc(
             return emptyList()
         }
         val dok = Jsoup.parse(halaman, alamatPemutar)
-        val hasil = ArrayList<VideoSumber>()
-        for (sumber in dok.select("video#player > source")) {
-            val src = sumber.absUrl("src").ifBlank { sumber.attr("src") }
-            if (src.isBlank()) continue
-            val ukuran = sumber.attr("size")
-                .ifBlank { kualitasDari(src).takeIf { it > 0 }?.toString().orEmpty() }
-            val label = if (ukuran.isBlank()) namaServer else "$ukuran" + "p - $namaServer"
-            hasil.add(VideoSumber(label = label, server = namaServer, url = src))
+        if (idServer == "kuramadrive" || idServer == "kuramadrive-v2") {
+            val hasil = ArrayList<VideoSumber>()
+            for (sumber in dok.select("video#player > source")) {
+                val src = sumber.absUrl("src").ifBlank { sumber.attr("src") }
+                if (src.isBlank()) continue
+                val ukuran = sumber.attr("size")
+                    .ifBlank { kualitasDari(src).takeIf { it > 0 }?.toString().orEmpty() }
+                val label = if (ukuran.isBlank()) namaServer else "$ukuran" + "p - $namaServer"
+                hasil.add(VideoSumber(label = label, server = namaServer, url = src))
+            }
+            return hasil
         }
-        return hasil
+        // Host lain: ambil iframe `div.video-content` lalu jalankan pengekstraknya.
+        val iframe = dok.selectFirst("div.video-content iframe")?.absUrl("src")
+            ?.ifBlank { null } ?: return emptyList()
+        return try {
+            when (idServer) {
+                "filemoon" -> EkstraktorFilemoon.videosFromUrl(iframe, referer = alamatPemutar)
+                "filelions", "streamwish" -> Ekstraktor.streamWish(iframe, referer = alamatPemutar)
+                "streamtape" -> Ekstraktor.streamTape(iframe, referer = alamatPemutar)
+                "vidguard" -> Ekstraktor.vidGuard(iframe, referer = alamatPemutar)
+                else -> emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     /** String acak [a-z0-9] untuk header X-Request-ID. */
@@ -504,16 +537,23 @@ class KuramanimeSrc(
     }
 
     private fun tambah(peta: MutableMap<String, VideoSumber>, url: String, server: String) {
-        tambah(peta, url, server, null)
+        tambah(peta, url, server, null, emptyMap())
     }
 
-    private fun tambah(peta: MutableMap<String, VideoSumber>, url: String, server: String, label: String?) {
+    private fun tambah(
+        peta: MutableMap<String, VideoSumber>,
+        url: String,
+        server: String,
+        label: String?,
+        header: Map<String, String> = emptyMap()
+    ) {
         if (peta.containsKey(url)) return
         val q = kualitasDari(url)
         peta[url] = VideoSumber(
             label = label ?: if (q > 0) "${q}p" else "SD",
             server = server,
-            url = url
+            url = url,
+            header = header
         )
     }
 

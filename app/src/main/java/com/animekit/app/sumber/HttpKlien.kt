@@ -2,8 +2,10 @@ package com.animekit.app.sumber
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.util.concurrent.TimeUnit
@@ -45,4 +47,26 @@ object HttpKlien {
         val teks = ambilTeks(alamat, referer)
         return Jsoup.parse(teks, alamat)
     }
+
+    /** POST JSON, kembalikan badan jawaban sebagai teks. */
+    suspend fun ambilTeksPost(
+        alamat: String,
+        badan: String,
+        header: Map<String, String> = emptyMap()
+    ): String =
+        withContext(Dispatchers.IO) {
+            val pembangun = Request.Builder()
+                .url(alamat)
+                .header("User-Agent", AGEN_PENGGUNA)
+                .header("Accept", "application/json,*/*")
+                .post(badan.toRequestBody("application/json".toMediaType()))
+            for ((kunci, nilai) in header) pembangun.header(kunci, nilai)
+            okHttp.newCall(pembangun.build()).execute().use { respons ->
+                if (!respons.isSuccessful) {
+                    throw IllegalStateException("HTTP ${respons.code} dari $alamat")
+                }
+                respons.body?.string()
+                    ?: throw IllegalStateException("Badan kosong dari $alamat")
+            }
+        }
 }
