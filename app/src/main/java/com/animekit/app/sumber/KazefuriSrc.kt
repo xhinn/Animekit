@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -468,7 +469,7 @@ class KazefuriSrc(
      * alamat embed itu sendiri.
      */
     private fun adalahEmbedVip(urlEmbed: String): Boolean {
-        val parsed = HttpUrl.parse(urlEmbed) ?: return false
+        val parsed = urlEmbed.toHttpUrlOrNull() ?: return false
         if (parsed.encodedPath != "/") return false
         return !parsed.queryParameter("id").isNullOrBlank()
     }
@@ -493,7 +494,7 @@ class KazefuriSrc(
         }
         val id = Regex("""[?&]id=([A-Za-z0-9_-]+)""").find(urlEmbed)?.groupValues?.get(1)
             ?: return null
-        val dasar = HttpUrl.parse(urlEmbed) ?: return null
+        val dasar = urlEmbed.toHttpUrlOrNull() ?: return null
         return dasar.newBuilder()
             .encodedPath("/hls/$id.m3u8")
             .query(null)
@@ -505,7 +506,7 @@ class KazefuriSrc(
     /** Jadikan alamat relatif menjadi absolut terhadap halaman embed. */
     private fun jadikanAbsolut(url: String, dasar: String): String {
         if (url.startsWith("http")) return url
-        val dasarUrl = HttpUrl.parse(dasar) ?: return url
+        val dasarUrl = dasar.toHttpUrlOrNull() ?: return url
         return dasarUrl.resolve(url)?.toString() ?: url
     }
 
