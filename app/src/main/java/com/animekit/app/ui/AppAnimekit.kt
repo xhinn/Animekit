@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
 import com.animekit.app.config.KonfigurasiPintu
 import com.animekit.app.config.Pintu
 import com.animekit.app.config.TokoLokal
@@ -48,6 +49,7 @@ sealed interface Tujuan {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@UnstableApi
 @Composable
 fun AnimekitApp() {
     val konteks = LocalContext.current
