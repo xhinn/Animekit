@@ -56,9 +56,15 @@ class KuramanimeSrc(
             val img: Element? = a.selectFirst("img") ?: a.parent()?.selectFirst("img")
             var poster = img?.absUrl("src").orEmpty()
             if (poster.isBlank()) poster = img?.absUrl("data-src").orEmpty()
+            // Kuramanime memakai gambar latar CSS (background-image) pada div
+            // di dalam kartu, bukan tag <img> — tanpa ini semua poster kosong.
+            if (poster.isBlank()) poster = cariGambarLatar(a).orEmpty()
 
             var judulTeks = a.attr("title")
             if (judulTeks.isBlank()) judulTeks = img?.attr("alt").orEmpty()
+            // Judul bersih dari heading kartu (h5 "Fool Night") sebelum memakai
+            // teks tautan utuh ("7.79 WEB-DL SELESAI Fool Night").
+            if (judulTeks.isBlank()) judulTeks = a.parent()?.selectFirst("h1,h2,h3,h4,h5,h6")?.text().orEmpty()
             if (judulTeks.isBlank()) judulTeks = a.text()
             if (judulTeks.isBlank()) continue
 
@@ -76,6 +82,40 @@ class KuramanimeSrc(
             )
         }
         return hasil.values.toList()
+    }
+
+    /**
+     * Cari URL background-image di dalam kartu: gaya inline pada tautan,
+     * turunannya, atau induk kartu. Menangani url('...'), url("..."), url(...)
+     * dan alamat relatif (diawali /). Melewati data: URI (piksel placeholder).
+     */
+    private fun cariGambarLatar(a: Element): String? {
+        val pola = Regex("""url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
+        val kandidat = ArrayList<Element>()
+        kandidat.add(a)
+        a.parent()?.let { induk ->
+            kandidat.add(induk)
+            kandidat.addAll(induk.select("[style]"))
+            kandidat.addAll(induk.select("[data-bg],[data-background]"))
+        }
+        kandidat.addAll(a.select("[style]"))
+        for (el in kandidat) {
+            val gaya = el.attr("style")
+            if (gaya.contains("background-image", ignoreCase = true)) {
+                val cocok = pola.find(gaya)
+                if (cocok != null) {
+                    var url = cocok.groupValues[1]
+                    if (!url.startsWith("data:")) {
+                        if (url.startsWith("/")) url = baseUrl + url
+                        if (url.startsWith("http")) return url
+                    }
+                }
+            }
+            var url = el.attr("data-bg").ifBlank { el.attr("data-background") }
+            if (url.startsWith("/")) url = baseUrl + url
+            if (url.startsWith("http")) return url
+        }
+        return null
     }
 
     // ----------------------------------------------------------------- Detail
