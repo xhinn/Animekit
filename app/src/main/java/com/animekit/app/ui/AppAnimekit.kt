@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,8 +34,8 @@ import com.animekit.app.config.TokoLokal
 import com.animekit.app.putar.LayarPutar
 import com.animekit.app.sumber.Episode
 import com.animekit.app.sumber.Judul
-import com.animekit.app.sumber.KuramanimeSrc
 import com.animekit.app.sumber.Sumber
+import com.animekit.app.sumber.buatSumber
 
 /** Tujuan layar dalam navigasi tumpukan sederhana. */
 sealed interface Tujuan {
@@ -62,11 +66,18 @@ fun AnimekitApp() {
         }
     }
 
-    val sumber: Sumber? = remember(pintu) {
+    var idSumber by remember { mutableStateOf(toko.bacaSumber() ?: "kuramanime") }
+
+    val sumber: Sumber? = remember(pintu, idSumber) {
         val p = pintu ?: return@remember null
-        val cfg = p.sumberUtama() ?: return@remember null
-        KuramanimeSrc(cfg, p.aturanKuramanime)
+        val cfgTerpilih = p.sumber.firstOrNull { it.id == idSumber }
+        val cfg = cfgTerpilih?.takeIf { buatSumber(it, p) != null }
+            ?: p.sumber.firstOrNull { buatSumber(it, p) != null }
+            ?: return@remember null
+        buatSumber(cfg, p)
     }
+
+    var menuSumber by remember { mutableStateOf(false) }
 
     var tumpukan by remember { mutableStateOf<List<Tujuan>>(listOf(Tujuan.Beranda)) }
     val tujuan = tumpukan.last()
@@ -111,6 +122,45 @@ fun AnimekitApp() {
                 },
                 actions = {
                     if (tujuan is Tujuan.Beranda) {
+                        IconButton(onClick = { menuSumber = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = "Ganti sumber"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuSumber,
+                            onDismissRequest = { menuSumber = false }
+                        ) {
+                            val p = pintu
+                            if (p != null) {
+                                for (cfg in p.sumber) {
+                                    if (buatSumber(cfg, p) == null) continue
+                                    DropdownMenuItem(
+                                        text = { Text(cfg.nama) },
+                                        onClick = {
+                                            menuSumber = false
+                                            if (cfg.id != idSumber) {
+                                                idSumber = cfg.id
+                                                toko.simpanSumber(cfg.id)
+                                                tumpukan = listOf(Tujuan.Beranda)
+                                                segar++
+                                            }
+                                        },
+                                        leadingIcon = if (cfg.id == idSumber) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         IconButton(onClick = { dorong(Tujuan.Cari) }) {
                             Icon(
                                 imageVector = Icons.Filled.Search,

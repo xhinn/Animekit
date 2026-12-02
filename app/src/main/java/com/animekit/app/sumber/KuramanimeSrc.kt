@@ -62,9 +62,12 @@ class KuramanimeSrc(
 
             var judulTeks = a.attr("title")
             if (judulTeks.isBlank()) judulTeks = img?.attr("alt").orEmpty()
-            // Judul bersih dari heading kartu (h5 "Fool Night") sebelum memakai
-            // teks tautan utuh ("7.79 WEB-DL SELESAI Fool Night").
-            if (judulTeks.isBlank()) judulTeks = a.parent()?.selectFirst("h1,h2,h3,h4,h5,h6")?.text().orEmpty()
+            // Judul bersih dari heading kartu (h5 "Fool Night") — dicari dengan
+            // naik dari tautan sampai wadah yang memuat TEPAT SATU heading.
+            // Bila wadah memuat >1 heading, itu wadah bagian bersama (mis.
+            // "Selesai Tayang") — berhenti, jangan pakai heading pertamanya
+            // (dulu membuat semua kartu di satu bagian berjudul sama).
+            if (judulTeks.isBlank()) judulTeks = judulDariHeadingTerdekat(a).orEmpty()
             if (judulTeks.isBlank()) judulTeks = a.text()
             if (judulTeks.isBlank()) continue
 
@@ -85,37 +88,104 @@ class KuramanimeSrc(
     }
 
     /**
-     * Cari URL background-image di dalam kartu: gaya inline pada tautan,
-     * turunannya, atau induk kartu. Menangani url('...'), url("..."), url(...)
-     * dan alamat relatif (diawali /). Melewati data: URI (piksel placeholder).
+     * Judul dari heading terdekat: naik dari tautan sampai wadah yang memuat
+     * TEPAT SATU heading (h1-h6). Wadah dengan >1 heading adalah wadah bagian
+     * bersama — kembalikan null supaya pemanggil memakai a.text().
      */
-    private fun cariGambarLatar(a: Element): String? {
-        val pola = Regex("""url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
-        val kandidat = ArrayList<Element>()
-        kandidat.add(a)
-        a.parent()?.let { induk ->
-            kandidat.add(induk)
-            kandidat.addAll(induk.select("[style]"))
-            kandidat.addAll(induk.select("[data-bg],[data-background]"))
-        }
-        kandidat.addAll(a.select("[style]"))
-        for (el in kandidat) {
-            val gaya = el.attr("style")
-            if (gaya.contains("background-image", ignoreCase = true)) {
-                val cocok = pola.find(gaya)
-                if (cocok != null) {
-                    var url = cocok.groupValues[1]
-                    if (!url.startsWith("data:")) {
-                        if (url.startsWith("/")) url = baseUrl + url
-                        if (url.startsWith("http")) return url
-                    }
-                }
-            }
-            var url = el.attr("data-bg").ifBlank { el.attr("data-background") }
-            if (url.startsWith("/")) url = baseUrl + url
-            if (url.startsWith("http")) return url
+    private fun judulDariHeadingTerdekat(a: Element): String? {
+        var wadah = a.parent()
+        repeat(4) {
+            if (wadah == null) return null
+            val kepala = wadah.select("h1,h2,h3,h4,h5,h6")
+            if (kepala.size == 1) return kepala.first()?.text()?.ifBlank { null }
+            if (kepala.size > 1) return null
+            wadah = wadah.parent()
         }
         return null
+    }
+
+    /**
+     * Cari URL poster di dalam kartu. Poster Kuramanime adalah tautan <a> itu
+     * sendiri (tanpa <img>, tanpa image_url) — alamat gambarnya entah di gaya
+     * inline tautan/leluhurnya, di atribut data-* apa pun, atau di aturan
+     * background pada <style> halaman. Karena atribut pastinya TIDAK berhasil
+     * dibaca perkakas browser, pencarian dibuat seluas mungkin secara defensif:
+     * url(...) di style tautan + semua anaknya + leluhur sampai 3 tingkat,
+     * SEMUA atribut data-* yang nilainya mengandung http atau diawali /,
+     * anak langsung wadah kartu, lalu aturan <style> per kelas kartu.
+     * Melewati data: URI (piksel placeholder).
+     */
+    private fun cariGambarLatar(a: Element): String? {
+        val polaUrl = Regex("""url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
+        val hasil = ArrayList<String>()
+
+        // 1) Tautan itu sendiri + semua anaknya: style dan semua atribut data-*.
+        hasil += urlDariElemen(a, polaUrl)
+        for (anak in a.allElements) hasil += urlDariElemen(anak, polaUrl)
+
+        // 2) Leluhur sampai 3 tingkat: atributnya sendiri + anak langsungnya.
+        //    Anak langsung hanya dipindai bila leluhur itu wadah kartu
+        //    (memuat paling banyak satu heading) — bila leluhur adalah wadah
+        //    bagian bersama (>1 heading), anak langsungnya adalah kartu lain
+        //    dan posternya bukan milik kartu ini.
+        var leluhur = a.parent()
+        repeat(3) {
+            if (leluhur == null) return@repeat
+            hasil += urlDariElemen(leluhur, polaUrl)
+            if (leluhur.select("h1,h2,h3,h4,h5,h6").size <= 1) {
+                for (anak in leluhur.children()) hasil += urlDariElemen(anak, polaUrl)
+            }
+            leluhur = leluhur.parent()
+        }
+
+        for (url in hasil) {
+            val bersih = rapikanUrlGambar(url) ?: continue
+            return bersih
+        }
+
+        // 3) Aturan background pada <style> halaman, dicocokkan dengan kelas
+        //    tautan / leluhurnya (mis. .poster-123 { background-image: ... }).
+        val kelas = ArrayList<String>()
+        var el: Element? = a
+        repeat(4) {
+            if (el == null) return@repeat
+            kelas += el.classNames()
+            el = el.parent()
+        }
+        val gaya = a.ownerDocument()?.select("style")?.joinToString("\n") { it.data() }.orEmpty()
+        for (namaKelas in kelas) {
+            if (namaKelas.isBlank()) continue
+            val polaAturan = Regex(
+                """\.${Regex.escape(namaKelas)}\s*\{[^}]*?url\(\s*['"]?([^'")\s]+)['"]?\s*\)"""
+            )
+            val cocok = polaAturan.find(gaya) ?: continue
+            rapikanUrlGambar(cocok.groupValues[1])?.let { return it }
+        }
+        return null
+    }
+
+    /** Semua URL gambar yang bisa dibaca dari satu elemen: url(...) di style + semua atribut data-*. */
+    private fun urlDariElemen(el: Element, polaUrl: Regex): List<String> {
+        val hasil = ArrayList<String>()
+        val gaya = el.attr("style")
+        if (gaya.isNotBlank()) {
+            for (m in polaUrl.findAll(gaya)) hasil.add(m.groupValues[1])
+        }
+        for (attr in el.attributes()) {
+            if (!attr.key.startsWith("data-")) continue
+            val nilai = attr.value.trim()
+            if (nilai.startsWith("http") || nilai.startsWith("/")) hasil.add(nilai)
+        }
+        return hasil
+    }
+
+    /** Jadikan alamat relatif absolut terhadap baseUrl; tolak data: URI dan yang bukan gambar. */
+    private fun rapikanUrlGambar(url: String): String? {
+        var bersih = url.trim()
+        if (bersih.startsWith("data:")) return null
+        if (bersih.startsWith("/")) bersih = baseUrl + bersih
+        if (!bersih.startsWith("http")) return null
+        return bersih
     }
 
     // ----------------------------------------------------------------- Detail
@@ -126,12 +196,13 @@ class KuramanimeSrc(
         val posterMeta = dok.selectFirst("meta[property=og:image]")?.attr("content")
         val poster = posterMeta?.ifBlank { null } ?: judul.poster
 
-        var sinopsis = dok.selectFirst("meta[name=description]")?.attr("content")
+        // Sinopsis: utamakan teks panjang yang terlihat di halaman (sinopsis
+        // asli berbahasa Indonesia, mis. "Bumi di masa depan..."). Meta
+        // description situs berisi spam kata kunci SEO ("li xiongmao raised
+        // by demons...") — hanya cadangan bila tidak ada paragraf panjang.
+        var sinopsis = sinopsisDariTeksTerlihat(dok)
         if (sinopsis.isNullOrBlank()) {
-            sinopsis = dok.select("p")
-                .map { it.text() }
-                .filter { it.length > 60 }
-                .maxByOrNull { it.length }
+            sinopsis = dok.selectFirst("meta[name=description]")?.attr("content")
         }
 
         val petaEp = LinkedHashMap<String, Episode>()
@@ -148,6 +219,20 @@ class KuramanimeSrc(
                 alamat = href
             )
         }
+        if (petaEp.isEmpty()) {
+            // Tautan episode tampil di popup sesudah klik "DAFTAR EPISODE" —
+            // di HTML mentah kadang hanya ada sebagai data JSON/skrip, bukan
+            // <a>. Bangun daftar dari pola alamat yang SUDAH terverifikasi
+            // ({alamat}/episode/1..N) hanya bila jumlah episode bisa dibaca.
+            val maks = episodeTerakhirDariHalaman(dok, judul)
+            if (maks != null) {
+                val dasar = judul.alamat.trimEnd('/')
+                for (n in 1..maks) {
+                    val alamatEp = "$dasar/episode/$n"
+                    petaEp[alamatEp] = Episode(nomor = n, judul = "Episode $n", alamat = alamatEp)
+                }
+            }
+        }
         val episode = petaEp.values.sortedWith(
             compareBy<Episode> { it.nomor == null }.thenBy { it.nomor ?: Int.MAX_VALUE }
         )
@@ -157,6 +242,48 @@ class KuramanimeSrc(
             sinopsis = sinopsis?.ifBlank { null },
             episode = episode
         )
+    }
+
+    /** Paragraf/blok teks terlihat terpanjang (>60 karakter), lewati yang berbau spam kata kunci. */
+    private fun sinopsisDariTeksTerlihat(dok: Document): String? {
+        val kandidat = ArrayList<String>()
+        for (el in dok.select("p")) {
+            val teks = el.text().trim()
+            if (teks.length > 60) kandidat.add(teks)
+        }
+        for (el in dok.select("div")) {
+            val teks = el.ownText().trim()
+            if (teks.length > 60) kandidat.add(teks)
+        }
+        return kandidat.filter { !tampakSpam(it) }.maxByOrNull { it.length }
+    }
+
+    /** Spam kata kunci: kata download/streaming/nonton/unduh berulang dalam satu teks. */
+    private fun tampakSpam(teks: String): Boolean {
+        val kecil = teks.lowercase()
+        var hitung = 0
+        for (kata in listOf("download", "streaming", "nonton", "unduh")) {
+            hitung += Regex(Regex.escape(kata)).findAll(kecil).count()
+        }
+        return hitung >= 4
+    }
+
+    /**
+     * Nomor episode terakhir yang bisa dibaca dari halaman: cari
+     * {jalur-judul}/episode/N di HTML mentah (data JSON/skrip popup),
+     * lalu "Ep N"/"Episode N" di teks terlihat. Null bila tidak ada.
+     */
+    private fun episodeTerakhirDariHalaman(dok: Document, judul: Judul): Int? {
+        val jalur = judul.alamat.removePrefix(baseUrl).trim('/')
+        if (jalur.isNotBlank()) {
+            val pola = Regex("${Regex.escape(jalur)}/episode/(\\d+)")
+            val maks = pola.findAll(dok.html())
+                .mapNotNull { it.groupValues[1].toIntOrNull() }.maxOrNull()
+            if (maks != null) return maks
+        }
+        val polaTeks = Regex("""(?:Ep|Episode)\s*(\d+)""", RegexOption.IGNORE_CASE)
+        return polaTeks.findAll(dok.text())
+            .mapNotNull { it.groupValues[1].toIntOrNull() }.maxOrNull()
     }
 
     // ------------------------------------------------------------------ Video

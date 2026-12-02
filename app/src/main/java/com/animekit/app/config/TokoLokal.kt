@@ -31,6 +31,14 @@ class TokoLokal(konteks: Context) {
 
     fun bacaKonfigurasi(): String? = prefs.getString(KUNCI_KONFIG, null)
 
+    // --- Sumber terpilih -----------------------------------------------------
+
+    fun simpanSumber(id: String) {
+        prefs.edit().putString(KUNCI_SUMBER, id).apply()
+    }
+
+    fun bacaSumber(): String? = prefs.getString(KUNCI_SUMBER, null)
+
     // --- Favorit -------------------------------------------------------------
 
     fun daftarFavorit(): List<Judul> {
@@ -138,6 +146,7 @@ class TokoLokal(konteks: Context) {
 
     companion object {
         private const val KUNCI_KONFIG = "konfigurasi_sehat"
+        private const val KUNCI_SUMBER = "sumber_terpilih"
         private const val KUNCI_FAVORIT = "favorit"
         private const val KUNCI_RIWAYAT = "riwayat"
         private const val KUNCI_POSISI = "posisi:"

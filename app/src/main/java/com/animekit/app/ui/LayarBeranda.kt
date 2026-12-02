@@ -69,7 +69,7 @@ fun LayarBeranda(
         }
 
         Text(
-            text = "Sedang Tayang & Terbaru",
+            text = "Sedang Tayang & Terbaru · ${sumber.nama}",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
