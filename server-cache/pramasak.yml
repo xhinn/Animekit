@@ -1,0 +1,57 @@
+# Pramasak Dapur Bersama — masak episode populer SEBELUM ada yang nonton.
+#
+# CATATAN PENTING: berkas ini TIDAK BISA di-push lewat API GitHub
+# (konektor GitHub ditolak 403 "Resource not accessible by integration"
+# untuk .github/workflows/*). Tambahkan lewat web GitHub:
+#   repo xhinn/Animekit -> Add file -> Create new file
+#   -> nama: .github/workflows/pramasak.yml -> tempel isi berkas ini -> Commit.
+# Secrets yang dibutuhkan (Settings -> Secrets and variables -> Actions):
+#   WORKER_CACHE_URL : alamat Worker cache, mis. https://animekit-cache.<sub>.workers.dev
+#   KUNCI_TULIS      : kata sandi tulis Worker (opsional; wajib bila Worker
+#                      dipasang secret KUNCI_TULIS — lihat server-cache/README.md)
+#
+# Tahan terhadap pemblokiran: bila server video tidak bisa mengambil dari
+# situs target (mis. Cloudflare memblokir IP runner), episode itu hanya
+# dicatat di log dan dilewati — job TIDAK PERNAH gagal karena itu.
+# pramasak.js selalu keluar 0 bila daftar selesai dibaca.
+#
+# Jadwal: tiap jam (menit 0). Daftar episode: server-cache/daftar-episode.txt.
+
+name: Pramasak Dapur Bersama
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  pramasak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Pasang Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Nyalakan server video lokal
+        run: |
+          PORT=3000 node server/server.js > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3000/health && break || sleep 2
+          done
+          echo "Server dicek (bila /health tidak menjawab, pramasak tetap jalan dan mencatat gagal)."
+
+      - name: Masak daftar episode ke cache
+        env:
+          SERVER_URL: http://localhost:3000
+          WORKER_URL: ${{ secrets.WORKER_CACHE_URL }}
+          KUNCI_TULIS: ${{ secrets.KUNCI_TULIS }}
+        run: node server-cache/pramasak.js
+
+      - name: Tampilkan log server bila job gagal
+        if: failure()
+        run: cat /tmp/server.log || true

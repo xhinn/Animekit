@@ -80,6 +80,67 @@ baca/hari + 1.000 tulis/hari + 1 GB.
    `KUNCI_TULIS` (langkah 5 di atas) dan simpan kata sandinya di aplikasi.
    Bila suatu hari catatan dirusak, ganti kata sandinya dan bersihkan KV.
 
+## v2 — Pramasak (perbaikan untuk tiga keluhan atas v1)
+
+Pengguna menilai v1 "kurang enak" di semua bagiannya: (1) yang nonton
+pertama tetap menunggu, (2) catatan cepat basi, (3) kalau sepi tidak ada
+yang membantu. v2 menjawab ketiganya:
+
+1. **Pramasak — tidak ada lagi "yang pertama menunggu".**
+   Job terjadwal `pramasak.yml` (GitHub Actions, tiap jam + bisa dijalankan
+   manual) memasak episode-episode di `daftar-episode.txt` SEBELUM ada
+   yang nonton: ia menjalankan server video v1 (`server/server.js`) di
+   runner, meminta `/video` untuk tiap episode, lalu `POST /simpan`
+   hasilnya ke Worker ini (logika di `pramasak.js`). Penonton pertama
+   pun tinggal membaca catatan.
+2. **Umur catatan diukur, bukan diduga.**
+   `probe-umur.js` mengukur berapa lama sebuah tautan video benar-benar
+   hidup (HEAD, jatuh ke GET Range 1 KB; Referer bila diberi):
+   `node probe-umur.js <URL> [--referer <URL>] [--sekali]`
+   atau berulang: `[--interval <detik>] [--maks <detik>]`.
+   Angka hasil ukur inilah yang dipakai sebagai ambang segar catatan di
+   aplikasi — menggantikan dugaan 30 menit dari v1. Sampai diukur, ambang
+   tetap 30 menit.
+3. **Tetap jalan saat sepi.**
+   Bila catatan kosong atau basi, aplikasi tetap mengambil sendiri dari
+   situs seperti sekarang, lalu menulis hasilnya ke catatan untuk HP
+   berikutnya. Bila pramasak gagal mengambil (mis. situs memblokir IP
+   runner), episode itu hanya dicatat di log dan dilewati — job tidak
+   gagal, dan aplikasi tetap jalan seperti biasa.
+
+### Menambahkan workflow pramasak (HARUS lewat web GitHub)
+
+Berkas workflow **TIDAK BISA** di-push lewat API GitHub (konektor ditolak
+403 untuk `.github/workflows/*`). Caranya:
+
+1. Buka github.com/xhinn/Animekit -> Add file -> Create new file.
+2. Nama berkas: `.github/workflows/pramasak.yml`.
+3. Tempel isi `server-cache/pramasak.yml` (salinan dokumentasi — isi
+   yang sama ada di `~/workspace/kerja-animekit/pramasak-workflow.yml`).
+4. Pasang secrets (Settings -> Secrets and variables -> Actions):
+   `WORKER_CACHE_URL` (alamat Worker, wajib) dan `KUNCI_TULIS`
+   (kata sandi tulis Worker, bila dipasang).
+5. Jalankan manual sekali (Actions -> Pramasak Dapur Bersama ->
+   Run workflow) untuk membuktikan job hijau.
+
+### Isi daftar episode
+
+`daftar-episode.txt` baru berisi 1 episode yang URL-nya terverifikasi
+(Fool Night Ep 1). Boruto: Naruto the Movie Ep 1 + satu judul populer
+lain BELUM terverifikasi URL-nya dari sumber mana pun — jangan mengarang
+ID/slug. Cara menambah: buka judul di situs/aplikasi, salin URL halaman
+episodenya, tempel di baris baru.
+
+### JUJUR v2 — yang belum terbukti
+
+1. Pramasak live belum terbukti: runner GitHub mungkin juga diblokir
+   Cloudflare seperti IP VM. Bila begitu, `/video` balas daftar kosong
+   dan episode dilewati — job tetap hijau, tapi catatan tidak terisi.
+   Pembuktiannya hanya dari run workflow pertama.
+2. Umur tautan yang aman masih menunggu hasil `probe-umur.js` terhadap
+   tautan video asli (dari cache Worker). Probe hanya mengukur — tautan
+   yang sudah mati tidak bisa dihidupkan lagi, hanya bisa dimasak ulang.
+
 ## Batas yang perlu diingat
 
 - Tulis KV gratis: 1.000/hari. Satu episode yang ramai ditonton berkali-kali

@@ -1,0 +1,13 @@
+# Dapur Bersama v2 — daftar episode yang dimasak SEBELUM ada yang nonton.
+# Satu URL per baris. Baris yang diawali '#' dan baris kosong dilewati.
+# Format: https://v20.kuramanime.ing/anime/<id>/<slug>/episode/<n>
+# Cara menambah: buka judul di situs/aplikasi, salin URL halaman episodenya,
+# tempel di baris baru di bawah ini.
+#
+# Yang sudah terverifikasi formatnya (dipakai di README v1):
+https://v20.kuramanime.ing/anime/5329/fool-night/episode/1
+#
+# TODO: Boruto: Naruto the Movie Ep 1 — URL-nya belum terverifikasi dari
+# sumber mana pun; salin URL halaman episodenya dari situs/aplikasi ke sini.
+#
+# TODO: satu judul populer lagi — salin URL halaman episodenya ke sini.
