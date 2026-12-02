@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Model berkas konfigurasi jauh "pintu.json" (versi 2).
+ * Model berkas konfigurasi jauh "server.json" (versi 2).
  *
  * Seluruh alamat sumber dan aturan ambil datang dari berkas ini, BUKAN dari kode.
  * Situs pindah alamat / ganti nama kunci -> cukup ubah berkas ini di cermin,
@@ -43,8 +43,8 @@ data class Pintu(
             ?: sumber.minByOrNull { it.prioritas }
 }
 
-/** Ubah teks JSON pintu.json menjadi model. Melempar bila bentuknya rusak. */
-fun parsePintu(teks: String): Pintu {
+/** Ubah teks JSON server.json menjadi model. Melempar bila bentuknya rusak. */
+fun parseServer(teks: String): Pintu {
     val akar = JSONObject(teks)
 
     val cermin = mutableListOf<String>()
@@ -102,12 +102,12 @@ object KonfigurasiPintu {
 
     /**
      * Daftar cermin AWAL yang ditanam di aplikasi — hanya dipakai untuk mengambil
-     * pintu.json pertama kali. Sesudah konfigurasi terbaca, daftar cermin dari
+     * server.json pertama kali. Sesudah konfigurasi terbaca, daftar cermin dari
      * berkas itulah yang dipakai pada pengambilan berikutnya.
      */
     val CERMIN_BOOTSTRAP = listOf(
-        "https://huggingface.co/datasets/Adityaan/fxymph9nl8qv/resolve/main/konfigurasi/pintu.json",
-        "https://gitlab.com/adiyth-projects-group/animeid-pintu/-/raw/main/pintu.json"
+        "https://huggingface.co/datasets/Adityaan/fxymph9nl8qv/resolve/main/konfigurasi/server.json",
+        "https://gitlab.com/adiyth-projects-group/animeid-pintu/-/raw/main/server.json"
     )
 
     @Volatile
@@ -126,11 +126,11 @@ object KonfigurasiPintu {
         for (alamat in daftarCermin) {
             try {
                 val teks = HttpKlien.ambilTeks(alamat)
-                val pintu = parsePintu(teks)
-                if (pintu.sumber.isEmpty()) continue
+                val server = parseServer(teks)
+                if (server.sumber.isEmpty()) continue
                 toko.simpanKonfigurasi(teks)
-                terakhir = pintu
-                return pintu
+                terakhir = server
+                return server
             } catch (e: Exception) {
                 // Cermin ini gagal — coba cermin berikutnya.
             }
@@ -138,9 +138,9 @@ object KonfigurasiPintu {
         val cache = toko.bacaKonfigurasi()
         if (cache != null) {
             try {
-                val pintu = parsePintu(cache)
-                terakhir = pintu
-                return pintu
+                val server = parseServer(cache)
+                terakhir = server
+                return server
             } catch (e: Exception) {
                 // Salinan rusak; lanjut ke pelemparan di bawah.
             }
