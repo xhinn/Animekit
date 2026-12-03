@@ -55,6 +55,7 @@ import {
   jadikanAbsolut,
   kualitasDari,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 const ID = 'kazefuri';
 const AGEN = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
@@ -399,13 +400,14 @@ export async function video(baseUrl, alamatEpisode) {
       if (url.endsWith('.mp4') || url.includes('.mp4?')) {
         tambah(langsung, { label, server, url });
       } else if (url.includes('pixeldrain.com/u/')) {
-        // /u/<id> adalah halaman penampil; berkas langsung di /api/file/<id>.
+        // /u/<id> adalah halaman penampil; berkas langsung di
+        // /api/filesystem/<id> (pola /api/file/ menjawab 404).
         const idBerkas = url.split('/u/')[1]?.split(/[?#]/)[0]?.trim();
         if (idBerkas) {
           tambah(pixeldrain, {
             label,
             server,
-            url: `https://pixeldrain.com/api/file/${idBerkas}`,
+            url: `https://pixeldrain.com/api/filesystem/${idBerkas}`,
           });
         }
       } else {
@@ -435,11 +437,23 @@ export async function video(baseUrl, alamatEpisode) {
 
     const urutKualitas = (daftar) =>
       [...daftar.values()].sort((a, b) => kualitasDari(b.label) - kualitasDari(a.label));
+    // Uraikan embed paralel -> alamat langsung; yang tidak terurai tetap mentah.
+    const daftarEmbed = [...embed.values()];
+    const hasilUrai = await Promise.all(
+      daftarEmbed.map(async (e) => ({ ...e, langsung: await selesaikanEmbed(e.url, alamatEpisode) })),
+    );
+    const terurai = [];
+    const mentah = [];
+    for (const e of hasilUrai) {
+      if (e.langsung.length) terurai.push(...e.langsung);
+      else mentah.push(e);
+    }
     return [
       ...urutKualitas(langsung),
       ...hls.values(),
       ...urutKualitas(pixeldrain),
-      ...embed.values(),
+      ...terurai.sort((a, b) => kualitasDari(b.url) - kualitasDari(a.url)),
+      ...mentah,
     ];
   } catch {
     return [];

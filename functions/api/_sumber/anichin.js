@@ -44,6 +44,7 @@ import {
   jadikanAbsolut,
   kualitasDari,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 const ID = 'anichin';
 
@@ -267,16 +268,25 @@ export async function video(baseUrl, alamatEpisode) {
       if (v.url && !terkumpul.has(v.url)) terkumpul.set(v.url, v);
     };
     // Jalan pintas: media langsung yang tertulis di halaman episode.
+    // mirrored.to dikecualikan: alamatnya tampak .mp4 tapi HEAD-nya
+    // text/html (halaman arahan + captcha), bukan berkas video.
     for (const url of ekstrakMediaLangsung(html)) {
+      if (url.includes('mirrored.to')) continue;
       tambah({
         label: url.includes('.m3u8') ? 'HLS' : 'MP4',
         server: 'Anichin',
         url,
       });
     }
-    // Embed dari pemilih server — dikembalikan apa adanya sebagai Embed.
-    for (const { server, src } of kumpulkanEmbed(html, base)) {
-      tambah({ label: 'Embed', server, url: src });
+    // Embed dari pemilih server — diuraikan paralel menjadi alamat
+    // langsung; yang tidak terurai disimpan mentah sebagai jalan terakhir.
+    const daftarEmbed = kumpulkanEmbed(html, base);
+    const hasilUrai = await Promise.all(
+      daftarEmbed.map(async (e) => ({ ...e, langsung: await selesaikanEmbed(e.src, alamatEpisode) })),
+    );
+    for (const e of hasilUrai) for (const v of e.langsung) tambah(v);
+    for (const e of hasilUrai) {
+      if (e.langsung.length === 0) tambah({ label: 'Embed', server: e.server, url: e.src });
     }
     return [...terkumpul.values()].sort((a, b) => {
       if ((a.label === 'HLS') !== (b.label === 'HLS')) return a.label === 'HLS' ? -1 : 1;

@@ -40,6 +40,7 @@ import {
   bersihkanTeks,
   ekstrakMediaLangsung,
 } from '../_bantu.js';
+import { bongkarSemua, mediaDariTeks } from '../_ekstraktor.js';
 
 // ------------------------------------------------------------------ bantu
 
@@ -291,16 +292,9 @@ function serverDariHost(url) {
   return host || 'Embed';
 }
 
-/** Media langsung dari halaman embed (pola DesuStream sources + pola umum). */
+/** Media langsung dari halaman embed (pola DesuStream sources + pola umum + packer). */
 function mediaDariEmbed(halaman) {
-  const hasil = new Set(ekstrakMediaLangsung(halaman));
-  for (const m of String(halaman).matchAll(/sources:\s*\[\s*\{\s*file:\s*['"]([^'"]+)['"]/g)) {
-    hasil.add(m[1]);
-  }
-  for (const m of String(halaman).matchAll(/file\s*[:=]\s*["']([^"']+\.(?:mp4|m3u8)[^"']*)["']/g)) {
-    hasil.add(m[1]);
-  }
-  return [...hasil];
+  return mediaDariTeks(bongkarSemua(halaman));
 }
 
 export async function video(baseUrl, alamatEpisode) {

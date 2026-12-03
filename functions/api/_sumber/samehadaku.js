@@ -40,6 +40,7 @@ import {
   bersihkanTeks,
   ekstrakMediaLangsung,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 // ------------------------------------------------------------------ bantu
 
@@ -267,20 +268,16 @@ export async function video(baseUrl, alamatEpisode) {
     return [];
   }
   const terkumpul = new Map();
+  const daftarEmbed = [];
   const tambahEmbed = (url, label) => {
-    if (!url || terkumpul.has(url)) return;
+    if (!url || daftarEmbed.some((e) => e.url === url)) return;
     let host = 'Embed';
     try {
       host = new URL(url).hostname.replace(/^www\./, '') || 'Embed';
     } catch {
       host = 'Embed';
     }
-    terkumpul.set(url, {
-      label,
-      server: host,
-      url,
-      header: { Referer: alamatEpisode },
-    });
+    daftarEmbed.push({ url, label, server: host });
   };
   const tambahLangsung = (url) => {
     if (!url || terkumpul.has(url)) return;
@@ -339,6 +336,19 @@ export async function video(baseUrl, alamatEpisode) {
     for (const url of ekstrakMediaLangsung(html)) tambahLangsung(url);
   } catch {
     // Jatuh ke daftar yang terkumpul (bisa kosong).
+  }
+  // Uraikan embed paralel -> alamat langsung dulu, embed mentah terakhir.
+  const hasilUrai = await Promise.all(
+    daftarEmbed.map(async (e) => ({ ...e, langsung: await selesaikanEmbed(e.url, alamatEpisode) })),
+  );
+  const tambah = (v) => {
+    if (v.url && !terkumpul.has(v.url)) terkumpul.set(v.url, v);
+  };
+  for (const e of hasilUrai) for (const v of e.langsung) tambah(v);
+  for (const e of hasilUrai) {
+    if (e.langsung.length === 0) {
+      tambah({ label: e.label, server: e.server, url: e.url, header: { Referer: alamatEpisode } });
+    }
   }
   return [...terkumpul.values()];
 }

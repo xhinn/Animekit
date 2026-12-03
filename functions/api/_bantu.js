@@ -39,7 +39,7 @@ export const TTL = {
 };
 
 /** Ambil teks satu alamat; throw bila HTTP tidak sukses / habis waktu. */
-export async function ambilTeks(alamat, { referer, header = {} } = {}) {
+export async function ambilTeks(alamat, { referer, header = {}, batasMs = BATAS_AMBIL_MS } = {}) {
   const res = await fetch(alamat, {
     headers: {
       'User-Agent': AGEN_PENGGUNA,
@@ -48,7 +48,7 @@ export async function ambilTeks(alamat, { referer, header = {} } = {}) {
       ...header,
     },
     redirect: 'follow',
-    signal: AbortSignal.timeout(BATAS_AMBIL_MS),
+    signal: AbortSignal.timeout(batasMs),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} dari ${alamat}`);
   return await res.text();
@@ -93,10 +93,27 @@ export function bersihkanTeks(teks) {
     .trim();
 }
 
-/** Ekstrak alamat MP4/m3u8 langsung dari teks HTML/JS satu halaman. */
+/** Dekode escape JSON (\uXXXX, \/) + entitas HTML.
+ * Dipakai sebelum cari alamat media: URL di JSON pemutar sering tertulis
+ * https:\/\/... dengan \u0026, dan di HTML dengan &quot; — tanpa dekode,
+ * regex berhenti di tengah dan alamatnya rusak (400 / salah). */
+export function dekodeTeks(teks) {
+  return String(teks || '')
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\\//g, '/')
+    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/** Ekstrak alamat MP4/m3u8 langsung dari teks HTML/JS satu halaman.
+ * Ekstensi WAJIB di jalur (sebelum '?'): URL yang hanya menyebut .m3u8
+ * di query (mis. arsip .tar Rumble ?r_file=chunklist.m3u8) bukan video
+ * yang bisa diputar — dulu tertangkap sebagai HLS palsu. */
 export function ekstrakMediaLangsung(teks) {
+  const bersih = dekodeTeks(teks);
   const hasil = new Set();
-  for (const m of String(teks).matchAll(/https?:\/\/[^\s"'<>]+\.(?:mp4|m3u8)(?:\?[^\s"'<>]*)?/g)) {
+  for (const m of bersih.matchAll(/https?:\/\/[^\s"'<>?]+\.(?:mp4|m3u8)(?:\?[^\s"'<>]*)?/g)) {
     hasil.add(m[0]);
   }
   return [...hasil];

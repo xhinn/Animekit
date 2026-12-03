@@ -36,6 +36,7 @@ import {
   bersihkanTeks,
   ekstrakMediaLangsung,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 const ID = 'nontonanimeid';
 
@@ -285,6 +286,19 @@ export async function video(baseUrl, alamatEpisode) {
           url,
         });
       }
+    }
+    // Uraikan embed Dailymotion paralel menjadi m3u8 langsung.
+    const mentah = [...terkumpul.values()];
+    terkumpul.clear();
+    const hasilUrai = await Promise.all(mentah.map(async (v) => {
+      if (v.label === 'Embed' && /dailymotion\.com/i.test(v.url)) {
+        return { asli: v, langsung: await selesaikanEmbed(v.url, alamatEpisode) };
+      }
+      return { asli: v, langsung: null };
+    }));
+    for (const r of hasilUrai) {
+      if (r.langsung && r.langsung.length) for (const v of r.langsung) tambah(v);
+      else tambah(r.asli);
     }
     // Aliran langsung dulu, embed terakhir.
     return [...terkumpul.values()].sort((a, b) => {

@@ -53,6 +53,7 @@ import {
   bersihkanTeks,
   ekstrakMediaLangsung,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 // ------------------------------------------------------------------ bantu
 
@@ -346,18 +347,20 @@ export async function video(baseUrl, alamatEpisode) {
     // Jalan 1: aliran langsung di halaman episode.
     for (const url of ekstrakAliran(html)) tambah(url, 'Oploverz');
 
-    // Jalan 2: iframe cermin streaming -> uraikan halaman cerminnya.
+    // Jalan 2: iframe cermin streaming -> uraikan embednya (paralel).
     if (terkumpul.size === 0) {
+      const daftarCermin = [];
       for (const m of String(html).matchAll(/<iframe\b[^>]*>/gi)) {
         const src = jadikanAbsolut(atribut(m[0], 'src'), alamatEpisode);
         if (!src || /oploverz\.org/i.test(src)) continue;
-        try {
-          const halamanCermin = await ambilTeks(src, { referer: alamatEpisode });
-          for (const url of ekstrakAliran(halamanCermin)) tambah(url, namaCermin(src));
-          if (terkumpul.size > 0) break;
-        } catch {
-          // Cermin ini gagal; coba cermin berikutnya.
-        }
+        if (!daftarCermin.includes(src)) daftarCermin.push(src);
+      }
+      const hasilUrai = await Promise.all(
+        daftarCermin.map(async (src) => ({ src, langsung: await selesaikanEmbed(src, alamatEpisode) })),
+      );
+      for (const e of hasilUrai) {
+        for (const v of e.langsung) tambah(v.url, v.server);
+        if (terkumpul.size > 0) break;
       }
     }
 

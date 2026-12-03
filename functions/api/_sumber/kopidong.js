@@ -42,6 +42,7 @@ import {
   jadikanAbsolut,
   kualitasDari,
 } from '../_bantu.js';
+import { selesaikanEmbed } from '../_ekstraktor.js';
 
 const ID = 'kopidong';
 
@@ -287,12 +288,20 @@ export async function video(baseUrl, alamatEpisode) {
         url,
       });
     }
-    // Embed dari pemilih server — dikembalikan apa adanya sebagai Embed.
-    for (const { server, src } of kumpulkanEmbed(html, base)) {
-      tambah({ label: 'Embed', server, url: src });
+    // Embed dari pemilih server — diuraikan paralel menjadi alamat
+    // langsung; yang tidak terurai disimpan mentah sebagai jalan terakhir.
+    const daftarEmbed = kumpulkanEmbed(html, base);
+    const hasilUrai = await Promise.all(
+      daftarEmbed.map(async (e) => ({ ...e, langsung: await selesaikanEmbed(e.src, alamatEpisode) })),
+    );
+    for (const e of hasilUrai) for (const v of e.langsung) tambah(v);
+    for (const e of hasilUrai) {
+      if (e.langsung.length === 0) tambah({ label: 'Embed', server: e.server, url: e.src });
     }
+    // Langsung dulu (urut kualitas), embed mentah terakhir.
+    const skor = (v) => (v.label === 'Embed' ? 1 : 0);
     return [...terkumpul.values()].sort(
-      (a, b) => kualitasDari(b.url) - kualitasDari(a.url),
+      (a, b) => skor(a) - skor(b) || kualitasDari(b.url) - kualitasDari(a.url),
     );
   } catch {
     return [];
