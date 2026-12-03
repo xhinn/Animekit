@@ -1,10 +1,19 @@
 package com.animekit.app.sumber
 
 import com.animekit.app.config.AturanKuramanime
+import com.animekit.app.config.KonfigurasiPintu
 import com.animekit.app.config.SumberCfg
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONArray
+import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -352,6 +361,127 @@ class KuramanimeSrc(
         withContext(Dispatchers.IO) {
             selesaikanVideoInternal(episode)
         }
+
+    companion object {
+        /** Catatan dianggap segar di bawah umur ini (30 menit, sesuai rancangan v1). */
+        private const val UMUR_CATATAN_SEGAR_DETIK = 1800
+
+        /** Lingkup untuk titip ke catatan — tidak pernah menahan pemutaran. */
+        private val lingkupSimpan = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    }
+
+    /**
+     * Rantai diam-diam "satu ketukan langsung putar": catatan -> dapur ->
+     * ambil sendiri. Tiap lapisan gagal senyap (batas waktu habis / galat
+     * jaringan / jawaban kosong) dan lanjut ke lapisan berikutnya tanpa
+     * pesan apa pun ke pengguna. Bila ambil langsung berhasil dan catatan
+     * terisi, hasilnya dititipkan ke catatan secara fire-and-forget.
+     */
+    suspend fun selesaikanVideoLengkap(episode: Episode): List<VideoSumber> {
+        val pintu = KonfigurasiPintu.kini()
+
+        // (a) Buku catatan dulu — cepat, batas 5 detik.
+        pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
+            try {
+                val dariCatatan = withTimeout(5_000) { ambilDariCatatan(cache, episode.alamat) }
+                if (dariCatatan.isNotEmpty()) return dariCatatan
+            } catch (e: TimeoutCancellationException) {
+                // Batas waktu habis — lanjut ke dapur.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Senyap — lanjut ke dapur.
+            }
+        }
+
+        // (b) Dapur — batas 8 detik.
+        pintu?.serverVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { dapur ->
+            try {
+                val dariDapur = withTimeout(8_000) { ambilDariDapur(dapur, episode.alamat) }
+                if (dariDapur.isNotEmpty()) return dariDapur
+            } catch (e: TimeoutCancellationException) {
+                // Batas waktu habis — lanjut ke ambil langsung.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Senyap — lanjut ke ambil langsung.
+            }
+        }
+
+        // (c) Ambil langsung seperti sekarang.
+        val hasil = selesaikanVideo(episode)
+
+        // (d) Titip ke catatan — fire-and-forget; gagal simpan = diam saja.
+        pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
+            lingkupSimpan.launch {
+                try {
+                    simpanKeCatatan(cache, episode.alamat, hasil)
+                } catch (e: Exception) {
+                    // Diam saja: catatan hanya bonus, bukan jalan utama.
+                }
+            }
+        }
+        return hasil
+    }
+
+    /** Baca catatan: GET {cache}/ambil?episode=...; kosong/basi -> daftar kosong. */
+    private suspend fun ambilDariCatatan(cache: String, alamatEpisode: String): List<VideoSumber> {
+        val alamat = "${cache.trimEnd('/')}/ambil?episode=${URLEncoder.encode(alamatEpisode, "UTF-8")}"
+        val json = JSONObject(HttpKlien.ambilTeks(alamat))
+        if (!json.optBoolean("ada", false)) return emptyList()
+        if (json.optInt("umurDetik", Int.MAX_VALUE) >= UMUR_CATATAN_SEGAR_DETIK) return emptyList()
+        val arr = json.optJSONArray("tautan") ?: return emptyList()
+        val hasil = ArrayList<VideoSumber>()
+        for (i in 0 until arr.length()) {
+            val url = arr.optString(i).trim()
+            if (url.isBlank()) continue
+            val q = kualitasDari(url)
+            hasil.add(
+                VideoSumber(
+                    label = if (q > 0) "${q}p" else "SD",
+                    server = "Catatan",
+                    url = url
+                )
+            )
+        }
+        return hasil.sortedByDescending { kualitasDari(it.url) }
+    }
+
+    /** Tanya dapur: GET {dapur}/video?episode=...; kosong -> daftar kosong. */
+    private suspend fun ambilDariDapur(dapur: String, alamatEpisode: String): List<VideoSumber> {
+        val alamat = "${dapur.trimEnd('/')}/video?episode=${URLEncoder.encode(alamatEpisode, "UTF-8")}"
+        val json = JSONObject(HttpKlien.ambilTeks(alamat))
+        val arr = json.optJSONArray("servers") ?: return emptyList()
+        val hasil = ArrayList<VideoSumber>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val url = o.optString("url").trim()
+            if (url.isBlank()) continue
+            hasil.add(
+                VideoSumber(
+                    label = o.optString("label").ifBlank { "SD" },
+                    server = o.optString("server").ifBlank { "Dapur" },
+                    url = url
+                )
+            )
+        }
+        return hasil.sortedByDescending { kualitasDari(it.url) }
+    }
+
+    /** Titip hasil ke catatan: POST {cache}/simpan {episode, tautan (maks 10)}. */
+    private suspend fun simpanKeCatatan(
+        cache: String,
+        alamatEpisode: String,
+        hasil: List<VideoSumber>
+    ) {
+        val tautan = hasil.map { it.url }.distinct().take(10)
+        if (tautan.isEmpty()) return
+        val badan = JSONObject().apply {
+            put("episode", alamatEpisode)
+            put("tautan", JSONArray(tautan))
+        }.toString()
+        HttpKlien.ambilTeksPost("${cache.trimEnd('/')}/simpan", badan)
+    }
 
     /** Semua server dicoba satu-satu; satu gagal tidak menggagalkan yang lain. */
     private suspend fun selesaikanVideoInternal(episode: Episode): List<VideoSumber> {

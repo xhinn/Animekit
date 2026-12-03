@@ -31,7 +31,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -40,6 +39,7 @@ import com.animekit.app.config.TokoLokal
 import com.animekit.app.sumber.Episode
 import com.animekit.app.sumber.HttpKlien
 import com.animekit.app.sumber.Judul
+import com.animekit.app.sumber.KuramanimeSrc
 import com.animekit.app.sumber.Sumber
 import com.animekit.app.sumber.VideoSumber
 import kotlinx.coroutines.delay
@@ -51,7 +51,6 @@ import kotlinx.coroutines.delay
  * Posisi terakhir disimpan per episode dan dilanjutkan saat dibuka lagi.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@UnstableApi
 @Composable
 fun LayarPutar(
     judul: Judul,
@@ -79,13 +78,16 @@ fun LayarPutar(
             .build()
     }
 
-    // Selesaikan aliran dari halaman episode.
+    // Selesaikan aliran dari halaman episode — rantai diam-diam
+    // (catatan -> dapur -> ambil sendiri) bila sumbernya Kuramanime;
+    // sumber lain tetap ambil langsung seperti biasa.
     LaunchedEffect(episode.alamat, kunciMuat) {
         galat = null
         daftar = null
         indeks = 0
         try {
-            val hasil = sumber.selesaikanVideo(episode)
+            val hasil = (sumber as? KuramanimeSrc)?.selesaikanVideoLengkap(episode)
+                ?: sumber.selesaikanVideo(episode)
             daftar = hasil
             toko.catatRiwayat(judul, episode)
         } catch (e: Exception) {

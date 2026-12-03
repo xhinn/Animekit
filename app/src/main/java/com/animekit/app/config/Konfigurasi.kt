@@ -36,7 +36,11 @@ data class Pintu(
     val cermin: List<String>,
     val sumber: List<SumberCfg>,
     val aturanKuramanime: AturanKuramanime?,
-    val pindahOtomatis: Boolean
+    val pindahOtomatis: Boolean,
+    /** URL dasar dapur video (server /video) — null = lapisan dapur dilewati. */
+    val serverVideo: String?,
+    /** URL dasar buku catatan (Worker /ambil + /simpan) — null = lapisan catatan dilewati. */
+    val cacheVideo: String?
 ) {
     fun sumberUtama(): SumberCfg? =
         sumber.filter { it.id == "kuramanime" }.minByOrNull { it.prioritas }
@@ -89,12 +93,17 @@ fun parseServer(teks: String): Pintu {
     }
 
     val global = akar.optJSONObject("aturan_global")
+    // Alamat dapur + buku catatan: kolom opsional; bila tidak ada di
+    // server.json, nilainya null dan aplikasi jalan seperti biasa
+    // (ambil langsung dari situs).
     return Pintu(
         versi = akar.optInt("versi", 0),
         cermin = cermin,
         sumber = sumber.sortedBy { it.prioritas },
         aturanKuramanime = aturan,
-        pindahOtomatis = global?.optBoolean("pindah_otomatis", true) ?: true
+        pindahOtomatis = global?.optBoolean("pindah_otomatis", true) ?: true,
+        serverVideo = akar.optString("serverVideo").trim().ifBlank { null },
+        cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null }
     )
 }
 
