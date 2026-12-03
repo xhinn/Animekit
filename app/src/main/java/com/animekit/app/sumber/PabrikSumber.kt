@@ -31,7 +31,7 @@ fun buatSumber(cfg: SumberCfg, pintu: Pintu): Sumber? {
         )
     ) return null
     // Kuramanime langsung dari HP: API diblokir situsnya.
-    if (cfg.id == "kuramanime") return KuramanimeSrc(cfg)
+    if (cfg.id == "kuramanime") return KuramanimeSrc(cfg, pintu.aturanKuramanime)
     val api = pintu.apiUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     return ApiSumber(cfg, api)
 }
