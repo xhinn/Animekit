@@ -7,40 +7,39 @@ import org.json.JSONObject
 /**
  * Sumber Animein — klien API resmi aplikasi ANIMEIN (bukan scrape HTML).
  *
- * PETA ENDPOINT DARI SUMBER TERBUKA, BUKAN KARANGAN: plugin CloudStream
- * Young12-think/Cloudstream, plugin/AnimeinProvider (Animein.kt,
- * AnimeinDomain.kt, AnimeMetadata.kt) — dibaca langsung dari repo itu
- * 2026-12-03. APK-nya sendiri (okeko.animein.stream 5.2.3) TIDAK berhasil
- * diunduh dari VM: apkcube/apkpure menolak curl (403) dan tombol unduhnya
- * digerakkan JavaScript — unduh APK butuh browser. Bila APK kelak didapat,
- * bandingkan peta ini dengan hasil jadx dan perbaiki bila berbeda.
+ * PETA ENDPOINT DARI BEDAH APK, BUKAN KARANGAN: jadx pada APK
+ * okeko.animein.stream 5.2.3 (build 119, SHA-256 XAPK terverifikasi)
+ * 2026-12-03 — Retrofit (paket w9), interceptor network/core.
+ * - API utama: https://alpha-api.animein.net (hardcode, base TIDAK berubah
+ *   lewat setup). xyz-api.animein.net HANYA host gambar.
+ * - api.animein.net + gate.nextanimelist.com TIDAK ADA di APK (0 kemunculan).
+ * - Setup: GET data/setup/data -> kunci data.domain_api_alpha.value
+ *   (dibaca lalu dibuang; base tetap alpha-api).
+ * - Auth: TIDAK ADA param query (interceptor justru menghapus
+ *   id_user/key_client/apk_ver/dll). Header: Authorization Bearer +
+ *   X-Guest-Token; token tamu dari POST auth/guest
+ *   {app_id: "animein-apk", package_name: "okeko.animein.stream",
+ *   timestamp: detik epoch} -> tokens.guest_token (+expires_in,
+ *   refresh_after). Endpoint publik (beranda/detail/episode/stream)
+ *   TIDAK wajib auth.
+ * - Cari: 3/2/explore/movie + keyword. data/movie/find ADA di interface
+ *   tapi TIDAK ADA pemanggil di 5.2.3 — tidak dipakai.
+ * - UA pemutar: UA bawaan + " ANIMEIN/5.2.3".
  *
- * VERIFIKASI LIVE DARI VM (2026-12-03, curl + UA okhttp/4.12.0):
- * - Situs web MATI: animeinweb.com masih pemeliharaan
- *   ("ANIMEIN Web sedang dalam pemeliharaan"), animein.net + api.animein.net
- *   + xyz-api.animein.net diblokir Cloudflare (403 "Just a moment...").
- * - Host gate.nextanimelist.com HIDUP dari VM: GET data/setup/data
- *   menjawab 200 dengan domain_api = https://xyz-api.animein.net/
- *   (key_status active) — backend-nya hidup, hanya gerbang VM yang diblokir.
- *   Tapi gate HANYA melayani setup: semua endpoint lain di gate menjawab
- *   403 Forbidden. Jadi jumlah judul TIDAK TERVERIFIKASI dari VM.
- * - storages.animein.net juga 403 dari VM (Cloudflare).
- * - Status remote JSON (raw.githubusercontent.com/Young12-think/cloudstream
- *   /main/sites-anime.json): animein "active", domain
- *   [xyz-api.animein.net, api.animein.net].
- * - HP pengguna yang menentukan: seperti Kuramanime, API ini kemungkinan
- *   besar bisa dijangkau dari HP walau VM diblokir. Bila di HP pun gagal,
- *   sumber ini melempar IllegalStateException dengan pesan yang jelas dan
- *   rantai sumber aplikasi lanjut ke sumber berikutnya.
+ * BATASAN (dari bedah): tipe server semi (WebView) dan web (browser luar)
+ * belum ditangani — hanya direct yang bisa diputar ExoPlayer.
  *
- * Peta API (auth di tiap panggil: id_user=0&key_client=guest&apk_ver=5.2.2;
- * header User-Agent: okhttp/4.12.0, apk_ver: 5.2.2):
- * - GET data/setup/data -> data.domain_api.value (domain API hidup)
+ * VERIFIKASI LIVE: BELUM terbukti — VM diblokir Cloudflare (403) dan
+ * jumlah judul tidak terverifikasi. HP pengguna yang menentukan; bila
+ * gagal, sumber ini melempar IllegalStateException dengan pesan yang
+ * jelas dan rantai sumber aplikasi lanjut ke sumber berikutnya.
+ *
+ * Peta API:
+ * - GET data/setup/data -> data.domain_api_alpha.value
  * - GET data/home/list_new_episode?page&limit=100 (beranda; cadangan
  *   3/2/home/hot, 3/2/home/new, 3/2/home/popular)
  * - GET 3/2/schedule/data?day=SENIN..&page&limit (jadwal; tidak dipakai di sini)
- * - GET data/movie/find?page&query=... (cari; kunci dicoba: query, q, search,
- *   keyword, title, name; cadangan 3/2/explore/movie)
+ * - GET 3/2/explore/movie?keyword=...&page (cari)
  * - GET 3/2/movie/detail/{id} -> data.movie {title, image_poster,
  *   image_cover, synopsis/description, status, type, score/rating, genre,
  *   aired_start/year} + data.season
@@ -49,9 +48,9 @@ import org.json.JSONObject
  * - GET 3/2/episode/streamnew/{episodeId} -> data.server[] {link/url, name,
  *   quality, type}; langsung bila type=direct atau tautan mengandung
  *   .mp4/.m3u8/googlevideo/storages.animein/assets_xyz, dengan
- *   Referer = apiBase. Tautan embed lain TIDAK diurai di sini (butuh
- *   ekstraktor generik ala CloudStream) — selesaikanVideo gagal jujur bila
- *   tidak ada satu pun aliran langsung.
+ *   Referer = apiBase + User-Agent pemutar. Tautan embed lain TIDAK diurai
+ *   di sini — selesaikanVideo gagal jujur bila tidak ada satu pun aliran
+ *   langsung.
  * - Amplop jawaban: {error: bool, data: {...}}; daftar di bawah
  *   data.movie/movies/list/items/results (atau larik apa pun di data).
  */
@@ -64,23 +63,27 @@ class AnimeinSrc(
     override val baseUrl: String = cfg.baseUrl
 
     companion object {
-        private const val API_UTAMA = "https://xyz-api.animein.net"
-        private const val API_CADANGAN = "https://api.animein.net"
-        private const val GATE = "https://gate.nextanimelist.com"
-        private const val VERSI_APK = "5.2.2"
+        private const val API_UTAMA = "https://alpha-api.animein.net"
+        private const val VERSI_APK = "5.2.3"
         private const val BATAS_HALAMAN = 100
         private const val MAKS_HALAMAN_CARI = 10
 
-        private val HEADER_API = mapOf(
-            "User-Agent" to "okhttp/4.12.0",
-            "apk_ver" to VERSI_APK
-        )
+        /** app_id tamu (hardcode di APK) + package aplikasi ANIMEIN. */
+        private const val ID_APLIKASI_TAMU = "animein-apk"
+        private const val PAKET_APLIKASI = "okeko.animein.stream"
 
-        /** Kunci cari yang dicoba berurutan (seperti provider CloudStream). */
-        private val KUNCI_CARI = listOf("query", "q", "search", "keyword", "title", "name")
+        /**
+         * Kunci cari yang dicoba berurutan. "keyword" dulu — itu kunci
+         * nyata 3/2/explore/movie di APK; sisanya cadangan bila situs
+         * mengabaikan kunci pertama (dijaga garis dasar di cari()).
+         */
+        private val KUNCI_CARI = listOf("keyword", "query", "q", "search", "title", "name")
 
-        /** Jalur cari yang dicoba berurutan. */
-        private val JALUR_CARI = listOf("data/movie/find", "3/2/explore/movie")
+        /**
+         * Jalur cari. Hanya 3/2/explore/movie — data/movie/find ADA di
+         * interface APK tapi TIDAK ADA pemanggil di 5.2.3 (mati).
+         */
+        private val JALUR_CARI = listOf("3/2/explore/movie")
 
         /** Jalur beranda yang dicoba berurutan sampai ada isinya. */
         private val JALUR_BERANDA = listOf(
@@ -89,8 +92,6 @@ class AnimeinSrc(
             "3/2/home/new",
             "3/2/home/popular"
         )
-
-        private fun paramAuth(): String = "id_user=0&key_client=guest&apk_ver=$VERSI_APK"
 
         /**
          * Pesan yang sama dipakai di semua jalur saat API tidak bisa dijangkau:
@@ -110,12 +111,76 @@ class AnimeinSrc(
     @Volatile
     private var dasarDitentukan: Boolean = false
 
+    /** Token tamu (POST auth/guest) + batas berlakunya (epoch ms). */
+    @Volatile
+    private var tokenTamu: String? = null
+
+    @Volatile
+    private var tokenTamuBerlakuSampaiMs: Long = 0
+
+    /**
+     * Ambil token tamu (POST auth/guest) bila belum ada / sudah mau habis.
+     * Null bila gagal — endpoint publik tidak wajib auth, jadi pemanggil
+     * lanjut tanpa header auth. Token diperbarui sebelum habis, seperti
+     * APK (refresh_after, bawaan 540 dtk; potong 30 dtk pengaman). Bila
+     * gagal, jangan coba lagi selama 60 dtk. Token basi tidak pernah dikirim.
+     */
+    private suspend fun ambilTokenTamu(): String? {
+        val sekarang = System.currentTimeMillis()
+        if (sekarang < tokenTamuBerlakuSampaiMs) return tokenTamu
+        tokenTamu = null
+        val badan = JSONObject().apply {
+            put("app_id", ID_APLIKASI_TAMU)
+            put("package_name", PAKET_APLIKASI)
+            put("timestamp", sekarang / 1000)
+        }.toString()
+        val teks = try {
+            HttpKlien.ambilTeksPost(
+                "$apiDasar/auth/guest",
+                badan,
+                header = mapOf("User-Agent" to "okhttp/4.12.0")
+            )
+        } catch (e: Exception) {
+            tokenTamuBerlakuSampaiMs = sekarang + 60_000
+            return null
+        }
+        val tokenObj = try {
+            JSONObject(teks).optJSONObject("data")?.optJSONObject("tokens")
+        } catch (e: Exception) {
+            null
+        } ?: run {
+            tokenTamuBerlakuSampaiMs = sekarang + 60_000
+            return null
+        }
+        val token = tokenObj.optString("guest_token").trim().ifBlank { null }
+        val habis = tokenObj.optLong("expires_in", 0)
+        if (token == null || habis <= 0) {
+            tokenTamuBerlakuSampaiMs = sekarang + 60_000
+            return null
+        }
+        val segar = if (tokenObj.has("refresh_after")) tokenObj.optLong("refresh_after", 540) else 540
+        tokenTamu = token
+        tokenTamuBerlakuSampaiMs = sekarang + minOf(segar, maxOf(1L, habis - 30)) * 1000
+        return token
+    }
+
+    /** Header tiap panggil API: UA + auth tamu bila ada token. */
+    private suspend fun headerApi(): Map<String, String> {
+        val peta = HashMap<String, String>()
+        peta["User-Agent"] = "okhttp/4.12.0"
+        ambilTokenTamu()?.let {
+            peta["Authorization"] = "Bearer $it"
+            peta["X-Guest-Token"] = it
+        }
+        return peta
+    }
+
     // ------------------------------------------------------------ HTTP + JSON
 
     /** Ambil satu alamat sebagai JSONObject; null bila gagal / bukan JSON. */
     private suspend fun ambilJson(alamat: String): JSONObject? {
         val teks = try {
-            HttpKlien.ambilTeks(alamat, header = HEADER_API)
+            HttpKlien.ambilTeks(alamat, header = headerApi())
         } catch (e: Exception) {
             return null
         }
@@ -127,51 +192,41 @@ class AnimeinSrc(
         }
     }
 
-    /** Tentukan domain API hidup lewat setup (gate ikut dicoba, seperti provider). */
+    /**
+     * Tentukan domain API hidup lewat setup. Base SELALU alpha-api (seperti
+     * APK — nilai setup dibaca lalu dibuang); setup di sini hanya penanda
+     * host hidup. Kunci yang dibaca: data.domain_api_alpha.value.
+     * Setup gagal pun tidak menggagalkan apa pun; api() tetap mencoba.
+     */
     private suspend fun tentukanDasar(paksa: Boolean = false) {
         if (dasarDitentukan && !paksa) return
-        val host = listOf(apiDasar, API_UTAMA, API_CADANGAN, GATE).distinct()
-        for (h in host) {
-            val json = ambilJson("$h/data/setup/data?${paramAuth()}") ?: continue
-            val nilai = json.optJSONObject("data")
-                ?.optJSONObject("domain_api")
-                ?.opt("value")?.toString()?.trim()?.trimEnd('/')
-            if (nilai.isNullOrBlank() || !nilai.startsWith("http", ignoreCase = true)) continue
-            apiDasar = nilai
-            break
-        }
+        ambilJson("$API_UTAMA/data/setup/data")
         dasarDitentukan = true
     }
 
+    /** Bangun URL API tanpa param auth (interceptor APK justru menghapusnya). */
     private fun bangunUrl(dasar: String, jalur: String, param: Map<String, String>): String {
-        val tambahan = if (param.isEmpty()) {
-            ""
-        } else {
-            "&" + param.entries.joinToString("&") {
-                "${it.key}=${java.net.URLEncoder.encode(it.value, "UTF-8")}"
-            }
+        val query = param.entries.joinToString("&") {
+            "${it.key}=${java.net.URLEncoder.encode(it.value, "UTF-8")}"
         }
-        return "$dasar/${jalur.trimStart('/')}?${paramAuth()}$tambahan"
+        return if (query.isEmpty()) {
+            "$dasar/${jalur.trimStart('/')}"
+        } else {
+            "$dasar/${jalur.trimStart('/')}?$query"
+        }
     }
 
     /**
-     * Panggil satu endpoint API; coba tiap host berurutan sampai ada jawaban
-     * JSON tanpa error. Null bila semua host gagal.
+     * Panggil satu endpoint API. Satu host (alpha-api); bila gagal, setup
+     * diulang sekali lalu coba sekali lagi. Null bila tetap gagal.
      */
     private suspend fun api(jalur: String, param: Map<String, String> = emptyMap()): JSONObject? {
         tentukanDasar()
-        val dicoba = listOf(apiDasar, API_UTAMA, API_CADANGAN).distinct()
-        for (dasar in dicoba) {
-            val json = ambilJson(bangunUrl(dasar, jalur, param)) ?: continue
-            if (json.optBoolean("error", false)) continue
-            apiDasar = dasar
-            return json
-        }
+        val json = ambilJson(bangunUrl(apiDasar, jalur, param))
+        if (json != null && !json.optBoolean("error", false)) return json
         tentukanDasar(paksa = true)
-        if (apiDasar !in dicoba) {
-            val json = ambilJson(bangunUrl(apiDasar, jalur, param))
-            if (json != null && !json.optBoolean("error", false)) return json
-        }
+        val ulang = ambilJson(bangunUrl(apiDasar, jalur, param))
+        if (ulang != null && !ulang.optBoolean("error", false)) return ulang
         return null
     }
 
@@ -371,7 +426,11 @@ class AnimeinSrc(
                 label = label,
                 server = namaServer,
                 url = tautan,
-                header = mapOf("Referer" to apiDasar)
+                header = mapOf(
+                    "Referer" to apiDasar,
+                    // UA pemutar APK = UA bawaan + " ANIMEIN/5.2.3".
+                    "User-Agent" to "okhttp/4.12.0 ANIMEIN/$VERSI_APK"
+                )
             )
         }
         if (terkumpul.isEmpty()) {
