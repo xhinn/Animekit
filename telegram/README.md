@@ -17,12 +17,27 @@ jalur tonton; yang bekerja di sini hanya GitHub Actions (jadwal tiap jam)
    - baris pertama = URL halaman episode
    - baris berikut = JSON
      `{episode, sumber: "kuramanime", diambil: <ISO>, servers: [{label, url, header?}]}`
-4. Aplikasi (`TelegramCatatan.kt`) membaca pesan itu lewat
+4. Sesudah semua pesan per episode, dikirim SATU pesan indeks (pesan
+   terbaru di channel). Isi pesan:
+   - baris pertama = `INDEKS`
+   - baris berikut = JSON
+     `{diperbarui: <ISO>, episode: {<URL episode>: {servers: [...]}, ...}}`
+   Indeks memuat SEMUA episode di daftar yang berhasil diambil di jalan
+   itu, masing-masing hanya 3 server terbaik (hemat tempat). Inilah yang
+   mengatasi batas 100 pembaruan `getUpdates`: pesan terbaru selalu
+   memuat seluruh daftar, jadi episode lama tidak lagi tenggelam.
+   Bila indeks tidak muat dalam satu pesan (4096 karakter), episode dari
+   akhir daftar dipotong — episode yang terpotong tetap terbaca lewat
+   pesan per episode-nya sendiri.
+5. Aplikasi (`TelegramCatatan.kt`) membaca pesan itu lewat
    `GET /bot<TOKEN>/getUpdates` (100 pembaruan terbaru, hanya
-   `channel_post`), mencari pesan yang baris pertamanya = URL episode yang
-   diminta, lalu memakai daftar server-nya. Pesan dianggap segar di bawah
-   2 jam; bila tidak ada pesan yang cocok/segar, aplikasi lanjut ke
-   lapisan berikut (ambil langsung dari situs, lalu WebView).
+   `channel_post`): pesan TERBARU dicek dulu — bila itu pesan indeks dan
+   memuat episode yang diminta, pakai isinya langsung; bila bukan indeks
+   atau episode tidak ada di indeks, cari pesan per episode yang baris
+   pertamanya = URL episode yang diminta, lalu pakai daftar server-nya.
+   Pesan dianggap segar di bawah 2 jam; bila tidak ada pesan yang
+   cocok/segar, aplikasi lanjut ke lapisan berikut (ambil langsung dari
+   situs, lalu WebView).
 
 Episode yang gagal diambil hanya dicatat dan dilewati — job tidak pernah
 gagal karena satu episode.
@@ -51,18 +66,24 @@ gagal karena satu episode.
 - Token bot HANYA ada di dua tempat: secret GitHub (`BOT_TOKEN`) dan
   `server.json` (kolom `telegramToken`). JANGAN pernah menulis token di
   kode, di commit, di log, atau di chat.
+- Bot HANYA admin di SATU channel ini dan tidak diberi kuasa lain
+  (bukan admin grup lain, bukan pemilik apa pun). Bila token bocor,
+  kerusakan terburuknya hanya pesan spam ke channel ini saja.
 - Bila token bocor: buka `@BotFather` -> `/revoke` -> pilih bot -> token
   lama langsung mati; buat token baru, perbarui secret GitHub +
-  `server.json`.
+  `server.json`. TIDAK perlu build baru — token dibaca aplikasi dari
+  `server.json`, bukan dari dalam aplikasi.
 
 ## Batas yang berlaku
 
 - Pesan Telegram maksimal 4096 karakter: `ambil-telegram.js` hanya
-  memasukkan server sampai pesan muat (maks 10 server per episode).
-- `getUpdates` hanya mengembalikan 100 pembaruan terbaru: channel dengan
-  daftar episode yang sangat panjang bisa membuat pesan lama tidak
-  terlihat lagi — tambah episode secukupnya di daftar (puluhan, bukan
-  ratusan), dan andalkan ambil ulang tiap jam.
+  memasukkan server sampai pesan muat (maks 10 server per episode;
+  indeks hanya 3 server terbaik per episode).
+- `getUpdates` hanya mengembalikan 100 pembaruan terbaru — tapi pesan
+  indeks (selalu yang terbaru di channel) memuat seluruh daftar episode,
+  jadi episode lama tidak lagi tenggelam. Daftar tetap dijaga secukupnya
+  (puluhan, bukan ratusan): bila indeks tidak muat satu pesan, episode
+  dari akhir daftar mengandalkan pesan per episode-nya sendiri.
 - Bot API gratis; batas umum ~30 pesan/detik — skrip mengirim 1 pesan
   per 0,5 detik, jauh di bawah batas.
 

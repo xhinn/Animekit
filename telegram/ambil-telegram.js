@@ -22,6 +22,17 @@
  *   baris pertama = URL halaman episode
  *   baris berikut = JSON {episode, sumber, diambil (ISO), servers:[{label,url,header?}]}
  *
+ * Sesudah semua pesan per episode, dikirim SATU pesan indeks (pesan
+ * terbaru di channel) — ini yang mengatasi batas 100 pembaruan getUpdates:
+ *   baris pertama = "INDEKS"
+ *   baris berikut = JSON {diperbarui: <ISO>, episode: {<URL episode>: {servers:[...]}}}
+ * Indeks memuat SEMUA episode di daftar yang berhasil diambil di jalan ini.
+ * Tiap episode di indeks hanya membawa 3 server terbaik (hemat tempat);
+ * pesan per episode tetap membawa sampai 10 server. Bila indeks tidak muat
+ * dalam satu pesan Telegram (4000 karakter), episode dari akhir daftar
+ * dipotong sampai muat — episode yang terpotong tetap terbaca lewat pesan
+ * per episode-nya sendiri.
+ *
  * Jalan: BOT_TOKEN=<token bot> CHANNEL_ID=<id channel> node ambil-telegram.js [daftar]
  *   daftar bawaan: telegram/daftar-episode.txt (di samping berkas ini).
  * Env khusus uji lokal: TELEGRAM_API (bawaan https://api.telegram.org) —
@@ -41,6 +52,7 @@ const AGEN_PENGGUNA =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
 const BATAS_AMBIL_MS = 20000;
 const BATAS_PESAN = 4000;
+const BATAS_SERVER_INDEKS = 3;
 const SERVER_DIDUKUNG = new Set(['kuramadrive', 'kuramadrive-v2']);
 
 // ------------------------------------------------------------------ bantu
@@ -312,6 +324,28 @@ function rakitPesan(alamatEpisode, servers) {
   return `${alamatEpisode}\n${JSON.stringify(dasar)}`;
 }
 
+/**
+ * Rakit pesan indeks: baris pertama "INDEKS", baris berikut JSON
+ * {diperbarui, episode: {<URL episode>: {servers: [...]}}}.
+ * `hasil` = Map URL episode -> daftar server (sudah urut kualitas turun);
+ * tiap episode hanya membawa BATAS_SERVER_INDEKS server terbaik.
+ * Bila tidak muat dalam satu pesan, episode dari akhir daftar dipotong
+ * sampai muat. Null bila tidak ada satu pun episode yang muat.
+ */
+function rakitIndeks(hasil) {
+  const dasar = { diperbarui: new Date().toISOString(), episode: {} };
+  for (const [url, servers] of hasil) {
+    dasar.episode[url] = { servers: servers.slice(0, BATAS_SERVER_INDEKS) };
+    const teks = `INDEKS\n${JSON.stringify(dasar)}`;
+    if (teks.length > BATAS_PESAN) {
+      delete dasar.episode[url];
+      break;
+    }
+  }
+  if (Object.keys(dasar.episode).length === 0) return null;
+  return `INDEKS\n${JSON.stringify(dasar)}`;
+}
+
 /** Kirim satu pesan teks ke channel. Throw bila Telegram menolak. */
 async function kirimPesan(teks) {
   const res = await fetch(`${API_TELEGRAM}/bot${BOT_TOKEN}/sendMessage`, {
@@ -359,6 +393,7 @@ async function main() {
   let terkirim = 0;
   let gagal = 0;
   let dilewati = 0;
+  const indeks = new Map();
   for (const alamatEpisode of daftar) {
     try {
       const servers = await selesaikanVideo(alamatEpisode);
@@ -374,6 +409,7 @@ async function main() {
         continue;
       }
       await kirimPesan(pesan);
+      indeks.set(alamatEpisode, servers);
       terkirim++;
       console.log(`TERKIRIM ${alamatEpisode} (${servers.length} server).`);
     } catch (e) {
@@ -381,6 +417,23 @@ async function main() {
       console.log(`GAGAL ${alamatEpisode}: ${e.message} — dilewati.`);
     }
     await tidur(500);
+  }
+  // Pesan indeks — satu pesan, paling baru di channel, memuat semua
+  // episode yang berhasil di jalan ini. Gagal kirim indeks tidak
+  // menggagalkan job: pesan per episode sudah terkirim.
+  if (indeks.size > 0) {
+    const pesanIndeks = rakitIndeks(indeks);
+    if (pesanIndeks === null) {
+      console.log('INDEKS tidak muat — dilewati.');
+    } else {
+      try {
+        await kirimPesan(pesanIndeks);
+        const isiIndeks = JSON.parse(pesanIndeks.slice('INDEKS\n'.length));
+        console.log(`INDEKS terkirim (${Object.keys(isiIndeks.episode).length} dari ${indeks.size} episode).`);
+      } catch (e) {
+        console.log(`GAGAL INDEKS: ${e.message} — dilewati.`);
+      }
+    }
   }
   console.log(`Selesai: ${terkirim} terkirim, ${gagal} gagal, ${dilewati} dilewati.`);
   process.exitCode = 0;
