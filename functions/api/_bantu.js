@@ -10,7 +10,17 @@
  * - katalog: 1 jam (3600 dtk) — daftar berubah lambat.
  * - cari: 10 menit (600 dtk).
  * - detail: 30 menit (1800 dtk).
- * - episode/video: 10 menit (600 dtk) — tautan video bisa cepat basi.
+ * - episode/video: 1 jam (3600 dtk) — umur URL video TERUKUR berjam-jam
+ *   (ok.ru ~24 jam, googlevideo ~5-6 jam, vkspeed/Rumble/Pixeldrain
+ *   tanpa kedaluwarsa), dan pemutar aplikasi pindah OTOMATIS ke server
+ *   berikut bila satu URL keburu basi — jadi 1 jam aman. Ini tuas
+ *   terbesar untuk pemakaian PUBLIK: batas gratis Workers 100 ribu
+ *   request/hari hanya menghitung MISS (CDN melayani HIT tanpa memanggil
+ *   Function — teruji CF-Cache-Status: HIT); episode populer yang
+ *   ditonton banyak pengguna dalam 1 jam cukup 1 MISS untuk semuanya.
+ *   Subrequest (fetch ke situs asal) TIDAK dihitung ke batas itu, tapi
+ *   dibatasi 50 per pemanggilan di paket gratis — pemakaian kita
+ *   paling banyak ~15-20 per MISS, masih aman.
  * - health: tanpa cache (no-store).
  * Cache memakai Cache API edge (caches.default). Di luar Workers
  * (mis. harness uji Node) caches tidak ada — kode tetap jalan tanpa
@@ -35,7 +45,7 @@ export const TTL = {
   katalog: 3600,
   cari: 600,
   detail: 1800,
-  video: 600,
+  video: 3600,
 };
 
 /** Ambil teks satu alamat; throw bila HTTP tidak sukses / habis waktu. */

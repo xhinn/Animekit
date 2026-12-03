@@ -13,8 +13,9 @@
  *     -> {"servers":[{"label","server","url"}]}
  *        daftar kosong bila tidak ada — TIDAK PERNAH error 500.
  *
- * Cache edge 10 menit (TTL video) lewat denganCache dari _bantu.js —
- * tautan video bisa cepat basi, jadi tidak lebih lama dari itu.
+ * Cache edge 1 jam (TTL video) lewat denganCache dari _bantu.js —
+ * umur URL video terukur berjam-jam; pemutar aplikasi pindah otomatis
+ * ke server berikut bila satu URL keburu basi.
  *
  * v1 HANYA KuramaDrive (yang sudah terbukti). Filemoon, StreamWish,
  * StreamTape, VidGuard adalah v2.

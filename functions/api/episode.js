@@ -10,7 +10,9 @@
  * aplikasi dari pemilik episode); /api/video hanya KuramaDrive.
  * Daftar kosong bila tidak ada — TIDAK PERNAH error 500; aplikasi
  * menampilkan kosong (API saja, tanpa cadangan).
- * Cache edge 10 menit (lihat TTL.video).
+ * Cache edge 1 jam (lihat TTL.video) — umur URL video terukur
+ * berjam-jam; pemutar aplikasi pindah otomatis ke server berikut bila
+ * satu URL keburu basi.
  */
 
 import { balasan, preflight, denganCache, TTL } from './_bantu.js';
