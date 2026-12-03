@@ -371,16 +371,34 @@ class KuramanimeSrc(
     }
 
     /**
-     * Rantai diam-diam "satu ketukan langsung putar": catatan -> dapur ->
-     * ambil sendiri. Tiap lapisan gagal senyap (batas waktu habis / galat
-     * jaringan / jawaban kosong) dan lanjut ke lapisan berikutnya tanpa
+     * Rantai diam-diam "satu ketukan langsung putar": Telegram -> catatan ->
+     * dapur -> ambil sendiri. Tiap lapisan gagal senyap (batas waktu habis /
+     * galat jaringan / jawaban kosong) dan lanjut ke lapisan berikutnya tanpa
      * pesan apa pun ke pengguna. Bila ambil langsung berhasil dan catatan
      * terisi, hasilnya dititipkan ke catatan secara fire-and-forget.
      */
     suspend fun selesaikanVideoLengkap(episode: Episode): List<VideoSumber> {
         val pintu = KonfigurasiPintu.kini()
 
-        // (a) Buku catatan dulu — cepat, batas 5 detik.
+        // (a) Telegram dulu — catatan bersama di channel, batas 8 detik.
+        val tokenTg = pintu?.telegramToken?.trim()?.takeIf { it.isNotEmpty() }
+        val channelTg = pintu?.telegramChannel?.trim()?.takeIf { it.isNotEmpty() }
+        if (tokenTg != null && channelTg != null) {
+            try {
+                val dariTelegram = withTimeout(8_000) {
+                    TelegramCatatan.ambil(tokenTg, channelTg, episode.alamat)
+                }
+                if (dariTelegram.isNotEmpty()) return dariTelegram
+            } catch (e: TimeoutCancellationException) {
+                // Batas waktu habis — lanjut ke catatan.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Senyap — lanjut ke catatan.
+            }
+        }
+
+        // (b) Buku catatan — cepat, batas 5 detik.
         pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
             try {
                 val dariCatatan = withTimeout(5_000) { ambilDariCatatan(cache, episode.alamat) }
@@ -394,7 +412,7 @@ class KuramanimeSrc(
             }
         }
 
-        // (b) Dapur — batas 8 detik.
+        // (c) Dapur — batas 8 detik.
         pintu?.serverVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { dapur ->
             try {
                 val dariDapur = withTimeout(8_000) { ambilDariDapur(dapur, episode.alamat) }
@@ -408,10 +426,10 @@ class KuramanimeSrc(
             }
         }
 
-        // (c) Ambil langsung seperti sekarang.
+        // (d) Ambil langsung seperti sekarang.
         val hasil = selesaikanVideo(episode)
 
-        // (d) Titip ke catatan — fire-and-forget; gagal simpan = diam saja.
+        // (e) Titip ke catatan — fire-and-forget; gagal simpan = diam saja.
         pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
             lingkupSimpan.launch {
                 try {

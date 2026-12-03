@@ -40,7 +40,11 @@ data class Pintu(
     /** URL dasar dapur video (server /video) — null = lapisan dapur dilewati. */
     val serverVideo: String?,
     /** URL dasar buku catatan (Worker /ambil + /simpan) — null = lapisan catatan dilewati. */
-    val cacheVideo: String?
+    val cacheVideo: String?,
+    /** Token bot Telegram (dari server.json, bukan dari kode) — null = lapisan Telegram dilewati. */
+    val telegramToken: String?,
+    /** ID channel Telegram tempat pesan tautan ditulis — null = lapisan Telegram dilewati. */
+    val telegramChannel: String?
 ) {
     fun sumberUtama(): SumberCfg? =
         sumber.filter { it.id == "kuramanime" }.minByOrNull { it.prioritas }
@@ -93,7 +97,7 @@ fun parseServer(teks: String): Pintu {
     }
 
     val global = akar.optJSONObject("aturan_global")
-    // Alamat dapur + buku catatan: kolom opsional; bila tidak ada di
+    // Alamat dapur + buku catatan + Telegram: kolom opsional; bila tidak ada di
     // server.json, nilainya null dan aplikasi jalan seperti biasa
     // (ambil langsung dari situs).
     return Pintu(
@@ -103,7 +107,9 @@ fun parseServer(teks: String): Pintu {
         aturanKuramanime = aturan,
         pindahOtomatis = global?.optBoolean("pindah_otomatis", true) ?: true,
         serverVideo = akar.optString("serverVideo").trim().ifBlank { null },
-        cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null }
+        cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null },
+        telegramToken = akar.optString("telegramToken").trim().ifBlank { null },
+        telegramChannel = akar.optString("telegramChannel").trim().ifBlank { null }
     )
 }
 
