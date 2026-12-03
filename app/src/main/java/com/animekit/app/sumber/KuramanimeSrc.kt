@@ -552,8 +552,15 @@ class KuramanimeSrc(
                             try {
                                 val alamatPemutar = alamatPemutar(episode.alamat, data, hash, idServer)
                                     ?: continue
-                                for (sumber in sumberDariPemutar(alamatPemutar, episode.alamat, idServer, namaServer)) {
-                                    tambah(terkumpul, sumber.url, sumber.server, sumber.label, sumber.header)
+                                var sumber = sumberDariPemutar(alamatPemutar, episode.alamat, idServer, namaServer)
+                                if (sumber.isEmpty()) {
+                                    // Muat pertama situsnya kadang galat (terbukti di
+                                    // peramban: jalan sesudah dimuat ulang sekali) —
+                                    // coba sekali lagi sebelum menyerah di server ini.
+                                    sumber = sumberDariPemutar(alamatPemutar, episode.alamat, idServer, namaServer)
+                                }
+                                for (sumberSatu in sumber) {
+                                    tambah(terkumpul, sumberSatu.url, sumberSatu.server, sumberSatu.label, sumberSatu.header)
                                 }
                             } catch (e: Exception) {
                                 // Server ini gagal — lanjut ke server berikutnya.

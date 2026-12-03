@@ -21,6 +21,10 @@ import java.util.Collections
  *   detail diambil). Episode Kuramanime tetap lewat rantai lengkapnya
  *   (catatan repo -> Telegram -> buku catatan -> dapur -> ambil langsung),
  *   termasuk gerbang mode uji; sumber lain lewat selesaikanVideo-nya sendiri.
+ * - Bila pemilik gagal (kosong/melempar), sumber LAIN yang membawa episode
+ *   yang sama dicoba — masing-masing dengan alamat aslinya (dicatat saat
+ *   detail diambil) — baru gagal sesudah semua dicoba. Dulu pemilik yang
+ *   gagal langsung mengakhiri (tanpa mencoba sumber lain).
  * - Tahun/musim berbeda = kartu berbeda (lihat PenggabungJudul.kt).
  *
  * Keadaan dalam ingatan (peta kartu + peta episode) hilang bila aplikasi
@@ -42,6 +46,14 @@ class SumberGabungan(
 
     /** alamat episode -> sumber pemiliknya (diisi detail()). */
     private val petaEpisode: MutableMap<String, Sumber> =
+        Collections.synchronizedMap(mutableMapOf())
+
+    /**
+     * alamat episode pemenang -> varian-varian episode itu (sumber +
+     * episode aslinya), urut prioritas (diisi detail()). Dipakai
+     * selesaikanVideo() untuk mencoba sumber lain bila pemilik gagal.
+     */
+    private val petaVarianEpisode: MutableMap<String, List<Pair<Sumber, Episode>>> =
         Collections.synchronizedMap(mutableMapOf())
 
     // ---------------------------------------------------------------- Beranda
@@ -95,20 +107,25 @@ class SumberGabungan(
         if (hasilPerSumber.isEmpty()) {
             throw IllegalStateException("Detail judul tidak bisa diambil dari sumber mana pun.")
         }
-        // Gabung episode dari semua sumber: satu nomor = satu baris,
-        // varian prioritas tertinggi menang. Episode tanpa nomor dibedakan
-        // dari alamatnya.
-        val episodeGabung = LinkedHashMap<String, Episode>()
+        // Kumpulkan varian per episode dulu: satu nomor = satu baris,
+        // varian urut prioritas (urutan hasilPerSumber). Pemenang = varian
+        // pertama; semua varian dicatat supaya video bisa mencoba sumber
+        // lain bila pemilik gagal.
+        val varianPerEpisode = LinkedHashMap<String, MutableList<Pair<Sumber, Episode>>>()
         for ((sumber, hasil) in hasilPerSumber) {
             for (ep in hasil.episode) {
                 val kunciEp = if (ep.nomor != null) "nomor:${ep.nomor}" else "alamat:${ep.alamat}"
-                if (!episodeGabung.containsKey(kunciEp)) {
-                    episodeGabung[kunciEp] = ep
-                    petaEpisode[ep.alamat] = sumber
-                }
+                varianPerEpisode.getOrPut(kunciEp) { mutableListOf() }.add(sumber to ep)
             }
         }
-        val episode = episodeGabung.values.sortedWith(
+        val episodeGabung = ArrayList<Episode>()
+        for ((_, daftar) in varianPerEpisode) {
+            val (sumberMenang, epMenang) = daftar.first()
+            episodeGabung.add(epMenang)
+            petaEpisode[epMenang.alamat] = sumberMenang
+            petaVarianEpisode[epMenang.alamat] = daftar.toList()
+        }
+        val episode = episodeGabung.sortedWith(
             compareBy<Episode> { it.nomor == null }.thenBy { it.nomor ?: Int.MAX_VALUE }
         )
         val sinopsis = hasilPerSumber.firstNotNullOfOrNull {
@@ -174,11 +191,41 @@ class SumberGabungan(
 
     // ------------------------------------------------------------------ Video
 
+    /**
+     * Selesaikan video satu episode: coba varian-variannya urut prioritas
+     * (pemilik dulu — dicatat detail()), masing-masing dengan alamat
+     * aslinya. Bila pemilik gagal (kosong/melempar), sumber lain yang
+     * membawa episode yang sama tetap dicoba; baru gagal sesudah semua
+     * dicoba. Bila varian tidak tercatat (mis. favorit lama sesudah
+     * restart), coba pemilik dari awalan alamat, lalu semua sumber.
+     */
     override suspend fun selesaikanVideo(episode: Episode): List<VideoSumber> {
+        val varian = petaVarianEpisode[episode.alamat]
+        if (!varian.isNullOrEmpty()) {
+            var galatTerakhir: Exception? = null
+            for ((sumber, epAsli) in varian) {
+                try {
+                    val hasil = selesaikanDari(sumber, epAsli)
+                    if (hasil.isNotEmpty()) return hasil
+                } catch (e: Exception) {
+                    galatTerakhir = e
+                }
+            }
+            throw galatTerakhir
+                ?: IllegalStateException("Tidak ada aliran yang bisa diselesaikan dari episode ini.")
+        }
         val pemilik = petaEpisode[episode.alamat]
-        if (pemilik != null) return selesaikanDari(pemilik, episode)
         var galatTerakhir: Exception? = null
+        if (pemilik != null) {
+            try {
+                val hasil = selesaikanDari(pemilik, episode)
+                if (hasil.isNotEmpty()) return hasil
+            } catch (e: Exception) {
+                galatTerakhir = e
+            }
+        }
         for (sumber in anak) {
+            if (sumber == pemilik) continue
             try {
                 val hasil = selesaikanDari(sumber, episode)
                 if (hasil.isNotEmpty()) return hasil
