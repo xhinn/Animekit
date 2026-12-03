@@ -7,9 +7,10 @@ import com.animekit.app.config.SumberCfg
  * lewat API sendiri, bukan langsung dari situsnya.
  *
  * Bentuk jawaban API SAMA PERSIS dengan bentuk kelas langsung (id judul
- * "otakudesu:<slug>", alamat episode situs asli) — jadi kartu API dari
- * beberapa sumber bergabung jadi satu oleh SumberGabungan, dan episode
- * dari API diselesaikan videonya lewat /api/episode di sini.
+ * "zokoanime:<kitsuId>", alamat episode "zokoanime:<kitsuId>:<malId>:<ep>")
+ * — jadi kartu API dari beberapa sumber bergabung jadi satu oleh
+ * SumberGabungan, dan episode dari API diselesaikan videonya lewat
+ * /api/episode di sini.
  *
  * baseUrl tetap alamat situs aslinya (bukan alamat API) supaya
  * pencocokan pemilik alamat di SumberGabungan tetap jalan.

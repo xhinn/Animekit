@@ -11,16 +11,14 @@ import java.util.Collections
  *
  * PILIHAN DESAIN (supaya tidak ada episode yang hilang):
  * - Kartu gabungan = satu anime di semua situs tampil SATU kartu. Urutan
- *   varian = prioritas konfigurasi (kuramanime dulu, lalu yang lain).
+ *   varian = prioritas konfigurasi.
  * - Episode digabung dari SEMUA sumber asalnya: satu nomor episode = satu
  *   baris, varian prioritas tertinggi yang menang. Jadi episode yang hanya
  *   ada di sumber cadangan tetap tampil, bukan hilang.
  * - Bila detail sumber prioritas kosong/gagal, episode sumber lain tetap
  *   tampil (cadangan otomatis — tidak perlu pemilih sumber di layar detail).
  * - Video diselesaikan lewat sumber PEMILIK episode itu (dicatat saat
- *   detail diambil). Episode Kuramanime tetap lewat rantai lengkapnya
- *   (catatan repo -> Telegram -> buku catatan -> dapur -> ambil langsung),
- *   termasuk gerbang mode uji; sumber lain lewat selesaikanVideo-nya sendiri.
+ *   detail diambil) — lewat selesaikanVideo-nya sendiri.
  * - Bila pemilik gagal (kosong/melempar), sumber LAIN yang membawa episode
  *   yang sama dicoba — masing-masing dengan alamat aslinya (dicatat saat
  *   detail diambil) — baru gagal sesudah semua dicoba. Dulu pemilik yang
@@ -238,11 +236,9 @@ class SumberGabungan(
     }
 
     /**
-     * Kuramanime lewat rantai lengkapnya (catatan repo -> Telegram -> buku
-     * catatan -> dapur -> ambil langsung, termasuk gerbang mode uji);
-     * sumber lain lewat selesaikanVideo-nya sendiri.
+     * Selesaikan video satu episode lewat sumber itu sendiri
+     * (ApiSumber -> /api/episode -> /api/putar).
      */
     private suspend fun selesaikanDari(sumber: Sumber, episode: Episode): List<VideoSumber> =
-        (sumber as? KuramanimeSrc)?.selesaikanVideoLengkap(episode)
-            ?: sumber.selesaikanVideo(episode)
+        sumber.selesaikanVideo(episode)
 }

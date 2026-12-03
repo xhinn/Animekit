@@ -20,22 +20,10 @@ data class SumberCfg(
     val prioritas: Int
 )
 
-/** Nama-nama kunci token Kuramanime — nilainya dibaca dari konfigurasi. */
-data class AturanKuramanime(
-    val kunciAuth: String,
-    val kunciKey: String,
-    val kunciParamServer: String,
-    val kunciParamToken: String,
-    val kunciPrefixAuth: String,
-    val kunciToken: String,
-    val serverDidukung: List<String>
-)
-
 data class Pintu(
     val versi: Int,
     val cermin: List<String>,
     val sumber: List<SumberCfg>,
-    val aturanKuramanime: AturanKuramanime?,
     val pindahOtomatis: Boolean,
     /** URL dasar dapur video (server /video) — null = lapisan dapur dilewati. */
     val serverVideo: String?,
@@ -56,9 +44,7 @@ data class Pintu(
     /** Mode uji: true = HANYA Telegram yang dipakai, tanpa cadangan apa pun. */
     val ujiTelegramSaja: Boolean = false
 ) {
-    fun sumberUtama(): SumberCfg? =
-        sumber.filter { it.id == "kuramanime" }.minByOrNull { it.prioritas }
-            ?: sumber.minByOrNull { it.prioritas }
+    fun sumberUtama(): SumberCfg? = sumber.minByOrNull { it.prioritas }
 }
 
 /** Ubah teks JSON server.json menjadi model. Melempar bila bentuknya rusak. */
@@ -89,23 +75,6 @@ fun parseServer(teks: String): Pintu {
         )
     }
 
-    var aturan: AturanKuramanime? = null
-    val oAturan = akar.optJSONObject("aturan")?.optJSONObject("kuramanime")
-    if (oAturan != null) {
-        val server = mutableListOf<String>()
-        val arrServer = oAturan.optJSONArray("serverDidukung") ?: JSONArray()
-        for (i in 0 until arrServer.length()) server.add(arrServer.optString(i))
-        aturan = AturanKuramanime(
-            kunciAuth = oAturan.optString("kunciAuth"),
-            kunciKey = oAturan.optString("kunciKey"),
-            kunciParamServer = oAturan.optString("kunciParamServer"),
-            kunciParamToken = oAturan.optString("kunciParamToken"),
-            kunciPrefixAuth = oAturan.optString("kunciPrefixAuth"),
-            kunciToken = oAturan.optString("kunciToken"),
-            serverDidukung = server
-        )
-    }
-
     val global = akar.optJSONObject("aturan_global")
     // Alamat dapur + buku catatan + Telegram: kolom opsional; bila tidak ada
     // di server.json, nilainya null dan lapisan itu dilewati.
@@ -113,7 +82,6 @@ fun parseServer(teks: String): Pintu {
         versi = akar.optInt("versi", 0),
         cermin = cermin,
         sumber = sumber.sortedBy { it.prioritas },
-        aturanKuramanime = aturan,
         pindahOtomatis = global?.optBoolean("pindah_otomatis", true) ?: true,
         serverVideo = akar.optString("serverVideo").trim().ifBlank { null },
         cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null },

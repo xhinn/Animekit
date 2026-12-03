@@ -4,12 +4,12 @@ Servernya ADA dan hidup di Pages. Gratis, tanpa tidur, 100.000
 permintaan/hari. BUKAN server yang nyala terus — fungsi ini jalan
 tiap ada permintaan, lalu mati lagi.
 
-Aplikasi memanggil API ini untuk katalog/cari/detail/episode/video;
-API yang mengambil dari 9 sumber + memakai cache edge, supaya aplikasi
-tidak menyentuh situs lain langsung (terlihat independent seperti
-AnibiPlay). API SAJA — tidak ada cadangan ambil langsung di aplikasi
-(perintah pengguna "Jangan ada cadangan", 2026-12-03): bila API belum
-hidup, aplikasi menampilkan kosong.
+Aplikasi memanggil API ini untuk katalog/cari/detail/episode/putar;
+API yang mengambil dari ZokoAnime (HiAnime) + memakai cache edge,
+supaya aplikasi tidak menyentuh situs lain langsung (terlihat
+independent seperti AnibiPlay). API SAJA — tidak ada cadangan ambil
+langsung di aplikasi (perintah pengguna "Jangan ada cadangan",
+2026-12-03): bila API belum hidup, aplikasi menampilkan kosong.
 
 ## Endpoint (sesudah deploy: https://animekit-api.pages.dev)
 
@@ -23,22 +23,24 @@ hidup, aplikasi menampilkan kosong.
   (cache 30 menit; gagal = `{"judul":null,"sinopsis":null,"episode":[]}`)
 - `GET /api/episode?sumber=<id>&url=<alamat episode>`
   → `{"servers":[{"label","server","url"}]}` (sadar sumber; cache 10 menit)
-- `GET /api/video?episode=<URL episode>` → `{"servers":[...]}`
-  (hanya KuramaDrive — bentuk lama, dipertahankan untuk kompatibilitas)
+- `GET /api/putar?sumber=zokoanime&mal=<id MAL>&ep=<n>`
+  → master .m3u8 yang ditulis ulang: alamat varian dijadikan absolut
+  + trek subtitle disisipkan (Indonesia `DEFAULT=YES` — penyedia bila
+  ada, cache terjemahan pabrik bila tidak — lalu Inggris); cache 1 jam
 
 Semua endpoint TIDAK PERNAH error 500: sumber mati / halaman berubah /
 parse kosong = daftar kosong + kolom `galat`. Aplikasi menampilkan kosong
 — API saja, tanpa cadangan (perintah "Jangan ada cadangan"). Tanpa data palsu.
 
-Sumber: kuramanime, otakudesu, samehadaku, oploverz, nontonanimeid,
-anichin, kopidong, kazefuri, animein (modul di `_sumber/`).
+Sumber: zokoanime (modul di `_sumber/`).
 Alamat dasar tiap sumber dibaca dari server.json cermin data-aplikasi
 (lihat `_daftar.js`); bila tidak bisa diambil, dipakai tabel bawaan
 (alamat terakhir diketahui).
 
 Bentuk jawaban SAMA PERSIS dengan kelas langsung di aplikasi (id judul
-`otakudesu:<slug>` dsb.) — jadi kartu API dari beberapa sumber bergabung
-jadi satu oleh SumberGabungan, tanpa duplikat.
+`zokoanime:<kitsuId>`, alamat episode `zokoanime:<kitsuId>:<malId>:<ep>`)
+— jadi kartu API dari beberapa sumber bergabung jadi satu oleh
+SumberGabungan, tanpa duplikat.
 
 ## Isi folder
 
@@ -46,7 +48,7 @@ jadi satu oleh SumberGabungan, tanpa duplikat.
 - `_daftar.js` — daftar modul sumber + alamat dasar dari server.json.
 - `_sumber/<id>.js` — tiap sumber: `{beranda, cari, detail, video}`.
 - `api/katalog.js`, `api/cari.js`, `api/detail.js`, `api/episode.js`,
-  `api/video.js`, `api/health.js` — rute (tiap berkas mengekspor
+  `api/putar.js`, `api/health.js` — rute (tiap berkas mengekspor
   `onRequest` untuk routing berkas Pages DAN `export default { fetch }`
   bentuk module Worker).
 - Berkas/direktori berawalan `_` tidak jadi rute — hanya bisa diimpor.
@@ -69,11 +71,11 @@ Uji sesudah deploy:
 curl "https://animekit-api.pages.dev/api/health"
 # {"ok":true,"nama":"animekit-api","versi":1,...}
 
-curl "https://animekit-api.pages.dev/api/katalog?sumber=oploverz"
-# {"sumber":"oploverz","judul":[...]}
+curl "https://animekit-api.pages.dev/api/katalog?sumber=zokoanime"
+# {"sumber":"zokoanime","judul":[...]}
 
-curl "https://animekit-api.pages.dev/api/video?episode=<URL episode Kuramanime>"
-# {"servers":[{"label":"720p - KuramaDrive","server":"KuramaDrive","url":"..."}]}
+curl "https://animekit-api.pages.dev/api/putar?sumber=zokoanime&mal=17895&ep=1"
+# #EXTM3U ... #EXT-X-MEDIA:TYPE=SUBTITLES,...LANGUAGE="id",NAME="Indonesia",DEFAULT=YES...
 ```
 
 ## Batas gratis (paket Free)
@@ -81,8 +83,9 @@ curl "https://animekit-api.pages.dev/api/video?episode=<URL episode Kuramanime>"
 - 100.000 permintaan/hari (reset tengah malam UTC; lewat dari itu
   balas Error 1027 sampai reset).
 - 10 mdtk CPU per permintaan — waktu tunggu jaringan TIDAK dihitung.
-  Alur KuramaDrive butuh 2-5 detik total tapi hampir semuanya
-  menunggu situs; CPU-nya hanya regex ringan, jadi muat.
+  Alur putar (embed -> master -> tulis ulang) butuh 1-3 detik total
+  tapi hampir semuanya menunggu situs; CPU-nya hanya regex ringan,
+  jadi muat.
 - Tanpa tidur, tanpa batas jam bulanan.
 - Tidak ada larangan pemakaian non-komersial.
 
@@ -90,9 +93,13 @@ curl "https://animekit-api.pages.dev/api/video?episode=<URL episode Kuramanime>"
 
 - Uji live HANYA bisa sesudah deploy: dari VM, Cloudflare memblokir
   IP VM (HTTP 403) bila mengambil halaman situs langsung.
-- v1 video: KuramaDrive penuh (auth flow) + jalan pintas MP4/m3u8
-  untuk sumber lain (best-effort). Alur video AJAX penuh tiap situs
-  (mis. admin-ajax Otakudesu) BELUM diport — video sumber itu hanya
-  yang berhasil diekstrak jalan pintasnya, tanpa cadangan lain.
+- Katalog/cari/detail ZokoAnime diambil dari API Kitsu (judul, poster,
+  jumlah episode, id MAL); video dari embed zokoanime.video
+  (`window.__P` base64 + XOR `"otaku-embed-v1"`). Master .m3u8 asli
+  TIDAK membawa trek subtitle — `/api/putar` menyisipkannya
+  (Indonesia dari penyedia bila ada, dari cache terjemahan pabrik
+  `sub/zoko/<mal>-e<ep>.vtt` di repo data-aplikasi bila tidak).
+  Subtitle .vtt penyedia butuh header Referer = URL embed — pemutar
+  aplikasi mengirimnya (VideoSumber.header).
 - server/ (Node) dan api/ (Vercel) adalah salinan lama jalur video
   saja; canonical animekit-api adalah folder functions/ ini.

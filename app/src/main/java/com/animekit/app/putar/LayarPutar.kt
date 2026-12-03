@@ -40,7 +40,6 @@ import com.animekit.app.config.TokoLokal
 import com.animekit.app.sumber.Episode
 import com.animekit.app.sumber.HttpKlien
 import com.animekit.app.sumber.Judul
-import com.animekit.app.sumber.KuramanimeSrc
 import com.animekit.app.sumber.Sumber
 import com.animekit.app.sumber.VideoSumber
 import kotlinx.coroutines.delay
@@ -80,16 +79,13 @@ fun LayarPutar(
             .build()
     }
 
-    // Selesaikan aliran dari halaman episode — rantai diam-diam
-    // (catatan -> dapur -> ambil sendiri) bila sumbernya Kuramanime;
-    // sumber lain tetap ambil langsung seperti biasa.
+    // Selesaikan aliran dari halaman episode lewat API.
     LaunchedEffect(episode.alamat, kunciMuat) {
         galat = null
         daftar = null
         indeks = 0
         try {
-            val hasil = (sumber as? KuramanimeSrc)?.selesaikanVideoLengkap(episode)
-                ?: sumber.selesaikanVideo(episode)
+            val hasil = sumber.selesaikanVideo(episode)
             daftar = hasil
             toko.catatRiwayat(judul, episode)
         } catch (e: Exception) {

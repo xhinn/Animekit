@@ -13,27 +13,9 @@
  * (lihat _bantu.js untuk aturan: tidak pernah throw, tanpa data palsu).
  */
 
-import * as kuramanime from './_sumber/kuramanime.js';
-import * as otakudesu from './_sumber/otakudesu.js';
-import * as samehadaku from './_sumber/samehadaku.js';
-import * as oploverz from './_sumber/oploverz.js';
-import * as nontonanimeid from './_sumber/nontonanimeid.js';
-import * as anichin from './_sumber/anichin.js';
-import * as kopidong from './_sumber/kopidong.js';
-import * as kazefuri from './_sumber/kazefuri.js';
-import * as animein from './_sumber/animein.js';
 import * as zokoanime from './_sumber/zokoanime.js';
 
 export const MODUL = {
-  kuramanime,
-  otakudesu,
-  samehadaku,
-  oploverz,
-  nontonanimeid,
-  anichin,
-  kopidong,
-  kazefuri,
-  animein,
   zokoanime,
 };
 
@@ -46,15 +28,6 @@ export const SERVER_JSON =
  * Dipakai HANYA bila server.json tidak bisa diambil.
  */
 export const BAWAAN_BASE_URL = {
-  kuramanime: 'https://v20.kuramanime.ing',
-  otakudesu: 'https://otakudesu.blog',
-  samehadaku: 'https://samehadaku.io',
-  oploverz: 'https://oploverz.org',
-  nontonanimeid: 'https://nontonanimeid.my.id',
-  anichin: 'https://anichin.co',
-  kopidong: 'https://kopidong.com',
-  kazefuri: 'https://kazefuri.top',
-  animein: 'https://animein.net',
   // ZokoAnime: alamat situsnya (untuk tampil/cocok pemilik di aplikasi).
   // Metadata diambil porter dari API Kitsu + embed zokoanime.video
   // (alamat layanan tetap, ditulis di porter) — bukan dari baseUrl ini.
