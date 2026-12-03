@@ -1,11 +1,16 @@
 'use strict';
 
 /**
- * Ambil Telegram — "Telegram saja": Telegram sebagai satu-satunya catatan.
+ * Ambil Telegram — "Telegram saja": Telegram sebagai pengumuman, repo JSON
+ * sebagai catatan yang dibaca aplikasi.
  *
- * Yang mengambil menulis tautan ke channel privat, aplikasi membaca dari
- * channel itu. Tanpa server lain di jalur tonton; yang bekerja di sini
- * hanya GitHub Actions (jadwal tiap jam) + Bot API Telegram.
+ * Telegram TIDAK BISA dibaca aplikasi: Telegram sengaja tidak mengirimkan
+ * pesan bot itu sendiri lewat getUpdates (terverifikasi 2026-12-03) — jadi
+ * tautan yang ditulis bot ke channel tidak pernah terlihat aplikasi. Karena
+ * itu skrip ini menulis DUA tempat: (1) pesan ke channel (pengumuman buat
+ * manusia), (2) berkas telegram/daftar-terisi.json (catatan yang dibaca
+ * aplikasi dari raw GitHub). Workflow perlu langkah git commit/push supaya
+ * berkas JSON itu terbit.
  *
  * Alur ambil KuramaDrive DISALIN dari server/server.js (sumber yang sama
  * dengan aplikasi: app/src/main/java/com/animekit/app/sumber/KuramanimeSrc.kt):
@@ -23,7 +28,7 @@
  *   baris berikut = JSON {episode, sumber, diambil (ISO), servers:[{label,url,header?}]}
  *
  * Sesudah semua pesan per episode, dikirim SATU pesan indeks (pesan
- * terbaru di channel) — ini yang mengatasi batas 100 pembaruan getUpdates:
+ * terbaru di channel) — salinan pengumuman dari indeks yang sama:
  *   baris pertama = "INDEKS"
  *   baris berikut = JSON {diperbarui: <ISO>, episode: {<URL episode>: {servers:[...]}}}
  * Indeks memuat SEMUA episode di daftar yang berhasil diambil di jalan ini.
@@ -31,7 +36,8 @@
  * pesan per episode tetap membawa sampai 10 server. Bila indeks tidak muat
  * dalam satu pesan Telegram (4000 karakter), episode dari akhir daftar
  * dipotong sampai muat — episode yang terpotong tetap terbaca lewat pesan
- * per episode-nya sendiri.
+ * per episode-nya sendiri. Berkas telegram/daftar-terisi.json memuat indeks
+ * yang SAMA tanpa batas 4000 karakter (itu yang dibaca aplikasi).
  *
  * Jalan: BOT_TOKEN=<token bot> CHANNEL_ID=<id channel> node ambil-telegram.js [daftar]
  *   daftar bawaan: telegram/daftar-episode.txt (di samping berkas ini).
@@ -367,6 +373,25 @@ async function kirimPesan(teks) {
   }
 }
 
+/**
+ * Tulis berkas catatan repo telegram/daftar-terisi.json — format indeks
+ * yang sama dengan pesan indeks, tanpa batas 4000 karakter Telegram:
+ * {diperbarui, episode: {<URL episode>: {servers: [...]}}}.
+ * Tiap episode hanya membawa BATAS_SERVER_INDEKS server terbaik.
+ * `hasil` = Map URL episode -> daftar server (sudah urut kualitas turun).
+ * Menimpa seluruh berkas (isi = episode yang berhasil di jalan ini).
+ * Kembalikan jumlah episode yang ditulis. Throw bila berkas tidak bisa ditulis.
+ */
+function tulisIndeksRepo(hasil) {
+  const dasar = { diperbarui: new Date().toISOString(), episode: {} };
+  for (const [url, servers] of hasil) {
+    dasar.episode[url] = { servers: servers.slice(0, BATAS_SERVER_INDEKS) };
+  }
+  const berkas = path.join(__dirname, 'daftar-terisi.json');
+  fs.writeFileSync(berkas, `${JSON.stringify(dasar, null, 2)}\n`, 'utf8');
+  return Object.keys(dasar.episode).length;
+}
+
 function tidur(ms) {
   return new Promise((selesai) => setTimeout(selesai, ms));
 }
@@ -433,6 +458,16 @@ async function main() {
       } catch (e) {
         console.log(`GAGAL INDEKS: ${e.message} — dilewati.`);
       }
+    }
+  }
+  // Berkas catatan repo — ini yang dibaca aplikasi; gagal tulis tidak
+  // menggagalkan job (pesan ke channel sudah terkirim).
+  if (indeks.size > 0) {
+    try {
+      const jumlah = tulisIndeksRepo(indeks);
+      console.log(`CATATAN REPO ditulis (${jumlah} episode).`);
+    } catch (e) {
+      console.log(`GAGAL CATATAN REPO: ${e.message} — dilewati.`);
     }
   }
   console.log(`Selesai: ${terkirim} terkirim, ${gagal} gagal, ${dilewati} dilewati.`);

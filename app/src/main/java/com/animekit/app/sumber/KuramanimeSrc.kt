@@ -371,22 +371,44 @@ class KuramanimeSrc(
     }
 
     /**
-     * Rantai diam-diam "satu ketukan langsung putar": Telegram -> catatan ->
-     * dapur -> ambil sendiri. Tiap lapisan gagal senyap (batas waktu habis /
-     * galat jaringan / jawaban kosong) dan lanjut ke lapisan berikutnya tanpa
-     * pesan apa pun ke pengguna. Bila ambil langsung berhasil dan catatan
-     * terisi, hasilnya dititipkan ke catatan secara fire-and-forget.
+     * Rantai diam-diam "satu ketukan langsung putar": catatan repo ->
+     * Telegram -> buku catatan -> dapur -> ambil sendiri. Tiap lapisan gagal
+     * senyap (batas waktu habis / galat jaringan / jawaban kosong) dan lanjut
+     * ke lapisan berikutnya tanpa pesan apa pun ke pengguna. Bila ambil
+     * langsung berhasil dan catatan terisi, hasilnya dititipkan ke catatan
+     * secara fire-and-forget.
      *
-     * Mode uji (ujiTelegramSaja = true): HANYA Telegram yang dijalankan.
-     * Bila Telegram tidak memberi apa-apa, langsung kembalikan kosong
-     * TANPA mencoba catatan, dapur, atau ambil langsung — supaya uji
-     * benar-benar membuktikan Telegram bekerja. Kode cadangan TIDAK dihapus,
-     * hanya dilewati selama mode uji.
+     * Catatan repo dibaca DULU karena Telegram tidak bisa dibaca aplikasi:
+     * Telegram sengaja tidak mengirimkan pesan bot itu sendiri lewat
+     * getUpdates (terverifikasi 2026-12-03) — jadi tautan yang ditulis
+     * workflow/bot ke channel tidak pernah terlihat aplikasi. Telegram
+     * tinggal jadi pengumuman + cadangan pesan manusia.
+     *
+     * Mode uji (ujiTelegramSaja = true): HANYA lapisan catatan yang
+     * dijalankan (repo JSON + Telegram). Bila keduanya tidak memberi
+     * apa-apa, langsung kembalikan kosong TANPA mencoba buku catatan,
+     * dapur, atau ambil langsung — supaya uji benar-benar membuktikan
+     * catatan bekerja. Kode cadangan TIDAK dihapus, hanya dilewati
+     * selama mode uji.
      */
     suspend fun selesaikanVideoLengkap(episode: Episode): List<VideoSumber> {
         val pintu = KonfigurasiPintu.kini()
 
-        // (a) Telegram dulu — catatan bersama di channel, batas 8 detik.
+        // (a) Catatan repo dulu — berkas JSON di repo, batas 8 detik.
+        try {
+            val dariRepo = withTimeout(8_000) {
+                CatatanRepo.ambil(episode.alamat)
+            }
+            if (dariRepo.isNotEmpty()) return dariRepo
+        } catch (e: TimeoutCancellationException) {
+            // Batas waktu habis — lanjut ke Telegram.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Senyap — lanjut ke Telegram.
+        }
+
+        // (b) Telegram — catatan bersama di channel, batas 8 detik.
         val tokenTg = pintu?.telegramToken?.trim()?.takeIf { it.isNotEmpty() }
         val channelTg = pintu?.telegramChannel?.trim()?.takeIf { it.isNotEmpty() }
         if (tokenTg != null && channelTg != null) {
@@ -396,19 +418,19 @@ class KuramanimeSrc(
                 }
                 if (dariTelegram.isNotEmpty()) return dariTelegram
             } catch (e: TimeoutCancellationException) {
-                // Batas waktu habis — lanjut ke catatan (atau kosong bila mode uji).
+                // Batas waktu habis — lanjut ke buku catatan (atau kosong bila mode uji).
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Senyap — lanjut ke catatan (atau kosong bila mode uji).
+                // Senyap — lanjut ke buku catatan (atau kosong bila mode uji).
             }
         }
 
-        // Mode uji Telegram saja: Telegram tidak memberi apa-apa -> kosong,
-        // tanpa mencoba lapisan lain apa pun.
+        // Mode uji: hanya lapisan catatan (repo + Telegram); keduanya tidak
+        // memberi apa-apa -> kosong, tanpa mencoba lapisan lain apa pun.
         if (pintu?.ujiTelegramSaja == true) return emptyList()
 
-        // (b) Buku catatan — cepat, batas 5 detik.
+        // (c) Buku catatan — cepat, batas 5 detik.
         pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
             try {
                 val dariCatatan = withTimeout(5_000) { ambilDariCatatan(cache, episode.alamat) }
@@ -422,7 +444,7 @@ class KuramanimeSrc(
             }
         }
 
-        // (c) Dapur — batas 8 detik.
+        // (d) Dapur — batas 8 detik.
         pintu?.serverVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { dapur ->
             try {
                 val dariDapur = withTimeout(8_000) { ambilDariDapur(dapur, episode.alamat) }
@@ -436,10 +458,10 @@ class KuramanimeSrc(
             }
         }
 
-        // (d) Ambil langsung seperti sekarang.
+        // (e) Ambil langsung seperti sekarang.
         val hasil = selesaikanVideo(episode)
 
-        // (e) Titip ke catatan — fire-and-forget; gagal simpan = diam saja.
+        // (f) Titip ke catatan — fire-and-forget; gagal simpan = diam saja.
         pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
             lingkupSimpan.launch {
                 try {
