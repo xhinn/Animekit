@@ -124,7 +124,7 @@ object KonfigurasiPintu {
      * berkas itulah yang dipakai pada pengambilan berikutnya.
      */
     val CERMIN_BOOTSTRAP = listOf(
-        "https://raw.githubusercontent.com/xhinn/animekit-config/main/server.json",
+        "https://raw.githubusercontent.com/xhinn/data-aplikasi/main/server.json",
         "https://huggingface.co/datasets/Adityaan/fxymph9nl8qv/resolve/main/konfigurasi/server.json",
         "https://gitlab.com/adiyth-projects-group/animeid-pintu/-/raw/main/server.json"
     )
