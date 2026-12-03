@@ -22,3 +22,14 @@ fun buatSumber(cfg: SumberCfg, pintu: Pintu): Sumber? = when (cfg.id) {
     "animein" -> AnimeinSrc(cfg)
     else -> null
 }
+
+/**
+ * Gabungan semua sumber yang dikonfigurasi — satu anime di beberapa situs
+ * tampil satu kartu (lihat SumberGabungan). Null bila tidak ada satu pun
+ * sumber yang bisa dibuat.
+ */
+fun buatSemuaSumber(pintu: Pintu): Sumber? {
+    val anak = pintu.sumber.mapNotNull { buatSumber(it, pintu) }
+    if (anak.isEmpty()) return null
+    return SumberGabungan(anak)
+}

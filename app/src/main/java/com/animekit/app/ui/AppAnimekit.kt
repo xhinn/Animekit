@@ -36,6 +36,7 @@ import com.animekit.app.putar.LayarPutar
 import com.animekit.app.sumber.Episode
 import com.animekit.app.sumber.Judul
 import com.animekit.app.sumber.Sumber
+import com.animekit.app.sumber.buatSemuaSumber
 import com.animekit.app.sumber.buatSumber
 
 /** Tujuan layar dalam navigasi tumpukan sederhana. */
@@ -68,15 +69,23 @@ fun AnimekitApp() {
         }
     }
 
-    var idSumber by remember { mutableStateOf(toko.bacaSumber() ?: "kuramanime") }
+    // Sumber bawaan: "semua" (gabungan semua sumber, tanpa duplikat judul).
+    // Pilihan lama pengguna tetap dihormati (tersimpan di HP).
+    var idSumber by remember { mutableStateOf(toko.bacaSumber() ?: "semua") }
 
     val sumber: Sumber? = remember(pintu, idSumber) {
         val p = pintu ?: return@remember null
-        val cfgTerpilih = p.sumber.firstOrNull { it.id == idSumber }
-        val cfg = cfgTerpilih?.takeIf { buatSumber(it, p) != null }
-            ?: p.sumber.firstOrNull { buatSumber(it, p) != null }
-            ?: return@remember null
-        buatSumber(cfg, p)
+        if (idSumber == "semua") {
+            buatSemuaSumber(p)
+                ?: p.sumber.firstNotNullOfOrNull { buatSumber(it, p) }
+                ?: return@remember null
+        } else {
+            val cfgTerpilih = p.sumber.firstOrNull { it.id == idSumber }
+            val cfg = cfgTerpilih?.takeIf { buatSumber(it, p) != null }
+                ?: p.sumber.firstOrNull { buatSumber(it, p) != null }
+                ?: return@remember null
+            buatSumber(cfg, p)
+        }
     }
 
     var menuSumber by remember { mutableStateOf(false) }
@@ -136,6 +145,28 @@ fun AnimekitApp() {
                         ) {
                             val p = pintu
                             if (p != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Semua Sumber") },
+                                    onClick = {
+                                        menuSumber = false
+                                        if (idSumber != "semua") {
+                                            idSumber = "semua"
+                                            toko.simpanSumber("semua")
+                                            tumpukan = listOf(Tujuan.Beranda)
+                                            segar++
+                                        }
+                                    },
+                                    leadingIcon = if (idSumber == "semua") {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    }
+                                )
                                 for (cfg in p.sumber) {
                                     if (buatSumber(cfg, p) == null) continue
                                     DropdownMenuItem(
