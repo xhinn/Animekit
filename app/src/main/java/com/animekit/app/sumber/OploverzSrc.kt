@@ -11,30 +11,32 @@ import org.jsoup.nodes.Element
  * Sumber Oploverz (pintu campuran, id "oploverz" di pintu.json).
  *
  * Beranda/cari/detail: uraikan HTML situs dengan pola longgar berbasis kartu
- * `div.xrelated > a.rt` dan tautan `/anime/...-episode-NN-subtitle-indonesia/`
+ * `div.xrelated > a` dan tautan `/anime/...-episode-NN-subtitle-indonesia/`
  * — tahan perubahan tema ringan.
  *
- * KEADAAN SITUS 2026-12-02 (diukur dari VM, curl + UA Android Chrome):
+ * KEADAAN SITUS 2026-12-03 (diukur dari VM, curl + UA Android Chrome):
  * - Beranda, /ongoing/, /complete/, /anime-list/ dan halaman judul (/{slug}/)
  *   hidup, HTTP 200, tanpa tantangan Cloudflare.
- * - /anime-list/ memuat 319 tautan slug (315 judul sesudah membuang 4 slug
- *   navigasi: complete, faqs, movie, ongoing) TETAPI daftarnya basi: judul
- *   musim terbaru (mis. dr-stone-season-4, mato-seihei-no-slave-season-2)
- *   tidak ada di dalamnya. Jumlah judul total TIDAK terverifikasi.
- * - Sebagian besar berkas poster yang dirujuk HTML (pola /assets/covers/{slug}.jpg)
- *   sudah tidak ada di server (301 ke beranda); sebagian kecil masih hidup
- *   (mis. satu .webp dan beberapa .jpg lama). Poster tetap diambil dari
- *   atribut src apa adanya — kalau situs memulihkan berkasnya, poster muncul.
- * - Halaman episode (/anime/.../) BELUM TERVERIFIKASI: semua URL episode yang
- *   diuji (Dr. Stone S4 ep 01 & 26, Mato Seihei S2 ep 01, Masamune-kun R ep 12,
- *   Undead Unluck ep 07) menjawab 301 ke beranda. Situs ini mengalihkan SEMUA
- *   alamat tak dikenal ke beranda (URL asal-asalan pun 301), jadi kemungkinan
- *   besar kiriman episode itu sudah tidak ada di server saat ini. Cache mesin
- *   cari menunjukkan halaman episode dulu berisi pemutar "Cinema" + tabel
+ * - Beranda: 24 kartu (12 ongoing + 12 completed), markup tidak berubah
+ *   (div.xrelated > a, titlelist/eplist/starlist) — beranda() jalan dan
+ *   daftarnya MUTAKHIR (Dr. Stone Season 4 ada di dalamnya).
+ * - /anime-list/: 314 judul via ul.maxullink (selector yang dipakai cari()),
+ *   TAPI daftarnya basi: judul musim terbaru (dr-stone-season-4,
+ *   mato-seihei-no-slave-season-2) tidak ada di dalamnya.
+ * - Poster: SEMUA berkas /assets/covers/ yang diuji (6 sampel beranda)
+ *   menjawab 301 ke beranda — poster di beranda saat ini rusak.
+ *   Poster tetap diambil dari atribut src apa adanya — kalau situs
+ *   memulihkan berkasnya, poster muncul.
+ * - Halaman episode MATI: semua URL episode yang diuji menjawab 301 ke
+ *   beranda — termasuk URL ASLI yang disalin dari halaman judul
+ *   (Dr. Stone S4 ep 01 & 26, One Piece ep 001). Situs mengalihkan SEMUA
+ *   alamat tak dikenal ke beranda. selesaikanVideo() sudah mendeteksi
+ *   pengalihan ini dan gagal dengan pesan jujur. Cache mesin cari
+ *   menunjukkan halaman episode dulu berisi pemutar "Cinema" + tabel
  *   unduh (GD / GOFILE / Qiwi / PIXEL, 360p-1080p, mkv/mp4/x265).
  *   Penyelesaian video di bawah ini best-effort untuk pola itu.
- * - Pencarian: formulir GET /search/?q= TIDAK menyaring (kata asal-asalan pun
- *   mengembalikan daftar generik 24 judul yang sama). Saran langsung
+ * - Pencarian: formulir GET /search/?q= TIDAK menyaring (q=dr+stone
+ *   mengembalikan 24 judul generik yang sama). Saran langsung
  *   POST /ajax/search_suggests.php juga 301 ke beranda dari VM. Karena itu
  *   cari() memakai saran AJAX bila hidup, dan menyaring /anime-list/ sebagai
  *   cadangan yang selalu jalan.
@@ -68,7 +70,7 @@ class OploverzSrc(
         // Jalan 2 (terverifikasi): saring /anime-list/ di sisi aplikasi.
         // Catatan: daftarnya basi (judul musim terbaru belum masuk), dan tanpa
         // poster — tautan daftar hanya teks, tanpa <img>.
-        val kunci = kata.trim().lowercase()
+        val kunci = normalisasi(kata)
         if (kunci.isBlank()) return emptyList()
         val dok = HttpKlien.ambilDokumen("$baseUrl/anime-list/", referer = baseUrl)
         val hasil = LinkedHashMap<String, Judul>()
@@ -79,7 +81,7 @@ class OploverzSrc(
             if (slug in SLUG_NAVIGASI) continue
             val judulTeks = a.text().trim()
             if (judulTeks.isBlank()) continue
-            if (!judulTeks.lowercase().contains(kunci)) continue
+            if (!normalisasi(judulTeks).contains(kunci)) continue
             hasil[href] = Judul(
                 id = "oploverz:$slug",
                 judul = judulTeks,
@@ -89,6 +91,16 @@ class OploverzSrc(
         }
         return hasil.values.toList()
     }
+
+    /**
+     * Samakan teks untuk cari: huruf kecil, semua tanda baca jadi spasi,
+     * spasi rangkap jadi satu. Tanpa ini "dr stone" tidak pernah cocok
+     * dengan "Dr. Stone" (ada titik di tengahnya).
+     */
+    private fun normalisasi(teks: String): String =
+        teks.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
 
     /**
      * Saran langsung situs: POST /ajax/search_suggests.php {kw}.
@@ -135,14 +147,17 @@ class OploverzSrc(
 
     /**
      * Kumpulkan kartu judul dari beranda (/ongoing/ dan /complete/ memakai
-     * markup yang sama): div.xrelated > a.rt[href="/{slug}/"] berisi
+     * markup yang sama): div.xrelated > a[href="/{slug}/"] berisi
      * <img> poster, div.eplist ("Episode 01 - 26"), div.starlist (skor),
-     * div.titlelist (judul). Cadangan: tautan /{slug}/ mana pun yang punya
-     * gambar di dalamnya.
+     * div.titlelist (judul). Perhatian: hanya kartu On-Going yang memakai
+     * class "rt" pada tautannya; kartu Completed memakai <a> polos —
+     * jadi selectornya div.xrelated a[href], BUKAN a.rt (a.rt hanya
+     * mengembalikan 12 dari 24 kartu). Cadangan: tautan /{slug}/ mana pun
+     * yang punya gambar di dalamnya.
      */
     private fun ekstrakKartu(dok: Document): List<Judul> {
         val hasil = LinkedHashMap<String, Judul>()
-        val tautan = dok.select("div.xrelated a.rt[href]")
+        val tautan = dok.select("div.xrelated a[href]")
             .ifEmpty { dok.select("a[href]") }
         for (a in tautan) {
             val href = a.absUrl("href")
@@ -207,7 +222,10 @@ class OploverzSrc(
             .ifEmpty { dok.select("a[href*=episode-]") }
         for (a in tautanEp) {
             val href = a.absUrl("href")
-            if (!href.contains("/episode-")) continue
+            // Tautan episode berbentuk /anime/{slug}-episode-{NN}-.../ :
+            // "episode-" didahului tanda hubung, BUKAN garis miring —
+            // "/episode-" tidak pernah cocok dan semua episode terbuang.
+            if (!href.contains("-episode-")) continue
             if (petaEp.containsKey(href)) continue
             val nomor = Regex("""episode-(\d+)""").find(href)
                 ?.groupValues?.get(1)?.toIntOrNull()
@@ -233,9 +251,10 @@ class OploverzSrc(
     // ------------------------------------------------------------------ Video
 
     /**
-     * BELUM TERVERIFIKASI (2026-12-02): semua halaman episode yang diuji dari
-     * VM menjawab 301 ke beranda, jadi alur di bawah ini belum pernah melihat
-     * halaman episode asli. Implementasinya best-effort dari pola umum situs
+     * TERVERIFIKASI MATI 2026-12-03: semua halaman episode yang diuji dari
+     * VM menjawab 301 ke beranda — termasuk URL asli dari halaman judul —
+     * jadi alur di bawah ini belum pernah melihat halaman episode asli.
+     * Implementasinya best-effort dari pola umum situs
      * ini (cache mesin cari: pemutar "Cinema" + cermin streaming + tabel
      * unduh) dan pola situs sejenis:
      *  1. MP4 / HLS (.m3u8) yang tertulis langsung di halaman episode.
