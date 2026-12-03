@@ -41,6 +41,14 @@ data class Pintu(
     val serverVideo: String?,
     /** URL dasar buku catatan (Worker /ambil + /simpan) — null = lapisan catatan dilewati. */
     val cacheVideo: String?,
+    /**
+     * URL dasar animekit-api (Cloudflare Pages Functions) — WAJIB untuk
+     * tahap uji ini (perintah "Jangan ada cadangan"): aplikasi HANYA bicara
+     * ke API. Null = tidak ada sumber sama sekali — aplikasi kosong dan
+     * tidak bisa memutar apa-apa. Ditulis ke server.json sesudah API
+     * ter-deploy ("apiUrl": "https://animekit-api.pages.dev").
+     */
+    val apiUrl: String?,
     /** Token bot Telegram (dari server.json, bukan dari kode) — null = lapisan Telegram dilewati. */
     val telegramToken: String?,
     /** ID channel Telegram tempat pesan tautan ditulis — null = lapisan Telegram dilewati. */
@@ -99,9 +107,8 @@ fun parseServer(teks: String): Pintu {
     }
 
     val global = akar.optJSONObject("aturan_global")
-    // Alamat dapur + buku catatan + Telegram: kolom opsional; bila tidak ada di
-    // server.json, nilainya null dan aplikasi jalan seperti biasa
-    // (ambil langsung dari situs).
+    // Alamat dapur + buku catatan + Telegram: kolom opsional; bila tidak ada
+    // di server.json, nilainya null dan lapisan itu dilewati.
     return Pintu(
         versi = akar.optInt("versi", 0),
         cermin = cermin,
@@ -110,6 +117,7 @@ fun parseServer(teks: String): Pintu {
         pindahOtomatis = global?.optBoolean("pindah_otomatis", true) ?: true,
         serverVideo = akar.optString("serverVideo").trim().ifBlank { null },
         cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null },
+        apiUrl = akar.optString("apiUrl").trim().trimEnd('/').ifBlank { null },
         telegramToken = akar.optString("telegramToken").trim().ifBlank { null },
         telegramChannel = akar.optString("telegramChannel").trim().ifBlank { null },
         ujiTelegramSaja = akar.optBoolean("ujiTelegramSaja", false)

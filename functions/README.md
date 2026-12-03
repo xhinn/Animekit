@@ -1,51 +1,80 @@
-# Server video Animekit v1 — Cloudflare Pages Functions
+# animekit-api — API sendiri Animekit (Cloudflare Pages Functions)
 
 Servernya ADA dan hidup di Pages. Gratis, tanpa tidur, 100.000
-permintaan/hari. BUKAN server yang nyala terus: fungsi jalan tiap ada
-permintaan, lalu mati lagi.
+permintaan/hari. BUKAN server yang nyala terus — fungsi ini jalan
+tiap ada permintaan, lalu mati lagi.
 
-## Isi
+Aplikasi memanggil API ini untuk katalog/cari/detail/episode/video;
+API yang mengambil dari 9 sumber + memakai cache edge, supaya aplikasi
+tidak menyentuh situs lain langsung (terlihat independent seperti
+AnibiPlay). API SAJA — tidak ada cadangan ambil langsung di aplikasi
+(perintah pengguna "Jangan ada cadangan", 2026-12-03): bila API belum
+hidup, aplikasi menampilkan kosong.
 
-- `api/video.js` — `GET /api/video?episode=<URL episode>` → daftar
-  aliran KuramaDrive `{"servers":[...]}`; kosong bila tidak ada.
-  Logika sama persis dengan `server/server.js` (dan `api/video.js`
-  versi Vercel). v1 HANYA KuramaDrive.
-- `api/health.js` — `GET /api/health` → `{"ok":true}`.
+## Endpoint (sesudah deploy: https://animekit-api.pages.dev)
 
-Kedua berkas mengekspor `onRequest` (routing berkas Pages) DAN
-`export default { fetch }` (bentuk module Worker seperti
-`server-cache/worker.js`), keduanya ke penangan yang sama. Runtime
-Workers, bukan Node: hanya fetch bawaan, tanpa modul `http`.
+- `GET /api/health` → `{"ok":true,"nama":"animekit-api","versi":1,...}`
+- `GET /api/katalog?sumber=<id>` → `{"sumber":id,"judul":[...]}`
+  (rilisan terbaru / sedang tayang satu sumber; cache 1 jam)
+- `GET /api/cari?sumber=<id>&q=<kata>` → `{"sumber":id,"judul":[...]}`
+  (cache 10 menit)
+- `GET /api/detail?sumber=<id>&url=<alamat judul>`
+  → `{"judul":{...},"sinopsis":"...","episode":[...]}`
+  (cache 30 menit; gagal = `{"judul":null,"sinopsis":null,"episode":[]}`)
+- `GET /api/episode?sumber=<id>&url=<alamat episode>`
+  → `{"servers":[{"label","server","url"}]}` (sadar sumber; cache 10 menit)
+- `GET /api/video?episode=<URL episode>` → `{"servers":[...]}`
+  (hanya KuramaDrive — bentuk lama, dipertahankan untuk kompatibilitas)
 
-## Deploy — cara 1: sambung repo (paling enak)
+Semua endpoint TIDAK PERNAH error 500: sumber mati / halaman berubah /
+parse kosong = daftar kosong + kolom `galat`. Aplikasi menampilkan kosong
+— API saja, tanpa cadangan (perintah "Jangan ada cadangan"). Tanpa data palsu.
 
-1. Buka dashboard Cloudflare → Workers & Pages → Create → Pages →
-   Connect to Git → pilih repo `xhinn/Animekit`.
-2. Project name: mis. `animekit-server` → alamat jadi
-   `https://animekit-server.pages.dev`.
-3. Framework preset: None. Build command: kosong. Build output
-   directory: kosong (tidak ada situs statis — hanya Functions).
-4. Save and Deploy. Tunggu build selesai (1-2 menit).
+Sumber: kuramanime, otakudesu, samehadaku, oploverz, nontonanimeid,
+anichin, kopidong, kazefuri, animein (modul di `_sumber/`).
+Alamat dasar tiap sumber dibaca dari server.json cermin data-aplikasi
+(lihat `_daftar.js`); bila tidak bisa diambil, dipakai tabel bawaan
+(alamat terakhir diketahui).
+
+Bentuk jawaban SAMA PERSIS dengan kelas langsung di aplikasi (id judul
+`otakudesu:<slug>` dsb.) — jadi kartu API dari beberapa sumber bergabung
+jadi satu oleh SumberGabungan, tanpa duplikat.
+
+## Isi folder
+
+- `_bantu.js` — pembantu bersama (fetch, cache edge, balasan JSON, CORS).
+- `_daftar.js` — daftar modul sumber + alamat dasar dari server.json.
+- `_sumber/<id>.js` — tiap sumber: `{beranda, cari, detail, video}`.
+- `api/katalog.js`, `api/cari.js`, `api/detail.js`, `api/episode.js`,
+  `api/video.js`, `api/health.js` — rute (tiap berkas mengekspor
+  `onRequest` untuk routing berkas Pages DAN `export default { fetch }`
+  bentuk module Worker).
+- Berkas/direktori berawalan `_` tidak jadi rute — hanya bisa diimpor.
+
+## Deploy
+
+Lihat `~/workspace/kerja-animekit/api-sendiri/LANGKAH-DEPLOY.md`
+(ringkasan: cara 1 sambungkan repo di dashboard Cloudflare, project
+name `animekit-api`, tanpa token; cara 2 workflow
+`deploy-pages.yml` + secret `CLOUDFLARE_API_TOKEN` dan
+`CLOUDFLARE_ACCOUNT_ID`).
+
+Sesudah deploy, tulis ke `server.json` (repo `xhinn/data-aplikasi`):
+`"apiUrl": "https://animekit-api.pages.dev"` — aplikasi lalu memakai
+API tanpa update aplikasi. Tanpa kolom ini aplikasi jalan seperti dulu.
 
 Uji sesudah deploy:
 
 ```
-curl "https://animekit-server.pages.dev/api/health"
-# {"ok":true}
+curl "https://animekit-api.pages.dev/api/health"
+# {"ok":true,"nama":"animekit-api","versi":1,...}
 
-curl "https://animekit-server.pages.dev/api/video?episode=<URL episode Kuramanime>"
-# {"servers":[{"label":"1080p - KuramaDrive","server":"KuramaDrive","url":"..."}]}
+curl "https://animekit-api.pages.dev/api/katalog?sumber=oploverz"
+# {"sumber":"oploverz","judul":[...]}
+
+curl "https://animekit-api.pages.dev/api/video?episode=<URL episode Kuramanime>"
+# {"servers":[{"label":"720p - KuramaDrive","server":"KuramaDrive","url":"..."}]}
 ```
-
-## Deploy — cara 2: wrangler (dari VM, bila wrangler terpasang)
-
-```
-npx wrangler pages deploy --project-name animekit-server .
-```
-
-Perintah ini mengunggah folder proyek (termasuk `functions/`) dari
-komputer yang menjalankannya. Token Cloudflare dibutuhkan
-(`wrangler login` dulu).
 
 ## Batas gratis (paket Free)
 
@@ -61,6 +90,9 @@ komputer yang menjalankannya. Token Cloudflare dibutuhkan
 
 - Uji live HANYA bisa sesudah deploy: dari VM, Cloudflare memblokir
   IP VM (HTTP 403) bila mengambil halaman situs langsung.
-- Alamat fungsi sesudah deploy ditulis ke `server.json` (kolom
-  `serverVideo`) supaya aplikasi memakainya tanpa update aplikasi.
-- v2 (nanti): Filemoon, StreamWish, StreamTape, VidGuard.
+- v1 video: KuramaDrive penuh (auth flow) + jalan pintas MP4/m3u8
+  untuk sumber lain (best-effort). Alur video AJAX penuh tiap situs
+  (mis. admin-ajax Otakudesu) BELUM diport — video sumber itu hanya
+  yang berhasil diekstrak jalan pintasnya, tanpa cadangan lain.
+- server/ (Node) dan api/ (Vercel) adalah salinan lama jalur video
+  saja; canonical animekit-api adalah folder functions/ ini.

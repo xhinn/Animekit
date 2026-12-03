@@ -1,9 +1,13 @@
 'use strict';
 
 /**
- * Penanda hidup server video Animekit v1 — versi Cloudflare Pages Functions.
+ * Penanda hidup animekit-api — versi Cloudflare Pages Functions.
  *
- *   GET https://<proyek>.pages.dev/api/health -> {"ok":true}
+ *   GET https://<proyek>.pages.dev/api/health
+ *     -> {"ok":true,"nama":"animekit-api","versi":1,
+ *         "endpoint":["katalog","cari","detail","episode","video","health"],
+ *         "sumber":["kuramanime","otakudesu","samehadaku","oploverz",
+ *                   "nontonanimeid","anichin","kopidong","kazefuri","animein"]}
  *
  * Bentuk handler mengikuti server-cache/worker.js (module Worker)
  * ditambah export onRequest supaya routing berkas Pages juga jalan.
@@ -32,7 +36,23 @@ async function tangani(request) {
       },
     });
   }
-  return balasan({ ok: true });
+  return balasan({
+    ok: true,
+    nama: 'animekit-api',
+    versi: 1,
+    endpoint: ['katalog', 'cari', 'detail', 'episode', 'video', 'health'],
+    sumber: [
+      'kuramanime',
+      'otakudesu',
+      'samehadaku',
+      'oploverz',
+      'nontonanimeid',
+      'anichin',
+      'kopidong',
+      'kazefuri',
+      'animein',
+    ],
+  });
 }
 
 /** Routing berkas Pages Functions: functions/api/health.js -> /api/health */
