@@ -44,7 +44,9 @@ data class Pintu(
     /** Token bot Telegram (dari server.json, bukan dari kode) — null = lapisan Telegram dilewati. */
     val telegramToken: String?,
     /** ID channel Telegram tempat pesan tautan ditulis — null = lapisan Telegram dilewati. */
-    val telegramChannel: String?
+    val telegramChannel: String?,
+    /** Mode uji: true = HANYA Telegram yang dipakai, tanpa cadangan apa pun. */
+    val ujiTelegramSaja: Boolean = false
 ) {
     fun sumberUtama(): SumberCfg? =
         sumber.filter { it.id == "kuramanime" }.minByOrNull { it.prioritas }
@@ -109,7 +111,8 @@ fun parseServer(teks: String): Pintu {
         serverVideo = akar.optString("serverVideo").trim().ifBlank { null },
         cacheVideo = akar.optString("cacheVideo").trim().ifBlank { null },
         telegramToken = akar.optString("telegramToken").trim().ifBlank { null },
-        telegramChannel = akar.optString("telegramChannel").trim().ifBlank { null }
+        telegramChannel = akar.optString("telegramChannel").trim().ifBlank { null },
+        ujiTelegramSaja = akar.optBoolean("ujiTelegramSaja", false)
     )
 }
 

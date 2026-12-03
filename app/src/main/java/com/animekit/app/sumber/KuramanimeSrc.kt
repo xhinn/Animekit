@@ -376,6 +376,12 @@ class KuramanimeSrc(
      * galat jaringan / jawaban kosong) dan lanjut ke lapisan berikutnya tanpa
      * pesan apa pun ke pengguna. Bila ambil langsung berhasil dan catatan
      * terisi, hasilnya dititipkan ke catatan secara fire-and-forget.
+     *
+     * Mode uji (ujiTelegramSaja = true): HANYA Telegram yang dijalankan.
+     * Bila Telegram tidak memberi apa-apa, langsung kembalikan kosong
+     * TANPA mencoba catatan, dapur, atau ambil langsung — supaya uji
+     * benar-benar membuktikan Telegram bekerja. Kode cadangan TIDAK dihapus,
+     * hanya dilewati selama mode uji.
      */
     suspend fun selesaikanVideoLengkap(episode: Episode): List<VideoSumber> {
         val pintu = KonfigurasiPintu.kini()
@@ -390,13 +396,17 @@ class KuramanimeSrc(
                 }
                 if (dariTelegram.isNotEmpty()) return dariTelegram
             } catch (e: TimeoutCancellationException) {
-                // Batas waktu habis — lanjut ke catatan.
+                // Batas waktu habis — lanjut ke catatan (atau kosong bila mode uji).
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Senyap — lanjut ke catatan.
+                // Senyap — lanjut ke catatan (atau kosong bila mode uji).
             }
         }
+
+        // Mode uji Telegram saja: Telegram tidak memberi apa-apa -> kosong,
+        // tanpa mencoba lapisan lain apa pun.
+        if (pintu?.ujiTelegramSaja == true) return emptyList()
 
         // (b) Buku catatan — cepat, batas 5 detik.
         pintu?.cacheVideo?.trim()?.takeIf { it.isNotEmpty() }?.let { cache ->
