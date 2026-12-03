@@ -39,12 +39,31 @@ async function tangani(request) {
       if (!hasil) {
         return balasan({ judul: null, sinopsis: null, episode: [], galat: 'detail tidak ditemukan' });
       }
-      // Gabung poster/info yang modul letakkan di luar objek judul (bila ada)
-      // ke dalam judul — bentuk jawaban aplikasi (JudulDetail) membawanya
-      // di dalam judul.poster / judul.info.
-      const judul = { ...(hasil.judul || {}) };
-      if (!judul.poster && hasil.poster) judul.poster = hasil.poster;
-      if (!judul.info && hasil.info) judul.info = hasil.info;
+      // Bentuk jawaban aplikasi (JudulDetail) membawa judul sebagai
+      // OBJEK {id, judul, poster, alamat, info}. Porter mengembalikan
+      // judul sebagai STRING + poster/info terpisah — jadi dibangun
+      // objeknya di sini. PERBAIKAN 2026-12-03: kode lama menyebar
+      // string judul ({..."Golden Time"}) sehingga jawaban berisi
+      // {"0":"G","1":"o",...} dan aplikasi selalu gagal membaca detail
+      // (judulDari butuh alamat + judul). Bila porter sudah mengembalikan
+      // objek, dipakai apa adanya.
+      const judulPorter = hasil.judul;
+      const judulTeks = typeof judulPorter === 'string'
+        ? judulPorter
+        : (judulPorter && typeof judulPorter.judul === 'string' ? judulPorter.judul : '');
+      const judul = {
+        id: (hasil.id && String(hasil.id))
+          || (judulPorter && typeof judulPorter === 'object' && judulPorter.id ? String(judulPorter.id) : '')
+          || alamat,
+        judul: judulTeks,
+        poster: hasil.poster
+          || (judulPorter && typeof judulPorter === 'object' ? judulPorter.poster : null)
+          || null,
+        alamat,
+        info: hasil.info
+          || (judulPorter && typeof judulPorter === 'object' ? judulPorter.info : null)
+          || null,
+      };
       return balasan(
         {
           judul,

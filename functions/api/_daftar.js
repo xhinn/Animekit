@@ -22,6 +22,7 @@ import * as anichin from './_sumber/anichin.js';
 import * as kopidong from './_sumber/kopidong.js';
 import * as kazefuri from './_sumber/kazefuri.js';
 import * as animein from './_sumber/animein.js';
+import * as zokoanime from './_sumber/zokoanime.js';
 
 export const MODUL = {
   kuramanime,
@@ -33,6 +34,7 @@ export const MODUL = {
   kopidong,
   kazefuri,
   animein,
+  zokoanime,
 };
 
 /** Alamat cermin server.json (sama dengan CERMIN_BOOTSTRAP aplikasi). */
@@ -53,6 +55,10 @@ export const BAWAAN_BASE_URL = {
   kopidong: 'https://kopidong.com',
   kazefuri: 'https://kazefuri.top',
   animein: 'https://animein.net',
+  // ZokoAnime: alamat situsnya (untuk tampil/cocok pemilik di aplikasi).
+  // Metadata diambil porter dari API Kitsu + embed zokoanime.video
+  // (alamat layanan tetap, ditulis di porter) — bukan dari baseUrl ini.
+  zokoanime: 'https://hianimes.se',
 };
 
 /** Daftar id sumber yang didukung API (urut prioritas konfigurasi). */

@@ -1,0 +1,207 @@
+'use strict';
+
+/**
+ * GET /api/putar?sumber=zokoanime&mal=<id MAL>&ep=<nomor>
+ *   -> master .m3u8 yang DITULIS ULANG (teks, bukan JSON).
+ *
+ * Dipakai pemutar aplikasi sebagai alamat aliran ZokoAnime (lihat
+ * _sumber/zokoanime.js video(): episode.js mengganti url server
+ * dengan alamat endpoint ini).
+ *
+ * Yang ditulis ulang dari master asli:
+ * 1) Semua URI relatif (varian + media) dijadikan ABSOLUT terhadap
+ *    alamat master — master disajikan dari API kita, jadi URI relatif
+ *    akan salah arah bila tidak diubah.
+ * 2) Disisipi trek SUBTITLES (GROUP-ID "subs") + SUBTITLES="subs"
+ *    pada tiap #EXT-X-STREAM-INF. Master mentah TIDAK memuat trek
+ *    subtitle sama sekali (teruji 0 TYPE=SUBTITLES) — tanpa sisipan
+ *    ini pemutar tidak menampilkan subtitle apa pun.
+ *
+ * Urutan trek Indonesia (jujur, tanpa karangan):
+ * 1) Sub penyedia bila ada (cek LABEL "Indonesian", BUKAN lang —
+ *    jebakan: entri Indo bisa ber-lang "en").
+ * 2) Terjemahan cache pabrik bila ada (sub/index.json di data-aplikasi
+ *    -> sub/zoko/<mal>-e<ep>.vtt). Bila keduanya tidak ada, episode
+ *    itu TIDAK punya trek Indo (hanya Inggris bila ada).
+ * Trek Inggris penyedia juga disisipkan (DEFAULT=NO) supaya bisa
+ * dipilih di pemutar.
+ *
+ * Cache edge 1 jam (TTL.video) — master stabil selama itu; tiap MISS
+ * mengambil embed segar (tautan bertanda tangan tidak disimpan).
+ * .vtt penyedia WAJIB Referer = alamat embed (403 tanpa Referer) —
+ * pemutar mengirim header Referer dari VideoSumber.header ke semua
+ * permintaan, termasuk subtitle.
+ */
+
+import { balasan, preflight, denganCache, TTL, ambilTeks } from './_bantu.js';
+import { ambilEmbed } from './_sumber/zokoanime.js';
+
+/** Indeks terjemahan cache: { "<mal>": [ep, ...] }. */
+const SUB_INDEX =
+  'https://raw.githubusercontent.com/xhinn/data-aplikasi/main/sub/index.json';
+/** Pola alamat .vtt cache (mal + nomor episode). */
+const SUB_CACHE =
+  'https://raw.githubusercontent.com/xhinn/data-aplikasi/main/sub/zoko/';
+
+/** Ambil indeks sub cache (cache edge 10 menit); {} bila gagal. */
+async function indeksSub() {
+  try {
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const kunci = new Request(SUB_INDEX);
+    if (cache) {
+      const kena = await cache.match(kunci).catch(() => null);
+      if (kena) {
+        const data = await kena.json().catch(() => null);
+        if (data && typeof data === 'object') return data;
+      }
+    }
+    const res = await fetch(SUB_INDEX, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return {};
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') return {};
+    if (cache) {
+      const simpan = new Response(JSON.stringify(data), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' },
+      });
+      await cache.put(kunci, simpan).catch(() => {});
+    }
+    return data;
+  } catch {
+    return {};
+  }
+}
+
+/** Pilih trek subtitle penyedia: label Indonesia dulu, lalu Inggris. */
+function pilihTrek(subtitles) {
+  const daftar = Array.isArray(subtitles) ? subtitles : [];
+  const bersih = (s) => {
+    const label = String((s && s.label) || '');
+    if (/forced|dubtitle/i.test(label)) return false;
+    return typeof (s && s.src) === 'string' && s.src.startsWith('http');
+  };
+  const indo = daftar.find(
+    (s) => bersih(s) && (/indonesian/i.test(String(s.label || '')) || s.lang === 'id'),
+  );
+  const inggris = daftar.find(
+    (s) => bersih(s) && (/^english$/i.test(String(s.label || '').trim()) || (s.lang === 'en' && /english/i.test(String(s.label || '')))),
+  );
+  return { indo: indo || null, inggris: inggris || null };
+}
+
+/** Tulis ulang master: absolutkan URI + sisipkan trek SUBTITLES. */
+function tulisUlangMaster(teksMaster, dasarMaster, rendisi) {
+  const garis = String(teksMaster || '').split(/\r?\n/);
+  const keluar = [];
+  let mediaDisisip = false;
+  const sisipMedia = () => {
+    if (mediaDisisip) return;
+    mediaDisisip = true;
+    for (const r of rendisi) keluar.push(r);
+  };
+  for (const g of garis) {
+    const baris = g.trim();
+    if (!baris) continue;
+    if (baris.startsWith('#EXT-X-STREAM-INF')) {
+      sisipMedia();
+      keluar.push(rendisi.length > 0 && !/SUBTITLES=/.test(baris) ? `${baris},SUBTITLES="subs"` : baris);
+      continue;
+    }
+    if (baris.startsWith('#')) {
+      // Absolutkan URI="..." di baris #EXT-X-MEDIA (audio dsb.) bila ada.
+      const ubah = baris.replace(/URI="([^"]+)"/g, (_, u) => {
+        try {
+          return `URI="${new URL(u, dasarMaster).toString()}"`;
+        } catch {
+          return `URI="${u}"`;
+        }
+      });
+      keluar.push(ubah);
+      continue;
+    }
+    // Baris URI (varian / segmen daftar) -> absolut.
+    try {
+      keluar.push(new URL(baris, dasarMaster).toString());
+    } catch {
+      keluar.push(baris);
+    }
+  }
+  // Master tanpa STREAM-INF (bukan master) — sisipkan media di akhir.
+  if (!mediaDisisip && rendisi.length > 0) {
+    for (const r of rendisi) keluar.push(r);
+  }
+  return keluar.join('\n') + '\n';
+}
+
+async function tangani(request) {
+  if (request.method === 'OPTIONS') return preflight();
+  if (request.method !== 'GET') {
+    return new Response('hanya GET', { status: 405 });
+  }
+  const param = new URL(request.url).searchParams;
+  const sumber = (param.get('sumber') || '').trim();
+  const mal = Number(param.get('mal') || 0);
+  const ep = Number(param.get('ep') || 0);
+  if (sumber !== 'zokoanime' || !mal || !ep) {
+    return new Response('parameter tidak lengkap', { status: 400 });
+  }
+  return denganCache(request, TTL.video, async () => {
+    try {
+      const embed = await ambilEmbed(mal, ep);
+      if (!embed) return new Response('embed tidak ditemukan', { status: 502 });
+      let teksMaster;
+      try {
+        teksMaster = await ambilTeks(embed.master, { referer: embed.embed });
+      } catch {
+        return new Response('master tidak bisa diambil', { status: 502 });
+      }
+      const { indo, inggris } = pilihTrek(embed.subtitles);
+      const rendisi = [];
+      // Indonesia: penyedia dulu, bila tidak ada pakai cache pabrik.
+      let urlIndo = indo ? indo.src : null;
+      if (!urlIndo) {
+        const indeks = await indeksSub();
+        const daftar = Array.isArray(indeks[String(mal)]) ? indeks[String(mal)] : [];
+        if (daftar.includes(ep)) {
+          urlIndo = `${SUB_CACHE}${mal}-e${ep}.vtt`;
+        }
+      }
+      if (urlIndo) {
+        rendisi.push(
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="id",NAME="Indonesia",DEFAULT=YES,AUTOSELECT=YES,URI="' +
+            urlIndo + '"',
+        );
+      }
+      if (inggris) {
+        rendisi.push(
+          '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="en",NAME="English",DEFAULT=NO,AUTOSELECT=YES,URI="' +
+            inggris.src + '"',
+        );
+      }
+      const dasarMaster = embed.master.split('?')[0].replace(/[^/]*$/, '');
+      const hasil = tulisUlangMaster(teksMaster, dasarMaster, rendisi);
+      return new Response(hasil, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': `public, max-age=${TTL.video}`,
+        },
+      });
+    } catch {
+      return new Response('gagal menulis ulang master', { status: 502 });
+    }
+  });
+}
+
+export async function onRequest(context) {
+  return tangani(context.request);
+}
+
+export default {
+  async fetch(request) {
+    return tangani(request);
+  },
+};

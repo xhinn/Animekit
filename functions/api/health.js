@@ -5,9 +5,10 @@
  *
  *   GET https://<proyek>.pages.dev/api/health
  *     -> {"ok":true,"nama":"animekit-api","versi":1,
- *         "endpoint":["katalog","cari","detail","episode","video","health"],
+ *         "endpoint":["katalog","cari","detail","episode","video","health","putar"],
  *         "sumber":["kuramanime","otakudesu","samehadaku","oploverz",
- *                   "nontonanimeid","anichin","kopidong","kazefuri","animein"]}
+ *                   "nontonanimeid","anichin","kopidong","kazefuri","animein",
+ *                   "zokoanime"]}
  *
  * Bentuk handler mengikuti server-cache/worker.js (module Worker)
  * ditambah export onRequest supaya routing berkas Pages juga jalan.
@@ -40,7 +41,7 @@ async function tangani(request) {
     ok: true,
     nama: 'animekit-api',
     versi: 1,
-    endpoint: ['katalog', 'cari', 'detail', 'episode', 'video', 'health'],
+    endpoint: ['katalog', 'cari', 'detail', 'episode', 'video', 'health', 'putar'],
     sumber: [
       'kuramanime',
       'otakudesu',
@@ -51,6 +52,7 @@ async function tangani(request) {
       'kopidong',
       'kazefuri',
       'animein',
+      'zokoanime',
     ],
   });
 }

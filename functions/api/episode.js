@@ -33,7 +33,23 @@ async function tangani(request) {
       const baseUrl = peta[id] || '';
       if (!baseUrl) return balasan({ servers: [], galat: 'alamat sumber tidak ada' });
       const servers = await modul.video(baseUrl, alamat);
-      return balasan({ servers: Array.isArray(servers) ? servers : [] }, 200, TTL.video);
+      // Porter boleh menandai server dengan {putar:{mal,ep}}: url-nya
+      // diganti alamat /api/putar (master ditulis ulang di sana) —
+      // asal (origin) diambil dari permintaan ini supaya tetap benar
+      // bila alamat API berubah. Penanda dihapus dari jawaban akhir.
+      const asal = new URL(request.url).origin;
+      const siap = (Array.isArray(servers) ? servers : []).map((s) => {
+        if (!s || typeof s !== 'object') return s;
+        if (s.putar && s.putar.mal && s.putar.ep) {
+          const { putar, ...sisanya } = s;
+          return {
+            ...sisanya,
+            url: `${asal}/api/putar?sumber=${encodeURIComponent(id)}&mal=${putar.mal}&ep=${putar.ep}`,
+          };
+        }
+        return s;
+      });
+      return balasan({ servers: siap }, 200, TTL.video);
     } catch {
       return balasan({ servers: [], galat: 'gagal menyelesaikan episode' });
     }
