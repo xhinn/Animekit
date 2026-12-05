@@ -204,18 +204,11 @@ async function bangunTelegram(request, mal, ep) {
     '#EXT-X-MEDIA-SEQUENCE:0',
     '#EXT-X-PLAYLIST-TYPE:VOD',
   ];
-  if (typeof indeks.subId === 'string' && indeks.subId) {
-    baris.push(
-      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="id",NAME="Indonesia",DEFAULT=YES,AUTOSELECT=YES,URI="' +
-        indeks.subId + '"',
-    );
-  }
-  if (typeof indeks.subEn === 'string' && indeks.subEn) {
-    baris.push(
-      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="en",NAME="English",DEFAULT=NO,AUTOSELECT=YES,URI="' +
-        indeks.subEn + '"',
-    );
-  }
+  // SENGAJA tanpa #EXT-X-MEDIA sub di playlist media ini (2026-12-05):
+  // ExoPlayer di HP langsung keluar (crash) saat memutar playlist
+  // media yang membawa rendisi SUBTITLES tapi tanpa #EXT-X-STREAM-INF.
+  // Sub ID/EN tetap ada di indeks (indeks.subId/subEn) dan akan
+  // dipasang lagi sebagai trek sub luar oleh aplikasi, bukan di sini.
   for (let i = 0; i < daftar.length; i++) {
     baris.push(`#EXTINF:${(Number(daftar[i].dur) || 0).toFixed(6)},`);
     baris.push(alamat[i]);
