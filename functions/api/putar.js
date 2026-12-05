@@ -140,6 +140,8 @@ function tulisUlangMaster(teksMaster, dasarMaster, rendisi) {
  * putar = 1 (putar) + 6 (tg-seg) pemanggilan. Batch 40 karena tg-seg
  * memakai 1 ambil indeks + 40 getFile per pemanggilan; 50 melebihi
  * batas 50 subrequest paket gratis (kuota ikut cache.match/put).
+ * Tiap batch dicoba 2x (lihat ambilBatch): tg-seg 502 bila 1 dari
+ * 40 getFile gagal, dan tanpa ulang itu menggagalkan seluruh putar.
  * Panggilan tg-seg ke asal sendiri butuh compatibility flag
  * global_fetch_strictly_public (tanpa itu Error 1042). Playlist
  * di-cache tepi 10 menit (TTL.telegram): tautan file dijamin minimal
@@ -151,27 +153,42 @@ async function bangunTelegram(request, mal, ep) {
     return new Response('episode telegram tidak ditemukan', { status: 502 });
   }
   const asal = new URL(request.url).origin;
+  // Ambil satu batch tg-seg; gagal (batas waktu, 502, isi tidak
+  // lengkap) = lempar supaya bisa dicoba ulang oleh pemanggil.
+  async function ambilBatch(dari, sampai) {
+    const res = await fetch(
+      `${asal}/api/tg-seg?mal=${mal}&ep=${ep}&dari=${dari}&sampai=${sampai}`,
+      { signal: AbortSignal.timeout(12000) },
+    );
+    if (!res.ok) throw new Error('tg-seg ' + res.status);
+    const data = await res.json().catch(() => null);
+    const potong = Array.isArray(data && data.segmen) ? data.segmen : [];
+    if (potong.length !== sampai - dari) throw new Error('tg-seg tidak lengkap');
+    return potong;
+  }
+  // Tiap batch dicoba 2x: satu getFile yang lambat sesaat membuat
+  // tg-seg 502 (1 dari 40 gagal = seluruh batch gagal) — itu tidak
+  // boleh menggagalkan seluruh playlist. Ulang hanya batch yang
+  // gagal, bukan semuanya. Batas 12 dtk/percobaan: getFile di tg-seg
+  // batasnya 10 dtk, jadi 2 percobaan paling lama ~24 dtk.
   const kelompok = [];
   for (let dari = 0; dari < daftar.length; dari += 40) {
     const sampai = Math.min(dari + 40, daftar.length);
-    kelompok.push(fetch(
-      `${asal}/api/tg-seg?mal=${mal}&ep=${ep}&dari=${dari}&sampai=${sampai}`,
-      { signal: AbortSignal.timeout(20000) },
-    ));
+    kelompok.push((async () => {
+      try {
+        return await ambilBatch(dari, sampai);
+      } catch {
+        return await ambilBatch(dari, sampai);
+      }
+    })());
   }
-  let jawaban;
+  let hasilBatch;
   try {
-    jawaban = await Promise.all(kelompok);
+    hasilBatch = await Promise.all(kelompok);
   } catch {
     return new Response('gagal mengurai segmen', { status: 502 });
   }
-  const alamat = [];
-  for (const res of jawaban) {
-    if (!res.ok) return new Response('gagal mengurai segmen', { status: 502 });
-    const data = await res.json().catch(() => null);
-    const potong = Array.isArray(data && data.segmen) ? data.segmen : [];
-    for (const u of potong) alamat.push(u);
-  }
+  const alamat = hasilBatch.flat();
   if (alamat.length !== daftar.length) {
     return new Response('segmen tidak lengkap', { status: 502 });
   }
