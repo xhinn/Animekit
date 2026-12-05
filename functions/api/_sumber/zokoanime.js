@@ -229,46 +229,27 @@ export async function video(baseUrl, alamatEpisode) {
   if (!m) return [];
   const malId = Number(m[1]);
   const nomor = Number(m[2]);
-  const hasil = [];
-  // Telegram HLS (tanpa tunggu) DIDAHULUKAN bila episode ini sudah
-  // diunggah ke Telegram — dicek dari daftar hls/telegram/daftar.json
-  // di data-aplikasi. Sengaja dicek SEBELUM embed Zoko: bila Zoko
-  // mati, episode Telegram tetap bisa diputar ("Harus bisa semua").
+  // FOKUS TELEGRAM DULU (2026-12-05, perintah pengguna "buang
+  // ZokoAnime fokus Telegram dulu"): ZokoAnime dibuang sementara —
+  // pemutar hanya mencoba Telegram supaya penyebab crash-nya bisa
+  // dicari tanpa gangguan server lain. Bila Telegram jalan, Zoko
+  // dipasang lagi sebagai cadangan. Episode yang belum di Telegram
+  // untuk sementara tidak punya server.
   try {
     const daftar = await daftarTelegram();
     const eps = Array.isArray(daftar[String(malId)]) ? daftar[String(malId)] : [];
     if (eps.includes(nomor)) {
-      hasil.push({
+      return [{
         label: 'Telegram 1080p',
         server: 'Telegram',
         url: '',
         // Penanda untuk episode.js: ganti url dengan /api/putar
         // sumber=telegram (playlist segar dari segmen Telegram).
         putar: { sumber: 'telegram', mal: malId, ep: nomor },
-      });
+      }];
     }
   } catch {
-    // Daftar Telegram tidak terbaca — bukan penghalang, lanjut Zoko.
+    // Daftar Telegram tidak terbaca — tidak ada server.
   }
-  const embed = await ambilEmbed(malId, nomor);
-  if (!embed) return hasil;
-  // Ambil master untuk label kualitas (sekaligus memastikan master hidup).
-  let kualitas = 0;
-  try {
-    const teksMaster = await ambilTeks(embed.master, { referer: embed.embed });
-    kualitas = kualitasMaster(teksMaster);
-  } catch {
-    return hasil;
-  }
-  hasil.push({
-    label: kualitas > 0 ? `${kualitas}p` : 'ZokoAnime',
-    server: 'ZokoAnime',
-    url: embed.master,
-    header: { Referer: embed.embed },
-    // Penanda untuk episode.js: ganti url dengan /api/putar (master
-    // ditulis ulang + trek subtitle disisipkan). Bukan bagian jawaban
-    // akhir — episode.js menghapusnya sesudah dipakai.
-    putar: { mal: malId, ep: nomor },
-  });
-  return hasil;
+  return [];
 }
