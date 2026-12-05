@@ -33,7 +33,7 @@
  * permintaan, termasuk subtitle.
  */
 
-import { balasan, preflight, denganCache, TTL, ambilTeks } from './_bantu.js';
+import { balasan, preflight, denganCache, TTL, ambilTeks, indeksTelegram } from './_bantu.js';
 import { ambilEmbed } from './_sumber/zokoanime.js';
 
 /** Indeks terjemahan cache: { "<mal>": [ep, ...] }. */
@@ -135,6 +135,83 @@ function tulisUlangMaster(teksMaster, dasarMaster, rendisi) {
   return keluar.join('\n') + '\n';
 }
 
+/** Bangun playlist media Telegram segar (Cara 1).
+ * Segmen diurai lewat /api/tg-seg 50 per panggilan, paralel — satu
+ * putar = 1 (putar) + 5 (tg-seg) pemanggilan. Panggilan tg-seg ke
+ * asal sendiri butuh compatibility flag global_fetch_strictly_public
+ * (tanpa itu Error 1042). Playlist di-cache tepi 10 menit
+ * (TTL.telegram): tautan file dijamin minimal 1 jam, jadi playlist
+ * dari cache tidak pernah basi. */
+async function bangunTelegram(request, mal, ep) {
+  const indeks = await indeksTelegram(mal, ep);
+  const daftar = Array.isArray(indeks && indeks.segmen) ? indeks.segmen : [];
+  if (daftar.length === 0) {
+    return new Response('episode telegram tidak ditemukan', { status: 502 });
+  }
+  const asal = new URL(request.url).origin;
+  const kelompok = [];
+  for (let dari = 0; dari < daftar.length; dari += 50) {
+    const sampai = Math.min(dari + 50, daftar.length);
+    kelompok.push(fetch(
+      `${asal}/api/tg-seg?mal=${mal}&ep=${ep}&dari=${dari}&sampai=${sampai}`,
+      { signal: AbortSignal.timeout(20000) },
+    ));
+  }
+  let jawaban;
+  try {
+    jawaban = await Promise.all(kelompok);
+  } catch {
+    return new Response('gagal mengurai segmen', { status: 502 });
+  }
+  const alamat = [];
+  for (const res of jawaban) {
+    if (!res.ok) return new Response('gagal mengurai segmen', { status: 502 });
+    const data = await res.json().catch(() => null);
+    const potong = Array.isArray(data && data.segmen) ? data.segmen : [];
+    for (const u of potong) alamat.push(u);
+  }
+  if (alamat.length !== daftar.length) {
+    return new Response('segmen tidak lengkap', { status: 502 });
+  }
+  let maksDur = 0;
+  for (const s of daftar) {
+    const d = Number(s.dur) || 0;
+    if (d > maksDur) maksDur = d;
+  }
+  const baris = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:3',
+    `#EXT-X-TARGETDURATION:${Math.max(1, Math.ceil(maksDur))}`,
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
+  ];
+  if (typeof indeks.subId === 'string' && indeks.subId) {
+    baris.push(
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="id",NAME="Indonesia",DEFAULT=YES,AUTOSELECT=YES,URI="' +
+        indeks.subId + '"',
+    );
+  }
+  if (typeof indeks.subEn === 'string' && indeks.subEn) {
+    baris.push(
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="en",NAME="English",DEFAULT=NO,AUTOSELECT=YES,URI="' +
+        indeks.subEn + '"',
+    );
+  }
+  for (let i = 0; i < daftar.length; i++) {
+    baris.push(`#EXTINF:${(Number(daftar[i].dur) || 0).toFixed(6)},`);
+    baris.push(alamat[i]);
+  }
+  baris.push('#EXT-X-ENDLIST');
+  return new Response(baris.join('\n') + '\n', {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': `public, max-age=${TTL.telegram}`,
+    },
+  });
+}
+
 async function tangani(request) {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'GET') {
@@ -144,6 +221,12 @@ async function tangani(request) {
   const sumber = (param.get('sumber') || '').trim();
   const mal = Number(param.get('mal') || 0);
   const ep = Number(param.get('ep') || 0);
+  if (sumber === 'telegram') {
+    if (!mal || !ep) {
+      return new Response('parameter tidak lengkap', { status: 400 });
+    }
+    return denganCache(request, TTL.telegram, () => bangunTelegram(request, mal, ep));
+  }
   if (sumber !== 'zokoanime' || !mal || !ep) {
     return new Response('parameter tidak lengkap', { status: 400 });
   }

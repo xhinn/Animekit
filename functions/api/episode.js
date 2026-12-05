@@ -42,9 +42,13 @@ async function tangani(request) {
         if (!s || typeof s !== 'object') return s;
         if (s.putar && s.putar.mal && s.putar.ep) {
           const { putar, ...sisanya } = s;
+          // putar.sumber (bila ada) menunjuk sumber playlist yang
+          // sebenarnya — mis. server Telegram yang dititipkan porter
+          // ZokoAnime memakai putar.js sumber=telegram.
+          const sumberPutar = putar.sumber || id;
           return {
             ...sisanya,
-            url: `${asal}/api/putar?sumber=${encodeURIComponent(id)}&mal=${putar.mal}&ep=${putar.ep}`,
+            url: `${asal}/api/putar?sumber=${encodeURIComponent(sumberPutar)}&mal=${putar.mal}&ep=${putar.ep}`,
           };
         }
         return s;

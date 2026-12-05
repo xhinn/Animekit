@@ -46,7 +46,54 @@ export const TTL = {
   cari: 600,
   detail: 1800,
   video: 3600,
+  telegram: 600,
 };
+
+/** Dasar indeks HLS Telegram di cermin data-aplikasi. */
+export const TG_INDEKS_DASAR =
+  'https://raw.githubusercontent.com/xhinn/data-aplikasi/main/hls/telegram/';
+
+/** Ambil JSON dari alamat dengan cache edge; null bila gagal/bukan objek. */
+async function ambilJsonCache(alamat, ttlDetik) {
+  try {
+    const cache = typeof caches !== 'undefined' ? caches.default : null;
+    const kunci = new Request(alamat);
+    if (cache) {
+      const kena = await cache.match(kunci).catch(() => null);
+      if (kena) {
+        const data = await kena.json().catch(() => null);
+        if (data && typeof data === 'object') return data;
+      }
+    }
+    const res = await fetch(alamat, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') return null;
+    if (cache) {
+      const simpan = new Response(JSON.stringify(data), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttlDetik}` },
+      });
+      await cache.put(kunci, simpan).catch(() => {});
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Daftar episode ber-HLS Telegram: { "<mal>": [ep, ...] }; {} bila gagal. */
+export async function daftarTelegram() {
+  const data = await ambilJsonCache(`${TG_INDEKS_DASAR}daftar.json`, 600);
+  return data || {};
+}
+
+/** Indeks segmen satu episode Telegram; null bila belum ada/gagal. */
+export async function indeksTelegram(mal, ep) {
+  return await ambilJsonCache(`${TG_INDEKS_DASAR}${mal}-e${ep}.json`, 600);
+}
 
 /** Ambil teks satu alamat; throw bila HTTP tidak sukses / habis waktu. */
 export async function ambilTeks(alamat, { referer, header = {}, batasMs = BATAS_AMBIL_MS } = {}) {
