@@ -237,7 +237,31 @@ async function tangani(request) {
     if (!mal || !ep) {
       return new Response('parameter tidak lengkap', { status: 400 });
     }
-    return denganCache(request, TTL.telegram, () => bangunTelegram(request, mal, ep));
+    // media=1 = playlist media (237 segmen). Tanpa itu = master satu
+    // varian yang menunjuk ke playlist media. Master adalah struktur
+    // HLS baku; ExoPlayer diduga lebih tahan terhadap master daripada
+    // playlist media telanjang (yang membuat aplikasi langsung keluar
+    // di HP, 2026-12-05). Master murah (teks saja) jadi tidak di-cache.
+    if (param.get('media') === '1') {
+      return denganCache(request, TTL.telegram, () => bangunTelegram(request, mal, ep));
+    }
+    const asal = new URL(request.url).origin;
+    const mediaUrl = `${asal}/api/putar?sumber=telegram&mal=${mal}&ep=${ep}&media=1`;
+    const master = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:3',
+      '#EXT-X-STREAM-INF:BANDWIDTH=5300000,RESOLUTION=1920x1080',
+      mediaUrl,
+      '',
+    ].join('\n');
+    return new Response(master, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': `public, max-age=${TTL.telegram}`,
+      },
+    });
   }
   if (sumber !== 'zokoanime' || !mal || !ep) {
     return new Response('parameter tidak lengkap', { status: 400 });
