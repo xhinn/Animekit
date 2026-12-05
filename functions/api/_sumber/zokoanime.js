@@ -151,6 +151,19 @@ function malDariMappings(jawaban) {
   return null;
 }
 
+/**
+ * Peta darurat Kitsu -> MAL untuk judul yang pemetaan MAL-nya belum
+ * ada di Kitsu (musim baru, pemetaan Kitsu tertinggal). Tanpa id MAL,
+ * detail() tidak bisa membangun daftar episode (alamat episode butuh
+ * id MAL) sehingga halaman detail aplikasi kosong padahal episode
+ * sudah tayang di ZokoAnime. Tambah entri bila judul lain kena
+ * masalah yang sama — verifikasi id MAL lewat zoko.py (embed
+ * ZokoAnime hidup untuk MAL itu) sebelum menambah.
+ */
+const MAL_DARURAT = {
+  50626: 63801, // Ranma 1/2 (2024) 3
+};
+
 export async function detail(baseUrl, alamatJudul) {
   const m = /^zokoanime:(\d+)$/.exec(String(alamatJudul || '').trim());
   if (!m) return null;
@@ -177,7 +190,7 @@ export async function detail(baseUrl, alamatJudul) {
       jumlah = 0;
     }
   }
-  const malId = malDariMappings(jawaban);
+  const malId = malDariMappings(jawaban) || MAL_DARURAT[Number(kitsuId)] || null;
   const episode = [];
   if (malId && jumlah > 0) {
     for (let n = 1; n <= jumlah; n++) {
