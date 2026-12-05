@@ -136,12 +136,14 @@ function tulisUlangMaster(teksMaster, dasarMaster, rendisi) {
 }
 
 /** Bangun playlist media Telegram segar (Cara 1).
- * Segmen diurai lewat /api/tg-seg 50 per panggilan, paralel — satu
- * putar = 1 (putar) + 5 (tg-seg) pemanggilan. Panggilan tg-seg ke
- * asal sendiri butuh compatibility flag global_fetch_strictly_public
- * (tanpa itu Error 1042). Playlist di-cache tepi 10 menit
- * (TTL.telegram): tautan file dijamin minimal 1 jam, jadi playlist
- * dari cache tidak pernah basi. */
+ * Segmen diurai lewat /api/tg-seg 40 per panggilan, paralel — satu
+ * putar = 1 (putar) + 6 (tg-seg) pemanggilan. Batch 40 karena tg-seg
+ * memakai 1 ambil indeks + 40 getFile per pemanggilan; 50 melebihi
+ * batas 50 subrequest paket gratis (kuota ikut cache.match/put).
+ * Panggilan tg-seg ke asal sendiri butuh compatibility flag
+ * global_fetch_strictly_public (tanpa itu Error 1042). Playlist
+ * di-cache tepi 10 menit (TTL.telegram): tautan file dijamin minimal
+ * 1 jam, jadi playlist dari cache tidak pernah basi. */
 async function bangunTelegram(request, mal, ep) {
   const indeks = await indeksTelegram(mal, ep);
   const daftar = Array.isArray(indeks && indeks.segmen) ? indeks.segmen : [];
@@ -150,8 +152,8 @@ async function bangunTelegram(request, mal, ep) {
   }
   const asal = new URL(request.url).origin;
   const kelompok = [];
-  for (let dari = 0; dari < daftar.length; dari += 50) {
-    const sampai = Math.min(dari + 50, daftar.length);
+  for (let dari = 0; dari < daftar.length; dari += 40) {
+    const sampai = Math.min(dari + 40, daftar.length);
     kelompok.push(fetch(
       `${asal}/api/tg-seg?mal=${mal}&ep=${ep}&dari=${dari}&sampai=${sampai}`,
       { signal: AbortSignal.timeout(20000) },
