@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -100,7 +101,18 @@ fun LayarPutar(
     LaunchedEffect(player, aktif) {
         val sumberAktif = aktif ?: return@LaunchedEffect
         httpFactory.setDefaultRequestProperties(sumberAktif.header)
-        player.setMediaItem(MediaItem.fromUri(sumberAktif.url))
+        // Alamat /api/putar tidak berakhiran .m3u8, jadi pemutar harus
+        // diberi tahu langsung bahwa ini playlist HLS — kalau tidak,
+        // ia menebak jenisnya dari alamat dan bisa salah tebak.
+        val itemMedia = if (sumberAktif.url.contains("/api/putar")) {
+            MediaItem.Builder()
+                .setUri(sumberAktif.url)
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+        } else {
+            MediaItem.fromUri(sumberAktif.url)
+        }
+        player.setMediaItem(itemMedia)
         val posisi = toko.bacaPosisi(episode.alamat)
         if (posisi > 0) player.seekTo(posisi)
         player.prepare()
@@ -130,8 +142,11 @@ fun LayarPutar(
                 if (d != null && indeksKini < d.size - 1) {
                     indeks = indeksKini + 1
                 } else {
+                    // Tampilkan kode + pesan galat asli supaya penyebab
+                    // gagalnya bisa dibaca dari tangkapan layar.
                     galat = "Pemutaran gagal di semua pintu. " +
-                        "Bisa dicoba lagi, atau buka halamannya lewat WebView."
+                        "Bisa dicoba lagi, atau buka halamannya lewat WebView." +
+                        "\nGalat: ${error.errorCode} ${error.message ?: "-"}"
                 }
             }
         }
