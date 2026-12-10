@@ -179,8 +179,10 @@ fun LayarPemutar(
             m.setOptionString("cache", "yes")
             m.setOptionString("demuxer-max-bytes", "64MiB")
             m.setOptionString("demuxer-max-back-bytes", "32MiB")
-            // Utamakan subtitle Indonesia sejak awal.
-            m.setOptionString("slang", "id,ind,en,eng")
+            // Utamakan subtitle Indonesia sejak awal. "und" ikut
+            // dicantumkan supaya trek tanpa penanda bahasa (umum di
+            // berkas fansub) tetap terpilih otomatis oleh mpv.
+            m.setOptionString("slang", "id,ind,und,en,eng")
             // Font subtitle: libmpv Android tidak membawa font dan
             // fontconfig-nya tidak menemukan font sistem yang bisa
             // dipakai libass, sehingga subtitle tertanam terpilih
@@ -242,17 +244,28 @@ fun LayarPemutar(
                     if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) {
                         termuat = true
                         scope.launch {
-                            // Trek kadang baru terbaca sesaat sesudah
-                            // berkas termuat; beri jeda singkat.
-                            delay(600)
-                            segarkanTrek()
-                            // Pilih subtitle Indonesia tertanam bila ada
-                            // dan mpv belum memilihnya.
-                            val subId = trekSub.firstOrNull { it.adalahIndonesia() }
-                            val m = mpv
-                            if (subId != null && subAktif != subId.id && m != null) {
-                                runCatching { m.setPropertyInt("sid", subId.id) }
-                                subAktif = subId.id
+                            // Pilih subtitle Indonesia tertanam; ulangi
+                            // beberapa kali karena trek kadang baru terbaca
+                            // sesaat sesudah berkas termuat. Bila tidak
+                            // ada trek yang bertanda Indonesia, pilih
+                            // trek subtitle pertama — aturan kanal hanya
+                            // Bahasa Indonesia, jadi trek tanpa penanda
+                            // hampir pasti trek Indonesia itu (terjadi
+                            // 2026-12-10: sub tidak tampil sama sekali
+                            // padahal berkas punya trek sub).
+                            for (coba in 0 until 4) {
+                                delay(if (coba == 0) 600 else 1000)
+                                segarkanTrek()
+                                val subId = trekSub.firstOrNull { it.adalahIndonesia() }
+                                    ?: trekSub.firstOrNull()
+                                val m = mpv
+                                if (subId != null && m != null) {
+                                    if (subAktif != subId.id) {
+                                        runCatching { m.setPropertyInt("sid", subId.id) }
+                                        subAktif = subId.id
+                                    }
+                                    break
+                                }
                             }
                             // Lanjutkan posisi: sesudah ganti kualitas pakai
                             // posisi sebelum ganti; selain itu posisi tersimpan.
