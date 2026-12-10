@@ -363,13 +363,17 @@ class KlienTelegram(context: Context) {
      */
     suspend fun unduhRentang(fileId: Int, offset: Long, limit: Long): String {
         // Unduhan rentang yang macet (TDLib tidak menjawab) diganti
-        // panggilan baru, sampai 3 kali. Tanpa batas, pemutar mentok di
-        // 0:00 selamanya menunggu byte pertama (terjadi 2026-12-10).
+        // panggilan baru, sampai 5 kali, tiap coba 30 detik. Tanpa batas,
+        // pemutar mentok di 0:00 selamanya menunggu byte pertama
+        // (terjadi 2026-12-10). Batas 30 detik (dulu 60) + coba 5 kali
+        // (dulu 3) supaya potongan yang macet diganti lebih cepat —
+        // sesudah geser, potongan di posisi baru yang tidak kunjung
+        // datang membuat gambar diam total (terjadi 2026-12-10).
         // Bagian yang sudah terunduh dipakai ulang TDLib dari berkas
         // parsial, jadi coba ulang tidak mengulang dari nol.
-        repeat(3) {
+        repeat(5) {
             try {
-                val berkas = withTimeout(60_000L) {
+                val berkas = withTimeout(30_000L) {
                     kirim(TdApi.DownloadFile(fileId, 32, offset, limit, true))
                 } as TdApi.File
                 val path = berkas.local?.path ?: ""
