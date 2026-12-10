@@ -187,6 +187,16 @@ class KlienTelegram(context: Context) {
         kirimMasuk(TdApi.CheckAuthenticationCode(kode))
     }
 
+    /**
+     * Minta kode masuk baru (ResendAuthenticationCode). Dipakai bila kode
+     * pertama tidak sampai — Telegram mencoba jalur kirim berikutnya
+     * (mis. SMS bila yang pertama lewat pesan aplikasi). Hanya jalan
+     * saat keadaan masih menunggu kode.
+     */
+    suspend fun kirimUlangKode() {
+        kirimMasuk(TdApi.ResendAuthenticationCode())
+    }
+
     suspend fun kirimKataSandi(kataSandi: String) {
         kirimMasuk(TdApi.CheckAuthenticationPassword(kataSandi))
     }
