@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SubtitlesOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -169,8 +170,11 @@ fun LayarPemutar(
             // Lihat CATATAN-BANGUN.md.
             m.setOptionString("tls-verify", "no")
             // Aliran datang dari server lokal dalam aplikasi; beri waktu
-            // unduh rentang pertama yang cukup.
-            m.setOptionString("network-timeout", "30")
+            // unduh rentang pertama yang cukup. 30 detik terlalu pendek:
+            // di 4G lambat potongan pertama bisa lewat dari itu, mpv
+            // memutus lalu mengulang dari awal tanpa pernah maju
+            // (mentok 0:00, terjadi 2026-12-10).
+            m.setOptionString("network-timeout", "120")
             m.setOptionString("cache", "yes")
             m.setOptionString("demuxer-max-bytes", "64MiB")
             m.setOptionString("demuxer-max-back-bytes", "32MiB")
@@ -334,12 +338,14 @@ fun LayarPemutar(
         }
     }
 
-    // Batas waktu muat.
+    // Batas waktu muat (60 detik: selaras dengan network-timeout mpv
+    // 120 detik dan batas unduh rentang 60 detik — potongan pertama di
+    // 4G lambat boleh lama, tapi tidak boleh diam selamanya).
     LaunchedEffect(sudahMuat, muatKe) {
         if (!sudahMuat) return@LaunchedEffect
-        delay(30_000)
+        delay(60_000)
         if (!termuat && gagal == null) {
-            gagal = "Video belum juga mulai. Cek koneksi, lalu kembali dan coba lagi."
+            gagal = "Video belum juga mulai. Cek koneksi, lalu coba lagi."
         }
     }
 
@@ -430,6 +436,18 @@ fun LayarPemutar(
                     color = Color.White,
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = {
+                    // Muat ulang di tempat: tanpa kembali ke daftar.
+                    gagal = null
+                    termuat = false
+                    muatKe++
+                    runCatching {
+                        mpv?.command(arrayOf("loadfile", urlUntuk(kualitasAktif.berkas)))
+                    }
+                }) {
+                    Text("Coba lagi")
+                }
             }
         }
 
