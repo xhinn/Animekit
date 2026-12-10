@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +20,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.mkvplay.app.data.EpisodeKelompok
 import com.mkvplay.app.data.JudulKelompok
 import com.mkvplay.app.data.KualitasStore
@@ -76,6 +80,25 @@ private fun AplikasiAnimekit() {
     var pemicuMuat by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) { klien.mulai() }
+
+    // Muat ulang otomatis tiap aplikasi kembali ke depan: episode/poster
+    // baru yang masuk kanal langsung tampil tanpa tutup-buka aplikasi.
+    // Resume pertama dilewati supaya tidak muat ganda saat pertama buka.
+    val pemilikSiklus = LocalLifecycleOwner.current
+    var lewatiResumePertama by remember { mutableStateOf(true) }
+    DisposableEffect(pemilikSiklus) {
+        val pengamat = LifecycleEventObserver { _, peristiwa ->
+            if (peristiwa == Lifecycle.Event.ON_RESUME) {
+                if (lewatiResumePertama) {
+                    lewatiResumePertama = false
+                } else {
+                    pemicuMuat++
+                }
+            }
+        }
+        pemilikSiklus.lifecycle.addObserver(pengamat)
+        onDispose { pemilikSiklus.lifecycle.removeObserver(pengamat) }
+    }
 
     // Sesudah masuk: gabung kanal gudang (tak terlihat penonton) lalu
     // ambil daftar episode dan kelompokkan per judul/kualitas.
