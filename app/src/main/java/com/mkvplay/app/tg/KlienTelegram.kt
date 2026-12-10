@@ -3,9 +3,11 @@ package com.mkvplay.app.tg
 import android.content.Context
 import android.os.Build
 import com.mkvplay.app.BuildConfig
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.io.File
@@ -23,6 +25,7 @@ class GalatTelegram(val kode: Int, pesan: String) : Exception(pesan) {
             p.contains("PHONE_CODE_EXPIRED") -> "Kode sudah kedaluwarsa. Minta kode baru."
             p.contains("PASSWORD_HASH_INVALID") -> "Kata sandi salah. Coba lagi."
             p.contains("FLOOD_WAIT") -> "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
+            p.contains("WAKTU_HABIS") -> "Telegram tidak menjawab. Periksa internet, lalu coba lagi."
             p.contains("API_ID") -> "Identitas aplikasi ditolak Telegram ($p)."
             else -> "Gagal: $p"
         }
@@ -176,15 +179,31 @@ class KlienTelegram(context: Context) {
         }
 
     suspend fun kirimNomor(nomor: String) {
-        kirim(TdApi.SetAuthenticationPhoneNumber(nomor, null))
+        kirimMasuk(TdApi.SetAuthenticationPhoneNumber(nomor, null))
     }
 
     suspend fun kirimKode(kode: String) {
-        kirim(TdApi.CheckAuthenticationCode(kode))
+        kirimMasuk(TdApi.CheckAuthenticationCode(kode))
     }
 
     suspend fun kirimKataSandi(kataSandi: String) {
-        kirim(TdApi.CheckAuthenticationPassword(kataSandi))
+        kirimMasuk(TdApi.CheckAuthenticationPassword(kataSandi))
+    }
+
+    /**
+     * Kirim fungsi otentikasi dengan batas waktu 30 detik. Tanpa batas,
+     * jawaban TDLib yang tidak kunjung datang membuat layar masuk mentok
+     * di "Memeriksa…" selamanya tanpa galat (terjadi 2026-12-10).
+     * Batas ini HANYA untuk otentikasi — unduhan rentang video
+     * (unduhRentang) sengaja tanpa batas supaya putar tidak putus di 4G
+     * lambat. Jawaban telat diabaikan penjaga `lanjut.isActive` di kirim().
+     */
+    private suspend fun kirimMasuk(fungsi: TdApi.Function<*>): TdApi.Object {
+        return try {
+            withTimeout(30_000L) { kirim(fungsi) }
+        } catch (e: TimeoutCancellationException) {
+            throw GalatTelegram(0, "WAKTU_HABIS")
+        }
     }
 
     suspend fun keluar() {
