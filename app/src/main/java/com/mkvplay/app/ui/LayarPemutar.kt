@@ -138,6 +138,7 @@ fun LayarPemutar(
     var kecepatan by remember { mutableStateOf(1.0) }
     var termuat by remember { mutableStateOf(false) }
     var gagal by remember { mutableStateOf<String?>(null) }
+    var subStatus by remember { mutableStateOf<String?>(null) }
     var kontrolTampak by remember { mutableStateOf(true) }
     var sedangGeser by remember { mutableStateOf(false) }
     var nilaiGeser by remember { mutableStateOf(0f) }
@@ -174,8 +175,8 @@ fun LayarPemutar(
             // (mentok 0:00, terjadi 2026-12-10).
             m.setOptionString("network-timeout", "120")
             m.setOptionString("cache", "yes")
-            m.setOptionString("demuxer-max-bytes", "64MiB")
-            m.setOptionString("demuxer-max-back-bytes", "32MiB")
+            m.setOptionString("demuxer-max-bytes", "128MiB")
+            m.setOptionString("demuxer-max-back-bytes", "64MiB")
             // Utamakan subtitle Indonesia sejak awal. "und" ikut
             // dicantumkan supaya trek tanpa penanda bahasa (umum di
             // berkas fansub) tetap terpilih otomatis oleh mpv.
@@ -227,7 +228,7 @@ fun LayarPemutar(
                             if (target != null && value > 0 && target < value - 5) {
                                 posisiLanjut = null
                                 runCatching {
-                                    mpv.command(arrayOf("seek", target.toString(), "absolute"))
+                                    mpv.command(arrayOf("seek", target.toString(), "absolute+keyframes"))
                                 }
                             }
                         }
@@ -261,8 +262,15 @@ fun LayarPemutar(
                                         runCatching { m.setPropertyInt("sid", subId.id) }
                                         subAktif = subId.id
                                     }
+                                    subStatus = null
                                     break
                                 }
+                            }
+                            // Bila sesudah 4 kali coba tetap tidak ada trek
+                            // subtitle sama sekali, beri tahu penonton —
+                            // sebelumnya layar diam tanpa penjelasan.
+                            if (trekSub.isEmpty()) {
+                                subStatus = "Subtitle tidak ditemukan di berkas ini"
                             }
                             // Lanjutkan posisi: sesudah ganti kualitas pakai
                             // posisi sebelum ganti; selain itu posisi tersimpan.
@@ -274,7 +282,7 @@ fun LayarPemutar(
                                     if (target > 1.0) {
                                         runCatching {
                                             m2.command(
-                                                arrayOf("seek", target.toString(), "absolute")
+                                                arrayOf("seek", target.toString(), "absolute+keyframes")
                                             )
                                         }
                                     }
@@ -288,7 +296,7 @@ fun LayarPemutar(
                                 ) {
                                     runCatching {
                                         m2.command(
-                                            arrayOf("seek", simpan.toString(), "absolute")
+                                            arrayOf("seek", simpan.toString(), "absolute+keyframes")
                                         )
                                     }
                                 }
@@ -367,6 +375,48 @@ fun LayarPemutar(
             delay(5_000)
             if (posisi > 5 && (durasi <= 0 || posisi < durasi - 15)) {
                 posisiStore.simpan(kunciPosisi, posisi)
+            }
+        }
+    }
+
+    // Pengawas macet + subtitle (perbaikan 2026-12-11, build #59):
+    // - Bila video jalan tapi posisi tidak maju 15 detik, tampilkan
+    //   galat supaya bisa "Coba lagi" — sebelumnya gambar diam
+    //   selamanya sesudah geser, tanpa pesan apa pun.
+    // - Bila trek subtitle muncul belakangan tanpa ada yang terpilih,
+    //   pilih Indonesia/pertama — sebelumnya pilihan subtitle hanya
+    //   dicoba 4 kali sesaat sesudah berkas termuat.
+    LaunchedEffect(termuat) {
+        if (!termuat) return@LaunchedEffect
+        var posisiTerakhir = -1.0
+        var diamSejak = 0
+        while (true) {
+            delay(5_000)
+            val m = mpv ?: break
+            if (subAktif == null) {
+                segarkanTrek()
+                val subId = trekSub.firstOrNull { it.adalahIndonesia() }
+                    ?: trekSub.firstOrNull()
+                if (subId != null) {
+                    runCatching { m.setPropertyInt("sid", subId.id) }
+                    subAktif = subId.id
+                    subStatus = null
+                }
+            }
+            if (!jeda && durasi > 0 && posisi < durasi - 5) {
+                if (posisi - posisiTerakhir < 0.5) {
+                    diamSejak += 5
+                    if (diamSejak >= 15) {
+                        gagal = "Video macet saat memuat. Ketuk Coba lagi."
+                        break
+                    }
+                } else {
+                    diamSejak = 0
+                }
+                posisiTerakhir = posisi
+            } else {
+                diamSejak = 0
+                posisiTerakhir = posisi
             }
         }
     }
@@ -608,6 +658,13 @@ fun LayarPemutar(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (subStatus != null) {
+                        Text(
+                            text = subStatus!!,
+                            color = Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     Text(
                         text = fmt(if (sedangGeser) nilaiGeser.toDouble() else posisi),
                         color = Color.White,
@@ -626,8 +683,13 @@ fun LayarPemutar(
                         },
                         onValueChangeFinished = {
                             val tujuan = nilaiGeser.toDouble()
+                            // Geser ke keyframe saja (bukan exact): di
+                            // aliran lambat, exact seek mendekode maju dari
+                            // keyframe dan bisa macet total sesudah geser
+                            // (terjadi 2026-12-10). Keyframe kurang teliti
+                            // beberapa detik, tapi langsung jalan.
                             runCatching {
-                                mpv?.command(arrayOf("seek", tujuan.toString(), "absolute"))
+                                mpv?.command(arrayOf("seek", tujuan.toString(), "absolute+keyframes"))
                             }
                             posisi = tujuan
                             sedangGeser = false
