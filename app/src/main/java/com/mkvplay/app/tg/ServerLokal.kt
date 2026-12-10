@@ -166,8 +166,10 @@ class ServerLokal(private val klien: KlienTelegram) {
             if (metode == "HEAD") return
 
             // Alirkan badan: potongan pertama kecil supaya byte pertama
-            // cepat sampai, lalu membesar. Unduhan diserialkan kunci;
-            // penulisan soket di luar kunci.
+            // cepat sampai, lalu membesar sampai 1 MB (dulu 2 MB —
+            // potongan besar sesudah geser lebih lama tibanya di
+            // koneksi lambat). Unduhan diserialkan kunci; penulisan
+            // soket di luar kunci.
             var pos = awal
             var potongan = 256L * 1024
             while (pos <= akhir) {
@@ -193,7 +195,7 @@ class ServerLokal(private val klien: KlienTelegram) {
                 keluar.write(byte)
                 keluar.flush()
                 pos += byte.size
-                if (potongan < 2L * 1024 * 1024) potongan *= 2
+                if (potongan < 1L * 1024 * 1024) potongan *= 2
             }
         } catch (e: Exception) {
             // mpv menutup sambungan di tengah (seek/jeda) itu normal.
