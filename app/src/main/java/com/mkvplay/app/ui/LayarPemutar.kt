@@ -27,8 +27,6 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -153,7 +151,6 @@ fun LayarPemutar(
     var posisiLanjut by remember { mutableStateOf<Double?>(null) }
     var muatKe by remember { mutableStateOf(0) }
     var menuKualitasBuka by remember { mutableStateOf(false) }
-    var menuSubBuka by remember { mutableStateOf(false) }
     var menuAudioBuka by remember { mutableStateOf(false) }
     var menuCepatBuka by remember { mutableStateOf(false) }
 
@@ -375,8 +372,8 @@ fun LayarPemutar(
     }
 
     // Kontrol sembunyi sendiri saat video jalan.
-    LaunchedEffect(kontrolTampak, jeda, sedangGeser, menuSubBuka, menuAudioBuka, menuCepatBuka, menuKualitasBuka) {
-        if (kontrolTampak && !jeda && !sedangGeser && !menuSubBuka && !menuAudioBuka && !menuCepatBuka && !menuKualitasBuka) {
+    LaunchedEffect(kontrolTampak, jeda, sedangGeser, menuAudioBuka, menuCepatBuka, menuKualitasBuka) {
+        if (kontrolTampak && !jeda && !sedangGeser && !menuAudioBuka && !menuCepatBuka && !menuKualitasBuka) {
             delay(3_500)
             kontrolTampak = false
         }
@@ -597,42 +594,9 @@ fun LayarPemutar(
                     }
                 }
 
-                // Menu subtitle.
-                Box {
-                    IconButton(onClick = { segarkanTrek(); menuSubBuka = true }) {
-                        Icon(
-                            if (subAktif != null) Icons.Filled.Subtitles else Icons.Filled.SubtitlesOff,
-                            contentDescription = "Subtitle",
-                            tint = Color.White,
-                        )
-                    }
-                    DropdownMenu(expanded = menuSubBuka, onDismissRequest = { menuSubBuka = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Matikan subtitle") },
-                            onClick = {
-                                runCatching { mpv?.setPropertyString("sid", "no") }
-                                subAktif = null
-                                menuSubBuka = false
-                            },
-                            trailingIcon = {
-                                if (subAktif == null) Icon(Icons.Filled.Check, contentDescription = null)
-                            },
-                        )
-                        trekSub.forEach { t ->
-                            DropdownMenuItem(
-                                text = { Text(t.label) },
-                                onClick = {
-                                    runCatching { mpv?.setPropertyInt("sid", t.id) }
-                                    subAktif = t.id
-                                    menuSubBuka = false
-                                },
-                                trailingIcon = {
-                                    if (t.id == subAktif) Icon(Icons.Filled.Check, contentDescription = null)
-                                },
-                            )
-                        }
-                    }
-                }
+                // Tanpa menu subtitle: kanal hanya berisi subtitle
+                // Indonesia, jadi subtitle selalu yang Indonesia dan
+                // tidak perlu dipilih (perintah pengguna 2026-12-10).
             }
 
             // Bilah bawah: putar/jeda + geser + waktu.
