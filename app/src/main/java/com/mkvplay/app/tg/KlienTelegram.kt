@@ -26,6 +26,7 @@ class GalatTelegram(val kode: Int, pesan: String) : Exception(pesan) {
             p.contains("PASSWORD_HASH_INVALID") -> "Kata sandi salah. Coba lagi."
             p.contains("FLOOD_WAIT") -> "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi."
             p.contains("WAKTU_HABIS") -> "Telegram tidak menjawab. Periksa internet, lalu coba lagi."
+            p.contains("WAKTU_HABIS_UNDUH") -> "Unduhan video macet. Periksa internet, lalu coba lagi."
             p.contains("API_ID") -> "Identitas aplikasi ditolak Telegram ($p)."
             else -> "Gagal: $p"
         }
@@ -351,15 +352,27 @@ class KlienTelegram(context: Context) {
      * berkas secara sejajar di dalamnya.
      */
     suspend fun unduhRentang(fileId: Int, offset: Long, limit: Long): String {
-        val berkas = kirim(
-            TdApi.DownloadFile(fileId, 32, offset, limit, true)
-        ) as TdApi.File
-        val path = berkas.local?.path ?: ""
-        if (path.isBlank()) {
-            // Path kadang baru terisi sesaat; tanya ulang keadaan berkas.
-            val segar = kirim(TdApi.GetFile(fileId)) as TdApi.File
-            return segar.local?.path ?: ""
+        // Unduhan rentang yang macet (TDLib tidak menjawab) diganti
+        // panggilan baru, sampai 3 kali. Tanpa batas, pemutar mentok di
+        // 0:00 selamanya menunggu byte pertama (terjadi 2026-12-10).
+        // Bagian yang sudah terunduh dipakai ulang TDLib dari berkas
+        // parsial, jadi coba ulang tidak mengulang dari nol.
+        repeat(3) {
+            try {
+                val berkas = withTimeout(60_000L) {
+                    kirim(TdApi.DownloadFile(fileId, 32, offset, limit, true))
+                } as TdApi.File
+                val path = berkas.local?.path ?: ""
+                if (path.isNotBlank()) return path
+                // Path kadang baru terisi sesaat; tanya ulang keadaan berkas.
+                val segar = withTimeout(30_000L) {
+                    kirim(TdApi.GetFile(fileId))
+                } as TdApi.File
+                return segar.local?.path ?: ""
+            } catch (e: TimeoutCancellationException) {
+                // Coba lagi dengan panggilan DownloadFile baru.
+            }
         }
-        return path
+        throw GalatTelegram(0, "WAKTU_HABIS_UNDUH")
     }
 }
