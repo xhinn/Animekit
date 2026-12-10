@@ -1,24 +1,28 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Rahasia setempat (api_id/api_hash + tautan undangan kanal gudang) dibaca
+// dari rahasia.properties di akar proyek — berkas itu TIDAK ikut terlapor
+// dan nilainya tidak pernah ditulis di log/catatan. Ditulis oleh alat
+// setempat dari berkas asal di folder telegram-jalur.
+val rahasia = Properties().apply {
+    val f = rootProject.file("rahasia.properties")
+    require(f.exists()) { "rahasia.properties tidak ada di akar proyek" }
+    f.inputStream().use { load(it) }
+}
+
 android {
-    namespace = "com.animekit.app"
+    namespace = "com.mkvplay.app"
     compileSdk = 35
 
-    defaultConfig {
-        applicationId = "com.animekit.app"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
-    }
-
-    // Keystore debug TETAP (kredensial standar android/android — BUKAN rahasia):
-    // semua APK debug dari CI memakai tanda tangan yang sama, bisa diperbarui
-    // tanpa hapus aplikasi. JANGAN hapus/ganti berkas app/debug.keystore.
+    // Keystore debug TETAP di repo supaya semua APK uji tanda tangannya
+    // sama dan bisa dipasang menimpa tanpa hapus aplikasi dulu.
+    // Kredensial standar android/android — BUKAN rahasia.
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -28,16 +32,46 @@ android {
         }
     }
 
-    buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
+    defaultConfig {
+        // Nama aplikasi: Animekit (arahan pengguna 2026-12-10 18:15 WITA).
+        // applicationId berbeda dari MkvPlay lama (com.mkvplay.app) supaya
+        // APK uji ini terpasang berdampingan dan tidak menimpa apa pun.
+        applicationId = "com.animekit.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.3-uji"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
         }
+
+        buildConfigField("int", "TG_API_ID", rahasia.getProperty("TG_API_ID"))
+        buildConfigField("String", "TG_API_HASH", "\"${rahasia.getProperty("TG_API_HASH")}\"")
+        buildConfigField(
+            "String", "TAUTAN_UNDANGAN",
+            "\"${rahasia.getProperty("TAUTAN_UNDANGAN")}\""
+        )
+    }
+
+    buildTypes {
         release {
-            isMinifyEnabled = false
+            // Pola APK kecil v1: minify + shrink, tanda tangan DEBUG supaya
+            // bisa langsung dipasang di HP uji. Bukan untuk sebar.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Mampatkan pustaka asli (.so) di dalam APK — pola v1.
+            useLegacyPackaging = true
         }
     }
 
@@ -50,11 +84,11 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
 dependencies {
-    // Compose (BOM menyelaraskan versi antar artefak Compose)
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -64,25 +98,24 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
 
-    // Pemutar Media3 / ExoPlayer 1.7.1 — 1.11.1 butuh compileSdk 36
-    // (checkDebugAarMetadata gagal di run #1: 8 isu AAR), sementara proyek
-    // ini compileSdk 35 + AGP 8.7.3. 1.7.1 versi terakhir yang cukup
-    // compileSdk 35; API yang dipakai (ExoPlayer.Builder, MediaItem,
-    // Player.Listener, PlayerView) sama di kedua versi. Naik ke 1.11.1
-    // lagi hanya bila compileSdk + AGP ikut naik.
-    implementation("androidx.media3:media3-exoplayer:1.7.1")
-    implementation("androidx.media3:media3-ui:1.7.1")
-    implementation("androidx.media3:media3-common:1.7.1")
+    // Pemutar mpv — sama persis dengan v1 yang terbukti.
+    // CATATAN LISENSI: libmpv/FFmpeg membuat aplikasi ini GPL-3.0-or-later.
+    implementation("io.github.midasvo:libmpv:1.2.0")
 
-    // HTTP, HTML, gambar, korutin
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jsoup:jsoup:1.18.3")
-    implementation("io.coil-kt:coil-compose:2.7.0")
+    // TDLib siap pakai (calon utama laporan riset 2026-12-10):
+    // AAR tdlibx/td via JitPack, terbukti dipakai TeleDrive.
+    // API-nya org.drinkless.tdlib.Client / TdApi.
+    implementation("com.github.tdlibx:td:1.8.56")
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Mesin JS Rhino — pengekstrak VidGuard menjalankan skrip halaman
-    // untuk membaca alamat daftar putar (port VidGuardExtractor).
-    implementation("org.mozilla:rhino:1.7.14")
-
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// AAR libmpv 1.2.0 menyatakan minCompileSdk 37 di metadata-nya; pemeriksaan
+// metadata AAR dimatikan seperti v1 supaya compileSdk 35 bisa dipakai.
+tasks.configureEach {
+    if (name.contains("AarMetadata")) {
+        enabled = false
+    }
 }

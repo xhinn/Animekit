@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // JitPack: sumber AAR TDLib siap pakai (tdlibx/td).
+        maven { url = uri("https://jitpack.io") }
     }
 }
 rootProject.name = "Animekit"

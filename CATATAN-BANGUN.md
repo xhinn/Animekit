@@ -1,64 +1,105 @@
-# Catatan Bangun — Animekit v1
+# Catatan Bangun — MkvPlay
 
-Ditulis 2026-12-02, bersama commit pertama kode aplikasi.
+Aplikasi Android BARU dan terpisah (bukan Anime.id, bukan Animekit).
+Pemutar anime jalur MKV: memutar berkas MKV utuh langsung dari Hugging
+Face memakai mpv; unduhan penonton berupa MP4 remux.
 
-## Yang selesai
+- Nama kerja: **MkvPlay** — hanya label kerja, mudah diganti.
+- applicationId: `com.mkvplay.app`
+- Deliverable proyek ini adalah KODE. APK dibuat oleh pembuat APK
+  pengguna sendiri.
 
-- Proyek Gradle Android lengkap: `settings.gradle.kts`, `build.gradle.kts` (akar + app),
-  `gradle.properties`, `gradle/wrapper/gradle-wrapper.properties`, `AndroidManifest.xml`.
-- Aplikasi tipis model AnibiPlay: tidak ada daftar anime/video tertanam di aplikasi.
-- Paket `config/`:
-  - `Konfigurasi.kt` — model + parser `pintu.json` v2 (org.json), pengambilan dari
-    banyak cermin berurutan, salinan sehat terakhir disimpan di HP dan dipakai bila
-    semua cermin gagal. Daftar cermin awal (bootstrap) ditanam di kode; sesudah
-    konfigurasi terbaca, daftar cermin dari berkas yang dipakai.
-  - `TokoLokal.kt` — SharedPreferences: salinan konfigurasi, favorit, posisi putar
-    per episode, riwayat tontonan (maks 20).
-- Paket `sumber/`:
-  - `Sumber.kt` — antarmuka sumber + model Judul/Episode/JudulDetail/VideoSumber.
-  - `HttpKlien.kt` — OkHttp bersama + Jsoup.
-  - `KuramanimeSrc.kt` — sumber pertama yang diterapkan penuh: beranda, cari,
-    detail (sinopsis + episode), dan penyelesaian video lewat token MIX_* ->
-    endpoint auth -> KuramaDrive -> MP4. Nama kunci token dibaca dari
-    `pintu.json` (`aturan.kuramanime`), bukan ditulis keras di kode.
-- Paket `ui/`: tema gelap Bahasa Indonesia, Beranda (rel Lanjut Menonton + kisi
-  Sedang Tayang & Terbaru), Cari, Detail (poster, sinopsis, favorit, daftar
-  episode), Favorit, WebView (pintu terakhir), navigasi tumpukan sederhana.
-- Paket `putar/`: `LayarPutar` — ExoPlayer Media3 1.11.1 lewat PlayerView,
-  pilihan kualitas/server, galat putar pindah ke aliran berikutnya, posisi
-  terakhir disimpan dan dilanjutkan, semua pintu gagal -> tawarkan WebView.
+## Tumpukan (sama dengan yang sudah terbukti di proyek pengguna)
 
-## Yang BELUM terverifikasi (jujur)
+| Bagian       | Pilihan                                                        |
+|--------------|----------------------------------------------------------------|
+| Bahasa       | Kotlin 2.0.21                                                  |
+| AGP          | 8.7.3                                                          |
+| SDK          | minSdk 26, target/compileSdk 35                                |
+| UI           | Jetpack Compose (BOM 2024.12.01, Material3)                   |
+| Pemutar      | mpv lewat `io.github.midasvo:libmpv:1.2.0` (paket Kotlin `dev.jdtech.mpv`, mpv 0.42.0) |
+| ABI          | hanya `arm64-v8a` (abiFilters)                                 |
+| HTTP         | OkHttp 4.12.0                                                  |
+| Gambar       | Coil 2.7.0                                                     |
+| JSON         | kotlinx.serialization 1.7.3                                    |
+| Unduh        | DownloadManager bawaan Android                                 |
 
-1. **Kompilasi belum dibuktikan.** Di VM ini tidak ada SDK Android. Verifikasi kode
-   sebatas baca-ulang konsistensi nama/tipe antar berkas dan keseimbangan kurung.
-   `gradle-wrapper.jar` juga belum ada — buat dengan `gradle wrapper` atau buka
-   proyek di Android Studio (wrapper dibuat otomatis) sebelum membangun.
-2. **Alur ambil aliran Kuramanime BELUM diuji hidup.** Kode mengikuti pola
-   ekstensi sumber terbuka (Aniyomi) + nama kunci dari konfigurasi, tetapi titik
-   berikut adalah dugaan yang paling mungkin perlu disesuaikan sesudah uji pertama:
-   - bentuk persis URL auth (`{base}/auth/{prefix}{route}`) dan pasangan
-     parameter querynya;
-   - anggapan bahwa nilai `MIX_AUTH_KEY` adalah nama parameter untuk nilai
-     `MIX_AUTH_TOKEN`;
-   - cara token halaman ditemukan (input/meta/variabel bernama nilai
-     `MIX_PAGE_TOKEN_KEY`);
-   - format respons auth (parser dibuat longgar: kumpulkan semua URL dari JSON
-     secara rekursif — tetapi bila auth menuntut POST/kue khusus, alur ini gagal
-     dan pemutar jatuh ke tawaran WebView).
-3. **Penguraian daftar/detail memakai pola longgar** berbasis tautan `/anime/`
-   dan `/episode/` (tahan ganti tema ringan), belum dicocokkan dengan HTML
-   Kuramanime yang sebenarnya. Jalur cari mengandaikan `/anime?search=<kata>`.
-4. Sumber selain Kuramanime (Otakudesu, Samehadaku, dll.) baru berupa data di
-   `pintu.json`; kelas sumbernya belum ditulis.
-5. Unduhan belum diterapkan (di rancangan: menyusul sesudah putar terbukti).
+Gradle wrapper (8.9) disalin utuh dari proyek Animekit setempat yang
+sudah ada (`gradlew`, `gradlew.bat`, `gradle/wrapper/`).
 
-## Langkah uji berikutnya
+## Cara membangun
 
-1. Buka proyek di Android Studio / CodeAssist, buat wrapper, bangun APK debug.
-2. Pasang di HP, buka aplikasi: pastikan konfigurasi termuat dari cermin
-   (matikan internet sesudah muat pertama -> salinan HP harus mengambil alih).
-3. Uji beranda -> cari -> detail satu judul -> putar satu episode Kuramanime.
-4. Bila putar gagal: tangkap HTML halaman episode + lalu lintas auth yang
-   sebenarnya, sesuaikan `KuramanimeSrc` (dan `aturan.kuramanime` di
-   `pintu.json` bila nama kunci berubah) — tanpa mengubah layar/pemutar.
+Butuh JDK 17 + Android SDK 35 di mesin pembuat APK.
+
+```
+./gradlew assembleDebug      # APK debug
+./gradlew assembleRelease    # APK release (minify mati secara bawaan)
+```
+
+Status di mesin asisten: **belum dikompilasi** — VM asisten tidak punya
+Java/Android SDK, jadi tidak ada klaim kompilasi lulus. Kompilasi pertama
+adalah pekerjaan pembuat APK; bila ada galat, kirim balik log-nya.
+
+## Catatan penting
+
+1. **Lisensi GPL.** libmpv membundel mpv + FFmpeg. Sesuai catatan proyek
+   pengguna sebelumnya, konsekuensinya aplikasi ini berlisensi
+   **GPL-3.0-or-later**. Ini sudah diketahui dan diterima pada proyek
+   pemutar sebelumnya; dicatat lagi di sini supaya tidak hilang.
+
+2. **tls-verify=no (kompromi v1).** mpv tidak bisa membaca gudang
+   sertifikat Android, jadi pemutar memasang opsi `tls-verify=no` —
+   kompromi yang sama yang sudah dipakai proyek pengguna sebelumnya —
+   supaya berkas dari CDN/HF bisa diputar. Risikonya: sambungan ke server
+   berkas tidak diverifikasi sertifikatnya. Jalan keluar yang benar di
+   masa depan: bundel berkas CA sendiri dan arahkan opsi mpv
+   `tls-ca-file` ke berkas itu, lalu kembalikan `tls-verify=yes`.
+
+3. **Hanya arm64-v8a.** Perangkat 32-bit (armeabi-v7a) dan emulator x86
+   tidak bisa memasang APK ini. Samsung A15 dan hampir semua HP modern
+   adalah arm64.
+
+4. **Katalog jarak jauh.** Alamat induk + cermin ada di
+   `app/src/main/java/com/mkvplay/app/Konfig.kt`. Nilai yang tertulis
+   sekarang mengikuti pola alamat yang sudah dipakai proyek pengguna;
+   sesuaikan sesudah katalog MkvPlay diterbitkan. Bila kedua alamat
+   gagal, aplikasi memakai `assets/katalog-contoh.json` (1 judul contoh
+   dengan berkas nyata terverifikasi — lihat FORMAT-KATALOG.md).
+
+5. **Posisi tonton** disimpan lokal (SharedPreferences `posisi_tonton`),
+   per judul + nomor episode. Posisi dihapus otomatis bila penonton
+   mencapai 15 detik terakhir.
+
+## Mengganti nama / applicationId
+
+1. Ganti `app_name` di `app/src/main/res/values/strings.xml`.
+2. Ganti `applicationId` dan `namespace` di `app/build.gradle.kts`.
+3. Pindahkan paket Kotlin `com.mkvplay.app` ke paket baru (folder
+   `app/src/main/java/...` + baris `package` di tiap berkas).
+4. Ganti `rootProject.name` di `settings.gradle.kts` bila mau.
+
+## Struktur proyek
+
+```
+settings.gradle.kts, build.gradle.kts, gradle.properties
+gradlew, gradlew.bat, gradle/wrapper/     (wrapper Gradle 8.9)
+FORMAT-KATALOG.md                          (skema katalog + resep episode)
+CATATAN-BANGUN.md                          (berkas ini)
+app/
+  build.gradle.kts
+  src/main/
+    AndroidManifest.xml
+    assets/katalog-contoh.json
+    java/com/mkvplay/app/
+      MainActivity.kt        (navigasi Beranda -> Detail -> Putar)
+      Konfig.kt              (alamat katalog induk + cermin)
+      data/Model.kt          (skema katalog)
+      data/KatalogRepository.kt  (ambil katalog: induk -> cermin -> contoh)
+      data/PosisiStore.kt    (posisi tonton terakhir)
+      putar/TrekMpv.kt       (baca trek subtitle/audio dari mpv)
+      ui/LayarBeranda.kt
+      ui/LayarDetail.kt      (daftar episode + tombol unduh MP4)
+      ui/LayarPemutar.kt     (pemutar mpv: geser, kecepatan, trek, lanjut)
+      unduh/UnduhHelper.kt   (DownloadManager untuk MP4)
+    res/values/ (strings, themes)
+```

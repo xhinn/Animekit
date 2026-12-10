@@ -1,22 +1,10 @@
-# Gradle
+rahasia.properties
+local.properties
+*.iml
+.idea/
 .gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-# Android Studio / IntelliJ
-local.properties
-.idea/
-*.iml
-.DS_Store
-
-# Keystore rilis (JANGAN commit) — keystore debug (app/debug.keystore)
-# sengaja di-commit: kredensial standar android/android, bukan rahasia.
-*.jks
-*.keystore
-!app/debug.keystore
-
-# APK / AAB hasil build lokal
-*.apk
-*.aab
+app/build/
+captures
+.externalNativeBuild
+*.hprof
