@@ -50,6 +50,6 @@ fun bacaTrek(mpv: MPVLib): List<Trek> {
 
 /** Bahasa yang dianggap subtitle Indonesia pada penanda bahasa mpv. */
 fun Trek.adalahIndonesia(): Boolean =
-    lang.lowercase() in setOf("id", "ind", "in", "may", "msa") ||
+    lang.lowercase() in setOf("id", "ind", "in") ||
         title.contains("indonesia", ignoreCase = true) ||
-        title.contains("bahasa", ignoreCase = true)
+        title.contains("bahasa indonesia", ignoreCase = true)
