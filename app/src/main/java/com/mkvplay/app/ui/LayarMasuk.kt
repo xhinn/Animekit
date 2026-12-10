@@ -13,6 +13,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +132,14 @@ fun LayarMasuk(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (sibuk) "Memeriksa…" else "Masuk")
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { jalankan { klien.kirimUlangKode() } },
+                    enabled = !sibuk,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (sibuk) "Mengirim…" else "Kode tidak sampai? Kirim ulang kode")
                 }
             }
 
