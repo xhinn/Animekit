@@ -25,9 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +52,7 @@ import com.mkvplay.app.data.JudulKelompok
 import com.mkvplay.app.data.PilihanKualitas
 import com.mkvplay.app.tg.PosterGudang
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 fun fmtUkuran(byte: Long): String = when {
@@ -86,18 +84,29 @@ private fun GambarPoster(
     val bitmap by produceState<ImageBitmap?>(null, poster?.pesanId) {
         value = null
         val p = poster ?: return@produceState
-        val path = runCatching { muatPoster(p) }.getOrNull() ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, batas)
-                var sampel = 1
-                while (batas.outWidth / (sampel * 2) >= 600) sampel *= 2
-                BitmapFactory.decodeFile(
-                    path,
-                    BitmapFactory.Options().apply { inSampleSize = sampel },
-                )?.asImageBitmap()
-            }.getOrNull()
+        // Coba beberapa kali: unduhan poster kadang gagal di awal
+        // saat TDLib masih sibuk (beranda menampilkan huruf awal
+        // padahal poster ada di kanal; halaman judul yang dibuka
+        // belakangan berhasil karena TDLib sudah siap).
+        for (coba in 0 until 3) {
+            if (coba > 0) delay(1000)
+            val path = runCatching { muatPoster(p) }.getOrNull() ?: continue
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, batas)
+                    var sampel = 1
+                    while (batas.outWidth / (sampel * 2) >= 600) sampel *= 2
+                    BitmapFactory.decodeFile(
+                        path,
+                        BitmapFactory.Options().apply { inSampleSize = sampel },
+                    )?.asImageBitmap()
+                }.getOrNull()
+            }
+            if (bmp != null) {
+                value = bmp
+                return@produceState
+            }
         }
     }
 
@@ -126,9 +135,8 @@ private fun GambarPoster(
 /**
  * Beranda Animekit — tampilan independen penuh: kisi kartu judul
  * bergambar poster; ketuk judul membuka daftar episodenya dengan
- * poster sebagai kepala. Ketuk episode dengan beberapa kualitas
- * membuka pemilih kualitas (penonton yang memilih); episode satu
- * berkas langsung diputar.
+ * poster sebagai kepala. Ketuk episode langsung memutar dengan
+ * kualitas terakhir (bawaan 720p); ganti kualitas dari dalam pemutar.
  */
 @Composable
 fun LayarDaftar(
@@ -140,7 +148,6 @@ fun LayarDaftar(
     onKeluar: () -> Unit,
     onMuatUlang: () -> Unit,
 ) {
-    var episodeDipilih by remember { mutableStateOf<EpisodeKelompok?>(null) }
     var judulDipilih by remember { mutableStateOf<JudulKelompok?>(null) }
 
     // Judul terpilih mengikuti data terbaru (mis. sesudah muat ulang).
@@ -239,13 +246,13 @@ fun LayarDaftar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (episode.pilihan.size <= 1) {
-                                        episode.pilihan.firstOrNull()?.let {
-                                            onPutar(episode, it)
-                                        }
-                                    } else {
-                                        episodeDipilih = episode
-                                    }
+                                    // Langsung putar dengan kualitas
+                                    // terakhir (bawaan 720p); ganti
+                                    // kualitas dari dalam pemutar.
+                                    val pilihan = episode.pilihan
+                                        .firstOrNull { it.label == kualitasTerakhir }
+                                        ?: episode.pilihan.firstOrNull()
+                                    pilihan?.let { onPutar(episode, it) }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -260,13 +267,7 @@ fun LayarDaftar(
                                     text = episode.namaEpisode,
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                val kualitas = episode.pilihan
-                                    .mapNotNull { it.label }
-                                    .joinToString(" • ")
-                                val rincian = listOf(
-                                    fmtDurasi(episode.durasiDetik),
-                                    kualitas,
-                                ).filter { it.isNotBlank() }.joinToString(" • ")
+                                val rincian = fmtDurasi(episode.durasiDetik)
                                 if (rincian.isNotBlank()) {
                                     Text(
                                         text = rincian,
@@ -324,57 +325,5 @@ fun LayarDaftar(
                 }
             }
         }
-    }
-
-    val episode = episodeDipilih
-    if (episode != null) {
-        AlertDialog(
-            onDismissRequest = { episodeDipilih = null },
-            title = { Text("${episode.judul} — ${episode.namaEpisode}") },
-            text = {
-                Column {
-                    Text(
-                        text = "Pilih kualitas",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    for (pilihan in episode.pilihan) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    episodeDipilih = null
-                                    onPutar(episode, pilihan)
-                                }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = pilihan.labelTampil,
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = fmtUkuran(pilihan.berkas.ukuran),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            if (pilihan.label == kualitasTerakhir) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = "Pilihan terakhir",
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { episodeDipilih = null }) {
-                    Text("Batal")
-                }
-            },
-        )
     }
 }
