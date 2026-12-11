@@ -200,9 +200,22 @@ private fun AplikasiAnimekit() {
         }
         try {
             val chatId = klien.gabungGudang()
-            val (episode, poster) = klien.daftarGudang(chatId)
+            // Anti-menyusut: hasil bacaan yang jauh lebih sedikit
+            // dari daftar yang sudah tampil (bacaan sebagian/gagal
+            // di tengah) tidak boleh menghapus judul/episode.
+            fun totalEpisode(d: List<JudulKelompok>?) =
+                d?.sumOf { it.episode.size } ?: 0
+            val (episode, poster) = klien.daftarGudang(chatId) { ep, pt ->
+                val sebagian = kelompokkan(ep, pt)
+                if (totalEpisode(sebagian) >= totalEpisode(daftar)) {
+                    daftar = sebagian
+                }
+            }
             val baru = kelompokkan(episode, poster)
-            if (baru.isNotEmpty()) {
+            val lamaTotal = totalEpisode(daftar)
+            if (baru.isNotEmpty() &&
+                (lamaTotal == 0 || totalEpisode(baru) * 5 >= lamaTotal * 4)
+            ) {
                 daftar = baru
                 CacheKatalog.simpan(context.applicationContext, episode, poster)
             }
