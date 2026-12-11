@@ -53,6 +53,7 @@ import com.mkvplay.app.data.PilihanKualitas
 import com.mkvplay.app.tg.PosterGudang
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -88,7 +89,11 @@ private object PosterPages {
     suspend fun bitmap(judul: String): ImageBitmap? = withContext(Dispatchers.IO) {
         val kunci = judul.trim().lowercase()
         cacheBitmap[kunci]?.let { return@withContext it }
-        val path = petaPoster()[kunci] ?: return@withContext null
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest(kunci.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(16)
+        val path = petaPoster()[hash] ?: return@withContext null
         runCatching {
             val bytes = ambilBytes(DASAR + path) ?: return@runCatching null
             val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -112,7 +117,7 @@ private object PosterPages {
             val obj = JSONObject(teks).optJSONObject("poster")
                 ?: return@runCatching emptyMap()
             buildMap {
-                for (k in obj.keys()) put(k.trim().lowercase(), obj.optString(k))
+                for (k in obj.keys()) put(k, obj.optString(k))
             }
         }.getOrDefault(emptyMap())
         if (hasil.isNotEmpty()) peta = hasil
