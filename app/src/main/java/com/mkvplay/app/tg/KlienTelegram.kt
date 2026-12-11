@@ -258,6 +258,7 @@ class KlienTelegram(context: Context) {
      */
     suspend fun daftarGudang(
         chatId: Long,
+        onSebagian: ((List<EpisodeGudang>, List<PosterGudang>) -> Unit)? = null,
     ): Pair<List<EpisodeGudang>, List<PosterGudang>> {
         val episode = ArrayList<EpisodeGudang>()
         val poster = ArrayList<PosterGudang>()
@@ -265,9 +266,16 @@ class KlienTelegram(context: Context) {
         var halaman = 0
         while (halaman < 30) {
             halaman++
-            val hasil = kirimBerbatas(
-                TdApi.GetChatHistory(chatId, dariPesan, 0, 100, false)
-            ) as TdApi.Messages
+            val hasil = try {
+                kirimBerbatas(
+                    TdApi.GetChatHistory(chatId, dariPesan, 0, 100, false)
+                ) as TdApi.Messages
+            } catch (e: GalatTelegram) {
+                if (e.message?.contains("WAKTU_HABIS") != true) throw e
+                kirimBerbatas(
+                    TdApi.GetChatHistory(chatId, dariPesan, 0, 100, false)
+                ) as TdApi.Messages
+            }
             val pesanList = hasil.messages ?: emptyArray()
             if (pesanList.isEmpty()) break
             for (pesan in pesanList) {
@@ -326,6 +334,9 @@ class KlienTelegram(context: Context) {
             val terakhir = pesanList.last().id
             if (terakhir == dariPesan) break
             dariPesan = terakhir
+            // Tampilkan hasil sebagian tiap halaman: daftar tumbuh
+            // bertahap, tidak menunggu seluruh riwayat selesai.
+            onSebagian?.invoke(episode.reversed(), poster.reversed())
             if (pesanList.size < 100) break
         }
         // Riwayat datang terbaru dulu; tampilkan urut lama -> baru.
