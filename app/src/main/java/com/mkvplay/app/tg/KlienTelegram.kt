@@ -348,6 +348,46 @@ class KlienTelegram(context: Context) {
      * supaya bukaan berikutnya tidak mengunduh ulang. Poster yang
      * distok ulang adalah pesan baru, jadi cache lama tidak terpakai.
      */
+    /**
+     * Tukar nomor pesan katalog Pages menjadi berkas TDLib yang bisa
+     * diputar. Katalog hanya menyimpan pesanId server; fileId TDLib
+     * bersifat lokal per akun, jadi ditanyakan saat episode diketuk
+     * (satu panggilan cepat, bukan membaca seluruh riwayat).
+     * Id pesan TDLib di kanal = id server digeser 20 bit.
+     */
+    suspend fun berkasDariPesan(chatId: Long, pesanIdServer: Long): EpisodeGudang {
+        val pesan = kirimBerbatas(
+            TdApi.GetMessage(chatId, pesanIdServer shl 20)
+        ) as TdApi.Message
+        return when (val isi = pesan.content) {
+            is TdApi.MessageVideo -> {
+                val v = isi.video ?: throw GalatTelegram(0, "Video tidak ditemukan")
+                val berkas = v.video ?: throw GalatTelegram(0, "Video tidak ditemukan")
+                EpisodeGudang(
+                    pesanId = pesan.id,
+                    fileId = berkas.id,
+                    namaBerkas = v.fileName ?: "",
+                    ukuran = berkas.size,
+                    durasiDetik = v.duration,
+                    keterangan = isi.caption?.text ?: "",
+                )
+            }
+            is TdApi.MessageDocument -> {
+                val d = isi.document ?: throw GalatTelegram(0, "Video tidak ditemukan")
+                val berkas = d.document ?: throw GalatTelegram(0, "Video tidak ditemukan")
+                EpisodeGudang(
+                    pesanId = pesan.id,
+                    fileId = berkas.id,
+                    namaBerkas = d.fileName ?: "",
+                    ukuran = berkas.size,
+                    durasiDetik = 0,
+                    keterangan = isi.caption?.text ?: "",
+                )
+            }
+            else -> throw GalatTelegram(0, "Pesan bukan video")
+        }
+    }
+
     suspend fun pathPoster(poster: PosterGudang): String? {
         val dir = File(appContext.filesDir, "poster")
         if (!dir.exists()) dir.mkdirs()
