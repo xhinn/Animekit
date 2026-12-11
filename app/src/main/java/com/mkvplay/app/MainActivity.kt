@@ -37,7 +37,9 @@ import com.mkvplay.app.tg.ServerLokal
 import com.mkvplay.app.ui.LayarDaftar
 import com.mkvplay.app.ui.LayarMasuk
 import com.mkvplay.app.ui.LayarPemutar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -150,6 +152,54 @@ private object CacheKatalog {
     }
 }
 
+/**
+ * Katalog dari Pages (CDN), meniru cara Anime.id: satu berkas kecil
+ * tersamar berisi daftar episode. Beranda tampil seketika dan
+ * stabil untuk ribuan pengguna; riwayat kanal tidak dibaca lagi.
+ * Berkas katalog hanya menyimpan pesanId server — fileId ditukar
+ * lewat TDLib saat episode diketuk.
+ */
+private object KatalogPages {
+    private const val URL =
+        "https://animekit-pages.pages.dev/p/0f7fb91b221f5bed.txt"
+    private val KUNCI = "animekit-katalog-v1".toByteArray(Charsets.UTF_8)
+
+    suspend fun muat(): List<EpisodeGudang>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = java.net.URL(URL).openConnection()
+                as java.net.HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", "Animekit")
+            val teks = try {
+                if (conn.responseCode != 200) return@runCatching null
+                conn.inputStream.use { it.readBytes().decodeToString() }
+            } finally {
+                conn.disconnect()
+            }
+            val mentah = android.util.Base64.decode(teks, android.util.Base64.DEFAULT)
+            val isi = ByteArray(mentah.size) { i ->
+                (mentah[i].toInt() xor KUNCI[i % KUNCI.size].toInt()).toByte()
+            }.decodeToString()
+            val arr = JSONObject(isi).optJSONArray("episode")
+                ?: return@runCatching null
+            val hasil = ArrayList<EpisodeGudang>()
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                hasil += EpisodeGudang(
+                    pesanId = e.optLong("pesanId"),
+                    fileId = 0,
+                    namaBerkas = e.optString("namaBerkas"),
+                    ukuran = e.optLong("ukuran"),
+                    durasiDetik = e.optInt("durasiDetik"),
+                    keterangan = e.optString("keterangan"),
+                )
+            }
+            hasil.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
+}
+
 @Composable
 private fun AplikasiAnimekit() {
     val context = LocalContext.current
@@ -166,6 +216,7 @@ private fun AplikasiAnimekit() {
     var putar by remember { mutableStateOf<PutarPilihan?>(null) }
     var kualitasTerakhir by remember { mutableStateOf(kualitasStore.ambil()) }
     var pemicuMuat by remember { mutableIntStateOf(0) }
+    var chatGudang by remember { mutableStateOf(0L) }
 
     LaunchedEffect(Unit) { klien.mulai() }
 
@@ -199,25 +250,39 @@ private fun AplikasiAnimekit() {
             return@LaunchedEffect
         }
         try {
-            val chatId = klien.gabungGudang()
             // Anti-menyusut: hasil bacaan yang jauh lebih sedikit
-            // dari daftar yang sudah tampil (bacaan sebagian/gagal
-            // di tengah) tidak boleh menghapus judul/episode.
+            // dari daftar yang sudah tampil tidak boleh menghapus
+            // judul/episode.
             fun totalEpisode(d: List<JudulKelompok>?) =
                 d?.sumOf { it.episode.size } ?: 0
-            val (episode, poster) = klien.daftarGudang(chatId) { ep, pt ->
-                val sebagian = kelompokkan(ep, pt)
-                if (totalEpisode(sebagian) >= totalEpisode(daftar)) {
-                    daftar = sebagian
+            fun terima(episode: List<EpisodeGudang>, poster: List<PosterGudang>) {
+                val baru = kelompokkan(episode, poster)
+                val lamaTotal = totalEpisode(daftar)
+                if (baru.isNotEmpty() &&
+                    (lamaTotal == 0 || totalEpisode(baru) * 5 >= lamaTotal * 4)
+                ) {
+                    daftar = baru
+                    CacheKatalog.simpan(
+                        context.applicationContext, episode, poster)
                 }
             }
-            val baru = kelompokkan(episode, poster)
-            val lamaTotal = totalEpisode(daftar)
-            if (baru.isNotEmpty() &&
-                (lamaTotal == 0 || totalEpisode(baru) * 5 >= lamaTotal * 4)
-            ) {
-                daftar = baru
-                CacheKatalog.simpan(context.applicationContext, episode, poster)
+            // Utama: katalog Pages (CDN), seperti Anime.id.
+            val dariPages = KatalogPages.muat()
+            if (dariPages != null) {
+                terima(dariPages, emptyList())
+            }
+            // Gabung kanal tetap perlu untuk memutar; riwayat hanya
+            // dibaca bila katalog Pages gagal.
+            val chatId = klien.gabungGudang()
+            chatGudang = chatId
+            if (dariPages == null) {
+                val (episode, poster) = klien.daftarGudang(chatId) { ep, pt ->
+                    val sebagian = kelompokkan(ep, pt)
+                    if (totalEpisode(sebagian) >= totalEpisode(daftar)) {
+                        daftar = sebagian
+                    }
+                }
+                terima(episode, poster)
             }
             galatDaftar = null
         } catch (e: GalatTelegram) {
@@ -264,7 +329,36 @@ private fun AplikasiAnimekit() {
                         kualitasStore.simpan(label)
                         kualitasTerakhir = label
                     }
-                    putar = PutarPilihan(episode, kualitas)
+                    if (kualitas.berkas.fileId != 0 || chatGudang == 0L) {
+                        putar = PutarPilihan(episode, kualitas)
+                    } else {
+                        // Berkas katalog: tukar semua pilihan kualitas
+                        // episode ini jadi fileId TDLib, lalu putar.
+                        scope.launch {
+                            runCatching {
+                                val pilihanBaru = episode.pilihan.map { p ->
+                                    if (p.berkas.fileId != 0) {
+                                        p
+                                    } else {
+                                        PilihanKualitas(
+                                            p.label,
+                                            klien.berkasDariPesan(
+                                                chatGudang, p.berkas.pesanId),
+                                        )
+                                    }
+                                }
+                                val episodeBaru =
+                                    episode.copy(pilihan = pilihanBaru)
+                                val kualitasBaru = pilihanBaru.firstOrNull {
+                                    it.label == kualitas.label
+                                } ?: pilihanBaru.first()
+                                putar = PutarPilihan(episodeBaru, kualitasBaru)
+                            }.onFailure {
+                                galatDaftar =
+                                    "Gagal menyiapkan video. Coba lagi ya."
+                            }
+                        }
+                    }
                 },
                 onKeluar = {
                     scope.launch {
