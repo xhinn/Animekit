@@ -51,9 +51,13 @@ import com.mkvplay.app.data.EpisodeKelompok
 import com.mkvplay.app.data.JudulKelompok
 import com.mkvplay.app.data.PilihanKualitas
 import com.mkvplay.app.tg.PosterGudang
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 fun fmtUkuran(byte: Long): String = when {
     byte >= 1_000_000_000 -> "%.2f GB".format(byte / 1e9)
@@ -70,9 +74,72 @@ private fun fmtDurasi(detik: Int): String {
 }
 
 /**
- * Gambar poster judul: diunduh dari kanal lewat [muatPoster] (sudah
- * di-cache di aplikasi), ditampilkan memenuhi bingkai. Judul tanpa
- * poster tampil sebagai kartu polos berisi huruf awal judulnya.
+ * Poster judul dari Cloudflare Pages (animekit-pages.pages.dev):
+ * daftar poster diambil sekali dari /index.json, gambar diunduh
+ * langsung lewat HTTPS dan di-cache di memori. Telegram tetap
+ * gudang dan pemutaran video; poster tidak lagi di kanal supaya
+ * kanal rapi dan poster beranda tampil cepat.
+ */
+private object PosterPages {
+    private const val DASAR = "https://animekit-pages.pages.dev"
+    private var peta: Map<String, String>? = null
+    private val cacheBitmap = ConcurrentHashMap<String, ImageBitmap>()
+
+    suspend fun bitmap(judul: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        val kunci = judul.trim().lowercase()
+        cacheBitmap[kunci]?.let { return@withContext it }
+        val path = petaPoster()[kunci] ?: return@withContext null
+        runCatching {
+            val bytes = ambilBytes(DASAR + path) ?: return@runCatching null
+            val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, batas)
+            var sampel = 1
+            while (batas.outWidth / (sampel * 2) >= 600) sampel *= 2
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = sampel },
+            )?.asImageBitmap()
+        }.getOrNull()?.also { cacheBitmap[kunci] = it }
+    }
+
+    private fun petaPoster(): Map<String, String> {
+        peta?.let { return it }
+        val hasil = runCatching {
+            val teks = ambilBytes("$DASAR/index.json")?.decodeToString()
+                ?: return@runCatching emptyMap()
+            val obj = JSONObject(teks).optJSONObject("poster")
+                ?: return@runCatching emptyMap()
+            buildMap {
+                for (k in obj.keys()) put(k.trim().lowercase(), obj.optString(k))
+            }
+        }.getOrDefault(emptyMap())
+        if (hasil.isNotEmpty()) peta = hasil
+        return hasil
+    }
+
+    private fun ambilBytes(url: String): ByteArray? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        conn.setRequestProperty("User-Agent", "Animekit")
+        return try {
+            if (conn.responseCode != 200) {
+                null
+            } else {
+                conn.inputStream.use { it.readBytes() }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+/**
+ * Gambar poster judul: utama dari Pages lewat [PosterPages], cadangan
+ * poster kanal lewat [muatPoster]. Judul tanpa poster tampil sebagai
+ * kartu polos berisi huruf awal judulnya.
  */
 @Composable
 private fun GambarPoster(
@@ -81,8 +148,21 @@ private fun GambarPoster(
     muatPoster: suspend (PosterGudang) -> String?,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap by produceState<ImageBitmap?>(null, poster?.pesanId) {
+    val bitmap by produceState<ImageBitmap?>(
+        null,
+        judul.lowercase(),
+        poster?.pesanId,
+    ) {
         value = null
+        // Poster Pages dulu: cepat, tidak menunggu TDLib siap.
+        for (coba in 0 until 2) {
+            if (coba > 0) delay(1000)
+            val bmpPages = runCatching { PosterPages.bitmap(judul) }.getOrNull()
+            if (bmpPages != null) {
+                value = bmpPages
+                return@produceState
+            }
+        }
         val p = poster ?: return@produceState
         // Coba beberapa kali: unduhan poster kadang gagal di awal
         // saat TDLib masih sibuk (beranda menampilkan huruf awal
