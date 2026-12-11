@@ -28,14 +28,18 @@ import com.mkvplay.app.data.JudulKelompok
 import com.mkvplay.app.data.KualitasStore
 import com.mkvplay.app.data.PilihanKualitas
 import com.mkvplay.app.data.kelompokkan
+import com.mkvplay.app.tg.EpisodeGudang
 import com.mkvplay.app.tg.GalatTelegram
 import com.mkvplay.app.tg.KeadaanMasuk
 import com.mkvplay.app.tg.KlienTelegram
+import com.mkvplay.app.tg.PosterGudang
 import com.mkvplay.app.tg.ServerLokal
 import com.mkvplay.app.ui.LayarDaftar
 import com.mkvplay.app.ui.LayarMasuk
 import com.mkvplay.app.ui.LayarPemutar
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Animekit (uji klien Telegram): penonton masuk akun Telegram-nya sendiri,
@@ -64,6 +68,88 @@ private data class PutarPilihan(
     val kualitas: PilihanKualitas,
 )
 
+/**
+ * Cache daftar tontonan di penyimpanan aplikasi. Beranda tampil
+ * seketika dari cache, lalu disegarkan di latar belakang. Tanpa
+ * cache, tiap buka aplikasi penonton menunggu TDLib siap dan
+ * riwayat kanal selesai dibaca, dan daftar tampak hilang-hilang.
+ */
+private object CacheKatalog {
+    private const val NAMA = "cache-katalog"
+    private const val KUNCI = "isi"
+
+    fun simpan(
+        context: android.content.Context,
+        episode: List<EpisodeGudang>,
+        poster: List<PosterGudang>,
+    ) {
+        runCatching {
+            val arrEpisode = JSONArray()
+            for (e in episode) {
+                arrEpisode.put(
+                    JSONObject()
+                        .put("pesanId", e.pesanId)
+                        .put("fileId", e.fileId)
+                        .put("namaBerkas", e.namaBerkas)
+                        .put("ukuran", e.ukuran)
+                        .put("durasiDetik", e.durasiDetik)
+                        .put("keterangan", e.keterangan)
+                )
+            }
+            val arrPoster = JSONArray()
+            for (pt in poster) {
+                arrPoster.put(
+                    JSONObject()
+                        .put("pesanId", pt.pesanId)
+                        .put("fileId", pt.fileId)
+                        .put("keterangan", pt.keterangan)
+                        .put("ukuran", pt.ukuran)
+                )
+            }
+            val isi = JSONObject()
+                .put("episode", arrEpisode)
+                .put("poster", arrPoster)
+                .toString()
+            context.getSharedPreferences(NAMA, android.content.Context.MODE_PRIVATE)
+                .edit().putString(KUNCI, isi).apply()
+        }
+    }
+
+    fun muat(context: android.content.Context): List<JudulKelompok>? {
+        return runCatching {
+            val teks = context
+                .getSharedPreferences(NAMA, android.content.Context.MODE_PRIVATE)
+                .getString(KUNCI, null) ?: return null
+            val obj = JSONObject(teks)
+            val arrEpisode = obj.optJSONArray("episode") ?: JSONArray()
+            val episode = ArrayList<EpisodeGudang>()
+            for (i in 0 until arrEpisode.length()) {
+                val e = arrEpisode.getJSONObject(i)
+                episode += EpisodeGudang(
+                    pesanId = e.optLong("pesanId"),
+                    fileId = e.optInt("fileId"),
+                    namaBerkas = e.optString("namaBerkas"),
+                    ukuran = e.optLong("ukuran"),
+                    durasiDetik = e.optInt("durasiDetik"),
+                    keterangan = e.optString("keterangan"),
+                )
+            }
+            val arrPoster = obj.optJSONArray("poster") ?: JSONArray()
+            val poster = ArrayList<PosterGudang>()
+            for (i in 0 until arrPoster.length()) {
+                val pt = arrPoster.getJSONObject(i)
+                poster += PosterGudang(
+                    pesanId = pt.optLong("pesanId"),
+                    fileId = pt.optInt("fileId"),
+                    keterangan = pt.optString("keterangan"),
+                    ukuran = pt.optLong("ukuran"),
+                )
+            }
+            kelompokkan(episode, poster).takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
+}
+
 @Composable
 private fun AplikasiAnimekit() {
     val context = LocalContext.current
@@ -73,7 +159,9 @@ private fun AplikasiAnimekit() {
     val kualitasStore = remember { KualitasStore(context.applicationContext) }
     val keadaan by klien.keadaan.collectAsState()
 
-    var daftar by remember { mutableStateOf<List<JudulKelompok>?>(null) }
+    var daftar by remember {
+        mutableStateOf<List<JudulKelompok>?>(CacheKatalog.muat(context.applicationContext))
+    }
     var galatDaftar by remember { mutableStateOf<String?>(null) }
     var putar by remember { mutableStateOf<PutarPilihan?>(null) }
     var kualitasTerakhir by remember { mutableStateOf(kualitasStore.ambil()) }
@@ -104,22 +192,28 @@ private fun AplikasiAnimekit() {
     // ambil daftar episode dan kelompokkan per judul/kualitas.
     LaunchedEffect(keadaan, pemicuMuat) {
         if (keadaan !is KeadaanMasuk.Siap) {
-            daftar = null
-            putar = null
+            // Jangan kosongkan daftar: keadaan TDLib bisa berubah
+            // sesaat dan daftar yang sudah tampil tidak boleh hilang.
+            // Layar masuk yang tampil selama belum siap.
+            if (keadaan is KeadaanMasuk.MintaNomor) putar = null
             return@LaunchedEffect
         }
-        galatDaftar = null
         try {
             val chatId = klien.gabungGudang()
-            // Poster bersifat pelengkap: gagal ambil poster tidak boleh
-            // menggagalkan daftar tontonan.
-            val poster = runCatching { klien.daftarPoster(chatId) }
-                .getOrDefault(emptyList())
-            daftar = kelompokkan(klien.daftarEpisode(chatId), poster)
+            val (episode, poster) = klien.daftarGudang(chatId)
+            val baru = kelompokkan(episode, poster)
+            if (baru.isNotEmpty()) {
+                daftar = baru
+                CacheKatalog.simpan(context.applicationContext, episode, poster)
+            }
+            galatDaftar = null
         } catch (e: GalatTelegram) {
-            galatDaftar = e.pesanRamah()
+            // Gagal menyegarkan tidak menghapus daftar lama/cache.
+            if (daftar.isNullOrEmpty()) galatDaftar = e.pesanRamah()
         } catch (e: Exception) {
-            galatDaftar = "Gagal menyiapkan daftar tontonan: ${e.message}"
+            if (daftar.isNullOrEmpty()) {
+                galatDaftar = "Gagal menyiapkan daftar tontonan: ${e.message}"
+            }
         }
     }
 
