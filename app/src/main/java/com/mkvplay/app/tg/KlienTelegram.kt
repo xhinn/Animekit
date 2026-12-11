@@ -217,6 +217,16 @@ class KlienTelegram(context: Context) {
         }
     }
 
+    /** Kirim fungsi katalog dengan batas 20 detik supaya layar daftar
+     *  tidak mentok memuat selamanya bila TDLib tidak menjawab. */
+    private suspend fun kirimBerbatas(fungsi: TdApi.Function<*>): TdApi.Object {
+        return try {
+            withTimeout(20_000L) { kirim(fungsi) }
+        } catch (e: TimeoutCancellationException) {
+            throw GalatTelegram(0, "WAKTU_HABIS")
+        }
+    }
+
     suspend fun keluar() {
         kirim(TdApi.LogOut())
     }
@@ -228,98 +238,98 @@ class KlienTelegram(context: Context) {
     suspend fun gabungGudang(): Long {
         val tautan = BuildConfig.TAUTAN_UNDANGAN
         try {
-            val chat = kirim(TdApi.JoinChatByInviteLink(tautan)) as TdApi.Chat
+            val chat = kirimBerbatas(TdApi.JoinChatByInviteLink(tautan)) as TdApi.Chat
             return chat.id
         } catch (e: GalatTelegram) {
             // Sudah anggota (atau galat lain): tanya info tautan, chatId
             // terisi bila akun ini sudah anggota kanal tersebut.
-            val info = kirim(TdApi.CheckChatInviteLink(tautan)) as TdApi.ChatInviteLinkInfo
+            val info = kirimBerbatas(TdApi.CheckChatInviteLink(tautan)) as TdApi.ChatInviteLinkInfo
             if (info.chatId != 0L) return info.chatId
             throw e
         }
     }
 
-    /** Daftar episode = pesan video/dokumen video di kanal gudang. */
-    suspend fun daftarEpisode(chatId: Long): List<EpisodeGudang> {
-        val hasil = kirim(
-            TdApi.GetChatHistory(chatId, 0L, 0, 100, false)
-        ) as TdApi.Messages
-        val daftar = ArrayList<EpisodeGudang>()
-        for (pesan in hasil.messages ?: emptyArray()) {
-            when (val isi = pesan.content) {
-                is TdApi.MessageVideo -> {
-                    val v = isi.video ?: continue
-                    val berkas = v.video ?: continue
-                    daftar += EpisodeGudang(
-                        pesanId = pesan.id,
-                        fileId = berkas.id,
-                        namaBerkas = v.fileName ?: "",
-                        ukuran = berkas.size,
-                        durasiDetik = v.duration,
-                        keterangan = isi.caption?.text ?: "",
-                    )
+    /**
+     * Isi kanal gudang sekaligus: episode + poster, dibaca berhalaman
+     * 100 pesan sampai habis (maksimal 3000 pesan). Cara lama hanya
+     * membaca 100 pesan terbaru, jadi judul/episode lama hilang dari
+     * daftar begitu kanal melewati 100 pesan. Satu bacaan untuk
+     * episode dan poster, tidak dua kali seperti sebelumnya.
+     */
+    suspend fun daftarGudang(
+        chatId: Long,
+    ): Pair<List<EpisodeGudang>, List<PosterGudang>> {
+        val episode = ArrayList<EpisodeGudang>()
+        val poster = ArrayList<PosterGudang>()
+        var dariPesan = 0L
+        var halaman = 0
+        while (halaman < 30) {
+            halaman++
+            val hasil = kirimBerbatas(
+                TdApi.GetChatHistory(chatId, dariPesan, 0, 100, false)
+            ) as TdApi.Messages
+            val pesanList = hasil.messages ?: emptyArray()
+            if (pesanList.isEmpty()) break
+            for (pesan in pesanList) {
+                when (val isi = pesan.content) {
+                    is TdApi.MessageVideo -> {
+                        val v = isi.video ?: continue
+                        val berkas = v.video ?: continue
+                        episode += EpisodeGudang(
+                            pesanId = pesan.id,
+                            fileId = berkas.id,
+                            namaBerkas = v.fileName ?: "",
+                            ukuran = berkas.size,
+                            durasiDetik = v.duration,
+                            keterangan = isi.caption?.text ?: "",
+                        )
+                    }
+                    is TdApi.MessagePhoto -> {
+                        val ukuranTerbesar = isi.photo?.sizes
+                            ?.maxByOrNull { it.width.toLong() * it.height }
+                            ?: continue
+                        val berkas = ukuranTerbesar.photo ?: continue
+                        poster += PosterGudang(
+                            pesanId = pesan.id,
+                            fileId = berkas.id,
+                            keterangan = isi.caption?.text ?: "",
+                            ukuran = berkas.size,
+                        )
+                    }
+                    is TdApi.MessageDocument -> {
+                        val d = isi.document ?: continue
+                        val berkas = d.document ?: continue
+                        val nama = d.fileName ?: ""
+                        val mime = d.mimeType ?: ""
+                        when {
+                            mime.startsWith("video/") ||
+                                nama.endsWith(".mkv", true) ||
+                                nama.endsWith(".mp4", true) -> episode += EpisodeGudang(
+                                pesanId = pesan.id,
+                                fileId = berkas.id,
+                                namaBerkas = nama,
+                                ukuran = berkas.size,
+                                durasiDetik = 0,
+                                keterangan = isi.caption?.text ?: "",
+                            )
+                            mime.startsWith("image/") -> poster += PosterGudang(
+                                pesanId = pesan.id,
+                                fileId = berkas.id,
+                                keterangan = isi.caption?.text ?: "",
+                                ukuran = berkas.size,
+                            )
+                        }
+                    }
+                    else -> Unit
                 }
-                is TdApi.MessageDocument -> {
-                    val d = isi.document ?: continue
-                    val berkas = d.document ?: continue
-                    val nama = d.fileName ?: ""
-                    val mime = d.mimeType ?: ""
-                    val video = mime.startsWith("video/") ||
-                        nama.endsWith(".mkv", true) ||
-                        nama.endsWith(".mp4", true)
-                    if (!video) continue
-                    daftar += EpisodeGudang(
-                        pesanId = pesan.id,
-                        fileId = berkas.id,
-                        namaBerkas = nama,
-                        ukuran = berkas.size,
-                        durasiDetik = 0,
-                        keterangan = isi.caption?.text ?: "",
-                    )
-                }
-                else -> Unit
             }
+            val terakhir = pesanList.last().id
+            if (terakhir == dariPesan) break
+            dariPesan = terakhir
+            if (pesanList.size < 100) break
         }
         // Riwayat datang terbaru dulu; tampilkan urut lama -> baru.
-        return daftar.reversed()
-    }
-
-    /** Daftar poster = pesan gambar di kanal gudang, lama -> baru. */
-    suspend fun daftarPoster(chatId: Long): List<PosterGudang> {
-        val hasil = kirim(
-            TdApi.GetChatHistory(chatId, 0L, 0, 100, false)
-        ) as TdApi.Messages
-        val daftar = ArrayList<PosterGudang>()
-        for (pesan in hasil.messages ?: emptyArray()) {
-            when (val isi = pesan.content) {
-                is TdApi.MessagePhoto -> {
-                    val ukuranTerbesar = isi.photo?.sizes
-                        ?.maxByOrNull { it.width.toLong() * it.height }
-                        ?: continue
-                    val berkas = ukuranTerbesar.photo ?: continue
-                    daftar += PosterGudang(
-                        pesanId = pesan.id,
-                        fileId = berkas.id,
-                        keterangan = isi.caption?.text ?: "",
-                        ukuran = berkas.size,
-                    )
-                }
-                is TdApi.MessageDocument -> {
-                    val d = isi.document ?: continue
-                    val mime = d.mimeType ?: ""
-                    if (!mime.startsWith("image/")) continue
-                    val berkas = d.document ?: continue
-                    daftar += PosterGudang(
-                        pesanId = pesan.id,
-                        fileId = berkas.id,
-                        keterangan = isi.caption?.text ?: "",
-                        ukuran = berkas.size,
-                    )
-                }
-                else -> Unit
-            }
-        }
-        return daftar.reversed()
+        return episode.reversed() to poster.reversed()
     }
 
     /**
