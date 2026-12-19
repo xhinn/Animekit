@@ -77,6 +77,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.animekit.app.data.Calon
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
@@ -325,8 +327,19 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     val lanjut = remember { Simpanan.progres(ctx) }
     val data = remember(daftar) { susunBeranda(daftar) }
     val unggulan = data.unggulan
+    // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
+    // supaya putaran hero tidak menunggu jaringan; pra-ambil video
+    // ditunda 2 detik supaya tidak merebut bandwidth banner pertama.
+    LaunchedEffect(Unit) {
+        unggulan.forEach { j ->
+            val url = gambarUnggulan(j.banner.ifBlank { j.poster })
+            if (url.isNotBlank()) ctx.imageLoader.enqueue(
+                ImageRequest.Builder(ctx).data(url).size(1080, 1080).build())
+        }
+    }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
     LaunchedEffect(Unit) {
+        delay(2000)
         val sasaran = mutableListOf<Sumber.PraSiap>()
         fun tambah(j: Judul, ep: Int) {
             if (sasaran.none { it.id == j.id }) sasaran += Sumber.PraSiap(
@@ -726,5 +739,6 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         }
     }
 }
+
 
 
