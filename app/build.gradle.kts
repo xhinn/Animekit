@@ -37,25 +37,22 @@ android {
     }
 
     buildTypes {
-        // Debug tetap ada untuk uji instrumentasi CI (aturan keep-semua
-        // ada di proguard-uji.pro, HANYA dipakai di sini).
+        // APK yang dikirim dibangun CI sebagai debug (tanda tangan keystore
+        // tetap); R8 + shrink resource dinyalakan di kedua tipe supaya
+        // ukuran kecil tanpa mengubah jalur build/uji yang terbukti.
         debug {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro", "proguard-uji.pro"
+                "proguard-rules.pro"
             )
-            testProguardFiles("proguard-rules.pro", "proguard-uji.pro")
+            // APK instrumentasi ikut diminify; aturan yang sama berlaku.
+            testProguardFiles("proguard-rules.pro")
         }
-        // APK yang dikirim ke pengguna: build RELEASE (tidak debuggable,
-        // R8 penuh dengan aturan ramping). Ditandatangani keystore tetap
-        // yang sama dengan debug supaya bisa dipasang menimpa APK lama.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -98,11 +95,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation("androidx.work:work-runtime-ktx:2.10.0")
-
-    // Memasang Baseline Profile (app/src/main/baseline-prof.txt) saat
-    // instalasi: kode Compose/aplikasi dikompilasi lebih awal, jadi buka
-    // aplikasi dan scroll pertama jauh lebih mulus.
-    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

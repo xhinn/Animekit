@@ -290,7 +290,7 @@ object Sumber {
         }
     }
 
-    fun jenisJaringan(ctx: Context): String = runCatching {
+    private fun jenisJaringan(ctx: Context): String = runCatching {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val caps = cm.getNetworkCapabilities(cm.activeNetwork)
         if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
