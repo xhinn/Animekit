@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -406,33 +408,38 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
     val ctx = LocalContext.current
     var halaman by rememberSaveable { mutableStateOf("") }
     var tentang by remember { mutableStateOf(false) }
+    var segera by remember { mutableStateOf(false) }
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
-    if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
     if (tentang) AlertDialog(
         onDismissRequest = { tentang = false },
         title = { Text("Animekit 1.0.0") },
         text = { Text("Anime dan donghua sub Indonesia, satu kartu untuk satu judul.") },
         confirmButton = { TextButton({ tentang = false }) { Text("Tutup") } })
-    var otomatis by remember { mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
-    var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
-    val favorit = remember { Simpanan.favorit(ctx).size }
-    val ditonton = remember { Simpanan.progres(ctx).size }
+    if (segera) AlertDialog(
+        onDismissRequest = { segera = false },
+        title = { Text("Segera hadir") },
+        text = { Text("Fitur ini sedang disiapkan.") },
+        confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
+    if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
+    if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
+    if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 22.dp),
+            Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
+                .padding(horizontal = 16.dp, vertical = 24.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                LogoAnimekit(64)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Halo, Penonton Animekit!", color = Putih,
-                        fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                    Text("$ditonton ditonton · $favorit disimpan",
-                        color = TintaLembut, fontSize = 13.sp)
+                Box(Modifier.size(72.dp).clip(CircleShape).background(KremGelap),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Person, null, tint = TintaLembut,
+                        modifier = Modifier.size(40.dp))
                 }
+                Spacer(Modifier.width(16.dp))
+                Text("Masuk", color = Putih, fontWeight = FontWeight.ExtraBold,
+                    fontSize = 26.sp, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(28.dp))
             Text("Pengaturan", color = TintaLembut, fontSize = 14.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
@@ -440,10 +447,7 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
         item {
             BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
             BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
-            BarisSaklarAkun(Icons.Filled.PlayArrow, "Putar otomatis episode berikutnya",
-                otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
-            BarisSaklarAkun(Icons.Filled.PlayArrow, "Lewati pembuka otomatis", lewati) {
-                lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
+            BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
             BarisAkun(Icons.Filled.Language, "Bahasa", "Indonesia") { }
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
@@ -454,6 +458,66 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
             BarisAkun(Icons.Outlined.Description, "Lisensi") { tentang = true }
             BarisAkun(Icons.Outlined.PhoneAndroid, "Versi", "1.0.0") { tentang = true }
         }
+    }
+}
+
+@Composable
+private fun LayarPutarAkun(onKembali: () -> Unit) {
+    val ctx = LocalContext.current
+    var otomatis by remember { mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
+    var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+                modifier = Modifier.align(Alignment.CenterStart)
+                    .padding(start = 12.dp).size(30.dp).clickable { onKembali() })
+            Text("Putar", color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(8.dp))
+        BarisSaklarAkun(Icons.Filled.PlayArrow, "Putar otomatis episode berikutnya",
+            otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
+        BarisSaklarAkun(Icons.Filled.PlayArrow, "Lewati pembuka otomatis", lewati) {
+            lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
+    }
+}
+
+@Composable
+private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(Color(0xFF2A2A2E), Hitam), endY = 1400f))) {
+        Icon(Icons.Filled.Close, "Tutup", tint = Putih,
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                .padding(16.dp).size(30.dp).clickable { onTutup() })
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .padding(horizontal = 16.dp).padding(bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("ANIMEKIT", color = Putih, fontWeight = FontWeight.ExtraBold,
+                fontSize = 40.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("Temukan anime favoritmu dan atur pustakamu.",
+                color = Color(0xFFC9C9CE), fontSize = 17.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(36.dp))
+            TombolMasuk("Lanjut dengan Email", Putih, Hitam, onPilih)
+            Spacer(Modifier.height(16.dp))
+            Text("atau", color = TintaLembut, fontSize = 14.sp)
+            Spacer(Modifier.height(16.dp))
+            TombolMasuk("Lanjut dengan Google", KremGelap, Putih, onPilih)
+            Spacer(Modifier.height(12.dp))
+            TombolMasuk("Lanjut dengan Apple", KremGelap, Putih, onPilih)
+            Spacer(Modifier.height(20.dp))
+            Text("Dengan membuat akun, kamu menyetujui Ketentuan Penggunaan dan Kebijakan Privasi.",
+                color = TintaLembut, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(10.dp))
+        .background(latar).clickable { onKlik() }, Alignment.Center) {
+        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
 }
 
@@ -483,8 +547,9 @@ private fun BarisSaklarAkun(ikon: ImageVector, teks: String, nilai: Boolean,
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             modifier = Modifier.weight(1f))
         Switch(nilai, onUbah, colors = SwitchDefaults.colors(
-            checkedThumbColor = Putih, checkedTrackColor = Kuning,
-            uncheckedThumbColor = Putih, uncheckedTrackColor = Garis))
+            checkedThumbColor = Hitam, checkedTrackColor = Putih,
+            uncheckedThumbColor = TintaLembut, uncheckedTrackColor = KremGelap,
+            uncheckedBorderColor = Garis))
     }
 }
 
@@ -557,8 +622,9 @@ private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
         }
         Spacer(Modifier.width(16.dp))
         Switch(nilai, onUbah, colors = SwitchDefaults.colors(
-            checkedThumbColor = Putih, checkedTrackColor = Kuning,
-            uncheckedThumbColor = Putih, uncheckedTrackColor = Garis))
+            checkedThumbColor = Hitam, checkedTrackColor = Putih,
+            uncheckedThumbColor = TintaLembut, uncheckedTrackColor = KremGelap,
+            uncheckedBorderColor = Garis))
     }
 }
 

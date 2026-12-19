@@ -55,9 +55,9 @@ import com.animekit.app.data.Judul
 /** Avatar/logo A kuning Animekit. */
 @Composable
 fun LogoAnimekit(ukuran: Int = 36) {
-    Box(Modifier.size(ukuran.dp).clip(CircleShape).background(Kuning),
+    Box(Modifier.size(ukuran.dp).clip(CircleShape).background(KremGelap),
         contentAlignment = Alignment.Center) {
-        Text("A", color = Hitam, fontWeight = FontWeight.ExtraBold,
+        Text("A", color = Putih, fontWeight = FontWeight.ExtraBold,
             fontSize = (ukuran * 0.52).sp)
     }
 }
