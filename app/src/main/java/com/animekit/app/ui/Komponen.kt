@@ -132,12 +132,21 @@ fun ruangBawah(): Dp = 24.dp
 @Composable
 fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            contentScale: ContentScale = ContentScale.Fit,
-           cadangan: String = "") {
+           cadangan: String = "",
+           pudar: Int = 120,
+           ukuranKecil: Int = 0) {
     val ctx = LocalContext.current
     var pakaiCadangan by remember(url, cadangan) { mutableStateOf(false) }
     val aktif = if (pakaiCadangan && cadangan.isNotBlank()) cadangan else url
-    val permintaan = remember(aktif) {
-        ImageRequest.Builder(ctx).data(aktif.ifBlank { null }).crossfade(300).build()
+    // pudar = lama crossfade (ms; 0 = mati). ukuranKecil > 0 = decode ke
+    // bitmap mungil (mis. 48 px) untuk latar pengganti blur: diperbesar
+    // halus oleh GPU, jauh lebih murah daripada blur layar penuh.
+    val permintaan = remember(aktif, pudar, ukuranKecil) {
+        ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
+            .apply {
+                if (pudar > 0) crossfade(pudar) else crossfade(false)
+                if (ukuranKecil > 0) size(ukuranKecil)
+            }.build()
     }
     val dasar = ColorPainter(KremGelap)
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,

@@ -56,6 +56,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,7 +99,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -175,18 +179,23 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         com.animekit.app.data.LaporanGalat.jejak("layar: pemutar=${putar?.let { "id${it.first.id} ep${it.second}" }} " +
             "detail=${detail?.id} tab=$tab")
     }
+    // Tab tetap tersusun di bawah Detail, jadi fokus kolom cari dilepas
+    // supaya keyboard tidak tertinggal di atas halaman Detail.
+    val fokus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(detail) { if (detail != null) fokus.clearFocus() }
     DialogLaporan()
     val daftar = katalog
-    when {
-        putar != null -> LayarPutar(putar!!.first, putar!!.second,
+    // Judul detail terakhir disimpan supaya animasi tutup masih punya isi.
+    val detailTerakhir = remember { arrayOfNulls<Judul>(1) }
+    SideEffect { if (detail != null) detailTerakhir[0] = detail }
+    if (putar != null) {
+        LayarPutar(putar!!.first, putar!!.second,
             onKembali = { putar = null },
             onEpisode = { ep -> putar = putar!!.first to ep })
-        detail != null -> simpan.SaveableStateProvider("detail") {
-            LayarDetail(detail!!,
-                onKembali = { tutupDetail() },
-                onPutar = { ep -> putar = detail!! to ep })
-        }
-        else -> Scaffold(containerColor = Hitam,
+    } else Box(Modifier.fillMaxSize()) {
+        // Tab tetap tersusun di bawah Detail: menutup Detail seketika,
+        // tanpa menyusun ulang Beranda/Cari dari nol.
+        Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) { tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
                 simpan.SaveableStateProvider("tab$tab") { when {
@@ -203,14 +212,30 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         }
                     }
                     tab == 0 -> LayarBeranda(daftar, onDetail = { detail = it },
-                        onPutar = { j, ep -> putar = j to ep })
+                        onPutar = { j, ep -> putar = j to ep }, terlihat = detail == null)
                     tab == 1 -> LayarJelajah(daftar, false) { detail = it }
                     tab == 2 -> LayarIntip(daftar, onDetail = { detail = it },
-                        onPutar = { j, ep -> putar = j to ep })
+                        onPutar = { j, ep -> putar = j to ep }, terlihat = detail == null)
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                         onDetail = { detail = it }, onPutar = { j, ep -> putar = j to ep })
                     else -> LayarAkun { subPustaka = it; tab = 3 }
                 } }
+            }
+        }
+        AnimatedVisibility(visible = detail != null,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 14 },
+            exit = fadeOut(tween(110)),
+            modifier = Modifier.fillMaxSize()) {
+            val j = detail ?: detailTerakhir[0]
+            if (j != null) Box(Modifier.fillMaxSize().background(Hitam)
+                // Lapisan Detail menelan ketukan supaya tidak tembus ke tab.
+                .clickable(interactionSource = remember { MutableInteractionSource() },
+                    indication = null) { }) {
+                simpan.SaveableStateProvider("detail") {
+                    LayarDetail(j,
+                        onKembali = { tutupDetail() },
+                        onPutar = { ep -> putar = j to ep })
+                }
             }
         }
     }
@@ -320,12 +345,19 @@ private fun susunBeranda(daftar: List<Judul>): DataBeranda {
         rilisan, dicari)
 }
 
+// Susunan Beranda dihitung sekali per katalog, bukan tiap tab dibuka lagi.
+private var memoBeranda: Pair<List<Judul>, DataBeranda>? = null
+private fun dataBeranda(daftar: List<Judul>): DataBeranda {
+    memoBeranda?.let { if (it.first === daftar) return it.second }
+    return susunBeranda(daftar).also { memoBeranda = daftar to it }
+}
+
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
-                         onPutar: (Judul, Int) -> Unit) {
+                         onPutar: (Judul, Int) -> Unit, terlihat: Boolean = true) {
     val ctx = LocalContext.current
     val lanjut = remember { Simpanan.progres(ctx) }
-    val data = remember(daftar) { susunBeranda(daftar) }
+    val data = remember(daftar) { dataBeranda(daftar) }
     val unggulan = data.unggulan
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
@@ -357,7 +389,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     }
     LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
-        item { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
+        item { HeroAnimekit(unggulan, lanjut, onDetail, onPutar, terlihat) }
         if (lanjut.isNotEmpty()) {
             item { Spacer(Modifier.height(22.dp)); JudulBagian("Lanjut Menonton")
                 Spacer(Modifier.height(12.dp)) }
@@ -433,12 +465,14 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
 private fun HeroAnimekit(unggulan: List<Judul>,
                          lanjut: List<com.animekit.app.data.Progres>,
                          onDetail: (Judul) -> Unit,
-                         onPutar: (Judul, Int) -> Unit) {
+                         onPutar: (Judul, Int) -> Unit,
+                         terlihat: Boolean = true) {
     if (unggulan.isEmpty()) return
     val status = rememberPagerState(pageCount = { unggulan.size })
     val ditarik by status.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(status.settledPage, ditarik, unggulan.size) {
-        if (unggulan.size < 2 || ditarik) return@LaunchedEffect
+    LaunchedEffect(status.settledPage, ditarik, unggulan.size, terlihat) {
+        // Putaran hero berhenti saat Detail menutupi Beranda.
+        if (unggulan.size < 2 || ditarik || !terlihat) return@LaunchedEffect
         delay(6000)
         status.animateScrollToPage((status.settledPage + 1) % unggulan.size)
     }
@@ -501,7 +535,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
 
 @Composable
 private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
-                       onPutar: (Judul, Int) -> Unit) {
+                       onPutar: (Judul, Int) -> Unit, terlihat: Boolean = true) {
     val ctx = LocalContext.current
     val isi = remember(daftar) {
         (daftar.filter { "tren" in it.baris } + daftar.filter { "donghua" in it.baris } +
@@ -510,16 +544,24 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })
-    VerticalPager(status, Modifier.fillMaxSize().background(Hitam)) { i ->
+    // beyondViewportPageCount = 1: halaman tetangga sudah tersusun, jadi
+    // videonya disiapkan (calon dicari + buffer awal) sebelum digeser.
+    VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
+        beyondViewportPageCount = 1) { i ->
         val j = isi[i]
-        val aktif = status.currentPage == i
+        // Video hanya jalan di halaman aktif DAN saat Intip tidak tertutup Detail.
+        val aktif = terlihat && status.currentPage == i
+        // Halaman aktif + video BERIKUTNYA (bawah) siap-putar di latar.
+        // Halaman di atas tidak dipramuat (hemat kuota).
+        val siap = terlihat && (i - status.currentPage) in 0..1
         Box(Modifier.fillMaxSize()) {
-            // Latar: banner yang sama, diburamkan dan digelapkan, seperti
-            // tangkapan Laftel pengguna. Fokus hanya video di tengah.
+            // Latar: banner yang sama, tampak buram dan digelapkan, seperti
+            // tangkapan Laftel pengguna. Buramnya dari bitmap mungil yang
+            // diperbesar GPU (murah), bukan blur() layar penuh (berat).
             Gambar(gambarUnggulan(j.banner.ifBlank { j.poster }), j.judul,
-                Modifier.matchParentSize().blur(28.dp),
+                Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
-                cadangan = j.poster)
+                cadangan = j.poster, pudar = 0, ukuranKecil = 64)
             Box(Modifier.matchParentSize().background(Color(0xC7000000)))
             Column(Modifier.fillMaxSize()) {
                 // Judul tengah di atas video.
@@ -533,7 +575,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                         modifier = Modifier.padding(bottom = 18.dp))
                 }
                 // Video jalan di tengah, senyap, sub Indonesia di bawahnya.
-                VideoIntip(j, aktif) { onPutar(j, j.episodePertama) }
+                VideoIntip(j, aktif, siap) { onPutar(j, j.episodePertama) }
                 // Info di bawah video: chip, sinopsis, Daftar Saya,
                 // Tonton Sekarang, poster kecil.
                 Column(Modifier.fillMaxWidth().weight(1f)
@@ -605,14 +647,20 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
  * 480p dan buffer pendek. Gagal = poster tetap tampil, tanpa teks galat.
  */
 @Composable
-private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
+private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> Unit) {
     val ctx = LocalContext.current
     var calon by remember(j.id) { mutableStateOf<Calon?>(null) }
     var cues by remember(j.id) { mutableStateOf<List<CueSub>>(emptyList()) }
     var posisi by remember(j.id) { mutableStateOf(0L) }
     var bingkai by remember(j.id) { mutableStateOf(false) }
 
-    val player = remember(j.id) {
+    // ExoPlayer dibuat untuk halaman aktif + tetangganya (maks 3), bukan
+    // semua halaman; yang jauh dilepas. Tetangga disiapkan dalam keadaan
+    // jeda, jadi saat digeser tinggal diputar tanpa loading.
+    val player = remember(j.id, siap) { if (!siap) null else run {
+        // Data seluler: buffer kecil (3-6 dtk) supaya pramuat hemat kuota;
+        // Wi-Fi/Ethernet: buffer penuh (8-16 dtk).
+        val seluler = Sumber.jenisJaringan(ctx) == "selular"
         val pemilih = DefaultTrackSelector(ctx).apply {
             parameters = buildUponParameters()
                 .setMaxVideoSize(854, 480)
@@ -622,20 +670,24 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         }
         ExoPlayer.Builder(ctx).setTrackSelector(pemilih)
             .setLoadControl(DefaultLoadControl.Builder()
-                .setBufferDurationsMs(8_000, 16_000, 600, 1_500)
+                .setBufferDurationsMs(if (seluler) 3_000 else 8_000,
+                    if (seluler) 6_000 else 16_000, 600, 1_500)
                 .setPrioritizeTimeOverSizeThresholds(true).build())
             .build().apply {
                 volume = 1f
                 repeatMode = Player.REPEAT_MODE_ONE
             }
+    } }
+    DisposableEffect(player) {
+        onDispose { player?.release() }
     }
-    DisposableEffect(j.id) {
-        onDispose { player.release() }
-    }
+    LaunchedEffect(player) { if (player == null) bingkai = false }
 
     // Cari calon bersih+selaras pertama, sama seperti pemutar utama.
-    LaunchedEffect(j.id, aktif) {
-        if (!aktif || calon != null) return@LaunchedEffect
+    LaunchedEffect(j.id, siap) {
+        if (!siap || calon != null) return@LaunchedEffect
+        // Tetangga menunggu 800 ms supaya jaringan dipakai halaman aktif dulu.
+        if (!aktif) kotlinx.coroutines.delay(800)
         val ep = j.episodePertama
         runCatching {
             Sumber.calon(j.id, ep, cadanganId = j.cadanganId,
@@ -655,8 +707,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
     }
 
     // Sub Indonesia katalog untuk overlay di bawah video.
-    LaunchedEffect(j.id, aktif) {
-        if (!aktif || cues.isNotEmpty()) return@LaunchedEffect
+    LaunchedEffect(j.id, siap) {
+        if (!siap || cues.isNotEmpty()) return@LaunchedEffect
         val ep = j.episodePertama
         Katalog.subIndonesia(j.id, ep)
         Katalog.isiSubIndonesia(j.id, ep)?.let { cues = Subtitel.parse(it) }
@@ -664,11 +716,11 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
 
     // Pasang calon ke pemutar; mulai sesudah pembuka supaya langsung
     // adegan dialog seperti pratinjau Laftel.
-    LaunchedEffect(calon, aktif) {
+    LaunchedEffect(calon, aktif, player) {
         val c = calon ?: return@LaunchedEffect
-        if (!aktif) { player.pause(); return@LaunchedEffect }
-        if (player.currentMediaItem?.localConfiguration?.uri?.toString() == c.url) {
-            player.playWhenReady = true
+        val pm = player ?: return@LaunchedEffect
+        if (pm.currentMediaItem?.localConfiguration?.uri?.toString() == c.url) {
+            pm.playWhenReady = aktif
             return@LaunchedEffect
         }
         val mp4 = c.subMenempel || c.url.contains(".mp4") ||
@@ -684,20 +736,21 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
                 "(KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36")
             .setDefaultRequestProperties(
                 c.headers.ifEmpty { mapOf("Referer" to c.referer) })
-        player.setMediaSource(
+        pm.setMediaSource(
             DefaultMediaSourceFactory(Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist))
                 .createMediaSource(item), 90_000L)
-        player.prepare()
-        player.playWhenReady = true
+        pm.prepare()
+        pm.playWhenReady = aktif
     }
 
     // Posisi untuk cue sub; berhenti memantau saat halaman tidak aktif.
-    LaunchedEffect(aktif, calon) {
-        if (!aktif) { player.pause(); return@LaunchedEffect }
+    LaunchedEffect(aktif, calon, player) {
+        val pm = player ?: return@LaunchedEffect
+        if (!aktif) pm.playWhenReady = false
         while (true) {
-            posisi = player.currentPosition
-            if (!bingkai && player.playbackState == Player.STATE_READY &&
-                player.currentPosition > 0) bingkai = true
+            posisi = pm.currentPosition
+            if (!bingkai && pm.playbackState == Player.STATE_READY &&
+                pm.currentPosition > 0) bingkai = true
             delay(250)
         }
     }
@@ -709,7 +762,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
                 Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                 cadangan = j.poster)
         }
-        AndroidView(factory = { c ->
+        // PlayerView ada untuk halaman yang punya pemain (aktif + tetangga),
+        // jadi bingkai pertama tetangga sudah tergambar sebelum digeser.
+        if (player != null) AndroidView(factory = { c ->
             PlayerView(c).also { pv ->
                 pv.useController = false
                 pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM

@@ -106,17 +106,26 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
         "BL/GL" -> j.genre.any { it in listOf("Boys Love", "Girls Love", "BL", "GL") }
         else -> genre in j.genre
     }
-    val hasil = daftar.filter {
-        cocokGenre(it) && (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
-            (cari.isBlank() || it.judul.contains(cari, true) ||
-            it.romaji.contains(cari, true) ||
-            it.genre.any { g -> labelGenre(g).contains(cari, true) })
-    }.let { l ->
-        when (urut) {
-            "Skor Tertinggi" -> l.sortedByDescending { it.skor }
-            "Terbaru" -> l.sortedByDescending { it.tahun }
-            "Judul A-Z" -> l.sortedBy { it.judul.lowercase() }
-            else -> l.sortedByDescending { it.skor * 1000 + it.episode }
+    // Debounce: filter+urut hanya jalan setelah mengetik berhenti 250 ms,
+    // dan hasilnya di-remember (tidak dihitung ulang tiap recomposition).
+    var cariTunda by remember { mutableStateOf(cari) }
+    androidx.compose.runtime.LaunchedEffect(cari) {
+        if (cari.isNotEmpty() && cari != cariTunda) kotlinx.coroutines.delay(250)
+        cariTunda = cari
+    }
+    val hasil = remember(daftar, genre, kodeFormat, cariTunda, urut) {
+        daftar.filter {
+            cocokGenre(it) && (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
+                (cariTunda.isBlank() || it.judul.contains(cariTunda, true) ||
+                it.romaji.contains(cariTunda, true) ||
+                it.genre.any { g -> labelGenre(g).contains(cariTunda, true) })
+        }.let { l ->
+            when (urut) {
+                "Skor Tertinggi" -> l.sortedByDescending { it.skor }
+                "Terbaru" -> l.sortedByDescending { it.tahun }
+                "Judul A-Z" -> l.sortedBy { it.judul.lowercase() }
+                else -> l.sortedByDescending { it.skor * 1000 + it.episode }
+            }
         }
     }
     val bg = Color(0xFF1C1C1F)
