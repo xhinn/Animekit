@@ -86,7 +86,30 @@ class UjiPutarTest {
         assertTrue(Kualitas.terdekat(720, listOf(1080, 480)) == 480)
         assertTrue(Kualitas.terdekat(720, listOf(1080)) == 1080)
         assertTrue(Kualitas.terdekat(720, listOf(720, 480)) == 720)
-        Log.i("UjiPutar", "kualitas tetap bawaan 720p, ember 1080/720/480")
+        // Bleach TYBW ep13 HP 2026-12-20: megaplay hanya-1080p
+        // tiba duluan, vidtube ber-720p belakangan. Bawaan 720p
+        // wajib pindah ke vidtube; manual 1080 tidak diganggu.
+        fun c(penyedia: String, kualitas: List<Int>,
+              selaras: Boolean = true, dub: Boolean = false) = Calon(
+            "https://$penyedia.contoh/v.m3u8", "https://$penyedia.contoh/",
+            "Sub", tinggi = kualitas.maxOrNull() ?: 0, kualitas = kualitas,
+            penyedia = penyedia, selaras = selaras, bersih = true, dub = dub)
+        val daftar = listOf(c("megaplay", listOf(1080)),
+            c("vidtube", listOf(1080, 720, 480)))
+        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
+            manual = false, sudahPindah = false, sejakMasukMs = 2_000) == 1)
+        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 1080,
+            manual = true, sudahPindah = false, sejakMasukMs = 2_000) == null)
+        assertTrue(Kualitas.tujuanBawaan(daftar, 1, 720,
+            manual = false, sudahPindah = false, sejakMasukMs = 2_000) == null)
+        assertTrue(Kualitas.tujuanBawaan(
+            listOf(daftar[0], c("vidtube", listOf(720), selaras = false)),
+            0, 720, manual = false, sudahPindah = false,
+            sejakMasukMs = 2_000) == null)
+        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
+            manual = false, sudahPindah = false, sejakMasukMs = 90_000) == null)
+        Log.i("UjiPutar", "kualitas tetap bawaan 720p, ember 1080/720/480, " +
+            "calon 720 belakangan mengambil alih, manual tidak diganggu")
     }
 
     @Test

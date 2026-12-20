@@ -362,6 +362,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // tanpa naik/turun sendiri). Hanya pilihan manual penonton
     // di panel yang mengganti ember ini.
     var kualitasPilih by remember { mutableIntStateOf(Kualitas.BAWAAN) }
+    // Pilihan manual penonton episode ini: pindah otomatis demi
+    // bawaan 720p tidak boleh mengganggunya. Reset tiap episode.
+    var kualitasManual by remember { mutableStateOf(false) }
+    var masukMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // Pindah calon demi ember terpilih cukup sekali per episode
     // (cegah bolak-balik bila trek nyata tidak sesuai data probe).
     var sudahPindahKualitas by remember { mutableStateOf(false) }
@@ -694,6 +698,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         durasi = judul.durasiDetik * 1000L
         hostMati = emptySet(); sudahCariUlang = 0; bingkai = false
         kualitasPilih = Kualitas.BAWAAN; kualitasAda = emptyList(); kualitasJalan = 0
+        kualitasManual = false; masukMs = System.currentTimeMillis()
         sudahPindahKualitas = false
         // Sub dan calon dicari paralel: sub ditunggu dulu membuat
         // layar stuck Memuat walau calon sudah siap (Black Clover
@@ -807,6 +812,22 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             val lengkap = Sumber.lengkapiKualitas(calon)
             if (lengkap != calon) calon = lengkap
             kualitasAda = Kualitas.lebur(lengkap)
+        }
+    }
+
+    // Bawaan 720p wajib menang walau calon hanya-1080p tiba
+    // duluan: daftar penuh yang tiba belakangan diperiksa lagi,
+    // pindah sekali di awal episode ke calon bersih+selaras
+    // ber-720p, posisi dipertahankan gantiCalon. Pilihan manual
+    // penonton tidak diganggu (Bleach TYBW ep13 HP 2026-12-20).
+    LaunchedEffect(calon, indeks, kualitasPilih, kualitasManual,
+        sudahPindahKualitas) {
+        val tujuan = Kualitas.tujuanBawaan(calon, indeks, kualitasPilih,
+            kualitasManual, sudahPindahKualitas,
+            System.currentTimeMillis() - masukMs)
+        if (tujuan != null) {
+            sudahPindahKualitas = true
+            gantiCalon(tujuan, blacklist = false)
         }
     }
 
@@ -933,9 +954,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 val ada = Kualitas.tersedia(player)
                 if (ada.isNotEmpty()) {
                     if (kualitasPilih !in ada && !sudahPindahKualitas) {
-                        sudahPindahKualitas = true
                         val tujuan = Kualitas.calonUntuk(calon, kualitasPilih, indeks)
                         if (tujuan != null && tujuan != indeks) {
+                            // Hanya konsumsi jatah pindah bila benar
+                            // pindah: calon ber-720p bisa tiba
+                            // belakangan di daftar penuh (Bleach
+                            // TYBW ep13 HP 2026-12-20 megaplay
+                            // hanya-1080p menang balapan).
+                            sudahPindahKualitas = true
                             gantiCalon(tujuan, blacklist = false)
                             return
                         }
@@ -1237,7 +1263,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onKualitas = { h ->
                     // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
                     // kunci trek, tidak ada = pindah calon yang punya ember itu.
-                    kualitasPilih = h; panel = false
+                    kualitasPilih = h; kualitasManual = true; panel = false
                     sudahPindahKualitas = false; sudahKunciAwal = false
                     val tujuan = Kualitas.calonUntuk(calon, h, indeks)
                     if (tujuan == null || tujuan == indeks)

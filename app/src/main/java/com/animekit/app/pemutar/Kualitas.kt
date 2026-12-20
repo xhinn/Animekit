@@ -89,6 +89,33 @@ object Kualitas {
             .firstOrNull()?.index
     }
 
+    /**
+     * Tujuan pindah demi ember bawaan (Bleach TYBW ep13 HP
+     * 2026-12-20: calon megaplay hanya-1080p tiba duluan dan
+     * diputar 1080p, padahal bawaan 720p dan calon vidtube
+     * ber-720p tiba belakangan di daftar penuh). Jalur kini
+     * terbukti tidak punya ember terpilih dan calon bersih+
+     * selaras lain punya: pindah sekali di awal episode.
+     * Pilihan manual penonton tidak pernah diganggu, dub
+     * tidak diganti diam-diam jadi sub, calon tujuan wajib
+     * bersih+selaras terbukti (gerbang tidak dilonggarkan).
+     * Null = tetap di jalur kini.
+     */
+    fun tujuanBawaan(calon: List<Calon>, indeks: Int, pilih: Int,
+                     manual: Boolean, sudahPindah: Boolean,
+                     sejakMasukMs: Long): Int? {
+        if (manual || sudahPindah || sejakMasukMs > 60_000) return null
+        val kini = calon.getOrNull(indeks) ?: return null
+        if (kini.dub || !kini.bersih || !kini.selaras) return null
+        val emberKini = emberCalon(kini)
+        if (emberKini.isEmpty() || pilih in emberKini) return null
+        val tujuan = calonUntuk(calon, pilih, indeks) ?: return null
+        if (tujuan == indeks) return null
+        val c = calon[tujuan]
+        return tujuan.takeIf { !c.dub && c.bersih && c.selaras &&
+            !c.subMenempel && punya(c, pilih) }
+    }
+
     /** Ember varian yang disediakan stream saat ini, terbesar dulu. */
     fun tersedia(player: Player): List<Int> {
         val hasil = sortedSetOf<Int>(reverseOrder())
