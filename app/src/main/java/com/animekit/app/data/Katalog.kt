@@ -84,8 +84,16 @@ object Katalog {
         }.getOrNull()
     }
 
-    suspend fun muat(ctx: Context): List<Judul> = withContext(Dispatchers.IO) {
+    suspend fun muat(ctx: Context, paksa: Boolean = false): List<Judul> = withContext(Dispatchers.IO) {
         val berkas = File(ctx.filesDir, "katalog.json")
+        // Cache pola REA Laftel: data segar 10 menit dipakai dulu
+        // tanpa jaringan (data lama tampil seketika), sesudah itu
+        // segarkan di belakang. Coba Lagi memaksa ambil baru.
+        if (!paksa && berkas.exists() &&
+            System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L) {
+            uraiKatalog(runCatching { berkas.readText() }.getOrDefault(""))
+                .takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        }
         // Batas total 15 dtk per permintaan: tanpa ini respons yang menetes
         // pelan menahan skeleton Beranda sangat lama.
         val cepat = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()

@@ -3,6 +3,7 @@ package com.animekit.app.ui
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -57,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,6 +189,20 @@ private val TAB = listOf(
 )
 
 
+// Transisi pindah halaman pola REA Laftel (native slide/fade):
+// Detail geser dari kanan, Pemutar naik dari bawah, tab memudar.
+// Durasi pendek konsisten; angka per rute Laftel belum terbukti.
+@Composable
+private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f): Modifier {
+    val jalan = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { jalan.animateTo(1f, tween(250)) }
+    return graphicsLayer {
+        alpha = jalan.value
+        translationX = geserX * (1f - jalan.value)
+        translationY = geserY * (1f - jalan.value)
+    }
+}
+
 @Composable
 fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val ctx = LocalContext.current
@@ -199,10 +215,13 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val simpan = rememberSaveableStateHolder()
     fun tutupDetail() { detail = null; simpan.removeState("detail") }
     LaunchedEffect(ulang) {
-        katalog = null
+        // Data lama tetap tampil selagi data baru dimuat
+        // (keepPreviousData pola REA Laftel); skeleton hanya
+        // bila belum ada data sama sekali.
         launch { Sumber.hangatkan(ctx) }
-        Katalog.dariCache(ctx)?.let { katalog = it }
-        katalog = Katalog.muat(ctx)
+        if (katalog == null) Katalog.dariCache(ctx)?.let { katalog = it }
+        val segar = Katalog.muat(ctx, paksa = ulang > 0)
+        if (segar.isNotEmpty() || katalog == null) katalog = segar
         if (bukaIdAwal > 0) katalog?.firstOrNull { it.id == bukaIdAwal }?.let {
             putar = it to episodeAwal
         }
@@ -232,17 +251,24 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     DialogLaporan()
     val daftar = katalog
     when {
-        putar != null -> LayarPutar(putar!!.first, putar!!.second,
-            onKembali = { putar = null },
-            onEpisode = { ep -> putar = putar!!.first to ep })
-        detail != null -> simpan.SaveableStateProvider("detail") {
-            LayarDetail(detail!!,
-                onKembali = { tutupDetail() },
-                onPutar = { ep -> putar = detail!! to ep })
+        putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
+            .masukHalaman(geserY = 80f)) {
+            LayarPutar(putar!!.first, putar!!.second,
+                onKembali = { putar = null },
+                onEpisode = { ep -> putar = putar!!.first to ep })
+        }
+        detail != null -> Box(Modifier.fillMaxSize().background(Hitam)
+            .masukHalaman(geserX = 120f)) {
+            simpan.SaveableStateProvider("detail") {
+                LayarDetail(detail!!,
+                    onKembali = { tutupDetail() },
+                    onPutar = { ep -> putar = detail!! to ep })
+            }
         }
         else -> Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) { tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+                key(tab) { Box(Modifier.fillMaxSize().masukHalaman()) {
                 simpan.SaveableStateProvider("tab$tab") { when {
                     daftar == null -> KerangkaBeranda()
                     daftar.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
@@ -264,7 +290,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                         onDetail = { detail = it }, onPutar = { j, ep -> putar = j to ep })
                     else -> LayarAkun { subPustaka = it; tab = 3 }
-                } }
+                } } } }
             }
         }
     }
@@ -388,6 +414,13 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
     // ditunda 2 detik supaya tidak merebut bandwidth banner pertama.
     LaunchedEffect(Unit) {
+        // Pra-ambil poster rail yang akan terlihat (pola REA:
+        // tetangga siap sebelum digeser/digulir).
+        (data.tren + data.rilisan + data.episodeBaru + data.donghua)
+            .distinctBy { it.id }.take(24).forEach { j ->
+                if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
+                    ImageRequest.Builder(ctx).data(j.poster).size(372, 528).build())
+            }
         unggulan.forEach { j ->
             val url = gambarUnggulan(j.banner.ifBlank { j.poster })
             if (url.isNotBlank()) ctx.imageLoader.enqueue(
@@ -499,8 +532,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     val ditarik by status.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(status.settledPage, ditarik, unggulan.size) {
         if (unggulan.size < 2 || ditarik) return@LaunchedEffect
-        delay(6000)
-        status.animateScrollToPage((status.settledPage + 1) % unggulan.size)
+        delay(7000)
+        status.animateScrollToPage((status.settledPage + 1) % unggulan.size,
+            animationSpec = tween(500))
     }
     // Rasio 0,78 (bukan 0,68): crop potret tidak memperbesar gambar
     // lanskap berlebihan, fokus tengah tetap utuh dan lebih tajam.
@@ -571,6 +605,20 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })
+    // Jendela pra-ambil 7 pola REA Laftel: sebelum, aktif,
+    // 5 sesudah; poster+banner masuk cache sebelum digeser.
+    LaunchedEffect(status.currentPage) {
+        val i = status.currentPage
+        ((i - 1)..(i + 5)).forEach { n ->
+            isi.getOrNull(n)?.let { j ->
+                listOf(j.poster, gambarUnggulan(j.banner.ifBlank { j.poster }))
+                    .filter { it.isNotBlank() }.distinct().forEach { url ->
+                        ctx.imageLoader.enqueue(
+                            ImageRequest.Builder(ctx).data(url).size(720, 720).build())
+                    }
+            }
+        }
+    }
     VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
         beyondViewportPageCount = 1) { i ->
         val j = isi[i]
