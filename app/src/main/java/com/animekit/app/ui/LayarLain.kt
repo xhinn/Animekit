@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -62,6 +63,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.withStyle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +87,7 @@ import com.animekit.app.data.Simpanan
 import com.animekit.app.data.labelGenre
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import com.animekit.app.data.labelFormat
@@ -483,41 +486,109 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     }
 }
 
+// Logo Google (4 warna) dan Apple untuk tombol masuk.
+private fun ikonMerek(nama: String, ukuran: Float,
+                      bagian: List<Pair<String, Color>>): ImageVector =
+    ImageVector.Builder(name = nama, defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = ukuran, viewportHeight = ukuran).apply {
+        bagian.forEach { (data, warna) ->
+            addPath(pathData = androidx.compose.ui.graphics.vector.addPathNodes(data),
+                fill = androidx.compose.ui.graphics.SolidColor(warna))
+        }
+    }.build()
+
+private val IkonGoogle = ikonMerek("Google", 48f, listOf(
+    "M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z" to Color(0xFF4285F4),
+    "M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z" to Color(0xFF34A853),
+    "M11.69 28.18C11.25 26.86 11 25.45 11 24s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24c0 3.55.85 6.91 2.34 9.88l7.35-5.7z" to Color(0xFFFBBC05),
+    "M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07z" to Color(0xFFEA4335)))
+
+private val IkonApple = ikonMerek("Apple", 24f, listOf(
+    "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" to Color.White))
+
 @Composable
-private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-        listOf(Color(0xFF2A2A2E), Hitam), endY = 1400f))) {
-        Icon(Icons.Filled.Close, "Tutup", tint = Putih,
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
-                .padding(16.dp).size(30.dp).clickable { onTutup() })
+private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean = false,
+                       latar: List<Judul>? = null) {
+    // Latar: banner judul trending memenuhi layar, makin gelap ke bawah
+    // (gaya Laftel); bila katalog belum termuat, hitam polos.
+    val sampul = remember(latar) {
+        latar?.firstOrNull { "tren" in it.baris && it.banner.isNotBlank() }
+            ?: latar?.firstOrNull { it.banner.isNotBlank() } }
+    Box(Modifier.fillMaxSize().background(Hitam)) {
+        if (sampul != null) Box(Modifier.matchParentSize()) {
+            Gambar(sampul.banner, sampul.judul, Modifier.matchParentSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                cadangan = sampul.poster)
+            Box(Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to Color(0x66000000), 0.4f to Color(0x80000000),
+                    0.62f to Color(0xE6121212), 0.74f to Hitam, 1f to Hitam)))
+        }
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+            .size(48.dp).clip(CircleShape).clickable { onTutup() }, Alignment.Center) {
+            Icon(Icons.Filled.Close, "Tutup", tint = Putih, modifier = Modifier.size(26.dp))
+        }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(horizontal = 16.dp).padding(bottom = 28.dp),
+            .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text("ANIMEKIT", color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 40.sp, letterSpacing = 2.sp)
-            Spacer(Modifier.height(12.dp))
-            Text("Temukan anime favoritmu dan atur pustakamu.",
-                color = Color(0xFFC9C9CE), fontSize = 17.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(36.dp))
-            TombolMasuk("Lanjut dengan Email", Putih, Hitam, onPilih)
+                fontSize = 40.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(14.dp))
+            Text("Temukan anime favoritmu dan atur pustakamu",
+                color = Color(0xFFB4B4B9), fontSize = 18.sp, lineHeight = 26.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+            Spacer(Modifier.height(34.dp))
+            TombolMasuk("Lanjut dengan Email", Putih, Hitam, onPilih,
+                ikon = { Icon(Icons.Filled.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
             Spacer(Modifier.height(16.dp))
-            Text("atau", color = TintaLembut, fontSize = 14.sp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
+                Text("atau", color = Color(0xFFB4B4B9), fontSize = 15.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp))
+                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
+            }
             Spacer(Modifier.height(16.dp))
-            TombolMasuk("Lanjut dengan Google", KremGelap, Putih, onPilih)
-            Spacer(Modifier.height(12.dp))
-            TombolMasuk("Lanjut dengan Apple", KremGelap, Putih, onPilih)
-            Spacer(Modifier.height(20.dp))
-            Text("Dengan membuat akun, kamu menyetujui Ketentuan Penggunaan dan Kebijakan Privasi.",
-                color = TintaLembut, fontSize = 12.sp, textAlign = TextAlign.Center)
+            TombolMasuk("Lanjut dengan Google", KremGelap, Putih, onPilih,
+                ikon = { androidx.compose.foundation.Image(IkonGoogle, null, Modifier.size(22.dp)) })
+            Spacer(Modifier.height(14.dp))
+            TombolMasuk("Lanjut dengan Apple", KremGelap, Putih, onPilih,
+                ikon = { androidx.compose.foundation.Image(IkonApple, null, Modifier.size(24.dp)) })
+            Spacer(Modifier.height(22.dp))
+            val garis = androidx.compose.ui.text.SpanStyle(
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                append("Dengan membuat akun, kamu menyetujui ")
+                withStyle(garis) { append("Ketentuan Penggunaan") }
+                append(" dan ")
+                withStyle(garis) { append("Kebijakan Privasi") }
+            }, color = TintaLembut, fontSize = 14.sp, lineHeight = 21.sp,
+                textAlign = TextAlign.Center)
         }
     }
 }
 
+/** Layar Masuk yang tampil pertama kali sebelum Beranda (gaya Laftel). */
 @Composable
-private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(10.dp))
-        .background(latar).clickable { onKlik() }, Alignment.Center) {
-        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
+    var segera by remember { mutableStateOf(false) }
+    if (segera) AlertDialog(
+        onDismissRequest = { segera = false },
+        title = { Text("Segera hadir") },
+        text = { Text("Fitur ini sedang disiapkan.") },
+        confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
+    LayarMasuk(onTutup = onTutup, onPilih = { segera = true }, penuh = true, latar = katalog)
+}
+
+@Composable
+private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -> Unit,
+                        ikon: @Composable () -> Unit = {}) {
+    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(4.dp))
+        .background(latar).clickable { onKlik() }) {
+        Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
+        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+            modifier = Modifier.align(Alignment.Center))
     }
 }
 
