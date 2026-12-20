@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,6 +118,9 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
     val kodeFormat = pilihFormat.firstOrNull { it.first == format }?.second ?: ""
     val tabGenre = listOf("Semua", "Action", "Romance", "Comedy", "Fantasy",
         "Adventure", "Isekai", "Drama", "Slice of Life", "BL/GL")
+    val namaGenre = mapOf("Action" to "Aksi", "Romance" to "Romantis",
+        "Comedy" to "Komedi", "Fantasy" to "Fantasi", "Adventure" to "Petualangan",
+        "Drama" to "Drama", "Slice of Life" to "Kehidupan", "BL/GL" to "BL/GL")
     fun cocokGenre(j: Judul): Boolean = when (genre) {
         "Semua" -> true
         "Isekai" -> j.genre.any { it.contains("Isekai", true) } ||
@@ -137,77 +141,82 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             else -> l.sortedByDescending { it.skor * 1000 + it.episode }
         }
     }
-    val bg = Color(0xFF1C1C1F)
     val filterAktif = genre != "Semua" || format != "Semua format" || urut != "Popularitas"
     val labelUrut = mapOf("Popularitas" to "Populer", "Skor Tertinggi" to "Skor",
         "Terbaru" to "Terbaru", "Judul A-Z" to "A-Z")
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Kolom cari: sudut lembut, garis tipis, tombol hapus berupa ikon.
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)
-            .height(48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
-            .border(1.dp, Garis, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+            .height(32.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF323232))
+            .padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Search, null, tint = Color(0xFF8E8E95),
-                modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Filled.Search, null, tint = Color(0xFFF7F7F7),
+                modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(3.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (cari.isEmpty()) Text("Cari judul, tag", color = Color(0xFF8E8E95),
-                    fontSize = 16.sp)
+                if (cari.isEmpty()) Text("Cari judul, tag", color = Color(0xFFABABAB),
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.foundation.text.BasicTextField(
                     cari, { cari = it }, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Putih, fontSize = 16.sp),
+                        color = Color(0xFFF7F7F7), fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(Kuning),
                     modifier = Modifier.fillMaxWidth())
             }
-            if (cari.isNotEmpty()) Box(Modifier.size(24.dp).clip(CircleShape)
-                .background(Color(0xFF3A3A3F)).clickable { cari = "" },
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, "Hapus", tint = Putih, modifier = Modifier.size(14.dp))
+            if (cari.isNotEmpty()) Box(Modifier.padding(end = 8.dp)
+                .clickable { cari = "" }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, "Hapus", tint = Color(0xFFF7F7F7),
+                    modifier = Modifier.size(16.dp))
             }
         }
-        // Genre sebagai chip: tidak ada teks terpotong, aktif = kuning penuh.
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(tabGenre) { g ->
-                val aktif = g == genre
-                val nama = if (g == "Semua") g else labelGenre(g).let {
-                    if (it == g) when (g) { "Romance" -> "Romansa"; else -> g } else it }
-                ChipApp(nama, aktif = aktif, ukuran = 14, sudut = 18,
-                    padH = 16, padV = 9) { genre = g }
-            }
-        }
-        // Baris hasil + dua filter ringkas berbentuk pil.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f)) {
-                Text("${hasil.size}", color = Putih, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                    maxLines = 1, softWrap = false)
-                Text(" hasil", color = Color(0xFF9A9AA1), fontSize = 15.sp,
-                    maxLines = 1, softWrap = false)
-            }
-            if (filterAktif) {
-                Box(Modifier.size(32.dp).clip(CircleShape)
-                    .clickable { genre = "Semua"; format = "Semua format"; urut = "Popularitas" },
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, "Reset", tint = Putih, modifier = Modifier.size(18.dp))
+        // Tab genre pola REA Laftel: teks polos, garis bawah aktif 2dp.
+        Box(Modifier.fillMaxWidth()) {
+            LazyRow(Modifier.fillMaxWidth().height(44.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                items(tabGenre) { g ->
+                    val aktif = g == genre
+                    Column(Modifier.fillMaxHeight().clickable { genre = g }) {
+                        Text(namaGenre[g] ?: g,
+                            color = if (aktif) Color(0xFFF7F7F7) else Color(0xFFABABAB),
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            modifier = Modifier.padding(bottom = 6.dp))
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.fillMaxWidth().height(2.dp)
+                            .background(if (aktif) Kuning else Color.Transparent))
+                    }
                 }
-                Spacer(Modifier.width(4.dp))
             }
-            PilMenu(if (format == "Semua format") "Format" else format,
-                format != "Semua format", pilihFormat.map { it.first }, format,
-                { if (it == "Semua format") "Semua" else it }) { format = it }
-            Spacer(Modifier.width(8.dp))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp)
+                .background(Color(0xFF323232)))
+        }
+        // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
+        // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
+        Row(Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("${hasil.size} hasil", color = Color(0xFFABABAB), fontSize = 13.sp,
+                maxLines = 1, softWrap = false)
+            Spacer(Modifier.weight(1f))
+            if (filterAktif) {
+                Box(Modifier.clickable {
+                    genre = "Semua"; format = "Semua format"; urut = "Popularitas" },
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, "Reset", tint = Color(0xFFABABAB),
+                        modifier = Modifier.size(16.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+            }
             PilMenu(labelUrut[urut] ?: urut, urut != "Popularitas",
                 listOf("Popularitas", "Skor Tertinggi", "Terbaru", "Judul A-Z"), urut,
                 { labelUrut[it] ?: it }) { urut = it }
         }
         if (hasil.isEmpty()) Kosong("Tidak ada judul yang cocok. Coba kata lain.")
         LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
         }
     }
@@ -220,16 +229,11 @@ private val LEBAR_PIL = 104.dp
 private fun PilFilter(teks: String, aktif: Boolean, buka: Boolean, onKlik: () -> Unit) {
     val putar by androidx.compose.animation.core.animateFloatAsState(
         if (buka) 180f else 0f, androidx.compose.animation.core.tween(220), label = "panah")
-    Row(Modifier.width(LEBAR_PIL).height(32.dp).clip(RoundedCornerShape(16.dp))
-        .background(if (aktif || buka) LatarChipAktif else LatarChip)
-        .border(1.dp, if (aktif || buka) Putih else Color.Transparent,
-            RoundedCornerShape(16.dp))
-        .clickable { onKlik() }.padding(start = 12.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(teks, Modifier.weight(1f), color = Putih, fontSize = 13.sp,
-            fontWeight = FontWeight.Medium, maxLines = 1)
-        Icon(Icons.Filled.KeyboardArrowDown, null, tint = Putih,
-            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = putar })
+    Row(Modifier.clickable { onKlik() }, verticalAlignment = Alignment.CenterVertically) {
+        Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, maxLines = 1)
+        Spacer(Modifier.width(7.dp))
+        Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFABABAB),
+            modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = putar })
     }
 }
 
@@ -277,7 +281,9 @@ private fun KartuCari(j: Judul, onKlik: () -> Unit) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = j.banner)
         }
-        TeksKartu(j)
+        Spacer(Modifier.height(4.dp))
+        Text(j.judul, color = Color(0xFFF7F7F7), fontSize = 14.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
