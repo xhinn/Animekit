@@ -480,23 +480,24 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
     if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = ruangBawah())) {
+        contentPadding = PaddingValues(top = 56.dp, bottom = ruangBawah())) {
         item {
             Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
-                .padding(horizontal = 16.dp, vertical = 24.dp),
+                .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(72.dp).clip(CircleShape).background(KremGelap),
+                Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
                     contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                        modifier = Modifier.size(40.dp))
+                        modifier = Modifier.size(36.dp))
                 }
-                Spacer(Modifier.width(16.dp))
-                Text("Masuk", color = Putih, fontWeight = FontWeight.ExtraBold,
-                    fontSize = 26.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih)
+                Spacer(Modifier.width(10.dp))
+                Text("Masuk", color = Putih, fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
+                    modifier = Modifier.size(16.dp))
             }
-            Spacer(Modifier.height(28.dp))
-            Text("Pengaturan", color = TintaLembut, fontSize = 14.sp,
+            Spacer(Modifier.height(24.dp))
+            Text("Pengaturan", color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
         }
@@ -505,10 +506,10 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
             BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
             BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
             BarisAkun(Icons.Filled.Language, "Bahasa", "Indonesia") { }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             BarisAkun(Icons.Outlined.HelpOutline, "Pusat Bantuan") { tentang = true }
             BarisAkun(Icons.Outlined.HeadsetMic, "Hubungi Kami") { tentang = true }
             BarisAkun(Icons.Outlined.Description, "Lisensi") { tentang = true }
@@ -705,15 +706,16 @@ private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -
 private fun BarisAkun(ikon: ImageVector, teks: String, kanan: String? = null,
                       onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
-        .padding(horizontal = 16.dp, vertical = 17.dp),
+        .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, null, tint = Putih, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+        Icon(ikon, null, tint = Putih, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
-        if (kanan != null) Text(kanan, color = TintaLembut, fontSize = 14.sp)
-        Spacer(Modifier.width(6.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih)
+        if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
+            modifier = Modifier.size(16.dp))
     }
 }
 
