@@ -181,7 +181,7 @@ private data class TabNav(val label: String, val ikon: ImageVector, val ikonAkti
 private val TAB = listOf(
     TabNav("Beranda", IkonBeranda, IkonBeranda),
     TabNav("Cari", IkonCari, IkonCari),
-    TabNav("Intip", IkonIntip, IkonIntip),
+    TabNav("Cuplikan", IkonIntip, IkonIntip),
     TabNav("Pustaka", IkonPustaka, IkonPustaka),
     TabNav("Akun", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 )
@@ -352,7 +352,6 @@ private fun susunBeranda(daftar: List<Judul>): DataBeranda {
         "Melampaui Imajinasi" to tema(genre("Sci-Fi", "Supernatural")),
         "Dunia Sihir yang Tak Tertahankan" to tema(
             genre("Fantasy").filter { "Sci-Fi" !in it.genre && "Sports" !in it.genre }),
-        "Populer di Animekit" to tema(populer),
         "Saatnya Maraton" to tema(daftar.filter { it.episode >= 24 }
             .sortedByDescending { it.episode }.take(40)),
         "Tak Bisa Menyembunyikan Perasaanku Padamu!" to tema(genre("Romance")),
@@ -483,11 +482,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             }
         }
         baris("Sedang Trending", data.tren, peringkat = true)
+        baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
+        baris("Episode Terbaru", data.episodeBaru, lencana = "EP BARU")
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
-        baris("Episode Terbaru", data.episodeBaru, lencana = "EP BARU")
-        baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
-        baris("Paling Banyak Dicari", data.dicari)
     }
 }
 
@@ -819,4 +817,6 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
 
 
 
+
+---SHA 9b4a1c213a0a9698034c19970a94d2338a3b7bf6---
 
