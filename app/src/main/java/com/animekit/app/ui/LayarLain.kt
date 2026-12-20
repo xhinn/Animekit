@@ -91,6 +91,21 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import com.animekit.app.data.labelFormat
+import android.net.Uri as UriAndroid
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.animekit.app.R
 
 // ---------- Cari ----------
 @Composable
@@ -506,24 +521,74 @@ private val IkonGoogle = ikonMerek("Google", 48f, listOf(
 private val IkonApple = ikonMerek("Apple", 24f, listOf(
     "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" to Color.White))
 
+/**
+ * Video latar layar Masuk: campuran adegan fight tertanam di aplikasi,
+ * bisu, berulang tanpa jeda. Poster frame pertama tampil dulu, video
+ * menyusul pudar halus sesudah frame pertamanya tergambar. Berhenti
+ * saat aplikasi ke latar dan dilepas saat layar ditutup.
+ */
+@Composable
+private fun VideoLatarMasuk() {
+    val ctx = LocalContext.current
+    var bingkai by remember { mutableStateOf(false) }
+    val pudar by animateFloatAsState(if (bingkai) 1f else 0f,
+        tween(600), label = "pudarVideoMasuk")
+    val player = remember {
+        ExoPlayer.Builder(ctx).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            setMediaItem(MediaItem.fromUri(UriAndroid.parse(
+                "android.resource://" + ctx.packageName + "/" + R.raw.video_masuk)))
+            addListener(object : Player.Listener {
+                override fun onRenderedFirstFrame() { bingkai = true }
+            })
+            prepare()
+            playWhenReady = true
+        }
+    }
+    val pemilik = ctx as LifecycleOwner
+    DisposableEffect(pemilik, player) {
+        val pengamat = LifecycleEventObserver { _, peristiwa ->
+            when (peristiwa) {
+                Lifecycle.Event.ON_PAUSE -> player.pause()
+                Lifecycle.Event.ON_RESUME -> player.play()
+                else -> {}
+            }
+        }
+        pemilik.lifecycle.addObserver(pengamat)
+        onDispose {
+            pemilik.lifecycle.removeObserver(pengamat)
+            player.release()
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Hitam)) {
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.poster_masuk), null,
+            Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        AndroidView(factory = { c ->
+            PlayerView(c).also { pv ->
+                pv.useController = false
+                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                pv.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                pv.player = player
+            }
+        }, update = { it.player = player },
+            modifier = Modifier.matchParentSize()
+                .graphicsLayer { alpha = pudar })
+    }
+}
+
 @Composable
 private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean = false,
                        latar: List<Judul>? = null) {
-    // Latar: banner judul trending memenuhi layar, makin gelap ke bawah
-    // (gaya Laftel); bila katalog belum termuat, hitam polos.
-    val sampul = remember(latar) {
-        latar?.firstOrNull { "tren" in it.baris && it.banner.isNotBlank() }
-            ?: latar?.firstOrNull { it.banner.isNotBlank() } }
+    // Latar: video campuran adegan memenuhi layar, makin gelap ke bawah
+    // sampai hitam (pola etalase hidup); logo dan tombol diam di depan.
     Box(Modifier.fillMaxSize().background(Hitam)) {
-        if (sampul != null) Box(Modifier.matchParentSize()) {
-            Gambar(sampul.banner, sampul.judul, Modifier.matchParentSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                cadangan = sampul.poster)
-            Box(Modifier.matchParentSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to Color(0x66000000), 0.4f to Color(0x80000000),
-                    0.62f to Color(0xE6121212), 0.74f to Hitam, 1f to Hitam)))
-        }
+        VideoLatarMasuk()
+        Box(Modifier.matchParentSize().background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.Transparent, 0.42f to Color(0x33000000),
+                0.58f to Color(0xB3121212), 0.72f to Hitam, 1f to Hitam)))
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
             .size(48.dp).clip(CircleShape).clickable { onTutup() }, Alignment.Center) {
             Icon(Icons.Filled.Close, "Tutup", tint = Putih, modifier = Modifier.size(26.dp))
@@ -532,16 +597,21 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("ANIMEKIT", color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 40.sp, letterSpacing = 1.sp)
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                append("anime")
+                withStyle(androidx.compose.ui.text.SpanStyle(color = Kuning)) {
+                    append("kit") }
+                append(".")
+            }, color = Putih, fontWeight = FontWeight.ExtraBold,
+                fontSize = 40.sp, letterSpacing = 0.sp)
             Spacer(Modifier.height(14.dp))
             Text("Temukan anime favoritmu dan atur pustakamu",
-                color = Color(0xFFB4B4B9), fontSize = 18.sp, lineHeight = 26.sp,
+                color = Color(0xFFB4B4B9), fontSize = 16.sp, lineHeight = 23.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
-            Spacer(Modifier.height(34.dp))
-            TombolMasuk("Lanjut dengan Email", Putih, Hitam, onPilih,
+            Spacer(Modifier.height(30.dp))
+            TombolMasuk("Lanjut dengan Email", Kuning, Hitam, onPilih,
                 ikon = { Icon(Icons.Filled.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
@@ -549,13 +619,13 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
                     modifier = Modifier.padding(horizontal = 14.dp))
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
             }
-            Spacer(Modifier.height(16.dp))
-            TombolMasuk("Lanjut dengan Google", KremGelap, Putih, onPilih,
+            Spacer(Modifier.height(15.dp))
+            TombolMasuk("Lanjut dengan Google", Color(0xFF2E2E2E), Putih, onPilih,
                 ikon = { androidx.compose.foundation.Image(IkonGoogle, null, Modifier.size(22.dp)) })
-            Spacer(Modifier.height(14.dp))
-            TombolMasuk("Lanjut dengan Apple", KremGelap, Putih, onPilih,
+            Spacer(Modifier.height(15.dp))
+            TombolMasuk("Lanjut dengan Apple", Color(0xFF2E2E2E), Putih, onPilih,
                 ikon = { androidx.compose.foundation.Image(IkonApple, null, Modifier.size(24.dp)) })
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
             val garis = androidx.compose.ui.text.SpanStyle(
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -563,7 +633,7 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
                 withStyle(garis) { append("Ketentuan Penggunaan") }
                 append(" dan ")
                 withStyle(garis) { append("Kebijakan Privasi") }
-            }, color = TintaLembut, fontSize = 14.sp, lineHeight = 21.sp,
+            }, color = TintaLembut, fontSize = 13.sp, lineHeight = 19.sp,
                 textAlign = TextAlign.Center)
         }
     }
@@ -584,7 +654,7 @@ fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
 @Composable
 private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -> Unit,
                         ikon: @Composable () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(4.dp))
+    Box(Modifier.fillMaxWidth().height(45.dp).clip(RoundedCornerShape(8.dp))
         .background(latar).clickable { onKlik() }) {
         Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
         Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp,
