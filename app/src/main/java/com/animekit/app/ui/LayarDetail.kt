@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -83,6 +83,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
     var unduhInfo by remember { mutableStateOf(false) }
+    var lembarNilai by remember { mutableStateOf(false) }
     val progres = remember { Simpanan.progresJudul(ctx, judul.id) }
     val epAktif = progres?.episode ?: judul.episodePertama
     if (unduhInfo) AlertDialog(
@@ -91,6 +92,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         text = { Text("Unduhan offline belum tersedia di versi ini. " +
             "Episode tetap bisa ditonton langsung.") },
         confirmButton = { TextButton({ unduhInfo = false }) { Text("Mengerti") } })
+    if (lembarNilai) AlertDialog(
+        onDismissRequest = { lembarNilai = false },
+        title = { Text("Nilai") },
+        text = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (1..5).forEach { b ->
+                    Icon(if (b <= nilai) Icons.Filled.Star
+                        else Icons.Outlined.StarBorder,
+                        "Nilai $b", tint = if (b <= nilai) Kuning else Putih,
+                        modifier = Modifier.size(32.dp).clickable {
+                            nilai = if (nilai == b) 0 else b
+                            Simpanan.ubahNilai(ctx, judul.id, nilai)
+                            lembarNilai = false
+                        })
+                }
+            }
+        },
+        confirmButton = { TextButton({ lembarNilai = false }) { Text("Tutup") } })
 
     Box(Modifier.fillMaxSize().background(Hitam)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -102,8 +121,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     0f to Color(0x66000000), 0.55f to Color.Transparent, 1f to Hitam)))
             }
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
-                    fontSize = 27.sp, lineHeight = 32.sp, maxLines = 3,
+                Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
                 if (judul.romaji.isNotBlank() && judul.romaji != judul.judul) {
                     Spacer(Modifier.height(4.dp))
@@ -134,13 +153,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 }
                 if (judul.genre.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        judul.genre.take(3).forEach { g ->
-                            ChipApp(labelGenre(g), padV = 5)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
+                    Text(judul.genre.take(2).joinToString("  ·  ") { labelGenre(it) },
+                        color = Putih, fontSize = 13.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(20.dp))
+                } else Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(8.dp)).background(Putih)
                     .clickable { DebugWaktu.ketuk(); onPutar(epAktif) }, // DEBUG-WAKTU
@@ -152,56 +169,49 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                         else " Tonton Sekarang",
                         color = Hitam, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row {
-                            (1..5).forEach { b ->
-                                Icon(if (b <= nilai) Icons.Filled.Star
-                                    else Icons.Outlined.StarBorder,
-                                    "Nilai $b", tint = if (b <= nilai) Kuning else Putih,
-                                    modifier = Modifier.size(24.dp).clickable {
-                                        nilai = if (nilai == b) 0 else b
-                                        Simpanan.ubahNilai(ctx, judul.id, nilai)
-                                    })
-                            }
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Text("Nilai", color = Putih, fontSize = 12.sp)
-                    }
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     AksiDetail(if (favorit) Icons.Filled.Check else Icons.Filled.Add,
                         "Daftar Saya") { favorit = Simpanan.ubahFavorit(ctx, judul.id) }
-                    AksiDetail(Icons.Filled.Download, "Unduh") { unduhInfo = true }
+                    AksiDetail(if (nilai > 0) Icons.Filled.Star
+                        else Icons.Outlined.StarBorder, "Nilai") { lembarNilai = true }
+                    AksiDetail(Icons.Filled.Share, "Bagikan") {
+                        val kirim = android.content.Intent(
+                            android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT,
+                                judul.judul + " di Animekit")
+                        }
+                        ctx.startActivity(android.content.Intent.createChooser(
+                            kirim, "Bagikan"))
+                    }
                 }
                 val sinopsis = remember(judul.sinopsis) { bersihkanSinopsis(judul.sinopsis) }
                 if (sinopsis.isNotBlank()) {
-                    Spacer(Modifier.height(24.dp))
-                    Text("Sinopsis", color = Putih, fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(16.dp))
                     var buka by remember { mutableStateOf(false) }
-                    Text(sinopsis, color = Color(0xFFD8D8DC), fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        maxLines = if (buka) Int.MAX_VALUE else 4,
+                    Text(sinopsis, color = Color(0xFFD8D8DC), fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        maxLines = if (buka) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { buka = !buka })
                     if (sinopsis.length > 220) Text(
                         if (buka) "Sembunyikan" else "Selengkapnya",
-                        color = Kuning, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                         modifier = Modifier.clickable { buka = !buka }
-                            .padding(vertical = 6.dp))
+                            .padding(vertical = 4.dp))
                 }
-                Spacer(Modifier.height(26.dp))
-                DaftarEpisode(judul, epAktif,
+                Spacer(Modifier.height(13.dp))
+                DaftarEpisode(judul, epAktif, { unduhInfo = true },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
         }
         Box(Modifier.statusBarsPadding().padding(14.dp).size(42.dp)
-            .clip(CircleShape).background(Color(0x66000000))
             .clickable { onKembali() }, Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+                modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -210,24 +220,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
 private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
                        label: String, onKlik: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onKlik() }.padding(horizontal = 10.dp)) {
-        Icon(ikon, label, tint = Putih, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(5.dp))
-        Text(label, color = Putih, fontSize = 12.sp)
+        modifier = Modifier.clickable { onKlik() }.padding(vertical = 4.dp)) {
+        Icon(ikon, label, tint = Putih, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Putih, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun DaftarEpisode(judul: Judul, aktif: Int, onPutar: (Int) -> Unit) {
+private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
+                          onPutar: (Int) -> Unit) {
     val eps = judul.episodeTampil
     val rentang = remember(eps) { eps.chunked(PER_RENTANG) }
     var pilih by remember(eps) {
         mutableIntStateOf(rentang.indexOfFirst { aktif in it }.coerceAtLeast(0))
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Episode", color = Putih, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+        Text("${eps.size} Episode", color = Putih, fontSize = 13.sp,
             modifier = Modifier.weight(1f))
-        Text("${eps.size} tersedia", color = TintaLembut, fontSize = 13.sp)
     }
     if (rentang.size > 1) {
         Spacer(Modifier.height(12.dp))
@@ -240,34 +250,30 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onPutar: (Int) -> Unit) {
             }
         }
     }
-    Spacer(Modifier.height(14.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Spacer(Modifier.height(16.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         rentang[pilih.coerceIn(0, rentang.lastIndex)].forEach { ep ->
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(150.dp).aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(8.dp)).background(KremGelap)) {
+                Box(Modifier.width(120.dp).height(68.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
                     Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                         Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                         cadangan = judul.poster)
-                    Box(Modifier.align(Alignment.Center).size(38.dp).clip(CircleShape)
-                        .background(Color(0x99000000)), Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
-                            modifier = Modifier.size(22.dp))
-                    }
                     if (ep == aktif) Lencana("TERAKHIR",
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(labelEpisode(judul.judul, ep), color = Putih,
-                        fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (judul.durasiDetik > 0) Text(
                         "${judul.durasiDetik / 60} menit",
-                        color = TintaLembut, fontSize = 13.sp)
+                        color = TintaLembut, fontSize = 12.sp)
                 }
                 Icon(Icons.Filled.Download, "Unduh episode", tint = Putih,
-                    modifier = Modifier.size(24.dp))
+                    modifier = Modifier.size(20.dp).clickable { onUnduh() })
             }
         }
     }
