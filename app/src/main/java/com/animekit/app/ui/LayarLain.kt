@@ -92,8 +92,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import com.animekit.app.data.labelFormat
 import android.net.Uri as UriAndroid
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -523,16 +521,17 @@ private val IkonApple = ikonMerek("Apple", 24f, listOf(
 
 /**
  * Video latar layar Masuk: campuran adegan fight tertanam di aplikasi,
- * bisu, berulang tanpa jeda. Poster frame pertama tampil dulu, video
- * menyusul pudar halus sesudah frame pertamanya tergambar. Berhenti
- * saat aplikasi ke latar dan dilepas saat layar ditutup.
+ * bisu, berulang tanpa jeda, langsung bergerak sejak layar dibuka.
+ * Decoder disiapkan sejak komposisi pertama; permukaan video tampil
+ * seketika sesudah frame pertama tergambar. Penahan di bawahnya adalah
+ * frame pertama video itu sendiri, jadi pertukarannya tidak terlihat:
+ * tanpa poster diam yang disadari, tanpa kedip hitam. Berhenti saat
+ * aplikasi ke latar dan dilepas saat layar ditutup.
  */
 @Composable
 private fun VideoLatarMasuk() {
     val ctx = LocalContext.current
     var bingkai by remember { mutableStateOf(false) }
-    val pudar by animateFloatAsState(if (bingkai) 1f else 0f,
-        tween(600), label = "pudarVideoMasuk")
     val player = remember {
         ExoPlayer.Builder(ctx).build().apply {
             volume = 0f
@@ -574,7 +573,7 @@ private fun VideoLatarMasuk() {
             }
         }, update = { it.player = player },
             modifier = Modifier.matchParentSize()
-                .graphicsLayer { alpha = pudar })
+                .graphicsLayer { alpha = if (bingkai) 1f else 0f })
     }
 }
 
