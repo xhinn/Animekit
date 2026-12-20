@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,8 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.filled.Person
@@ -298,19 +301,25 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val nilai = remember { Simpanan.semuaNilai(ctx) }
     val tabNama = listOf("Terakhir Ditonton", "Daftar Saya", "Unduhan", "Dinilai")
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        Text("Pustaka", color = Putih, fontWeight = FontWeight.Bold, fontSize = 19.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+        // Pola REA Laftel Library: judul 16 bold tengah, padding 12.
+        Text("Pustaka", color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+            textAlign = TextAlign.Center, maxLines = 1,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
+        // Tab REA: bar 44, teks 14 bold, jarak 24, garis aktif 2 selebar teks.
+        LazyRow(Modifier.height(44.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp)) {
             items(tabNama.indices.toList()) { i ->
                 val aktif = i == tab
-                Column(Modifier.clickable { onTab(i) }
-                    .padding(end = 24.dp, top = 14.dp)) {
-                    Text(tabNama[i], color = if (aktif) Putih else Color(0xFF9A9AA1),
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.width(44.dp).height(3.dp)
+                if (i > 0) Spacer(Modifier.width(24.dp))
+                Column(Modifier.fillMaxHeight().width(IntrinsicSize.Max)
+                    .clickable { onTab(i) }
+                    .padding(top = 9.dp),
+                    verticalArrangement = Arrangement.SpaceBetween) {
+                    Text(tabNama[i], color = if (aktif) Putih else Color(0xFFABABAB),
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
+                        modifier = Modifier.padding(bottom = 6.dp))
+                    Box(Modifier.fillMaxWidth().height(2.dp)
                         .background(if (aktif) Kuning else Color.Transparent))
                 }
             }
@@ -318,14 +327,14 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         when (tab) {
             0 -> {
-                Text("${progres.size} Seri", color = Color(0xFFC9C9CE), fontSize = 15.sp,
-                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 12.dp))
+                Text("${progres.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (progres.isEmpty())
                     Kosong("Belum ada tontonan. Putar satu episode, lanjutannya muncul di sini.")
                 LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(progres, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
                         if (j != null) KartuMendatar(j, p.episode,
@@ -338,44 +347,33 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
             }
             1 -> {
                 val isi = daftar.filter { it.id in favorit }
-                Text("${isi.size} Seri", color = Color(0xFFC9C9CE), fontSize = 15.sp,
-                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 12.dp))
+                Text("${isi.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (isi.isEmpty())
                     Kosong("Daftar Saya kosong. Ketuk + Daftar Saya di detail judul.")
                 LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(isi, key = { it.id }) { j ->
-                        KartuPoster(j, lebar = 110) { onDetail(j) }
+                        KartuPustaka(j) { onDetail(j) }
                     }
                 }
             }
-            2 -> Kosong("Belum ada unduhan. Unduhan tersimpan di HP ini.")
+            2 -> Kosong("Belum ada unduhan. Unduhan tersimpan di HP ini.", unduhan = true)
             else -> {
                 val isi = daftar.filter { it.id in nilai }
-                Text("${isi.size} Seri", color = Color(0xFFC9C9CE), fontSize = 15.sp,
-                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 12.dp))
+                Text("${isi.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (isi.isEmpty())
                     Kosong("Belum ada yang dinilai. Beri bintang di halaman detail.")
-                LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
+                // Dinilai REA: kisi 3 sama Daftar Saya + bintang 12 + angka 12 bold.
+                LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(isi, key = { it.id }) { j ->
-                        Row(Modifier.fillMaxWidth().clickable { onDetail(j) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Gambar(j.poster, j.judul,
-                                Modifier.width(54.dp).aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(6.dp)),
-                                contentScale = ContentScale.Crop, cadangan = j.banner)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(j.judul, color = Putih, fontWeight = FontWeight.Bold,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("★".repeat(nilai[j.id] ?: 0) +
-                                    "☆".repeat(5 - (nilai[j.id] ?: 0)),
-                                    color = Kuning, fontSize = 17.sp)
-                            }
-                        }
+                        KartuPustaka(j, nilai = nilai[j.id] ?: 0) { onDetail(j) }
                     }
                 }
             }
@@ -388,39 +386,75 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                           onPutar: () -> Unit, onDetail: () -> Unit) {
     Column {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(8.dp)).background(KremGelap)
+            .clip(RoundedCornerShape(4.dp)).background(KremGelap)
             .clickable { onPutar() }) {
             Gambar(j.banner.ifBlank { j.poster }, j.judul,
                 Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                 cadangan = j.poster)
-            Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape)
+            Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape)
                 .background(Color(0x99000000)), Alignment.Center) {
                 Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
-                    modifier = Modifier.size(28.dp))
+                    modifier = Modifier.size(24.dp))
             }
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)
+            // Kemajuan REA: inset 8 semua sisi bawah, tinggi 4, radius 16.
+            Box(Modifier.align(Alignment.BottomStart)
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                .fillMaxWidth().height(4.dp).clip(RoundedCornerShape(16.dp))
                 .background(Color(0x66FFFFFF))) {
-                Box(Modifier.fillMaxWidth(fraksi).height(3.dp).background(Kuning))
+                Box(Modifier.fillMaxWidth(fraksi).height(4.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(Kuning))
             }
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).clickable { onPutar() }) {
-                Text(j.judul, color = Putih, fontSize = 15.sp, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis)
+                Text(j.judul, color = Putih, fontSize = 13.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 2.dp))
                 Text(labelEpisode(j.judul, episode), color = Putih,
-                    fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             Icon(Icons.Filled.Info, "Detail", tint = Putih,
-                modifier = Modifier.size(22.dp).clickable { onDetail() })
+                modifier = Modifier.padding(start = 8.dp).size(24.dp)
+                    .clickable { onDetail() })
         }
     }
 }
 
 @Composable
-private fun Kosong(teks: String) {
-    Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
-        Text(teks, color = TintaLembut, fontSize = 14.sp, textAlign = TextAlign.Center)
+private fun Kosong(teks: String, unduhan: Boolean = false) {
+    // Kosong REA: ikon 32 + teks 13 di tengah layar.
+    Column(Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Icon(if (unduhan) Icons.Filled.Download else Icons.Outlined.Inbox, null, tint = Color(0xFF6E6E73),
+            modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(teks, color = Color(0xFF6E6E73), fontSize = 13.sp,
+            textAlign = TextAlign.Center)
+    }
+}
+
+/** Kartu poster Pustaka REA: poster selebar kolom (112x159 di 384), radius 4, judul 14. */
+@Composable
+private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(112f / 159f)
+            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+            Gambar(j.poster, j.judul, Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop, cadangan = j.banner)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(j.judul, color = Color(0xFFF7F7F7), fontSize = 14.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (nilai != null) Row(Modifier.padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Star, null, tint = Kuning,
+                modifier = Modifier.size(12.dp))
+            Text(nilai.toString(), color = Kuning, fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp))
+        }
     }
 }
 
