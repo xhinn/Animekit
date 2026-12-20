@@ -28,6 +28,7 @@ import androidx.test.uiautomator.Until
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.Calon
 import com.animekit.app.data.Sumber
+import com.animekit.app.data.Simpanan
 import com.animekit.app.pemutar.SubOverlay
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -156,6 +157,9 @@ class UjiPutarTest {
         assertTrue("donghua kosong", katalog.any { "donghua" in it.baris })
         assertTrue("duplikat", katalog.distinctBy { it.id }.size == katalog.size)
 
+        // Sambutan Masuk pertama (zip main_10) menutupi Beranda;
+        // uji ini menilai Beranda, jadi tandai sudah ditutup.
+        Simpanan.ubahPengaturan(ctx, "sambut_awal", true)
         ActivityScenario.launch(MainActivity::class.java).use {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             assertTrue("Sedang Trending tidak tampil",
