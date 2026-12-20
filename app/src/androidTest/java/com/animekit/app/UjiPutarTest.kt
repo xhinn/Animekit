@@ -568,7 +568,83 @@ class UjiPutarTest {
         }
         assertTrue("tidak ada calon yang mengalir id=$id", berhasil)
     }
+
+    @Test
+    fun layarMasukLangsungVideoBergerakSekaliTampil() {
+        // Pola Laftel langsung video: layar Masuk dibuka langsung
+        // bergerak, tanpa poster diam terlihat, tanpa kedip hitam.
+        // Diukur dari tangkapan layar beruntun: frame atas tidak hitam
+        // dan berubah antar tangkapan (bergerak).
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        Simpanan.ubahPengaturan(ctx, "sambut_awal", false)
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val mulai = System.currentTimeMillis()
+        var frameBergerakMs = -1L
+        var hitamTerlihat = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            assertTrue("tombol Email layar Masuk tidak tampil",
+                device.wait(Until.hasObject(By.text("Lanjut dengan Email")), 20000))
+            var sebelum: IntArray? = null
+            val berkas = File(ctx.cacheDir, "masuk-uji.png")
+            while (System.currentTimeMillis() - mulai < 6000 && frameBergerakMs < 0) {
+                if (device.takeScreenshot(berkas)) {
+                    val bmp = android.graphics.BitmapFactory.decodeFile(berkas.path)
+                    if (bmp != null) {
+                        // Sampel daerah atas-tengah (video), jauh dari
+                        // logo/tombol di bawah.
+                        val contoh = IntArray(64)
+                        var terang = 0L
+                        for (i in 0 until 64) {
+                            val x = bmp.width * (1 + i % 8) / 9
+                            val y = bmp.height * (1 + i / 8) / 24
+                            val px = bmp.getPixel(x, y)
+                            contoh[i] = px
+                            terang += android.graphics.Color.red(px) +
+                                android.graphics.Color.green(px) +
+                                android.graphics.Color.blue(px)
+                        }
+                        if (terang / 64 < 24) hitamTerlihat = true
+                        val lama = sebelum
+                        if (lama != null) {
+                            var beda = 0
+                            for (i in 0 until 64) {
+                                val d = kotlin.math.abs(
+                                    android.graphics.Color.red(contoh[i]) -
+                                        android.graphics.Color.red(lama[i])) +
+                                    kotlin.math.abs(
+                                        android.graphics.Color.green(contoh[i]) -
+                                            android.graphics.Color.green(lama[i])) +
+                                    kotlin.math.abs(
+                                        android.graphics.Color.blue(contoh[i]) -
+                                            android.graphics.Color.blue(lama[i]))
+                                if (d > 60) beda++
+                            }
+                            if (beda >= 4) frameBergerakMs =
+                                System.currentTimeMillis() - mulai
+                        }
+                        sebelum = contoh
+                        bmp.recycle()
+                    }
+                }
+                Thread.sleep(200)
+            }
+            Log.i("UjiPutar", "MASUK-VIDEO frameBergerakMs=$frameBergerakMs " +
+                "hitamTerlihat=$hitamTerlihat")
+            assertTrue("video layar Masuk tidak bergerak", frameBergerakMs >= 0)
+            assertTrue("frame hitam terlihat di layar Masuk", !hitamTerlihat)
+            // Tutup X ke Beranda.
+            val tutup = device.findObject(By.desc("Tutup"))
+            assertTrue("tombol X layar Masuk tidak ada", tutup != null)
+            tutup.click()
+            assertTrue("layar Masuk tidak tertutup",
+                device.wait(Until.gone(By.text("Lanjut dengan Email")), 10000))
+        }
+        // Buka lagi: tidak tampil lagi.
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(3000)
+            assertTrue("layar Masuk tampil lagi sesudah ditutup",
+                device.findObject(By.text("Lanjut dengan Email")) == null)
+            Log.i("UjiPutar", "MASUK-VIDEO sekali tampil terbukti")
+        }
+    }
 }
-
-
-
