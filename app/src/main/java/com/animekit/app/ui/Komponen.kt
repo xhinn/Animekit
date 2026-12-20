@@ -29,6 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +83,10 @@ fun Lencana(teks: String, modifier: Modifier = Modifier) {
 @Composable
 fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 lencana: String? = null, onKlik: () -> Unit) {
+    // Pola REA Laftel: poster rail dasar 124x176 diskalakan dari
+    // lebar layar 360 (layar 384 -> 132x188). Grid lebar lain tetap.
+    val lebarLayar = LocalConfiguration.current.screenWidthDp
+    val lebarSkala = if (lebar == 124) lebar * lebarLayar / 360f else lebar.toFloat()
     if (peringkat > 0) {
         // Sedang Trending: nomor besar berongga di kiri bawah poster.
         Row(Modifier.clickable { onKlik() }, verticalAlignment = Alignment.Bottom) {
@@ -90,7 +95,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                     fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic,
                     drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f)),
                 modifier = Modifier.offset(x = 6.dp, y = 6.dp))
-            Column(Modifier.width(lebar.dp)) {
+            Column(Modifier.width(lebarSkala.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
                     .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
@@ -103,7 +108,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
         }
         return
     }
-    Column(Modifier.width(lebar.dp).clickable { onKlik() }) {
+    Column(Modifier.width(lebarSkala.dp).clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
             .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
