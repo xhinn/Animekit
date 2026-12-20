@@ -712,10 +712,10 @@ object Sumber {
             // timeout pendek per platform di mentahPenyiap.
             // Server gagal = HP cadangan penuh (9 sumber utuh).
             val penyiap = lingkupSumber.async {
-                // 15 dtk = batas ambilJsonServer + balapan sumber.
-                // Batas lama 9 dtk memotong penyiap cadangan dingin
-                // yang sehat (Apothecary Diaries ep1 2026-12-21).
-                withTimeoutOrNull(15000) {
+                // 25 dtk: siapkan sibuk 10-20 dtk saat antre slot
+                // (audit 2026-12-21); batas 9/15 dtk membuang calon sah
+                // dan memvonis 'Sumber tidak ditemukan' palsu.
+                withTimeoutOrNull(25000) {
                     mentahPenyiap(id, episode, donghua, kecualiHost,
                         bersihTambahan, tolakPenyedia) { kirimPertama(it) }
                 } ?: emptyList()
@@ -834,7 +834,7 @@ object Sumber {
                     adaBersih -> bersihSejak + 2500
                     terkumpulSumber.any { it.bersih || it.subMenempel } ->
                         bersihApapunSejak + 3000
-                    else -> mulaiSumber + 15000
+                    else -> mulaiSumber + 30000 // audit 2026-12-21: belum ada calon bersih, tunggu penyiap sibuk
                 }
                 val sisa = batas - System.currentTimeMillis()
                 if (sisa <= 0) break
@@ -1394,7 +1394,7 @@ object Sumber {
         val tugas = Katalog.daftarPenyiap.map { basis ->
             java.util.concurrent.CompletableFuture.supplyAsync {
                 val teks = ambilJsonServer(
-                    "$basis/siapkan?id=$id&ep=$episode", 15000)
+                    "$basis/siapkan?id=$id&ep=$episode", 25000)
                 val hasil = if (teks == null) emptyList()
                 else uraiCalonServer(teks, basis, id, episode,
                     donghua, kecualiHost, bersihTambahan,
@@ -2608,6 +2608,7 @@ object Sumber {
     }
 
 }
+
 
 
 
