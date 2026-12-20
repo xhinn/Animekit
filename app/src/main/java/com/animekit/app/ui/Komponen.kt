@@ -65,7 +65,8 @@ fun LogoAnimekit(ukuran: Int = 36) {
 @Composable
 fun JudulBagian(teks: String, modifier: Modifier = Modifier) {
     Text(teks, modifier.padding(horizontal = 16.dp),
-        style = MaterialTheme.typography.titleLarge, color = Putih,
+        style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp,
+            lineHeight = 24.sp, letterSpacing = (-0.3).sp), color = Putih,
         maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
@@ -79,7 +80,7 @@ fun Lencana(teks: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
+fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 lencana: String? = null, onKlik: () -> Unit) {
     if (peringkat > 0) {
         // Sedang Trending: nomor besar berongga di kiri bawah poster.
@@ -90,8 +91,8 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
                     drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f)),
                 modifier = Modifier.offset(x = 6.dp, y = 6.dp))
             Column(Modifier.width(lebar.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(6.dp)).background(KremGelap)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+                    .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop, cadangan = judul.banner)
                     if (lencana != null) Lencana(lencana,
@@ -103,8 +104,8 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
         return
     }
     Column(Modifier.width(lebar.dp).clickable { onKlik() }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-            .clip(RoundedCornerShape(6.dp)).background(KremGelap)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = judul.banner)
             if (lencana != null) Lencana(lencana,
@@ -114,12 +115,12 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
     }
 }
 
-/** Teks di bawah poster, sama di seluruh aplikasi: judul 1 baris saja (tahun/format hanya di halaman Detail). */
+/** Teks di bawah poster, sama di seluruh aplikasi: judul saja maks 2 baris (tahun/format hanya di halaman Detail). */
 @Composable
 fun TeksKartu(j: Judul) {
     Spacer(Modifier.height(8.dp))
-    Text(j.judul, color = Putih, fontSize = 13.sp, lineHeight = 17.sp,
-        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(j.judul, color = Putih, fontSize = 15.sp, lineHeight = 21.sp,
+        fontWeight = FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** Ruang kosong bawah daftar. Scaffold sudah memberi inset menu bawah + navigasi sistem. */
