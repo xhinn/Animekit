@@ -134,12 +134,55 @@ private val IkonIntip: ImageVector = ImageVector.Builder(
     }
 }.build()
 
+// Ikon garis tipis bergaya Laftel (stroke 1,8, ujung bulat).
+private fun ikonGaris(nama: String, gambar: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(name = nama, defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 1.8f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round, pathBuilder = gambar)
+    }.build()
+
+private val IkonBeranda = ikonGaris("Beranda") {
+    moveTo(3.5f, 11f); lineTo(12f, 3.6f); lineTo(20.5f, 11f)
+    verticalLineTo(19f)
+    curveTo(20.5f, 19.9f, 19.9f, 20.5f, 19f, 20.5f)
+    horizontalLineTo(5f)
+    curveTo(4.1f, 20.5f, 3.5f, 19.9f, 3.5f, 19f); close()
+    moveTo(9.5f, 20.5f); verticalLineTo(15f)
+    curveTo(9.5f, 14.4f, 9.9f, 14f, 10.5f, 14f)
+    horizontalLineTo(13.5f)
+    curveTo(14.1f, 14f, 14.5f, 14.4f, 14.5f, 15f); verticalLineTo(20.5f)
+}
+
+private val IkonCari = ikonGaris("Cari") {
+    moveTo(17f, 10.5f)
+    arcTo(6.5f, 6.5f, 0f, true, true, 4f, 10.5f)
+    arcTo(6.5f, 6.5f, 0f, true, true, 17f, 10.5f); close()
+    moveTo(15.3f, 15.3f); lineTo(20.5f, 20.5f)
+}
+
+private val IkonPustaka = ikonGaris("Pustaka") {
+    moveTo(3.5f, 13f); lineTo(5.9f, 5.8f)
+    curveTo(6.2f, 4.9f, 7f, 4.5f, 7.8f, 4.5f)
+    horizontalLineTo(16.2f)
+    curveTo(17f, 4.5f, 17.8f, 4.9f, 18.1f, 5.8f); lineTo(20.5f, 13f)
+    verticalLineTo(18f)
+    curveTo(20.5f, 18.9f, 19.9f, 19.5f, 19f, 19.5f)
+    horizontalLineTo(5f)
+    curveTo(4.1f, 19.5f, 3.5f, 18.9f, 3.5f, 18f); close()
+    moveTo(3.5f, 13f); horizontalLineTo(8.6f)
+    curveTo(9.1f, 15f, 10.3f, 15.8f, 12f, 15.8f)
+    curveTo(13.7f, 15.8f, 14.9f, 15f, 15.4f, 13f)
+    horizontalLineTo(20.5f)
+}
+
 private data class TabNav(val label: String, val ikon: ImageVector, val ikonAktif: ImageVector)
 private val TAB = listOf(
-    TabNav("Beranda", Icons.Outlined.Home, Icons.Filled.Home),
-    TabNav("Cari", Icons.Outlined.Search, Icons.Filled.Search),
+    TabNav("Beranda", IkonBeranda, IkonBeranda),
+    TabNav("Cari", IkonCari, IkonCari),
     TabNav("Intip", IkonIntip, IkonIntip),
-    TabNav("Pustaka", Icons.Outlined.VideoLibrary, Icons.Filled.VideoLibrary),
+    TabNav("Pustaka", IkonPustaka, IkonPustaka),
     TabNav("Akun", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 )
 
@@ -174,6 +217,17 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     LaunchedEffect(putar, detail, tab) {
         com.animekit.app.data.LaporanGalat.jejak("layar: pemutar=${putar?.let { "id${it.first.id} ep${it.second}" }} " +
             "detail=${detail?.id} tab=$tab")
+    }
+    // Pengguna baru melihat layar Masuk dulu sebelum Beranda; katalog
+    // tetap dimuat di latar. Setelah ditutup tidak tampil lagi.
+    var sambutan by rememberSaveable {
+        mutableStateOf(!Simpanan.pengaturan(ctx, "sambut_awal", false)) }
+    if (sambutan) {
+        LayarSambutan(katalog) {
+            Simpanan.ubahPengaturan(ctx, "sambut_awal", true)
+            sambutan = false
+        }
+        return
     }
     DialogLaporan()
     val daftar = katalog
@@ -221,18 +275,19 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Hitam)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Row(Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(top = 8.dp, bottom = 6.dp)) {
+            .padding(top = 10.dp, bottom = 8.dp)) {
             TAB.forEachIndexed { i, t ->
                 val dipilih = i == aktif
-                val warna = if (dipilih) Kuning else Color(0xFFC9C9CE)
+                val warna = if (dipilih) Kuning else Putih
                 Column(Modifier.weight(1f).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null) { onPilih(i) }.padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (dipilih) t.ikonAktif else t.ikon, t.label, tint = warna, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(t.label, color = warna, fontSize = 11.sp,
-                        fontWeight = if (dipilih) FontWeight.Bold else FontWeight.Normal)
+                    Icon(if (dipilih) t.ikonAktif else t.ikon, t.label, tint = warna,
+                        modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(t.label, color = warna, fontSize = 12.sp,
+                        fontWeight = if (dipilih) FontWeight.Medium else FontWeight.Normal)
                 }
             }
         }
@@ -359,7 +414,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         contentPadding = PaddingValues(bottom = ruangBawah())) {
         item { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
         if (lanjut.isNotEmpty()) {
-            item { Spacer(Modifier.height(22.dp)); JudulBagian("Lanjut Menonton")
+            item { Spacer(Modifier.height(12.dp)); JudulBagian("Lanjut Menonton")
                 Spacer(Modifier.height(12.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
@@ -444,7 +499,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
     // Rasio 0,78 (bukan 0,68): crop potret tidak memperbesar gambar
     // lanskap berlebihan, fokus tengah tetap utuh dan lebih tajam.
-    Box(Modifier.fillMaxWidth().aspectRatio(0.78f).background(Hitam)) {
+    Box(Modifier.fillMaxWidth().aspectRatio(0.72f).background(Hitam)) {
         HorizontalPager(status, Modifier.fillMaxSize(),
             beyondViewportPageCount = 1) { i ->
             val j = unggulan[i]
@@ -458,41 +513,43 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             }
         }
         Text("ANIMEKIT", color = Putih, fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp, letterSpacing = 1.sp,
+            fontSize = 24.sp, letterSpacing = 0.5.sp,
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding()
-                .padding(start = 16.dp, top = 10.dp))
+                .padding(start = 20.dp, top = 14.dp))
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 22.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(sekarang.judul, color = Putih, textAlign = TextAlign.Center,
-                fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Satu baris pendek di bawah judul, seperti tagline di Laftel.
             val kutip = sekarang.sinopsis.replace(Regex("<[^>]*>"), "").trim()
+                .substringBefore(". ").trim()
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(kutip, color = Color(0xFFE8E8EA), textAlign = TextAlign.Center,
-                    fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3,
+                    fontSize = 16.sp, lineHeight = 22.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
-            Row(Modifier.width(190.dp).height(50.dp).clip(RoundedCornerShape(50))
+            Row(Modifier.width(112.dp).height(40.dp).clip(RoundedCornerShape(4.dp))
                 .background(Putih).clickable {
                     onPutar(sekarang, prog?.episode ?: sekarang.episodePertama) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
-                    modifier = Modifier.size(26.dp))
-                Text(" Putar", color = Hitam, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    modifier = Modifier.size(24.dp))
+                Text(" Putar", color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(30.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(unggulan.size) { i ->
                     Box(Modifier.size(if (i == status.currentPage) 7.dp else 5.dp)
                         .clip(CircleShape)
                         .background(if (i == status.currentPage) Kuning
-                            else Color(0x80FFFFFF)))
+                            else Color(0x66FFFFFF)))
                 }
             }
         }
