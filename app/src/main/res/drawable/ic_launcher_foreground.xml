@@ -1,14 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ikon Animekit: A miring tumpul + titik kuning. Konten 58.5x46 di viewport 108 (proporsi bedah Anidesu), terpusat di 54,54. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M26,77 L49.5,31 L59.5,31 L72.5,77 L61.5,77 L55,51 L37,77 Z M35,61 L67,61 L69.5,67.5 L32,67.5 Z" />
-    <path
-        android:fillColor="#FFFFD400"
-        android:pathData="M73.5,71.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 Z" />
-</vector>
+<?xml version="1.0" encoding="utf-8"?><vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512"><path android:fillColor="#FFFFFFFF" android:pathData="M135.7,346.0L242.0,172.0L245.0,167.6L248.7,163.6L252.8,160.0L257.2,157.0L262.0,154.5L266.9,152.8L272.0,151.7L276.9,151.3L281.8,151.7L286.3,152.8L290.6,154.5L294.4,157.0L297.6,160.0L300.3,163.6L302.3,167.6L303.6,172.0L331.5,304.2L332.9,314.0L332.6,322.5L330.8,329.7L327.2,335.6L322.0,340.1L315.2,343.4L306.8,345.3L296.7,346.0L271.3,346.0L255.5,258.7L204.7,346.0Z"/><path android:fillColor="#FFFFD400" android:pathData="M244.9,314.7A34.7,34.7 0 1,0 69.3,0A34.7,34.7 0 1,0 -69.3,0Z"/></vector>
