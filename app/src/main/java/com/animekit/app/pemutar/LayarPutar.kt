@@ -197,7 +197,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
  * di calon mana pun: ember nyata terdekat dipakai dan label
  * menunjukkan ember itu apa adanya (Kualitas.terdekat).
  */
-private val AksenPutar = Color(0xFF7B6CFF)
+private val AksenPutar = Color.White
 private val AbuPutar = Color(0xFFA7A7AD)
 
 internal fun ukuranEmber(ember: Int): Pair<Int, Int> = when (ember) {
@@ -1535,7 +1535,7 @@ private fun MenuBawahPutar(ikon: androidx.compose.ui.graphics.vector.ImageVector
  *  atas   : tutup + judul di kiri, menu ⋮ di kanan
  *  tengah : mundur 10 - jeda/putar - maju 10
  *  bawah  : waktu - seek bar - durasi - layar penuh, lalu baris menu
- *           (Audio & Subtitel, Episode, Berikutnya, Kunci) di tengah
+ *           (Audio & Subtitel, Episode, Kunci) di tengah; Berikutnya hanya di lanskap
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1610,15 +1610,27 @@ private fun KontrolPutar(
                         else Icons.Filled.Fullscreen, uk.kotakIkon, uk.ikonAtas) {
                         onLayarPenuh() }
                 }
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        uk.jarakMenu, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    MenuBawahPutar(Icons.Filled.Subtitles, "Audio & Subtitel", uk) { onAudio() }
-                    MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
-                    if (adaBerikut) MenuBawahPutar(Icons.Filled.SkipNext,
-                        if (layarPenuh) "Episode Berikutnya" else "Berikutnya", uk) { onBerikut() }
-                    MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
+                if (layarPenuh) {
+                    // Lanskap: empat menu, termasuk Episode Berikutnya.
+                    Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            uk.jarakMenu, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        MenuBawahPutar(Icons.Filled.Subtitles, "Audio & Subtitel", uk) { onAudio() }
+                        MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
+                        if (adaBerikut) MenuBawahPutar(Icons.Filled.SkipNext,
+                            "Episode Berikutnya", uk) { onBerikut() }
+                        MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
+                    }
+                } else {
+                    // Potret: tiga menu saja, dibagi rata selebar layar.
+                    Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        MenuBawahPutar(Icons.Filled.Subtitles, "Audio & Subtitel", uk) { onAudio() }
+                        MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
+                        MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
+                    }
                 }
             }
         }
@@ -1898,6 +1910,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
