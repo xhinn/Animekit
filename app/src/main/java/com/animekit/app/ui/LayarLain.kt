@@ -537,7 +537,7 @@ private fun VideoLatarMasuk() {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
             setMediaItem(MediaItem.fromUri(UriAndroid.parse(
-                "android.resource://" + ctx.packageName + "/" + R.raw.video_masuk)))
+                "android.resource://" + ctx.packageName + "/" + R.raw.video)))
             addListener(object : Player.Listener {
                 override fun onRenderedFirstFrame() { bingkai = true }
             })
