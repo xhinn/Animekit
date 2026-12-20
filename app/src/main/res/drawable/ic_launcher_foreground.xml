@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Animekit A miring tumpul ukuran Anidesu persis di area terlihat 72/108; titik kuning lingkaran Bezier. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="512" android:viewportHeight="512">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M152.0,380.7L264.6,156.6L265.9,154.4L267.3,152.2L268.8,150.0L270.3,148.0L271.9,146.0L273.7,144.2L275.4,142.4L277.3,140.8L279.2,139.3L281.1,137.9L283.1,136.6L285.2,135.5L287.2,134.4L289.3,133.6L291.4,132.8L293.5,132.2L295.7,131.8L297.8,131.5L299.9,131.4L301.9,131.4L304.0,131.5L306.0,131.8L308.0,132.2L309.9,132.8L311.7,133.6L313.5,134.4L315.3,135.5L316.9,136.6L318.5,137.9L320.0,139.3L321.4,140.8L322.7,142.4L323.9,144.2L325.0,146.0L326.0,148.0L326.9,150.0L327.7,152.2L328.3,154.4L328.8,156.6L358.4,327.2L359.1,331.5L359.6,335.7L359.9,339.7L360.0,343.5L359.9,347.1L359.6,350.6L359.2,353.8L358.5,356.9L357.6,359.8L356.6,362.5L355.3,365.0L353.9,367.3L352.3,369.4L350.5,371.4L348.4,373.1L346.2,374.7L343.8,376.1L341.3,377.3L338.5,378.3L335.5,379.2L332.3,379.8L329.0,380.3L325.4,380.6L321.7,380.7L278.3,268.8L224.7,380.7Z"/>
-    <path android:fillColor="#FFFFD400" android:pathData="M244.3,323.0C244.3,299.4 263.4,280.3 287.0,280.3C310.6,280.3 329.7,299.4 329.7,323.0C329.7,346.6 310.6,365.7 287.0,365.7C263.4,365.7 244.3,346.6 244.3,323.0Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Koordinat jalur dalam kanvas 1024, diskalakan 0,8 ke area aman 108dp -->
+    <group android:pivotX="0" android:pivotY="0" android:scaleX="0.084375" android:scaleY="0.084375" android:translateX="10.8" android:translateY="10.8">
+        <group android:translateX="-9.5" android:translateY="14.5">
+            <path android:fillColor="#FFFFFF" android:pathData="M291.0,769.0 A22.0,22.0 0 0 1 272.2,735.6 L558.5,261.6 A70.0,70.0 0 0 1 687.0,283.3 L773.0,691.8 A64.0,64.0 0 0 1 710.4,769.0 L621.9,769.0 A8.0,8.0 0 0 1 614.1,762.6 L570.1,553.9 A6.0,6.0 0 0 0 559.1,552.0 L430.4,765.1 A8.0,8.0 0 0 1 423.5,769.0 Z"/>
+        </group>
+        <path android:fillColor="#FFD400" android:pathData="M524.4,709.5a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z"/>
+    </group>
 </vector>
