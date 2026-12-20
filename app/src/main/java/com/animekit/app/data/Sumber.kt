@@ -573,9 +573,11 @@ object Sumber {
         // calon teratas (batas 3 dtk) sebelum dipakai. Lolos =
         // langsung putar tanpa balapan 9 sumber; gagal/basi =
         // dibuang lalu balapan segar di bawah, tidak dikunci.
-        // HANYA SERVER: calon persisten lama (ambang langsung)
-        // tidak dipakai; pencarian selalu lewat server penyiap.
-        if (false && !paksaSegar && !tungguSemua && kecualiHost.isEmpty()) {
+        // Pola Anidesu cache siapkan: calon bersih+selaras dari
+        // server yang sudah terbukti disimpan HP 45 menit dan
+        // divalidasi ulang segmen pertamanya sebelum dipakai;
+        // gagal/basi dibuang lalu balapan server segar jalan.
+        if (!paksaSegar && !tungguSemua && kecualiHost.isEmpty()) {
             val tersimpan = bacaPersisten(kunciCache)
             if (tersimpan.isNotEmpty()) {
                 val terbukti = validasi(tersimpan.first(), batasDetik = 3)
@@ -2551,6 +2553,7 @@ object Sumber {
     }
 
 }
+
 
 
 
