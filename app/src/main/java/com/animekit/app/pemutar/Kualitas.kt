@@ -104,7 +104,11 @@ object Kualitas {
     fun tujuanBawaan(calon: List<Calon>, indeks: Int, pilih: Int,
                      manual: Boolean, sudahPindah: Boolean,
                      sejakMasukMs: Long): Int? {
-        if (manual || sudahPindah || sejakMasukMs > 60_000) return null
+        // Jendela 120 dtk: probe kualitas calon tak-diketahui
+        // bisa perlu dua percobaan di jaringan lambat; pindah
+        // telat di awal episode tetap lebih benar daripada
+        // 1080p terus padahal 720p nyata ada.
+        if (manual || sudahPindah || sejakMasukMs > 120_000) return null
         val kini = calon.getOrNull(indeks) ?: return null
         if (kini.dub || !kini.bersih || !kini.selaras) return null
         val emberKini = emberCalon(kini)
