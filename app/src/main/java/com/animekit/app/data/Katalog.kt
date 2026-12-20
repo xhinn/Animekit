@@ -1,8 +1,11 @@
 package com.animekit.app.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
@@ -85,23 +88,115 @@ object Katalog {
         })
         .build()
 
+    // Pola Anidesu cache HP: katalog + aturan + sub disimpan di
+    // disk HP terpisah dari unduhan. Aturan yang tersimpan dipakai
+    // seketika saat aplikasi dibuka, lalu SELALU disegarkan di latar
+    // walau katalog masih segar (akar Apothecary 2026-12-21: cache
+    // katalog segar 10 menit dulu kembali tanpa mengambil aturan).
+    @Volatile private var konteks: Context? = null
+    @Volatile var versiKatalog: Int = 0
+        private set
+    private val lingkupLatar =
+        CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    private fun terapkanAturan(o: JSONObject) {
+        o.optString("sumber").takeIf { it.startsWith("https://") }?.let { basisSumber = it }
+        o.optString("cadangan").takeIf { it.startsWith("https://") }?.let { basisCadangan = it }
+        o.optString("megaplay").takeIf { it.startsWith("https://") }?.let { basisMegaplay = it }
+        o.optString("vidtube").takeIf { it.startsWith("https://") }?.let { basisVidtube = it }
+        o.optString("anikage").takeIf { it.startsWith("https://") }?.let { basisAnikage = it }
+        o.optString("anikageProxy").takeIf { it.startsWith("https://") }?.let { basisAnikageProxy = it }
+        o.optString("kickass").takeIf { it.startsWith("https://") }?.let { basisKickass = it.trimEnd('/') }
+        o.optString("shikai").takeIf { it.startsWith("https://") }?.let { basisShikai = it.trimEnd('/') }
+        o.optString("nekowatch").takeIf { it.startsWith("https://") }?.let { basisNekowatch = it.trimEnd('/') }
+        o.optString("rajadonghua").takeIf { it.startsWith("https://") }?.let { basisRajadonghua = it.trimEnd('/') }
+        // Utama+cadangan bawaan selalu digabung: aturan tidak
+        // pernah bisa membuang cadangan (Apothecary 2026-12-21).
+        when (val p = o.opt("penyiap")) {
+            is org.json.JSONArray -> daftarPenyiap =
+                (List(p.length()) { p.optString(it) }
+                    .filter { it.startsWith("https://") }
+                    .map { it.trimEnd('/') } + penyiapBawaan).distinct()
+            is String -> if (p.startsWith("https://"))
+                daftarPenyiap =
+                    (listOf(p.trimEnd('/')) + penyiapBawaan).distinct()
+        }
+    }
+
+    private fun muatAturanCache(ctx: Context) {
+        runCatching {
+            val teks = File(ctx.filesDir, "aturan.json").readText()
+            terapkanAturan(JSONObject(teks))
+        }
+    }
+
+    private suspend fun segarkanAturan(ctx: Context) {
+        runCatching {
+            val cepat = http.newBuilder()
+                .callTimeout(15, TimeUnit.SECONDS).build()
+            cepat.newCall(Request.Builder().url("$PAGES/aturan.json").build())
+                .execute().use { r ->
+                    if (r.isSuccessful) {
+                        val teks = r.body?.string() ?: ""
+                        terapkanAturan(JSONObject(teks))
+                        runCatching {
+                            File(ctx.filesDir, "aturan.json").writeText(teks)
+                        }
+                    }
+                }
+        }
+    }
+
+    /** Catat versi katalog; versi naik = cache sub lama dibuang. */
+    private fun catatVersi(ctx: Context, teks: String) {
+        // Versi di kepala katalog; jangan urai JSON multi-MB lagi.
+        val versi = Regex("\"versi\"\\s*:\\s*(\\d+)")
+            .find(teks.take(200))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (versi <= 0) return
+        val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+        val lama = prefs.getInt("versiSub", 0)
+        versiKatalog = versi
+        if (lama < versi) {
+            synchronized(cacheSub) { cacheSub.clear() }
+            runCatching {
+                File(ctx.filesDir, "sub-cache").listFiles()
+                    ?.filter { !it.name.startsWith("${versi}_") }
+                    ?.forEach { it.delete() }
+            }
+        }
+        if (lama != versi) prefs.edit().putInt("versiSub", versi).apply()
+    }
+
     /** Katalog dari cache disk (tanpa jaringan); null bila belum ada/rusak. */
     suspend fun dariCache(ctx: Context): List<Judul>? = withContext(Dispatchers.IO) {
+        konteks = ctx.applicationContext
+        muatAturanCache(ctx)
         runCatching {
-            uraiKatalog(File(ctx.filesDir, "katalog.json").readText())
-                .takeIf { it.isNotEmpty() }
+            val teks = File(ctx.filesDir, "katalog.json").readText()
+            catatVersi(ctx, teks)
+            uraiKatalog(teks).takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
 
     suspend fun muat(ctx: Context, paksa: Boolean = false): List<Judul> = withContext(Dispatchers.IO) {
+        konteks = ctx.applicationContext
+        muatAturanCache(ctx)
         val berkas = File(ctx.filesDir, "katalog.json")
         // Cache pola REA Laftel: data segar 10 menit dipakai dulu
         // tanpa jaringan (data lama tampil seketika), sesudah itu
         // segarkan di belakang. Coba Lagi memaksa ambil baru.
         if (!paksa && berkas.exists() &&
             System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L) {
-            uraiKatalog(runCatching { berkas.readText() }.getOrDefault(""))
-                .takeIf { it.isNotEmpty() }?.let { return@withContext it }
+            val teksCache = runCatching { berkas.readText() }.getOrDefault("")
+            uraiKatalog(teksCache)
+                .takeIf { it.isNotEmpty() }?.let {
+                    catatVersi(ctx, teksCache)
+                    // Aturan SELALU disegarkan di latar walau
+                    // katalog segar: alamat penyiap/sumber bisa
+                    // berubah tanpa katalog berubah.
+                    lingkupLatar.launch { segarkanAturan(ctx) }
+                    return@withContext it
+                }
         }
         // Batas total 15 dtk per permintaan: tanpa ini respons yang menetes
         // pelan menahan skeleton Beranda sangat lama.
@@ -109,40 +204,7 @@ object Katalog {
         // Aturan jarak jauh dan katalog diambil PARALEL, bukan berurutan.
         // Semua kunci alamat 9 sumber dipertahankan.
         val (segar, _) = coroutineScope {
-            val aturan = async {
-                runCatching {
-                    val r = cepat.newCall(Request.Builder().url("$PAGES/aturan.json").build()).execute()
-                    r.use {
-                        if (it.isSuccessful) {
-                            val o = JSONObject(it.body?.string() ?: "")
-                            o.optString("sumber").takeIf { v -> v.startsWith("https://") }?.let { v -> basisSumber = v }
-                            o.optString("cadangan").takeIf { v -> v.startsWith("https://") }?.let { v -> basisCadangan = v }
-                            o.optString("megaplay").takeIf { v -> v.startsWith("https://") }?.let { v -> basisMegaplay = v }
-                            o.optString("vidtube").takeIf { v -> v.startsWith("https://") }?.let { v -> basisVidtube = v }
-                            o.optString("anikage").takeIf { v -> v.startsWith("https://") }?.let { v -> basisAnikage = v }
-                            o.optString("anikageProxy").takeIf { v -> v.startsWith("https://") }?.let { v -> basisAnikageProxy = v }
-                            o.optString("kickass").takeIf { v -> v.startsWith("https://") }?.let { v -> basisKickass = v.trimEnd('/') }
-                            o.optString("shikai").takeIf { v -> v.startsWith("https://") }?.let { v -> basisShikai = v.trimEnd('/') }
-                            o.optString("nekowatch").takeIf { v -> v.startsWith("https://") }?.let { v -> basisNekowatch = v.trimEnd('/') }
-                            o.optString("rajadonghua").takeIf { v -> v.startsWith("https://") }?.let { v -> basisRajadonghua = v.trimEnd('/') }
-                            // Daftar penyiap gabungan: array alamat
-                            // https berurutan (failover), atau satu
-                            // string. Array kosong = penyiap mati.
-                            when (val p = o.opt("penyiap")) {
-                                is org.json.JSONArray -> daftarPenyiap =
-                                    (List(p.length()) { p.optString(it) }
-                                        .filter { it.startsWith("https://") }
-                                        .map { it.trimEnd('/') } + penyiapBawaan)
-                                        .distinct()
-                                is String -> if (p.startsWith("https://"))
-                                    daftarPenyiap =
-                                        (listOf(p.trimEnd('/')) + penyiapBawaan)
-                                            .distinct()
-                            }
-                        }
-                    }
-                }
-            }
+            val aturan = async { segarkanAturan(ctx) }
             val katalogTeks = async {
                 runCatching {
                     cepat.newCall(Request.Builder().url("$PAGES/katalog.json").build()).execute().use { r ->
@@ -159,9 +221,12 @@ object Katalog {
         }.getOrNull()
         urai(segar)?.let {
             runCatching { berkas.writeText(segar!!) }
+            catatVersi(ctx, segar!!)
             return@withContext it
         }
-        urai(runCatching { berkas.readText() }.getOrNull()) ?: emptyList()
+        val teksCache = runCatching { berkas.readText() }.getOrNull()
+        teksCache?.let { catatVersi(ctx, it) }
+        urai(teksCache) ?: emptyList()
     }
 
     private fun uraiKatalog(teks: String): List<Judul> {
@@ -191,13 +256,33 @@ object Katalog {
             .distinctBy { it.id }
     }
 
-    // Cache alamat+isi sub Indonesia: pra-ambil di Detail membuat overlay
-    // langsung siap saat Putar diketuk, tanpa HEAD/GET tambahan.
-    private val cacheSub = mutableMapOf<String, Pair<String, String>>()
+    // Cache sub Indonesia per episode di memori + disk HP (pola
+    // Anidesu): pra-ambil di Detail membuat overlay langsung siap
+    // saat Putar diketuk dan putar ulang/lanjut tidak mengunduh
+    // sub lagi. Nama berkas memuat versi katalog, jadi katalog
+    // versi naik otomatis menginvalidasi sub lama (catatVersi
+    // membuang berkas versi lama).
+    private val cacheSub = LinkedHashMap<String, Pair<String, String>>()
+
+    private fun berkasSub(id: Int, episode: Int): File? =
+        konteks?.let {
+            File(File(it.filesDir, "sub-cache"),
+                "${versiKatalog}_${id}_$episode.vtt")
+        }
+
+    private fun simpanSubMemori(kunci: String, url: String, isi: String) {
+        synchronized(cacheSub) {
+            cacheSub[kunci] = url to isi
+            while (cacheSub.size > 24) cacheSub.remove(cacheSub.keys.first())
+        }
+    }
 
     /** Sub Indonesia hasil terjemahan di cache Pages; null bila belum ada. */
     suspend fun subIndonesia(id: Int, episode: Int): String? {
         synchronized(cacheSub) { cacheSub["$id/$episode"]?.let { return it.first } }
+        isiSubIndonesia(id, episode)?.let {
+            return "$PAGES/sub/$id/$episode.vtt"
+        }
         return withContext(Dispatchers.IO) {
             val url = "$PAGES/sub/$id/$episode.vtt"
             runCatching {
@@ -208,17 +293,27 @@ object Katalog {
                 // overlay sub kosong seumur proses (audit donghua
                 // 2026-12-16). Gagal sekali harus bisa dicoba lagi.
                 if (isi.contains("-->")) {
-                    synchronized(cacheSub) { cacheSub["$id/$episode"] = url to isi }
+                    simpanSubMemori("$id/$episode", url, isi)
+                    runCatching {
+                        berkasSub(id, episode)?.also {
+                            it.parentFile?.mkdirs(); it.writeText(isi)
+                        }
+                    }
                     url
                 } else null
             }.getOrNull()
         }
     }
 
-    /** Isi VTT Indonesia yang sudah diunduh (dari pra-ambil), bila ada. */
-    fun isiSubIndonesia(id: Int, episode: Int): String? =
+    /** Isi VTT Indonesia dari cache memori/disk HP, bila ada. */
+    fun isiSubIndonesia(id: Int, episode: Int): String? {
         synchronized(cacheSub) { cacheSub["$id/$episode"]?.second }
-            ?.takeIf { it.contains("-->") }
+            ?.takeIf { it.contains("-->") }?.let { return it }
+        val isi = runCatching { berkasSub(id, episode)?.readText() }
+            .getOrNull()?.takeIf { it.contains("-->") } ?: return null
+        simpanSubMemori("$id/$episode", "$PAGES/sub/$id/$episode.vtt", isi)
+        return isi
+    }
 }
 
 
