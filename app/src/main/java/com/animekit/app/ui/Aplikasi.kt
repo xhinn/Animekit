@@ -114,7 +114,7 @@ private val IkonIntip: ImageVector = ImageVector.Builder(
     name = "Intip", defaultWidth = 24.dp, defaultHeight = 24.dp,
     viewportWidth = 24f, viewportHeight = 24f).apply {
     path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
-        strokeLineWidth = 1.8f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
+        strokeLineWidth = 1.7f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
         moveTo(7f, 3.5f); horizontalLineTo(17f)
         curveTo(18.4f, 3.5f, 19.5f, 4.6f, 19.5f, 6f)
         verticalLineTo(18f)
@@ -128,18 +128,18 @@ private val IkonIntip: ImageVector = ImageVector.Builder(
         moveTo(10f, 8.8f); lineTo(15.6f, 12f); lineTo(10f, 15.2f); close()
     }
     path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
-        strokeLineWidth = 1.8f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
+        strokeLineWidth = 1.7f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
         moveTo(1.8f, 8f); verticalLineTo(16f)
         moveTo(22.2f, 8f); verticalLineTo(16f)
     }
 }.build()
 
-// Ikon garis tipis bergaya Laftel (stroke 1,8, ujung bulat).
+// Ikon garis tipis pola REA Laftel (stroke 1,7, ujung bulat).
 private fun ikonGaris(nama: String, gambar: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(name = nama, defaultWidth = 24.dp, defaultHeight = 24.dp,
         viewportWidth = 24f, viewportHeight = 24f).apply {
         path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
-            strokeLineWidth = 1.8f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineWidth = 1.7f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
             strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round, pathBuilder = gambar)
     }.build()
 
@@ -270,24 +270,27 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     }
 }
 
+// Navbar pola REA Laftel: bar 52 dp + inset, latar #121212,
+// garis atas 1 dp #323232, ikon 24 dp stroke 1,7, label 10 sp
+// regular, jarak ikon-label 0, tanpa titik Intip. Warna tetap
+// Animekit: aktif kuning, tidak aktif putih.
 @Composable
 private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Hitam)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(top = 10.dp, bottom = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF323232)))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
             TAB.forEachIndexed { i, t ->
                 val dipilih = i == aktif
                 val warna = if (dipilih) Kuning else Putih
-                Column(Modifier.weight(1f).clickable(
+                Column(Modifier.weight(1f).fillMaxSize().clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null) { onPilih(i) }.padding(vertical = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    indication = null) { onPilih(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
                     Icon(if (dipilih) t.ikonAktif else t.ikon, t.label, tint = warna,
-                        modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text(t.label, color = warna, fontSize = 12.sp,
-                        fontWeight = if (dipilih) FontWeight.Medium else FontWeight.Normal)
+                        modifier = Modifier.size(24.dp))
+                    Text(t.label, color = warna, fontSize = 10.sp,
+                        lineHeight = 12.sp, fontWeight = FontWeight.Normal)
                 }
             }
         }
@@ -800,6 +803,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         }
     }
 }
+
 
 
 
