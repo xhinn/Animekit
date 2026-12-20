@@ -519,9 +519,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                     0.78f to Color(0xCC0A0A0A), 1f to Hitam)))
             }
         }
-        Text("ANIMEKIT", color = Putih, fontWeight = FontWeight.ExtraBold,
-            fontSize = 24.sp, letterSpacing = 0.5.sp,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding()
+        TulisanLogo(26.sp,
+            Modifier.align(Alignment.TopStart).statusBarsPadding()
                 .padding(start = 20.dp, top = 14.dp))
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()

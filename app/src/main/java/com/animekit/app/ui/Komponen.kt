@@ -35,11 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -61,6 +65,16 @@ fun LogoAnimekit(ukuran: Int = 36) {
         Text("A", color = Putih, fontWeight = FontWeight.ExtraBold,
             fontSize = (ukuran * 0.52).sp)
     }
+}
+
+/** Tulisan logo: "anime" putih + "kit" kuning, tanpa titik. Sama dengan ikon aplikasi. */
+@Composable
+fun TulisanLogo(ukuran: TextUnit, modifier: Modifier = Modifier) {
+    Text(buildAnnotatedString {
+        append("anime")
+        withStyle(SpanStyle(color = Kuning)) { append("kit") }
+    }, modifier, color = Putih, fontWeight = FontWeight.ExtraBold,
+        fontSize = ukuran, letterSpacing = (ukuran.value * -0.012f).sp)
 }
 
 @Composable

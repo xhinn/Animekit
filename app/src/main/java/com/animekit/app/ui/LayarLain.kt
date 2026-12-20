@@ -637,13 +637,7 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(androidx.compose.ui.text.buildAnnotatedString {
-                append("anime")
-                withStyle(androidx.compose.ui.text.SpanStyle(color = Kuning)) {
-                    append("kit") }
-                append(".")
-            }, color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 40.sp, letterSpacing = 0.sp)
+            TulisanLogo(40.sp)
             Spacer(Modifier.height(14.dp))
             Text("Temukan anime favoritmu dan atur pustakamu",
                 color = Color(0xFFB4B4B9), fontSize = 16.sp, lineHeight = 23.sp,
