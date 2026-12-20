@@ -418,27 +418,31 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 Spacer(Modifier.height(12.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lanjut, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
-                        if (j != null) Column(Modifier.width(248.dp)) {
+                        if (j != null) Column(Modifier.width(256.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(8.dp)).background(KremGelap)
+                                .clip(RoundedCornerShape(4.dp)).background(KremGelap)
                                 .clickable { onPutar(j, p.episode) }) {
                                 Gambar(j.banner.ifBlank { j.poster }, j.judul,
                                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                                     cadangan = j.poster)
-                                Box(Modifier.align(Alignment.Center).size(52.dp)
+                                Box(Modifier.align(Alignment.Center).size(48.dp)
                                     .clip(CircleShape).background(Color(0x99000000)),
                                     Alignment.Center) {
                                     Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
-                                        modifier = Modifier.size(30.dp))
+                                        modifier = Modifier.size(28.dp))
                                 }
                                 val fraksi = if (p.durasi > 0)
                                     (p.posisi.toFloat() / p.durasi).coerceIn(0f, 1f) else 0f
-                                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                    .height(3.dp).background(Color(0x66FFFFFF))) {
-                                    Box(Modifier.fillMaxWidth(fraksi).height(3.dp)
+                                Box(Modifier.align(Alignment.BottomStart)
+                                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                                    .fillMaxWidth().height(4.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0x66FFFFFF))) {
+                                    Box(Modifier.fillMaxWidth(fraksi).height(4.dp)
+                                        .clip(RoundedCornerShape(16.dp))
                                         .background(Kuning))
                                 }
                             }
@@ -452,7 +456,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                                         fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 Icon(Icons.Filled.Info, "Detail", tint = Putih,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(24.dp)
                                         .clickable { onDetail(j) })
                             }
                         }
@@ -796,6 +800,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         }
     }
 }
+
 
 
 
