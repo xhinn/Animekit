@@ -106,8 +106,19 @@ class UjiPutarTest {
             listOf(daftar[0], c("vidtube", listOf(720), selaras = false)),
             0, 720, manual = false, sudahPindah = false,
             sejakMasukMs = 2_000) == null)
+        // Scissor Seven S3 ep1 HP 2026-12-20: calon lain
+        // kualitasnya kosong dari server, probe perlu waktu.
+        // Jendela ambil-alih 120 dtk; sesudah itu tidak pindah.
         assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
-            manual = false, sudahPindah = false, sejakMasukMs = 90_000) == null)
+            manual = false, sudahPindah = false, sejakMasukMs = 90_000) == 1)
+        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
+            manual = false, sudahPindah = false, sejakMasukMs = 150_000) == null)
+        // Kualitas tak diketahui belum terbukti 720: tidak
+        // pindah membabi buta sebelum probe master selesai.
+        assertTrue(Kualitas.tujuanBawaan(
+            listOf(c("anikage", listOf(1080)), c("strmcx", emptyList())),
+            0, 720, manual = false, sudahPindah = false,
+            sejakMasukMs = 2_000) == null)
         Log.i("UjiPutar", "kualitas tetap bawaan 720p, ember 1080/720/480, " +
             "calon 720 belakangan mengambil alih, manual tidak diganggu")
     }
