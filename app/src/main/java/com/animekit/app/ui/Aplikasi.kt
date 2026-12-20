@@ -573,9 +573,11 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })
-    VerticalPager(status, Modifier.fillMaxSize().background(Hitam)) { i ->
+    VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
+        beyondViewportPageCount = 1) { i ->
         val j = isi[i]
         val aktif = status.currentPage == i
+        val siap = kotlin.math.abs(status.currentPage - i) <= 1
         Box(Modifier.fillMaxSize()) {
             // Latar: banner yang sama, diburamkan dan digelapkan, seperti
             // tangkapan Laftel pengguna. Fokus hanya video di tengah.
@@ -596,7 +598,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                         modifier = Modifier.padding(bottom = 18.dp))
                 }
                 // Video jalan di tengah, senyap, sub Indonesia di bawahnya.
-                VideoIntip(j, aktif) { onPutar(j, j.episodePertama) }
+                VideoIntip(j, aktif, siap) { onPutar(j, j.episodePertama) }
                 // Info di bawah video: chip, sinopsis, Daftar Saya,
                 // Tonton Sekarang, poster kecil.
                 Column(Modifier.fillMaxWidth().weight(1f)
@@ -663,12 +665,14 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
 /**
  * Pita video Intip di tengah layar, pola tangkapan Laftel pengguna:
  * video jalan senyap, sub Indonesia satu baris di bawah video.
- * Hanya halaman aktif yang mencari calon dan memutar; halaman lain
- * diam supaya kuota dan baterai tidak boros. Pratinjau dibatasi
- * 480p dan buffer pendek. Gagal = poster tetap tampil, tanpa teks galat.
+ * Pola lancar: halaman aktif + 1 tetangga di atas/bawah disiapkan
+ * duluan (calon, sub, segmen detik 90 masuk cache HP), hanya yang
+ * aktif yang jalan dan bersuara. Geser = frame dari cache, bukan
+ * balapan calon dari nol. Pratinjau maks 480p/1,6 Mbps, klip
+ * 90-150 detik berulang. Gagal = poster tetap tampil.
  */
 @Composable
-private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
+private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> Unit) {
     val ctx = LocalContext.current
     var calon by remember(j.id) { mutableStateOf<Calon?>(null) }
     var cues by remember(j.id) { mutableStateOf<List<CueSub>>(emptyList()) }
@@ -679,13 +683,17 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         val pemilih = DefaultTrackSelector(ctx).apply {
             parameters = buildUponParameters()
                 .setMaxVideoSize(854, 480)
+                .setMaxVideoBitrate(1_600_000)
                 .setExceedVideoConstraintsIfNecessary(true)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
         }
+        Sumber.siapkanCache(ctx)
         ExoPlayer.Builder(ctx).setTrackSelector(pemilih)
+            .setBandwidthMeter(Sumber.meterBandwidth(ctx))
             .setLoadControl(DefaultLoadControl.Builder()
-                .setBufferDurationsMs(8_000, 16_000, 600, 1_500)
+                .setBufferDurationsMs(12_000, 24_000, 400, 1_200)
+                .setBackBuffer(15_000, true)
                 .setPrioritizeTimeOverSizeThresholds(true).build())
             .build().apply {
                 volume = 1f
@@ -697,8 +705,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
     }
 
     // Cari calon bersih+selaras pertama, sama seperti pemutar utama.
-    LaunchedEffect(j.id, aktif) {
-        if (!aktif || calon != null) return@LaunchedEffect
+    LaunchedEffect(j.id, aktif, siap) {
+        if (!siap || calon != null) return@LaunchedEffect
+        if (!aktif) delay(1_500)
         val ep = j.episodePertama
         runCatching {
             Sumber.calon(j.id, ep, cadanganId = j.cadanganId,
@@ -718,8 +727,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
     }
 
     // Sub Indonesia katalog untuk overlay di bawah video.
-    LaunchedEffect(j.id, aktif) {
-        if (!aktif || cues.isNotEmpty()) return@LaunchedEffect
+    LaunchedEffect(j.id, siap) {
+        if (!siap || cues.isNotEmpty()) return@LaunchedEffect
         val ep = j.episodePertama
         Katalog.subIndonesia(j.id, ep)
         Katalog.isiSubIndonesia(j.id, ep)?.let { cues = Subtitel.parse(it) }
@@ -727,13 +736,14 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
 
     // Pasang calon ke pemutar; mulai sesudah pembuka supaya langsung
     // adegan dialog seperti pratinjau Laftel.
-    LaunchedEffect(calon, aktif) {
+    LaunchedEffect(calon, aktif, siap) {
         val c = calon ?: return@LaunchedEffect
-        if (!aktif) { player.pause(); return@LaunchedEffect }
+        if (!siap) { player.pause(); return@LaunchedEffect }
         if (player.currentMediaItem?.localConfiguration?.uri?.toString() == c.url) {
-            player.playWhenReady = true
+            player.playWhenReady = aktif
             return@LaunchedEffect
         }
+        if (!aktif) delay(4_000)
         val mp4 = c.subMenempel || c.url.contains(".mp4") ||
             c.url.contains("pixeldrain.com/api/file/") ||
             c.url.contains("googlevideo.com/videoplayback")
@@ -748,10 +758,11 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
             .setDefaultRequestProperties(
                 c.headers.ifEmpty { mapOf("Referer" to c.referer) })
         player.setMediaSource(
-            DefaultMediaSourceFactory(Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist))
+            DefaultMediaSourceFactory(Sumber.pabrikCache(
+                Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)))
                 .createMediaSource(item), 90_000L)
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = aktif
     }
 
     // Posisi untuk cue sub; berhenti memantau saat halaman tidak aktif.
@@ -759,19 +770,15 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         if (!aktif) { player.pause(); return@LaunchedEffect }
         while (true) {
             posisi = player.currentPosition
+            if (posisi > 150_000L) player.seekTo(90_000L)
             if (!bingkai && player.playbackState == Player.STATE_READY &&
                 player.currentPosition > 0) bingkai = true
             delay(250)
         }
     }
 
-    Box(Modifier.fillMaxWidth().aspectRatio(0.95f).background(Hitam)
+    Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Hitam)
         .clickable { onKetuk() }) {
-        if (!bingkai) {
-            Gambar(gambarUnggulan(j.banner.ifBlank { j.poster }), j.judul,
-                Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                cadangan = j.poster)
-        }
         AndroidView(factory = { c ->
             PlayerView(c).also { pv ->
                 pv.useController = false
@@ -781,7 +788,12 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
             }
         }, update = { it.player = player },
             modifier = Modifier.matchParentSize())
-        if (aktif && calon == null) {
+        if (!bingkai) {
+            Gambar(gambarUnggulan(j.banner.ifBlank { j.poster }), j.judul,
+                Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                cadangan = j.poster)
+        }
+        if (aktif && !bingkai) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(30.dp),
                 color = Putih, strokeWidth = 2.dp)
         }
@@ -802,6 +814,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, onKetuk: () -> Unit) {
         }
     }
 }
+
 
 
 
