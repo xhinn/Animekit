@@ -532,15 +532,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // lama membuat calon berikutnya hanya dapat sisa waktu
         // dan semua calon habis bergiliran (audit 2026-12-17).
         macetSejak = 0; tanpaBingkai = 0
-        // Tanpa CacheDataSource: playlist HLS ikut ter-cache dan
-        // segmen pra-ambil setengah jadi bisa meracuni pemutaran
-        // berikutnya (stuck memuat semua judul 2026-12-17).
+        // Cache segmen HP pola Anidesu lewat pabrikCache: hanya
+        // segmen media yang di-cache (putar ulang/lanjut dari
+        // lokal), playlist selalu segar dari jaringan sehingga
+        // racun playlist basi 2026-12-17 tidak terulang.
         // Resume/seek ke keyframe terdekat: posisi resume di
         // tengah GOP membuat frame hitam sampai IDR berikut
         // (Death Note ep1 resume 1:33 siap 810ms frame '-',
         // segV 331KB). Snap ke awal segmen berisi posisi.
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-        player.setMediaSource(DefaultMediaSourceFactory(pabrikPlaylist)
+        player.setMediaSource(DefaultMediaSourceFactory(
+            Sumber.pabrikCache(pabrikPlaylist))
             .setLoadErrorHandlingPolicy(kebijakanGalatPutar())
             .createMediaSource(item), posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
