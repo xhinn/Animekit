@@ -91,7 +91,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
                 modifier = Modifier.offset(x = 6.dp, y = 6.dp))
             Column(Modifier.width(lebar.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(10.dp)).background(KremGelap)) {
+                    .clip(RoundedCornerShape(6.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop, cadangan = judul.banner)
                     if (lencana != null) Lencana(lencana,
@@ -104,7 +104,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 132,
     }
     Column(Modifier.width(lebar.dp).clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-            .clip(RoundedCornerShape(10.dp)).background(KremGelap)) {
+            .clip(RoundedCornerShape(6.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = judul.banner)
             if (lencana != null) Lencana(lencana,
