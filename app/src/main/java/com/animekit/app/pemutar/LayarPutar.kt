@@ -800,12 +800,27 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // probe jalan, jadi satu kegagalan 4G membuat ember 720/480
     // hilang seumur layar (Steins;Gate ep1 2026-12-17).
     var percobaanProbe by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    LaunchedEffect(calon) {
+    LaunchedEffect(calon, indeks, kualitasPilih, kualitasManual) {
         kualitasAda = Kualitas.lebur(calon)
         val perlu = calon.filter { it.kualitas.isEmpty() && !it.subMenempel &&
             (percobaanProbe[it.url] ?: 0) < 2 }
         if (perlu.isNotEmpty()) {
-            tungguBufferSehat()
+            // Jalur kini terbukti tanpa ember bawaan (mis. hanya
+            // 1080p) dan calon bersih+selaras lain kualitasnya
+            // belum diketahui server: probe SEKARANG, jangan
+            // tunggu buffer sehat 20 dtk. Menunggu membuat
+            // jendela ambil-alih 720p keburu habis dan episode
+            // jalan 1080p terus (Scissor Seven S3 ep1 HP
+            // 2026-12-20: anikage hanya-1080p menang, strmcx
+            // kualitas kosong dari server). Probe master kecil,
+            // frame pertama tidak ditahan.
+            val kini = calon.getOrNull(indeks)
+            val buruBawaan = !kualitasManual && kini != null &&
+                !kini.dub && kini.bersih && kini.selaras &&
+                Kualitas.emberCalon(kini).isNotEmpty() &&
+                !Kualitas.punya(kini, kualitasPilih) &&
+                perlu.any { !it.dub && it.bersih && it.selaras }
+            if (!buruBawaan) tungguBufferSehat()
             if (perlu.any { (percobaanProbe[it.url] ?: 0) >= 1 }) delay(3000)
             percobaanProbe = percobaanProbe +
                 perlu.associate { it.url to ((percobaanProbe[it.url] ?: 0) + 1) }
