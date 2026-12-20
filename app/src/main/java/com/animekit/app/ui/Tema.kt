@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.animekit.app.R
 import androidx.compose.ui.unit.sp
 
 // Mode dipertahankan untuk kompatibilitas simpanan lama; Animekit
@@ -31,6 +34,9 @@ object Mode {
 // tidak dirombak tetap kompilasi; Vermillion kini aksen kuning.
 val Hitam = Color(0xFF121212)
 val Kuning = Color(0xFFFFD400)
+
+/** Font logo Animekit: Outfit Bold (lisensi OFL, ada di assets/licenses). */
+val FontLogo = FontFamily(Font(R.font.outfit_bold, FontWeight.Bold))
 val Krem: Color get() = Hitam
 val KremGelap: Color get() = Color(0xFF232326)
 val Kartu: Color get() = Color(0xFF161618)

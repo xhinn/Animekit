@@ -73,8 +73,9 @@ fun TulisanLogo(ukuran: TextUnit, modifier: Modifier = Modifier) {
     Text(buildAnnotatedString {
         append("anime")
         withStyle(SpanStyle(color = Kuning)) { append("kit") }
-    }, modifier, color = Putih, fontWeight = FontWeight.ExtraBold,
-        fontSize = ukuran, letterSpacing = (ukuran.value * -0.012f).sp)
+    }, modifier, color = Putih, fontFamily = FontLogo,
+        fontWeight = FontWeight.Bold, fontSize = ukuran,
+        letterSpacing = 0.sp)
 }
 
 @Composable
