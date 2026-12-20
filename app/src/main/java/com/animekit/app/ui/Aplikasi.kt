@@ -461,13 +461,13 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             }
         }
         fun baris(judul: String, isi: List<Judul>, peringkat: Boolean = false,
-                  lencana: String? = null, lebar: Int = 132) {
+                  lencana: String? = null, lebar: Int = 124) {
             if (isi.isEmpty()) return
             item { Spacer(Modifier.height(26.dp)); JudulBagian(judul)
                 Spacer(Modifier.height(12.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(isi, key = { _, j -> j.id }) { i, j ->
                         KartuPoster(j, peringkat = if (peringkat) i + 1 else 0,
                             lebar = lebar, lencana = lencana) { onDetail(j) }
@@ -475,7 +475,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 }
             }
         }
-        baris("Sedang Trending", data.tren, peringkat = true, lebar = 150)
+        baris("Sedang Trending", data.tren, peringkat = true)
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
         baris("Episode Terbaru", data.episodeBaru, lencana = "EP BARU")
