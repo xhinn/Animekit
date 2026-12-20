@@ -79,6 +79,19 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
             cadanganEpisode = judul.cadanganEpisode,
             judulTeks = judul.judul, donghua = "donghua" in judul.baris,
             ctx = ctx)
+        // Mirror episode berikut disiapkan metadata-nya saja
+        // (calon+playlist+sub, tanpa unduh episode penuh) selagi
+        // penonton di Detail, berurutan sesudah episode aktif
+        // supaya tidak berebut kuota/bandwidth.
+        judul.episodeSesudah(ep)?.let { berikut ->
+            Sumber.praAmbil(judul.id, berikut, judul.cadanganId,
+                judul.cadanganRute,
+                bersihTambahan = judul.bersihTambahan,
+                tolakPenyedia = judul.tolakPenyedia,
+                cadanganEpisode = judul.cadanganEpisode,
+                judulTeks = judul.judul,
+                donghua = "donghua" in judul.baris, ctx = ctx)
+        }
     }
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
