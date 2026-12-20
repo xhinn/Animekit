@@ -421,18 +421,18 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lanjut, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
-                        if (j != null) Column(Modifier.width(256.dp)) {
+                        if (j != null) Column(Modifier.width(196.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                 .clip(RoundedCornerShape(4.dp)).background(KremGelap)
                                 .clickable { onPutar(j, p.episode) }) {
                                 Gambar(j.banner.ifBlank { j.poster }, j.judul,
                                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                                     cadangan = j.poster)
-                                Box(Modifier.align(Alignment.Center).size(48.dp)
+                                Box(Modifier.align(Alignment.Center).size(40.dp)
                                     .clip(CircleShape).background(Color(0x99000000)),
                                     Alignment.Center) {
                                     Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
-                                        modifier = Modifier.size(28.dp))
+                                        modifier = Modifier.size(24.dp))
                                 }
                                 val fraksi = if (p.durasi > 0)
                                     (p.posisi.toFloat() / p.durasi).coerceIn(0f, 1f) else 0f
@@ -450,10 +450,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                             Row(verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)
                                     .clickable { onPutar(j, p.episode) }) {
-                                    Text(j.judul, color = Putih, fontSize = 15.sp,
+                                    Text(j.judul, color = Putih, fontSize = 13.sp,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(labelEpisode(j.judul, p.episode), color = Putih,
-                                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Icon(Icons.Filled.Info, "Detail", tint = Putih,
                                     modifier = Modifier.size(24.dp)
