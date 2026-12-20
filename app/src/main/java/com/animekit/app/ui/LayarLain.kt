@@ -272,8 +272,8 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
 @Composable
 private fun KartuCari(j: Judul, onKlik: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-            .clip(RoundedCornerShape(10.dp)).background(KremGelap)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = j.banner)
         }
