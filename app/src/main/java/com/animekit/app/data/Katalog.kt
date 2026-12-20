@@ -63,9 +63,14 @@ object Katalog {
     // membuat judul yang 502 di utama gagal total di HP walau
     // cadangan punya calon selaras (Apothecary Diaries ep1
     // id 54492, 2026-12-21: utama 502, cadangan 5 selaras).
-    @Volatile var daftarPenyiap: List<String> = listOf(
+    // Pola Anidesu: utama+cadangan SELALU terdaftar di APK.
+    // Aturan Pages boleh menambah/mengurutkan, tidak boleh
+    // membuang salah satu (aturan basi/satu alamat = judul
+    // gagal total saat utama 502, Apothecary 2026-12-21).
+    val penyiapBawaan = listOf(
         "https://animekit.go.altare.global",
         "https://cadangan-3e18-3000.prg1.zerops.app")
+    @Volatile var daftarPenyiap: List<String> = penyiapBawaan
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -125,11 +130,14 @@ object Katalog {
                             // string. Array kosong = penyiap mati.
                             when (val p = o.opt("penyiap")) {
                                 is org.json.JSONArray -> daftarPenyiap =
-                                    List(p.length()) { p.optString(it) }
+                                    (List(p.length()) { p.optString(it) }
                                         .filter { it.startsWith("https://") }
-                                        .map { it.trimEnd('/') }
+                                        .map { it.trimEnd('/') } + penyiapBawaan)
+                                        .distinct()
                                 is String -> if (p.startsWith("https://"))
-                                    daftarPenyiap = listOf(p.trimEnd('/'))
+                                    daftarPenyiap =
+                                        (listOf(p.trimEnd('/')) + penyiapBawaan)
+                                            .distinct()
                             }
                         }
                     }
@@ -212,6 +220,7 @@ object Katalog {
         synchronized(cacheSub) { cacheSub["$id/$episode"]?.second }
             ?.takeIf { it.contains("-->") }
 }
+
 
 
 
