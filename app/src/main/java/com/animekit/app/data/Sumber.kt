@@ -238,9 +238,10 @@ object Sumber {
         runCatching { prefsCalon()?.edit()?.remove(kunci)?.apply() }
     }
 
-    // Cache segmen di HP (256 MB): segmen yang sudah diunduh pra-ambil
-    // Detail / pemutaran sebelumnya tidak diunduh ulang, jadi ketuk
-    // Putar dan ganti jalur mulai dari segmen lokal, bukan jaringan.
+    // Cache segmen video di HP pola Anidesu (512 MB LRU, folder
+    // filesDir/cache-video terpisah dari unduhan dan tidak dibuang
+    // sistem seperti cacheDir): segmen yang sudah diputar tidak
+    // diunduh ulang saat putar ulang/lanjut/ganti jalur.
     @Volatile private var cacheSegmen: SimpleCache? = null
 
     // Meter bandwidth bersama seumur proses (pola Media3): estimasi
@@ -313,20 +314,74 @@ object Sumber {
         if (cacheSegmen != null) return
         synchronized(this) {
             if (cacheSegmen == null) runCatching {
-                cacheSegmen = SimpleCache(File(ctx.cacheDir, "segmen"),
-                    LeastRecentlyUsedCacheEvictor(256L * 1024 * 1024),
+                cacheSegmen = SimpleCache(
+                    File(ctx.filesDir, "cache-video"),
+                    LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024),
                     StandaloneDatabaseProvider(ctx))
+                // Cache segmen lama di cacheDir tidak dipakai lagi;
+                // buang di latar supaya tidak makan ruang ganda.
+                lingkupBersama.launch {
+                    runCatching {
+                        File(ctx.cacheDir, "segmen").deleteRecursively()
+                    }
+                }
             }
         }
     }
 
+    /**
+     * Pabrik pemutar dengan cache segmen HP. Hanya segmen media
+     * nyata (.ts/.m4s/.mp4 dsb. + berkas progresif) yang masuk
+     * SimpleCache; playlist .m3u8 dan permintaan lain SELALU ke
+     * jaringan. Akar stuck 2026-12-17 adalah playlist ikut
+     * ter-cache dan disajikan basi, bukan segmennya: SimpleCache
+     * menyimpan span parsial dengan benar dan melanjutkannya.
+     * Segmen berekstensi tak dikenal tidak di-cache (gagal aman:
+     * playlist tanpa .m3u8 tidak pernah bisa basi dari cache).
+     */
     @OptIn(UnstableApi::class)
-    fun pabrikCache(upstream: DataSource.Factory): DataSource.Factory =
-        cacheSegmen?.let {
-            CacheDataSource.Factory().setCache(it)
-                .setUpstreamDataSourceFactory(upstream)
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        } ?: upstream
+    fun pabrikCache(upstream: DataSource.Factory): DataSource.Factory {
+        val cache = cacheSegmen ?: return upstream
+        val pabrikSegmen = CacheDataSource.Factory().setCache(cache)
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return DataSource.Factory {
+            object : DataSource {
+                private var aktif: DataSource? = null
+                private val pendengar =
+                    mutableListOf<androidx.media3.datasource.TransferListener>()
+                override fun addTransferListener(
+                    listener: androidx.media3.datasource.TransferListener) {
+                    pendengar += listener
+                    aktif?.addTransferListener(listener)
+                }
+                override fun open(dataSpec: DataSpec): Long {
+                    val jalur = (dataSpec.uri.path ?: "").lowercase()
+                    val host = dataSpec.uri.host ?: ""
+                    val segmen = jalur.endsWith(".ts") ||
+                        jalur.endsWith(".m4s") || jalur.endsWith(".mp4") ||
+                        jalur.endsWith(".aac") || jalur.endsWith(".m4a") ||
+                        jalur.endsWith(".mp3") || jalur.endsWith(".webm") ||
+                        host.contains("googlevideo.com") ||
+                        jalur.contains("pixeldrain.com/api/file/")
+                    val ds = if (segmen) pabrikSegmen.createDataSource()
+                        else upstream.createDataSource()
+                    pendengar.forEach { ds.addTransferListener(it) }
+                    aktif = ds
+                    return ds.open(dataSpec)
+                }
+                override fun read(buffer: ByteArray, offset: Int,
+                                  length: Int): Int =
+                    aktif?.read(buffer, offset, length) ?: -1
+                override fun getUri(): android.net.Uri? = aktif?.uri
+                override fun getResponseHeaders(): Map<String, List<String>> =
+                    aktif?.responseHeaders ?: emptyMap()
+                override fun close() {
+                    aktif?.close(); aktif = null
+                }
+            }
+        }
+    }
 
     private fun ambilTeks(url: String): String {
         // Batas keras: siapkan() memegang kunci synchronized selama
