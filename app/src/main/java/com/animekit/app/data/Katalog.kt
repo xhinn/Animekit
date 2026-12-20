@@ -57,11 +57,15 @@ object Katalog {
     // dimatikan (array kosong) tanpa APK baru. Bawaan di bawah
     // dipakai bila aturan belum memuat kuncinya. HP tetap
     // cadangan penuh: penyiap gagal = balapan 9 sumber jalan.
-    // Altare saja sebagai bawaan (v3 live, Solo terbukti
-    // 2026-12-18); aturan live juga Altare saja. Bawaan ini
-    // dipakai bila aturan.json gagal diambil di 4G.
-    @Volatile var daftarPenyiap: List<String> =
-        listOf("https://animekit.go.altare.global")
+    // Bawaan utama+cadangan, sama isi aturan live. Wajib dua:
+    // cache katalog segar 10 menit kembali tanpa mengambil
+    // aturan, dan aturan bisa gagal di 4G; bawaan Altare saja
+    // membuat judul yang 502 di utama gagal total di HP walau
+    // cadangan punya calon selaras (Apothecary Diaries ep1
+    // id 54492, 2026-12-21: utama 502, cadangan 5 selaras).
+    @Volatile var daftarPenyiap: List<String> = listOf(
+        "https://animekit.go.altare.global",
+        "https://cadangan-3e18-3000.prg1.zerops.app")
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)

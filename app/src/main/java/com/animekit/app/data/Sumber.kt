@@ -655,7 +655,10 @@ object Sumber {
             // timeout pendek per platform di mentahPenyiap.
             // Server gagal = HP cadangan penuh (9 sumber utuh).
             val penyiap = lingkupSumber.async {
-                withTimeoutOrNull(9000) {
+                // 15 dtk = batas ambilJsonServer + balapan sumber.
+                // Batas lama 9 dtk memotong penyiap cadangan dingin
+                // yang sehat (Apothecary Diaries ep1 2026-12-21).
+                withTimeoutOrNull(15000) {
                     mentahPenyiap(id, episode, donghua, kecualiHost,
                         bersihTambahan, tolakPenyedia) { kirimPertama(it) }
                 } ?: emptyList()
