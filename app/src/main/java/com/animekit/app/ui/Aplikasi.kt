@@ -3,17 +3,24 @@ package com.animekit.app.ui
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,16 +28,21 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +55,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -66,13 +79,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -316,7 +333,7 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
                     Icon(if (dipilih) t.ikonAktif else t.ikon, t.label, tint = warna,
                         modifier = Modifier.size(24.dp))
                     Text(t.label, color = warna, fontSize = 10.sp,
-                        lineHeight = 12.sp, fontWeight = FontWeight.Normal)
+                        lineHeight = 15.sp, fontWeight = FontWeight.Normal)
                 }
             }
         }
@@ -594,6 +611,12 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
 }
 
+// Cuplikan ukuran REA Laftel 1.30.0 (bedah-laftel/cuplikan-CATATAN.md):
+// latar poster buram 10, judul 20 di atas video kotak 1:1 di tengah,
+// area bawah maks 432 gradasi hitam, lencana 10, sinopsis 11,
+// Daftar Saya 24/10, Tonton Sekarang 40, poster kecil 40x40.
+// Warna aktif tetap kuning Animekit, tanpa titik navbar.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
@@ -605,8 +628,8 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })
-    // Jendela pra-ambil 7 pola REA Laftel: sebelum, aktif,
-    // 5 sesudah; poster+banner masuk cache sebelum digeser.
+    // Jendela pra-ambil 7 pola REA: sebelum, aktif, 5 sesudah;
+    // poster+banner masuk cache sebelum digeser.
     LaunchedEffect(status.currentPage) {
         val i = status.currentPage
         ((i - 1)..(i + 5)).forEach { n ->
@@ -619,103 +642,163 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             }
         }
     }
+    // Geser REA: pindah bila >25% tinggi halaman, maks 1 judul,
+    // pegas redaman 30 kekakuan 250 massa 1. Di Compose redaman
+    // dinyatakan rasio: 30 / (2 x akar(250 x 1)) = 0,949.
     VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
-        beyondViewportPageCount = 1) { i ->
+        beyondViewportPageCount = 1,
+        flingBehavior = PagerDefaults.flingBehavior(
+            state = status,
+            pagerSnapDistance = PagerSnapDistance.atMost(1),
+            snapAnimationSpec = spring(dampingRatio = 0.949f, stiffness = 250f),
+            snapPositionalThreshold = 0.25f)) { i ->
         val j = isi[i]
         val aktif = status.currentPage == i
         val siap = kotlin.math.abs(status.currentPage - i) <= 1
-        Box(Modifier.fillMaxSize()) {
-            // Latar: banner yang sama, diburamkan dan digelapkan, seperti
-            // tangkapan Laftel pengguna. Fokus hanya video di tengah.
+        var sinopsisTerbuka by remember(j.id) { mutableStateOf(false) }
+        val warnaTonton by animateColorAsState(
+            if (sinopsisTerbuka) Putih else Color(0x59FFFFFF),
+            animationSpec = tween(300), label = "tonton")
+        val warnaTulisanTonton by animateColorAsState(
+            if (sinopsisTerbuka) Color(0xFF121212) else Putih,
+            animationSpec = tween(300), label = "tulisanTonton")
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Latar: poster layar penuh diburamkan 10 (REA).
             Gambar(gambarUnggulan(j.banner.ifBlank { j.poster }), j.judul,
-                Modifier.matchParentSize().blur(28.dp),
+                Modifier.matchParentSize().blur(10.dp),
                 contentScale = ContentScale.Crop,
                 cadangan = j.poster)
-            Box(Modifier.matchParentSize().background(Color(0xC7000000)))
-            Column(Modifier.fillMaxSize()) {
-                // Judul tengah di atas video.
-                Box(Modifier.fillMaxWidth().weight(0.62f).statusBarsPadding()
-                    .padding(horizontal = 32.dp),
-                    contentAlignment = Alignment.BottomCenter) {
-                    Text(j.judul, color = Putih, textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.ExtraBold, fontSize = 24.sp,
-                        lineHeight = 29.sp, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 18.dp))
-                }
-                // Video jalan di tengah, senyap, sub Indonesia di bawahnya.
+            // Video kotak 100% lebar, tepat di tengah tegak.
+            Box(Modifier.align(Alignment.Center).fillMaxWidth()) {
                 VideoIntip(j, aktif, siap) { onPutar(j, j.episodePertama) }
-                // Info di bawah video: chip, sinopsis, Daftar Saya,
-                // Tonton Sekarang, poster kecil.
-                Column(Modifier.fillMaxWidth().weight(1f)
-                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.Bottom) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Column(Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                if (j.skor > 0) ChipApp("%.1f".format(j.skor),
-                                    ukuran = 12, padV = 4, bintang = true)
-                                j.genre.take(2).forEach { g ->
-                                    ChipApp(labelGenre(g), ukuran = 12, padV = 4)
-                                }
-                                Text("Ep ${j.episodePertama}", color = Putih,
-                                    fontSize = 12.sp)
+            }
+            // Judul 20 tebal rata tengah, margin 24, wadah min 60,
+            // dasar judul 16 di atas tepi atas video:
+            // geser = -(lebar/2 + 30 + 16) dari tengah.
+            Box(Modifier.align(Alignment.Center)
+                .offset(y = -(maxWidth / 2 + 46.dp))
+                .fillMaxWidth().padding(horizontal = 24.dp)
+                .heightIn(min = 60.dp),
+                contentAlignment = Alignment.BottomCenter) {
+                Text(j.judul, color = Putih, textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                    lineHeight = 30.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            // Area bawah maks 432, gradasi hitam tembus pandang
+            // ke hitam pekat, margin 16/16, jarak baris 12.
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .heightIn(max = 432.dp)
+                .background(Brush.verticalGradient(
+                    0f to Color.Transparent, 1f to Color.Black))
+                .animateContentSize(animationSpec = tween(300))
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (j.skor > 0) LencanaCuplikan(
+                                "%.1f".format(j.skor), bintang = true)
+                            j.genre.take(2).forEach { g ->
+                                LencanaCuplikan(labelGenre(g))
                             }
-                            val sinopsis = j.sinopsis
-                                .replace(Regex("<[^>]*>"), "").trim()
-                            if (sinopsis.isNotBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(sinopsis, color = Color(0xFFE8E8EA),
-                                    fontSize = 14.sp, lineHeight = 19.sp,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
+                            Text("Ep${j.episodePertama}", color = Putih,
+                                fontSize = 10.sp, lineHeight = 15.sp)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            val disimpan = j.id in favoritSet
-                            Icon(if (disimpan) Icons.Filled.Check else Icons.Filled.Add,
-                                "Daftar Saya", tint = Putih,
-                                modifier = Modifier.size(34.dp).clickable {
-                                    Simpanan.ubahFavorit(ctx, j.id)
-                                    favoritSet = Simpanan.favorit(ctx) })
-                            Text("Daftar Saya", color = Putih, fontSize = 11.sp)
+                        val sinopsis = j.sinopsis
+                            .replace(Regex("<[^>]*>"), "").trim()
+                        if (sinopsis.isNotBlank()) {
+                            Text(sinopsis, color = Color(0xFFABABAB),
+                                fontSize = 11.sp, lineHeight = 16.5.sp,
+                                maxLines = if (sinopsisTerbuka) 17 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .heightIn(max = if (sinopsisTerbuka) 293.dp else 33.dp)
+                                    .animateContentSize(animationSpec = tween(250))
+                                    .clickable(
+                                        interactionSource = remember {
+                                            MutableInteractionSource() },
+                                        indication = null) {
+                                        sinopsisTerbuka = !sinopsisTerbuka
+                                    })
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).height(52.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x59FFFFFF))
-                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp))
-                            .clickable { onPutar(j, j.episodePertama) },
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.PlayArrow, null, tint = Putih)
-                            Text(" Tonton Sekarang", color = Putih,
-                                fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Gambar(j.poster, j.judul,
-                            Modifier.width(52.dp).aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onDetail(j) },
-                            contentScale = ContentScale.Crop, cadangan = j.banner)
+                    // Daftar Saya: ikon 24, label 10, wadah min 40.
+                    val disimpan = j.id in favoritSet
+                    Column(Modifier.widthIn(min = 40.dp).clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null) {
+                        Simpanan.ubahFavorit(ctx, j.id)
+                        favoritSet = Simpanan.favorit(ctx)
+                    }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (disimpan) Icons.Filled.Check else Icons.Filled.Add,
+                            "Daftar Saya", tint = Putih,
+                            modifier = Modifier.size(24.dp))
+                        Text("Daftar Saya", color = Putih, fontSize = 10.sp,
+                            lineHeight = 15.sp)
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Tonton Sekarang: tinggi 40, sudut 4, ikon 18,
+                    // huruf 14 tebal, jarak 4, bantalan mendatar 12.
+                    Row(Modifier.weight(1f).height(40.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(warnaTonton)
+                        .clickable { onPutar(j, j.episodePertama) }
+                        .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.PlayArrow, null,
+                            tint = warnaTulisanTonton,
+                            modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Tonton Sekarang", color = warnaTulisanTonton,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                            lineHeight = 21.sp, maxLines = 1)
+                    }
+                    // Poster kecil 40x40 sudut 4 garis 1, ketuk detail.
+                    Gambar(j.poster, j.judul,
+                        Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(4.dp))
+                            .clickable { onDetail(j) },
+                        contentScale = ContentScale.Crop, cadangan = j.banner)
                 }
             }
         }
     }
 }
 
+/** Lencana Cuplikan REA: bantalan 1/4, sudut 4, putih 30%,
+ *  bintang 12, huruf 10. */
+@Composable
+private fun LencanaCuplikan(teks: String, bintang: Boolean = false) {
+    Row(Modifier.clip(RoundedCornerShape(4.dp))
+        .background(Color(0x4DFFFFFF))
+        .padding(horizontal = 4.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (bintang) {
+            Icon(Icons.Filled.Star, null, tint = Putih,
+                modifier = Modifier.size(12.dp))
+            Spacer(Modifier.width(2.dp))
+        }
+        Text(teks, color = Putih, fontSize = 10.sp, lineHeight = 15.sp,
+            maxLines = 1)
+    }
+}
+
+
 /**
- * Pita video Intip di tengah layar, pola tangkapan Laftel pengguna:
- * video jalan senyap, sub Indonesia satu baris di bawah video.
- * Pola lancar: halaman aktif + 1 tetangga di atas/bawah disiapkan
- * duluan (calon, sub, segmen detik 90 masuk cache HP), hanya yang
- * aktif yang jalan dan bersuara. Geser = frame dari cache, bukan
- * balapan calon dari nol. Pratinjau maks 480p/1,6 Mbps, klip
- * 90-150 detik berulang. Gagal = poster tetap tampil.
+ * Video Cuplikan kotak 1:1 di tengah, ukuran REA Laftel:
+ * bersuara, sub Indonesia 14 jarak bawah 16, poster sampai
+ * bingkai siap, ketuk sekali jeda/putar (tombol 56 sudut 28
+ * ikon 29,65), ketuk dua kali membuka pemutar penuh.
+ * Halaman aktif + tetangga disiapkan duluan, hanya aktif jalan.
+ * Pratinjau maks 480p/1,6 Mbps, klip 90-150 detik berulang.
+ * Gagal = poster tetap tampil, tanpa layar hitam.
  */
 @Composable
 private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> Unit) {
@@ -724,6 +807,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     var cues by remember(j.id) { mutableStateOf<List<CueSub>>(emptyList()) }
     var posisi by remember(j.id) { mutableStateOf(0L) }
     var bingkai by remember(j.id) { mutableStateOf(false) }
+    var jedaManual by remember(j.id) { mutableStateOf(false) }
+    var tampilTombol by remember(j.id) { mutableStateOf(0) }
 
     val player = remember(j.id) {
         val pemilih = DefaultTrackSelector(ctx).apply {
@@ -786,7 +871,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         val c = calon ?: return@LaunchedEffect
         if (!siap) { player.pause(); return@LaunchedEffect }
         if (player.currentMediaItem?.localConfiguration?.uri?.toString() == c.url) {
-            player.playWhenReady = aktif
+            player.playWhenReady = aktif && !jedaManual
             return@LaunchedEffect
         }
         if (!aktif) delay(4_000)
@@ -808,7 +893,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)))
                 .createMediaSource(item), 90_000L)
         player.prepare()
-        player.playWhenReady = aktif
+        player.playWhenReady = aktif && !jedaManual
     }
 
     // Posisi untuk cue sub; berhenti memantau saat halaman tidak aktif.
@@ -823,8 +908,22 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 
+    LaunchedEffect(tampilTombol) {
+        if (tampilTombol > 0) { delay(900); tampilTombol = 0 }
+    }
+
     Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Hitam)
-        .clickable { onKetuk() }) {
+        .pointerInput(j.id, aktif) {
+            detectTapGestures(
+                onTap = {
+                    if (aktif) {
+                        jedaManual = !jedaManual
+                        if (jedaManual) player.pause() else player.play()
+                        tampilTombol++
+                    }
+                },
+                onDoubleTap = { onKetuk() })
+        }) {
         AndroidView(factory = { c ->
             PlayerView(c).also { pv ->
                 pv.useController = false
@@ -835,31 +934,46 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }, update = { it.player = player },
             modifier = Modifier.matchParentSize())
         if (!bingkai) {
+            // Memuat REA: gambar 1:1 + gelap hitam 30% + putaran
+            // kecil di tengah. Poster tampil sampai bingkai siap.
             Gambar(gambarUnggulan(j.banner.ifBlank { j.poster }), j.judul,
                 Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                 cadangan = j.poster)
+            Box(Modifier.matchParentSize().background(Color(0x4D000000)))
         }
         if (aktif && !bingkai) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center).size(30.dp),
+            CircularProgressIndicator(Modifier.align(Alignment.Center).size(20.dp),
                 color = Putih, strokeWidth = 2.dp)
+        }
+        if (tampilTombol > 0) {
+            // Tombol jeda/putar REA: 56x56 sudut 28, ikon 29,65.
+            Box(Modifier.align(Alignment.Center).size(56.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0x4D000000)), Alignment.Center) {
+                Icon(if (jedaManual) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    if (jedaManual) "Putar" else "Jeda", tint = Putih,
+                    modifier = Modifier.size(29.65.dp))
+            }
         }
         val c = calon
         if (c != null && c.bersih && !c.subMenempel) {
             Subtitel.cuePada(cues, posisi - c.geserSubMs)?.let { cue ->
-                Box(Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 24.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0x8C000000))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(cue.teks.replace("\n", " "), color = Putih,
-                        fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2,
-                        textAlign = TextAlign.Center,
-                        overflow = TextOverflow.Ellipsis)
-                }
+                // Subtitle REA: huruf 14, jarak bawah 16.
+                Text(cue.teks.replace("\n", " "), color = Putih,
+                    fontSize = 14.sp, lineHeight = 21.sp, maxLines = 2,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = Shadow(
+                        color = Color.Black, offset = Offset(1f, 1f),
+                        blurRadius = 4f)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 16.dp))
             }
         }
     }
 }
+
 
 
 
