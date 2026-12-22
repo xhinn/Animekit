@@ -154,13 +154,13 @@ object Sumber {
     private val cacheCalon = mutableMapOf<String, Pair<Long, List<Calon>>>()
 
     // Siap-±1-detik tanpa server penyiap: calon bersih+selaras yang
-    // sudah terbukti mengalir disimpan di HP (umur 45 menit) supaya
+    // sudah terbukti mengalir disimpan di HP (umur 10 menit) supaya
     // buka aplikasi lagi / ketuk judul yang sama tidak mencari dari
     // nol. Hanya calon bersih+selaras bukan dub yang disimpan;
     // sebelum dipakai segmen pertamanya divalidasi ulang, gagal =
     // dibuang dan balapan segar jalan (kegagalan tidak dikunci).
     @Volatile private var konteks: Context? = null
-    private const val UMUR_PERSISTEN_MS = 45L * 60 * 1000
+    private const val UMUR_PERSISTEN_MS = 10L * 60 * 1000
 
     private fun prefsCalon() = konteks?.getSharedPreferences(
         "calon-siap", Context.MODE_PRIVATE)
@@ -611,7 +611,7 @@ object Sumber {
         // sebagian: ember sumber lambat hilang lagi dari panel.
         if (!paksaSegar && !tungguSemua && kecualiHost.isEmpty())
             synchronized(cacheCalon) {
-            cacheCalon[kunciCache]?.takeIf { System.currentTimeMillis() - it.first < 300_000 }
+            cacheCalon[kunciCache]?.takeIf { System.currentTimeMillis() - it.first < 600_000 }
                 ?.let {
                     // Cache hit wajib kirim dini juga: tanpa ini
                     // pemutar menunggu daftar penuh dan kehilangan
@@ -629,7 +629,7 @@ object Sumber {
         // langsung putar tanpa balapan 9 sumber; gagal/basi =
         // dibuang lalu balapan segar di bawah, tidak dikunci.
         // Pola Anidesu cache siapkan: calon bersih+selaras dari
-        // server yang sudah terbukti disimpan HP 45 menit dan
+        // server yang sudah terbukti disimpan HP 10 menit dan
         // divalidasi ulang segmen pertamanya sebelum dipakai;
         // gagal/basi dibuang lalu balapan server segar jalan.
         if (!paksaSegar && !tungguSemua && kecualiHost.isEmpty()) {
@@ -1473,8 +1473,13 @@ object Sumber {
         val arr = berkas.optJSONArray("calon") ?: return emptyList()
         // Penyedia yang boleh datang dari server penyiap: semua sumber
         // mandiri yang gerbang frame/selarasnya sama dengan jalur HP.
-        val penyediaServer = setOf("vidtube", "megaplay", "anikage",
-            "shikai", "strmcx", "kickass", "kickassanime", "rajadonghua",
+        // HANYA tautan segar langsung gudang (pengguna 2026-12-22
+        // "Server siapkan tautan segar hanya itu", tanpa cadangan
+        // proksi): hanya 7 sumber aman teruji. anikage (403 IP lain)
+        // dan shikai (playlist XOR) TIDAK diputar lewat proksi;
+        // tanpa calon aman lain = gagal jujur.
+        val penyediaServer = setOf("vidtube", "megaplay",
+            "strmcx", "kickass", "kickassanime", "rajadonghua",
             "cadangan", "anikoto", "icarus")
         val mentah = mutableListOf<Calon>()
         for (i in 0 until arr.length()) {
@@ -1491,8 +1496,6 @@ object Sumber {
             // rajadonghua MP4 progresif. Yang wajib: https.
             if (!url.startsWith("https://")) continue
             if (runCatching { java.net.URI(url).host }.getOrNull()
-                    in kecualiHost) continue
-            if (runCatching { java.net.URI(server).host }.getOrNull()
                     in kecualiHost) continue
             val referer = c.optString("referer")
                 .takeIf { it.startsWith("https://") } ?: continue
@@ -1528,23 +1531,31 @@ object Sumber {
                 else -> c.optBoolean("dub") || subs.any { it.lang == "en" || it.lang == "id" }
             }
             if (!bersih) continue
-            // Segmen lewat proksi server yang sama; tanda s + header h
-            // + kunci XOR k dari server diteruskan apa adanya.
-            val urlPutar = buildString {
-                append("$server/putar?u=")
-                append(URLEncoder.encode(url, "UTF-8"))
-                append("&r="); append(URLEncoder.encode(referer, "UTF-8"))
-                c.optString("tanda").takeIf { it.isNotBlank() }?.let {
-                    append("&s="); append(URLEncoder.encode(it, "UTF-8")) }
-                c.optString("h").takeIf { it.isNotBlank() }?.let {
-                    append("&h="); append(URLEncoder.encode(it, "UTF-8")) }
-                c.optString("kunciPlaylist").takeIf { it.isNotBlank() }?.let {
-                    append("&k="); append(URLEncoder.encode(it, "UTF-8")) }
-            }
+            // Video LANGSUNG dari gudang sumber, tanpa proksi server.
+            // Server hanya menyiapkan tautan segar ini saat detail
+            // diklik; gagal putar = siapkan tautan baru (paksaSegar
+            // di pemutar) lalu calon berikut, bukan /putar.
+            val urlPutar = url
             val headers = mutableMapOf("Referer" to referer)
+            // Header h server = JSON b64url (Origin dll per calon).
+            c.optString("h").takeIf { it.isNotBlank() }?.let { hb ->
+                runCatching {
+                    val isi = String(Base64.decode(hb,
+                        Base64.URL_SAFE or Base64.NO_WRAP))
+                    val h = JSONObject(isi)
+                    h.keys().forEach { k -> h.optString(k)
+                        .takeIf { it.isNotBlank() }?.let { headers[k] = it } }
+                }
+            }
             c.optJSONObject("headers")?.let { h ->
                 h.keys().forEach { k -> h.optString(k)
                     .takeIf { it.isNotBlank() }?.let { headers[k] = it } }
+            }
+            // KickAss segmen 403 tanpa Origin (uji 2026-12-22).
+            if ((penyedia == "kickass" || penyedia == "kickassanime") &&
+                "Origin" !in headers) {
+                runCatching { java.net.URI(referer) }.getOrNull()?.let { u ->
+                    headers["Origin"] = "${u.scheme}://${u.host}" }
             }
             // VTT Inggris kickass/shikai/strmcx/rajadonghua hanya bukti
             // selaras (cue branding/CC haram tampil); yang digambar
