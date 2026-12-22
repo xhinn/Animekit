@@ -84,7 +84,7 @@ data class Calon(
     // Audio rendition banyak bahasa (sumber kelima): pemutar wajib
     // memilih trek Jepang eksplisit, bawaan bisa bahasa lain.
     val audioJpn: Boolean = false,
-    // Kunci XOR playlist sumber keenam (shikai/FlixCloud): master,
+    // Kunci XOR playlist playlist ter-XOR (warisan, tidak dipakai sumber baru): master,
     // varian, dan playlist audio dikirim base64 ter-XOR kunci ini,
     // segmen AES-128 biasa. Pemutar membukanya di lapisan DataSource;
     // kosong = playlist polos seperti sumber lain.

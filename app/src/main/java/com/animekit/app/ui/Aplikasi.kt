@@ -536,6 +536,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         baris("Episode Terbaru", data.episodeBaru, lencana = "EP BARU")
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
+        // Katalog pola Only! semua judul: Film + Semua Judul
+        // terjangkau dari Beranda, bukan hanya Cari.
+        baris("Film", daftar.filter { it.format == "MOVIE" })
+        baris("Semua Judul", daftar)
     }
 }
 

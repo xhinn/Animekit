@@ -813,7 +813,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // tunggu buffer sehat 20 dtk. Menunggu membuat
             // jendela ambil-alih 720p keburu habis dan episode
             // jalan 1080p terus (Scissor Seven S3 ep1 HP
-            // 2026-12-20: anikage hanya-1080p menang, strmcx
+            // 2026-12-20: calon hanya-1080p menang, strmcx
             // kualitas kosong dari server). Probe master kecil,
             // frame pertama tidak ditahan.
             val kini = calon.getOrNull(indeks)
@@ -891,17 +891,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             cues = emptyList(); return@LaunchedEffect
         }
         val url = when (pilihanSub) {
-            "id" -> subId ?: calon.getOrNull(indeks)?.subs
-                ?.firstOrNull { it.lang.startsWith("en") }?.url
-            "en" -> calon.getOrNull(indeks)?.subs
-                ?.firstOrNull { it.lang.startsWith("en") }?.url
-            else -> null
+            // Pola Only!: sub Indonesia satu paket calon, cue
+            // ikut jam video. Bukan sub katalog lama, bukan
+            // Inggris cadangan.
+            "id" -> calon.getOrNull(indeks)?.subs
+                ?.firstOrNull { it.lang == "id" }?.url ?: subId
+            else -> calon.getOrNull(indeks)?.subs
+                ?.firstOrNull { it.lang == pilihanSub }?.url
         }
         var cacheId = if (pilihanSub == "id") Katalog.isiSubIndonesia(judul.id, episode) else null
         // Isi sub belum ada/gagal ambil: coba lagi beberapa kali,
         // jangan kosong sampai calon berubah (donghua sub kosong).
         var percobaan = 0
-        while (pilihanSub == "id" && cacheId == null && percobaan < 3) {
+        while (pilihanSub == "id" && cacheId == null && url == null && percobaan < 3) {
             percobaan++
             Katalog.subIndonesia(judul.id, episode)
             cacheId = Katalog.isiSubIndonesia(judul.id, episode)
@@ -1301,7 +1303,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (panelBawah == "audio") PanelAudioSub(
                 calon = calon, indeks = indeks,
                 subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
-                pilihanSub = pilihanSub, subAdaId = subId != null,
+                pilihanSub = pilihanSub, subAdaId = subId != null || calon.any { c -> c.subs.any { it.lang == "id" } },
                 layarPenuh = layarPenuh,
                 onTerapkan = { dub, sub ->
                     panelBawah = ""
@@ -1828,6 +1830,14 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                     else {
                         BarisPilihan("Mati", sub == "off", uk) { sub = "off" }
                         BarisPilihan("Indonesia", sub == "id", uk) { sub = "id" }
+                        // Semua bahasa sub satu paket calon tampil.
+                        calon.flatMap { it.subs }.map { it.lang }
+                            .distinct().filter { it != "id" }
+                            .forEach { lang ->
+                                BarisPilihan(
+                                    lang.replaceFirstChar { it.uppercase() },
+                                    sub == lang, uk) { sub = lang }
+                            }
                         if (!subAdaId) Text("Indonesia belum tersedia untuk episode ini",
                             color = AbuPutar, fontSize = 12.sp,
                             modifier = Modifier.padding(top = 2.dp))

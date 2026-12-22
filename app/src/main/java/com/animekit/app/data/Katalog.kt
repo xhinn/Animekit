@@ -15,64 +15,15 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Katalog dan aturan Animekit di alamat Pages sendiri. */
+/** Katalog Animekit di Pages sendiri; sumber pola Only!:
+ *  Miruro (provider MegaPlay, VidTube, STRM.CX) disiapkan server
+ *  streaming-only, video langsung gudang ke HP, sub satu paket
+ *  dengan video sehingga cue ikut jam video (sinkron).
+ *  Sumber lama dibuang 2026-12-22 atas perintah pengguna. */
 object Katalog {
     const val PAGES = "https://animekit-3jw.pages.dev"
-    @Volatile var basisSumber = "https://tsukuyomi.tv"
-    @Volatile var basisCadangan = "https://anipm.pk"
-    // Pintu cepat ketiga (lolos frame+selaras 3/3, 2026-12-16): alamat
-    // bisa diganti lewat aturan Pages bila domain pintunya pindah.
-    @Volatile var basisMegaplay = "https://megaplay.buzz"
-    // Pintu cepat kedua (vidtube, lolos frame 3 titik 6/6 dan
-    // median hangat 174 ms vs megaplay 245 ms, 2026-12-17):
-    // gudang/encode sama megaplay, host CDN beda.
-    @Volatile var basisVidtube = "https://vidtube.site"
-    // Sumber keempat (lolos pilot frame donghua+anime, 2026-12-16).
-    @Volatile var basisAnikage = "https://anikage.cc"
-    @Volatile var basisAnikageProxy = "https://og.bakayaro.live"
-    // Sumber mandiri kelima (CDN sendiri, frame 3 titik 6/6 bersih
-    // 2026-12-17): domainnya berputar, alamat wajib dari aturan Pages
-    // kunci "kickass" supaya bisa diganti tanpa APK baru.
-    @Volatile var basisKickass = "https://kaa.lt"
-    // Sumber mandiri keenam (shikai server Karl/FlixCloud, CDN
-    // fernbucket beda dari semua sumber lama, frame 3 titik 12/12
-    // bersih Frieren/Black Clover/One Piece/Link Click 2026-12-17):
-    // alamat API dari aturan Pages kunci "shikai".
-    @Volatile var basisShikai = "https://api.shikai.biz"
-    // Sumber mandiri ketujuh (STRM.CX lewat proxy NekoWatch, host
-    // segmen *.top beda dari semua sumber lama, frame 3 titik 12/12
-    // bersih Frieren/Black Clover/One Piece/Link Click 2026-12-17): alamat
-    // proxy dari aturan Pages kunci "nekowatch".
-    @Volatile var basisNekowatch = "https://nekowatch.xyz"
-    // Sumber donghua mandiri kedelapan (rajadonghua, gudang MP4
-    // sendiri beda dari semua sumber lama, frame 3 titik bersih
-    // Link Click/Immortal King S2/S3/S4/King's Avatar ep1
-    // 2026-12-17): hanya episode gratisnya, sisanya VIP tidak
-    // pernah ditampilkan. Alamat dari aturan Pages kunci
-    // "rajadonghua".
-    @Volatile var basisRajadonghua = "https://rajadonghua.com"
-    // Server penyiap gabungan langsung (pengguna 2026-12-18:
-    // "buang cache, pasang server gabungan langsung"): tanpa
-    // cache tautan. Server kecil menyiapkan calon pintu cepat
-    // saat episode diketuk, jawaban di-cache di edge servernya.
-    // Daftar urut failover dari aturan Pages kunci "penyiap"
-    // (array alamat https); platform baru ditambah/diurutkan/
-    // dimatikan (array kosong) tanpa APK baru. Bawaan di bawah
-    // dipakai bila aturan belum memuat kuncinya. HP tetap
-    // cadangan penuh: penyiap gagal = balapan 9 sumber jalan.
-    // Bawaan utama+cadangan, sama isi aturan live. Wajib dua:
-    // cache katalog segar 10 menit kembali tanpa mengambil
-    // aturan, dan aturan bisa gagal di 4G; bawaan Altare saja
-    // membuat judul yang 502 di utama gagal total di HP walau
-    // cadangan punya calon selaras (Apothecary Diaries ep1
-    // id 54492, 2026-12-21: utama 502, cadangan 5 selaras).
-    // Pola Anidesu: utama+cadangan SELALU terdaftar di APK.
-    // Aturan Pages boleh menambah/mengurutkan, tidak boleh
-    // membuang salah satu (aturan basi/satu alamat = judul
-    // gagal total saat utama 502, Apothecary 2026-12-21).
-    val penyiapBawaan = listOf(
-        "https://animekit.go.altare.global",
-        "https://cadangan-3e18-3000.prg1.zerops.app")
+    const val SERVER = "https://streamingonly-3e14-3000.prg1.zerops.app"
+    val penyiapBawaan = listOf(SERVER)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -100,26 +51,13 @@ object Katalog {
         CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private fun terapkanAturan(o: JSONObject) {
-        o.optString("sumber").takeIf { it.startsWith("https://") }?.let { basisSumber = it }
-        o.optString("cadangan").takeIf { it.startsWith("https://") }?.let { basisCadangan = it }
-        o.optString("megaplay").takeIf { it.startsWith("https://") }?.let { basisMegaplay = it }
-        o.optString("vidtube").takeIf { it.startsWith("https://") }?.let { basisVidtube = it }
-        o.optString("anikage").takeIf { it.startsWith("https://") }?.let { basisAnikage = it }
-        o.optString("anikageProxy").takeIf { it.startsWith("https://") }?.let { basisAnikageProxy = it }
-        o.optString("kickass").takeIf { it.startsWith("https://") }?.let { basisKickass = it.trimEnd('/') }
-        o.optString("shikai").takeIf { it.startsWith("https://") }?.let { basisShikai = it.trimEnd('/') }
-        o.optString("nekowatch").takeIf { it.startsWith("https://") }?.let { basisNekowatch = it.trimEnd('/') }
-        o.optString("rajadonghua").takeIf { it.startsWith("https://") }?.let { basisRajadonghua = it.trimEnd('/') }
-        // Utama+cadangan bawaan selalu digabung: aturan tidak
-        // pernah bisa membuang cadangan (Apothecary 2026-12-21).
-        when (val p = o.opt("penyiap")) {
-            is org.json.JSONArray -> daftarPenyiap =
-                (List(p.length()) { p.optString(it) }
-                    .filter { it.startsWith("https://") }
-                    .map { it.trimEnd('/') } + penyiapBawaan).distinct()
-            is String -> if (p.startsWith("https://"))
-                daftarPenyiap =
-                    (listOf(p.trimEnd('/')) + penyiapBawaan).distinct()
+        // Hanya server pola Only! yang diterima; alamat sumber lama
+        // di aturan/cache lama diabaikan total.
+        val p = o.optJSONArray("penyiap")
+        if (p != null) {
+            val daftar = List(p.length()) { p.optString(it).trimEnd('/') }
+                .filter { it == SERVER }
+            if (daftar.isNotEmpty()) daftarPenyiap = daftar
         }
     }
 
@@ -157,7 +95,6 @@ object Katalog {
         val lama = prefs.getInt("versiSub", 0)
         versiKatalog = versi
         if (lama < versi) {
-            synchronized(cacheSub) { cacheSub.clear() }
             runCatching {
                 File(ctx.filesDir, "sub-cache").listFiles()
                     ?.filter { !it.name.startsWith("${versi}_") }
@@ -256,66 +193,9 @@ object Katalog {
             .distinctBy { it.id }
     }
 
-    // Cache sub Indonesia per episode di memori + disk HP (pola
-    // Anidesu): pra-ambil di Detail membuat overlay langsung siap
-    // saat Putar diketuk dan putar ulang/lanjut tidak mengunduh
-    // sub lagi. Nama berkas memuat versi katalog, jadi katalog
-    // versi naik otomatis menginvalidasi sub lama (catatVersi
-    // membuang berkas versi lama).
-    private val cacheSub = LinkedHashMap<String, Pair<String, String>>()
+    /** Sub Indonesia kini satu paket dengan calon video (pola
+     *  Only!): tidak ada lagi berkas sub katalog lama. */
+    suspend fun subIndonesia(id: Int, episode: Int): String? = null
 
-    private fun berkasSub(id: Int, episode: Int): File? =
-        konteks?.let {
-            File(File(it.filesDir, "sub-cache"),
-                "${versiKatalog}_${id}_$episode.vtt")
-        }
-
-    private fun simpanSubMemori(kunci: String, url: String, isi: String) {
-        synchronized(cacheSub) {
-            cacheSub[kunci] = url to isi
-            while (cacheSub.size > 24) cacheSub.remove(cacheSub.keys.first())
-        }
-    }
-
-    /** Sub Indonesia hasil terjemahan di cache Pages; null bila belum ada. */
-    suspend fun subIndonesia(id: Int, episode: Int): String? {
-        synchronized(cacheSub) { cacheSub["$id/$episode"]?.let { return it.first } }
-        isiSubIndonesia(id, episode)?.let {
-            return "$PAGES/sub/$id/$episode.vtt"
-        }
-        return withContext(Dispatchers.IO) {
-            val url = "$PAGES/sub/$id/$episode.vtt"
-            runCatching {
-                val r = http.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
-                    .newCall(Request.Builder().url(url).build()).execute()
-                val isi = if (r.isSuccessful) r.body?.string() ?: "" else ""
-                // Isi kosong/gagal TIDAK di-cache: cache kosong membuat
-                // overlay sub kosong seumur proses (audit donghua
-                // 2026-12-16). Gagal sekali harus bisa dicoba lagi.
-                if (isi.contains("-->")) {
-                    simpanSubMemori("$id/$episode", url, isi)
-                    runCatching {
-                        berkasSub(id, episode)?.also {
-                            it.parentFile?.mkdirs(); it.writeText(isi)
-                        }
-                    }
-                    url
-                } else null
-            }.getOrNull()
-        }
-    }
-
-    /** Isi VTT Indonesia dari cache memori/disk HP, bila ada. */
-    fun isiSubIndonesia(id: Int, episode: Int): String? {
-        synchronized(cacheSub) { cacheSub["$id/$episode"]?.second }
-            ?.takeIf { it.contains("-->") }?.let { return it }
-        val isi = runCatching { berkasSub(id, episode)?.readText() }
-            .getOrNull()?.takeIf { it.contains("-->") } ?: return null
-        simpanSubMemori("$id/$episode", "$PAGES/sub/$id/$episode.vtt", isi)
-        return isi
-    }
+    fun isiSubIndonesia(id: Int, episode: Int): String? = null
 }
-
-
-
-
