@@ -150,17 +150,17 @@ object Sumber {
     @Volatile private var csrf: String? = null
     @Volatile private var kunci: SecretKey? = null
     @Volatile private var terbungkus: String? = null
-    // Cache calon 5 menit: pra-ambil di Detail membuat ketuk Putar langsung jalan.
+    // Cache calon 30 menit: pra-ambil di Detail membuat ketuk Putar langsung jalan.
     private val cacheCalon = mutableMapOf<String, Pair<Long, List<Calon>>>()
 
     // Siap-±1-detik tanpa server penyiap: calon bersih+selaras yang
-    // sudah terbukti mengalir disimpan di HP (umur 10 menit) supaya
+    // sudah terbukti mengalir disimpan di HP (umur 30 menit) supaya
     // buka aplikasi lagi / ketuk judul yang sama tidak mencari dari
     // nol. Hanya calon bersih+selaras bukan dub yang disimpan;
     // sebelum dipakai segmen pertamanya divalidasi ulang, gagal =
     // dibuang dan balapan segar jalan (kegagalan tidak dikunci).
     @Volatile private var konteks: Context? = null
-    private const val UMUR_PERSISTEN_MS = 10L * 60 * 1000
+    private const val UMUR_PERSISTEN_MS = 30L * 60 * 1000
 
     private fun prefsCalon() = konteks?.getSharedPreferences(
         "calon-siap", Context.MODE_PRIVATE)
@@ -611,7 +611,7 @@ object Sumber {
         // sebagian: ember sumber lambat hilang lagi dari panel.
         if (!paksaSegar && !tungguSemua && kecualiHost.isEmpty())
             synchronized(cacheCalon) {
-            cacheCalon[kunciCache]?.takeIf { System.currentTimeMillis() - it.first < 600_000 }
+            cacheCalon[kunciCache]?.takeIf { System.currentTimeMillis() - it.first < 1_800_000 }
                 ?.let {
                     // Cache hit wajib kirim dini juga: tanpa ini
                     // pemutar menunggu daftar penuh dan kehilangan
@@ -629,7 +629,7 @@ object Sumber {
         // langsung putar tanpa balapan 9 sumber; gagal/basi =
         // dibuang lalu balapan segar di bawah, tidak dikunci.
         // Pola Anidesu cache siapkan: calon bersih+selaras dari
-        // server yang sudah terbukti disimpan HP 10 menit dan
+        // server yang sudah terbukti disimpan HP 30 menit dan
         // divalidasi ulang segmen pertamanya sebelum dipakai;
         // gagal/basi dibuang lalu balapan server segar jalan.
         if (!paksaSegar && !tungguSemua && kecualiHost.isEmpty()) {
