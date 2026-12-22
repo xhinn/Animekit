@@ -1209,7 +1209,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = Modifier.fillMaxSize())
             // Overlay hanya di stream bersih; stream bersub menempel tidak
             // ditimpa overlay (sub ganda, laporan Your Name 1:12).
-            if (calon.getOrNull(indeks)?.let { it.bersih && !it.subMenempel } == true)
+            if (calon.getOrNull(indeks)?.let { !it.subMenempel } == true)
                 // Cue Indonesia digeser mengikuti timeline calon terpilih;
                 // cue Inggris milik calon itu sendiri tidak digeser.
                 Subtitel.cuePada(cues, posisiSub -
@@ -1217,7 +1217,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L)
                     ?.let { cue ->
                     SubOverlay(cue.teks, layarPenuh, Modifier.align(Alignment.BottomCenter),
-                        kontrol = kontrolTampil)
+                        kontrol = kontrolTampil,
+                        latarPekat = calon.getOrNull(indeks)?.bersih == false)
                 }
             // Kontrol: muncul saat ketuk, hilang sendiri 3,5 dtk saat video
             // main; selalu tampil saat jeda/memuat.
@@ -1403,7 +1404,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
-               kontrol: Boolean = true) {
+               kontrol: Boolean = true, latarPekat: Boolean = false) {
     val bawah by animateDpAsState(when {
         layarPenuh && kontrol -> 108.dp
         layarPenuh -> 24.dp
@@ -1416,6 +1417,17 @@ fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
         .padding(horizontal = 28.dp)
         .padding(bottom = bawah),
         contentAlignment = Alignment.Center) {
+        // Calon tersangka hardsub: latar pekat menutup teks Inggris
+        // menempel di bawah cue Indonesia (pola Only!), calon bersih
+        // tanpa latar.
+        if (latarPekat) Box(Modifier
+            .background(Color(0xC7000000), RoundedCornerShape(6.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(teks, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(color = Color.Transparent, fontSize = ukuran,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    lineHeight = tinggiBaris))
+        }
         // Lapisan outline: teks yang sama digambar stroke hitam tipis.
         Text(teks, maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = TextStyle(color = Color.Black, fontSize = ukuran,
