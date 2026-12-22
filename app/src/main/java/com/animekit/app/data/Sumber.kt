@@ -467,8 +467,11 @@ object Sumber {
             // bersih+selaras terbukti yang boleh dikirim ke
             // pemutar, termasuk jalur cache dan paksa. Tanpa
             // calon selaras: tidak kirim, tunggu/siapkan ulang.
-            val siap = daftar.distinctBy { it.url }
+            val siapBersih = daftar.distinctBy { it.url }
                 .filter { it.bersih && it.selaras && !it.dub }
+            val siap = (if (siapBersih.isNotEmpty()) siapBersih else
+                daftar.distinctBy { it.url }
+                    .filter { it.selaras && !it.dub })
                 .sortedWith(compareBy<Calon> { it.subMenempel }
                     .thenBy { skorEmber(it) }
                     .thenBy { urutanPintu(it.penyedia) }
@@ -505,7 +508,7 @@ object Sumber {
                     // pemutar menunggu daftar penuh dan kehilangan
                     // frame pertama cepat pra-ambil Detail.
                     val selarasSaja = it.second.filter {
-                        c -> c.bersih && c.selaras && !c.dub }
+                        c -> c.selaras && !c.dub }
                     if (selarasSaja.isNotEmpty()) {
                         kirimPertama(selarasSaja)
                         return@withContext it.second }
@@ -562,7 +565,7 @@ object Sumber {
                 // dan memvonis 'Sumber tidak ditemukan' palsu.
                 withTimeoutOrNull(25000) {
                     mentahPenyiap(id, episode, donghua, kecualiHost,
-                        bersihTambahan, tolakPenyedia) { kirimPertama(it) }
+                        bersihTambahan, tolakPenyedia, judulTeks) { kirimPertama(it) }
                 } ?: emptyList()
             }
             // walau pintu cepat sudah siap 2 dtk (Naruto Shippuden ep1
@@ -660,7 +663,9 @@ object Sumber {
         // Tanpa keduanya, gagal jujur, jangan putar stream bersub
         // menempel di bawah overlay Indonesia.
         // Fail-closed: antrean putar/ganti-jalur hanya selaras.
-        val unik = semuaUnik.filter { it.bersih && (it.selaras || it.dub) }
+        val bersihSaja = semuaUnik.filter { it.bersih && (it.selaras || it.dub) }
+        val unik = if (bersihSaja.any { !it.dub }) bersihSaja
+            else semuaUnik.filter { it.selaras || it.dub }
         // Balapan sumber selesai tanpa calon selaras: calon bersih
         // yang ada langsung diputar, validasi segmen tidak menahan
         // frame pertama; gagal di pemutar = ganti jalur otomatis.
@@ -768,14 +773,21 @@ object Sumber {
                               kecualiHost: Set<String>,
                               bersihTambahan: List<String>,
                               tolakPenyedia: List<String>,
+                              judulTeks: String = "",
                               onSiap: ((List<Calon>) -> Unit)? = null): List<Calon> {
         // Pola Only!: server menyiapkan calon Miruro (provider
         // MegaPlay, VidTube, STRM.CX) saat episode diketuk.
         // Video langsung gudang ke HP, tidak lewat server.
         val tugas = Katalog.daftarPenyiap.map { basis ->
             java.util.concurrent.CompletableFuture.supplyAsync {
+                // Judul wajib dikirim: server memakai sub cadangan
+                // OpenSubtitles cocok ketat bila provider tanpa trek
+                // asli; tanpa judul sub cadangan tidak pernah jalan
+                // (Shin Chan id966 ep1 gagal total 2026-12-22).
+                val qJudul = if (judulTeks.isBlank()) "" else
+                    "&judul=" + java.net.URLEncoder.encode(judulTeks, "UTF-8")
                 val teks = ambilJsonServer(
-                    "$basis/api/stream/$id-$episode?source=miruro", 25000)
+                    "$basis/api/stream/$id-$episode?source=miruro$qJudul", 25000)
                 val hasil = if (teks == null) emptyList()
                 else uraiCalonServer(teks, basis, id, episode,
                     kecualiHost, tolakPenyedia)
@@ -844,9 +856,12 @@ object Sumber {
             val penyedia = c.optString("provider")
             if (penyedia !in penyediaBoleh || penyedia in tolakPenyedia)
                 continue
-            // Calon hardsub/tersangka tidak boleh menang: server
-            // menandai bersih=false, buang di sini.
-            if (!c.optBoolean("bersih")) continue
+            // Calon hardsub/tersangka (bersih=false) hanya cadangan
+            // terakhir bila tidak ada calon bersih Jepang ber-sub
+            // Indonesia; latar cue pekat menutup teks menempel
+            // (pola Only!). Tanpa sub Indonesia tetap dibuang di
+            // bawah, hardsub Inggris tidak tampil sendirian.
+            val bersihCalon = c.optBoolean("bersih")
             val url = c.optString("url")
             if (!url.startsWith("https://")) continue
             if (runCatching { java.net.URI(url).host }.getOrNull()
@@ -889,11 +904,12 @@ object Sumber {
                 tinggi = tinggi,
                 kualitas = emptyList(),
                 subs = subs, dub = dub, headers = headers,
-                penyedia = penyedia, server = server, bersih = true,
+                penyedia = penyedia, server = server, bersih = bersihCalon,
                 cadangan = false, selaras = true, geserSubMs = 0)
         }
-        // Jepang dulu, VidTube/MegaPlay/STRM.CX urut pintu.
+        // Jepang bersih dulu, tersangka hardsub paling belakang.
         return mentah.sortedWith(compareBy<Calon> { it.dub }
+            .thenBy { !it.bersih }
             .thenBy { urutanPintu(it.penyedia) })
     }
 
