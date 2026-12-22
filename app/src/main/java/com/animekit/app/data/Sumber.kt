@@ -897,7 +897,8 @@ object Sumber {
             .thenBy { urutanPintu(it.penyedia) })
     }
 
-     * Buka playlist ter-XOR sumber keenam: isi base64 di-XOR kunci
+    /**
+     * Buka playlist ter-XOR (warisan): isi base64 di-XOR kunci
      * playlistKey (32 byte) menjadi playlist HLS biasa. Playlist
      * polos sumber lain dikembalikan apa adanya.
      */
