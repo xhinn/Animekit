@@ -527,6 +527,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             .setExceedVideoConstraintsIfNecessary(true)
             .setMaxVideoSize(ukuranEmber(kualitasPilih).first,
                 ukuranEmber(kualitasPilih).second)
+            // Batas bitrate nyata per ember (pola Only!): batas
+            // ukuran saja membiarkan trek 1080p bitrate besar
+            // lolos di pilihan 720p, segmen pertama besar dan
+            // video tampil lama di 4G.
+            .setMaxVideoBitrate(when (kualitasPilih) {
+                1080 -> 4_500_000
+                480 -> 1_300_000
+                else -> 2_100_000
+            })
             .build()
         // Timer macet wajib mulai dari nol untuk calon ini: timer
         // lama membuat calon berikutnya hanya dapat sisa waktu
