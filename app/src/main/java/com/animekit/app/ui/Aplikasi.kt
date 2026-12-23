@@ -220,13 +220,13 @@ private val IkonAkun = ikonGaris("Akun") {
     curveTo(14.4f, 15.5f, 16.6f, 16.4f, 18f, 18.5f)
 }
 
-private data class TabNav(val label: String, val ikon: ImageVector, val ikonAktif: ImageVector)
+private data class TabNav(val labelRes: Int, val ikon: ImageVector, val ikonAktif: ImageVector)
 private val TAB = listOf(
-    TabNav("Beranda", IkonBeranda, IkonBeranda),
-    TabNav("Cari", IkonCari, IkonCari),
-    TabNav("Cuplikan", IkonIntip, IkonIntip),
-    TabNav("Pustaka", IkonPustaka, IkonPustaka),
-    TabNav("Akun", IkonAkun, IkonAkun),
+    TabNav(com.animekit.app.R.string.nav_beranda, IkonBeranda, IkonBeranda),
+    TabNav(com.animekit.app.R.string.nav_cari, IkonCari, IkonCari),
+    TabNav(com.animekit.app.R.string.nav_cuplikan, IkonIntip, IkonIntip),
+    TabNav(com.animekit.app.R.string.nav_pustaka, IkonPustaka, IkonPustaka),
+    TabNav(com.animekit.app.R.string.nav_akun, IkonAkun, IkonAkun),
 )
 
 
@@ -387,9 +387,11 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
                     indication = null) { onPilih(i) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
-                    Icon(if (dipilih) t.ikonAktif else t.ikon, t.label, tint = warna,
+                    val labelTab = androidx.compose.ui.res
+                        .stringResource(t.labelRes)
+                    Icon(if (dipilih) t.ikonAktif else t.ikon, labelTab, tint = warna,
                         modifier = Modifier.size(24.dp))
-                    Text(t.label, color = warna, fontSize = 10.sp,
+                    Text(labelTab, color = warna, fontSize = 10.sp,
                         lineHeight = 15.sp, fontWeight = FontWeight.Normal)
                 }
             }
