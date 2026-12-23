@@ -43,6 +43,9 @@ data class SubBerkas(val lang: String, val url: String)
 
 data class Calon(
     val url: String,
+    // Berkas audio pendamping unduhan offline (audio HLS
+    // terpisah); kosong untuk streaming dan unduhan biasa.
+    val urlAudioLokal: String = "",
     val referer: String,
     val label: String,
     val tinggi: Int = 0,
