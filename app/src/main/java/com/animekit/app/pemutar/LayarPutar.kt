@@ -1043,7 +1043,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 player.pause()
                 // Kecepatan terukur jadi tebakan awal sesi berikut.
                 if (posisi > 0) Sumber.simpanBandwidth(ctx)
-                if (posisi > 0) Simpanan.simpanProgres(ctx,
+                if (player.mediaItemCount > 0 && posisi > 0) Simpanan.simpanProgres(ctx,
                     Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
             }
         }
@@ -1143,7 +1143,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         player.addListener(pendengar)
         onDispose {
-            if (posisi > 0) Simpanan.simpanProgres(ctx,
+            if (player.mediaItemCount > 0 && posisi > 0) Simpanan.simpanProgres(ctx,
                 Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
             if (posisi > 0) Sumber.simpanBandwidth(ctx)
             player.removeListener(pendengar); player.release()
@@ -1181,7 +1181,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         var bufferingSejak = 0L
         while (true) {
             delay(500)
-            posisi = player.currentPosition.coerceAtLeast(0)
+            // Sebelum ada media, currentPosition = 0: jangan timpa posisi simpanan.
+            if (player.mediaItemCount > 0) posisi = player.currentPosition.coerceAtLeast(0)
             terbuffer = player.bufferedPosition.coerceAtLeast(0)
             // Siap tapi frame tidak render 3 dtk (panel HP siap
             // 936ms frame '-'): sentak sekali setara ganti
@@ -1225,7 +1226,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Durasi katalog tetap tampil sampai pemutar tahu durasi asli.
             if (player.duration > 0) durasi = player.duration
             tikSimpan += 500
-            if (posisi > 3000 && tikSimpan >= 5000) { tikSimpan = 0
+            if (player.mediaItemCount > 0 && posisi > 3000 && tikSimpan >= 5000) { tikSimpan = 0
                 Simpanan.simpanProgres(ctx,
                     Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster)) }
             // 15 detik tanpa frame DAN buffer tidak maju: ganti host.
