@@ -342,9 +342,9 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
 }
 
 private class DataBeranda(
-    val unggulan: List<Judul>, val tren: List<Judul>, val donghua: List<Judul>,
-    val tema: List<Pair<String, List<Judul>>>, val episodeBaru: List<Judul>,
-    val rilisan: List<Judul>, val dicari: List<Judul>,
+    val unggulan: List<Judul>, val tren: List<Judul>, val rilisan: List<Judul>,
+    val donghua: List<Judul>, val tema: List<Pair<String, List<Judul>>>,
+    val film: List<Judul>,
 )
 
 /** URL gambar unggulan resolusi tinggi.
@@ -365,60 +365,52 @@ private fun gambarUnggulan(url: String): String = when {
     else -> url
 }
 
-/** Disusun sekali per katalog (bukan tiap recomposition). */
-private fun susunBeranda(daftar: List<Judul>): DataBeranda {
+/** Disusun sekali per katalog (bukan tiap recomposition).
+ *  Satu judul satu kartu di seluruh Beranda: tiap bagian mengambil
+ *  judulnya lalu menandainya terpakai, urutan ambil sama dengan
+ *  urutan tampil. Isi tiap bagian wajib sesuai judul bagiannya:
+ *  Trending dari baris "tren" katalog, Rilisan hanya tahun berjalan,
+ *  Donghua hanya baris "donghua", tema hanya genre temanya, Film
+ *  hanya format MOVIE. Tidak ada "Episode Terbaru": katalog tidak
+ *  punya tanggal episode, isinya kemarin sama persis dengan Rilisan.
+ *  Tidak ada "Semua Judul": itu mengulang semua kartu; semua judul
+ *  ada di Cari. Judul Lanjut Menonton juga tidak diulang di rail. */
+private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
     val tren = daftar.filter { "tren" in it.baris }
-    val donghua = daftar.filter { "donghua" in it.baris }
-    val terbaru = daftar.filter { "terbaru" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
-    // Unggulan hanya banner resolusi tinggi; poster kecil tidak dipaksa
-    // jadi hero buram. Cadangan poster hanya bila tak ada banner sama sekali.
-    val calonUnggulan = tren.ifEmpty { populer }.ifEmpty { daftar }
-    val unggulan = calonUnggulan.filter { it.banner.isNotBlank() }
-        .ifEmpty { calonUnggulan.filter { it.poster.isNotBlank() } }
-        .distinctBy { it.id }.take(10)
-    // Hero, Trending, dan Donghua dipakai sekali; baris tema tidak saling
-    // menyedot, jadi satu judul boleh muncul di beberapa tema.
-    val dipakai = mutableSetOf<Int>()
-    unggulan.forEach { dipakai += it.id }
-    fun tandai(sumber: List<Judul>, maks: Int): List<Judul> {
+    val dipakai = lanjutId.toMutableSet()
+    fun ambil(sumber: List<Judul>, maks: Int): List<Judul> {
         val isi = sumber.filter { it.id !in dipakai }.distinctBy { it.id }.take(maks)
         isi.forEach { dipakai += it.id }
         return isi
     }
-    fun tema(sumber: List<Judul>, maks: Int = 12) =
-        sumber.filter { it.id !in dipakai }.distinctBy { it.id }
-            .sortedByDescending { it.skor }.take(maks)
-    fun genre(vararg g: String) = daftar.filter { j -> j.genre.any { it in g } }
-    val barisTren = tandai(tren, 10)
-    val barisDonghua = tandai(donghua, 12)
-    val daftarTema = listOf(
-        "Melampaui Imajinasi" to tema(genre("Sci-Fi", "Supernatural")),
-        "Dunia Sihir yang Tak Tertahankan" to tema(
-            genre("Fantasy").filter { "Sci-Fi" !in it.genre && "Sports" !in it.genre }),
-        "Saatnya Maraton" to tema(daftar.filter { it.episode >= 24 }
-            .sortedByDescending { it.episode }.take(40)),
-        "Tak Bisa Menyembunyikan Perasaanku Padamu!" to tema(genre("Romance")),
-        "Masa Sekolah, Kenangan Berharga" to tema(genre("Slice of Life")),
-        "Persaingan Sengit dalam Pertandingan" to tema(genre("Sports")),
-    ).filter { it.second.size >= 4 }
-    val episodeBaru = tema(terbaru)
-    // Rilisan tahun berjalan, yang terbaru dulu lalu skor tertinggi.
+    // Unggulan hanya banner resolusi tinggi; poster kecil tidak dipaksa
+    // jadi hero buram. Cadangan poster hanya bila tak ada banner sama sekali.
+    val calonUnggulan = tren.ifEmpty { populer }.ifEmpty { daftar }
+    val unggulan = ambil(calonUnggulan.filter { it.banner.isNotBlank() }
+        .ifEmpty { calonUnggulan.filter { it.poster.isNotBlank() } }, 10)
+    val barisTren = ambil(tren, 10)
+    // Rilisan tahun berjalan saja, skor tertinggi dulu.
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-    val rilisan = daftar.filter { it.tahun == tahunIni && it.id !in dipakai }
-        .distinctBy { it.id }
-        .sortedWith(compareByDescending<Judul> { it.tahun }.thenByDescending { it.skor })
-        .take(12)
-    // Paling Banyak Dicari: pakai baris "dicari" dari katalog bila ada; kalau
-    // belum ada, urutan popularitas yang sama dengan menu Cari. Tidak mengulang
-    // judul yang sudah tampil di "Populer" dan "Rilisan".
-    val sudahTampil = (rilisan + tema(populer)).map { it.id }.toSet()
-    val dicari = (daftar.filter { "dicari" in it.baris } +
-        daftar.sortedByDescending { it.skor * 1000 + it.episode })
-        .filter { it.id !in dipakai && it.id !in sudahTampil }
-        .distinctBy { it.id }.take(12)
-    return DataBeranda(unggulan, barisTren, barisDonghua, daftarTema, episodeBaru,
-        rilisan, dicari)
+    val rilisan = ambil(daftar.filter { it.tahun == tahunIni }
+        .sortedByDescending { it.skor }, 12)
+    val barisDonghua = ambil(daftar.filter { "donghua" in it.baris }, 12)
+    fun genre(vararg g: String) = daftar.filter { j -> j.genre.any { it in g } }
+        .sortedByDescending { it.skor }
+    val daftarTema = listOf(
+        "Melampaui Imajinasi" to ambil(genre("Sci-Fi", "Supernatural"), 12),
+        "Dunia Sihir yang Tak Tertahankan" to ambil(
+            genre("Fantasy").filter { "Sci-Fi" !in it.genre && "Sports" !in it.genre }, 12),
+        // Maraton = episode terbanyak, bukan skor tertinggi.
+        "Saatnya Maraton" to ambil(daftar.filter { it.episode >= 24 }
+            .sortedByDescending { it.episode }, 12),
+        "Tak Bisa Menyembunyikan Perasaanku Padamu!" to ambil(genre("Romance"), 12),
+        "Masa Sekolah, Kenangan Berharga" to ambil(genre("Slice of Life"), 12),
+        "Persaingan Sengit dalam Pertandingan" to ambil(genre("Sports"), 12),
+    ).filter { it.second.size >= 4 }
+    val film = ambil(daftar.filter { it.format == "MOVIE" }
+        .sortedByDescending { it.skor }, 12)
+    return DataBeranda(unggulan, barisTren, rilisan, barisDonghua, daftarTema, film)
 }
 
 @Composable
@@ -426,7 +418,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit) {
     val ctx = LocalContext.current
     val lanjut = remember { Simpanan.progres(ctx) }
-    val data = remember(daftar) { susunBeranda(daftar) }
+    val data = remember(daftar, lanjut) { susunBeranda(daftar, lanjut.map { it.id }.toSet()) }
     val unggulan = data.unggulan
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
@@ -434,7 +426,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     LaunchedEffect(Unit) {
         // Pra-ambil poster rail yang akan terlihat (pola REA:
         // tetangga siap sebelum digeser/digulir).
-        (data.tren + data.rilisan + data.episodeBaru + data.donghua)
+        (data.tren + data.rilisan + data.donghua + data.film)
             .distinctBy { it.id }.take(24).forEach { j ->
                 if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
                     ImageRequest.Builder(ctx).data(j.poster).size(372, 528).build())
@@ -534,13 +526,9 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         }
         baris("Sedang Trending", data.tren, peringkat = true)
         baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
-        baris("Episode Terbaru", data.episodeBaru, lencana = "EP BARU")
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
-        // Katalog pola Only! semua judul: Film + Semua Judul
-        // terjangkau dari Beranda, bukan hanya Cari.
-        baris("Film", daftar.filter { it.format == "MOVIE" })
-        baris("Semua Judul", daftar)
+        baris("Film", data.film)
     }
 }
 
@@ -977,6 +965,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
