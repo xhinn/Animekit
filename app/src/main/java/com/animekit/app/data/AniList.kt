@@ -45,19 +45,40 @@ object AniList {
             }.getOrNull()
         }
 
-    /** Rentang pembuka dalam milidetik, atau null bila belum ada datanya. */
-    suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
+    /**
+     * Rentang lewati intro dan outro dalam milidetik dari AniSkip
+     * (op/mixed-op dan ed/mixed-ed), pola tombol Lewati Intro/Outro
+     * REA. Masing-masing null bila datanya belum ada.
+     */
+    suspend fun lewati(id: Int, episode: Int, durasiMs: Long):
+        Pair<LongRange?, LongRange?> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val mal = tanya("query(\$i:Int){Media(id:\$i){idMal}}", JSONObject().put("i", id))
                     .getJSONObject("Media").getInt("idMal")
                 val url = "https://api.aniskip.com/v2/skip-times/$mal/$episode" +
-                    "?types[]=op&types[]=mixed-op&episodeLength=${durasiMs / 1000}"
+                    "?types[]=op&types[]=mixed-op&types[]=ed&types[]=mixed-ed" +
+                    "&episodeLength=${durasiMs / 1000}"
                 Katalog.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    val i = JSONObject(r.body!!.string()).getJSONArray("results")
-                        .getJSONObject(0).getJSONObject("interval")
-                    (i.getDouble("startTime") * 1000).toLong()..(i.getDouble("endTime") * 1000).toLong()
+                    val hasil = JSONObject(r.body!!.string()).getJSONArray("results")
+                    var op: LongRange? = null
+                    var ed: LongRange? = null
+                    for (n in 0 until hasil.length()) {
+                        val o = hasil.getJSONObject(n)
+                        val i = o.getJSONObject("interval")
+                        val rentang = (i.getDouble("startTime") * 1000).toLong()..
+                            (i.getDouble("endTime") * 1000).toLong()
+                        when (o.optString("skipType")) {
+                            "op", "mixed-op" -> if (op == null) op = rentang
+                            "ed", "mixed-ed" -> if (ed == null) ed = rentang
+                        }
+                    }
+                    op to ed
                 }
-            }.getOrNull()
+            }.getOrElse { null to null }
         }
+
+    /** Rentang pembuka saja (kompatibilitas pemanggil lama). */
+    suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
+        lewati(id, episode, durasiMs).first
 }
