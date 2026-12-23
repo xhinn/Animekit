@@ -201,32 +201,37 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp)
                 .background(Color(0xFF1F1F1F)))
         }
-        // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
-        // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
-        Row(Modifier.fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("${hasil.size} hasil", color = Color(0xFFABABAB), fontSize = 13.sp,
-                maxLines = 1, softWrap = false)
-            Spacer(Modifier.weight(1f))
-            if (filterAktif) {
-                Box(Modifier.clickable {
-                    genre = "Semua"; format = "Semua format"; urut = "Popularitas" },
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, "Reset", tint = Color(0xFFABABAB),
-                        modifier = Modifier.size(16.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-            }
-            PilMenu(labelUrut[urut] ?: urut, urut != "Popularitas",
-                listOf("Popularitas", "Skor Tertinggi", "Terbaru", "Judul A-Z"), urut,
-                { labelUrut[it] ?: it }) { urut = it }
-        }
-        if (hasil.isEmpty()) Kosong("Tidak ada judul yang cocok. Coba kata lain.")
         LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Ikut tergulung, hilang tepat di garis bawah tab genre.
+            item(key = "kepala", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
+            // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
+            Row(Modifier.fillMaxWidth()
+                .padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("${hasil.size} hasil", color = Color(0xFFABABAB), fontSize = 13.sp,
+                    maxLines = 1, softWrap = false)
+                Spacer(Modifier.weight(1f))
+                if (filterAktif) {
+                    Box(Modifier.clickable {
+                        genre = "Semua"; format = "Semua format"; urut = "Popularitas" },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Close, "Reset", tint = Color(0xFFABABAB),
+                            modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+                PilMenu(labelUrut[urut] ?: urut, urut != "Popularitas",
+                    listOf("Popularitas", "Skor Tertinggi", "Terbaru", "Judul A-Z"), urut,
+                    { labelUrut[it] ?: it }) { urut = it }
+            }
+            }
+            if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Kosong("Tidak ada judul yang cocok. Coba kata lain.")
+            }
             items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
         }
     }
