@@ -11,6 +11,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Speed
@@ -333,10 +342,28 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var durasi by remember { mutableLongStateOf(0L) }
     var layarPenuh by layarPenuhState
     var pembuka by remember(judul.id, episode) { mutableStateOf<LongRange?>(null) }
+    var penutup by remember(judul.id, episode) { mutableStateOf<LongRange?>(null) }
     var sudahLewati by remember(judul.id, episode) { mutableStateOf(false) }
+    var sudahLewatiPenutup by remember(judul.id, episode) { mutableStateOf(false) }
     LaunchedEffect(judul.id, episode, durasi > 0) {
-        if (durasi > 0) pembuka = AniList.pembuka(judul.id, episode, durasi)
+        if (durasi > 0) {
+            val (op, ed) = AniList.lewati(judul.id, episode, durasi)
+            pembuka = op; penutup = ed
+        }
     }
+    // Cubit pola REA: membesar = cover (penuh), mengecil = contain (pas).
+    // Bukan zoom bebas. Reset tiap episode (key episode di LayarPutar).
+    var videoPenuh by remember { mutableStateOf(false) }
+    // Animasi seek ketuk ganda pola REA: arah + akumulasi detik.
+    var seekArah by remember { mutableIntStateOf(0) }
+    var seekTotal by remember { mutableIntStateOf(0) }
+    var seekKunci by remember { mutableIntStateOf(0) }
+    // Posisi terbuffer untuk bilah terbuffer seek bar pola REA.
+    var terbuffer by remember { mutableLongStateOf(0L) }
+    // Layar hitung mundur episode berikut pola REA (10 detik).
+    var layarBerikut by remember { mutableStateOf(false) }
+    var batalBerikut by remember { mutableStateOf(false) }
+    var hitungBerikut by remember { mutableIntStateOf(10) }
     // Kembali saat menu pengaturan terbuka: tutup menu dulu, bukan keluar pemutar.
     BackHandler(panel || panelBawah.isNotEmpty()) { panel = false; panelBawah = "" }
     // Saat layar penuh, Kembali hanya keluar dari layar penuh.
@@ -1099,8 +1126,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // DEBUG-WAKTU
                 if (state == Player.STATE_BUFFERING) DebugWaktu.buffering()
                 if (state == Player.STATE_READY) DebugWaktu.siap()
-                if (state == Player.STATE_ENDED && Simpanan.pengaturan(ctx, "otomatis"))
-                    judul.episodeSesudah(episode)?.let(onEpisode)
+                // Tamat: layar hitung mundur 10 detik pola REA dulu,
+                // bukan langsung pindah. Pindah otomatis hanya bila
+                // pengaturan Putar Otomatis nyala (di efek hitung mundur).
+                if (state == Player.STATE_ENDED && !batalBerikut &&
+                    judul.episodeSesudah(episode) != null) layarBerikut = true
             }
         }
         player.addListener(pendengar)
@@ -1132,6 +1162,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     LaunchedEffect(Unit) {
         while (true) { posisiSub = player.currentPosition.coerceAtLeast(0); delay(100) }
     }
+    // Hitung mundur episode berikut pola REA: 10 detik, lalu pindah
+    // bila Putar Otomatis nyala. Tutup = batal, kembali ke kontrol.
+    LaunchedEffect(layarBerikut, otomatisBerikut) {
+        if (layarBerikut) {
+            for (detik in 10 downTo 0) { hitungBerikut = detik; delay(1000) }
+            if (otomatisBerikut) judul.episodeSesudah(episode)?.let(onEpisode)
+        }
+    }
     LaunchedEffect(Unit) {
         var posisiTerakhir = -1L
         var tikSimpan = 0L
@@ -1139,6 +1177,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         while (true) {
             delay(500)
             posisi = player.currentPosition.coerceAtLeast(0)
+            terbuffer = player.bufferedPosition.coerceAtLeast(0)
             // Siap tapi frame tidak render 3 dtk (panel HP siap
             // 936ms frame '-'): sentak sekali setara ganti
             // manual, kunci ulang ember terpilih yang sama +
@@ -1244,14 +1283,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     var tampil by remember { mutableStateOf(true) }
     var ketukan by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tampil, ingin, ketukan, panel) {
-        if (tampil && ingin && !panel) { delay(4000); tampil = false } // REA 4000
+    LaunchedEffect(tampil, ingin, ketukan, panel, terkunci) {
+        if (tampil && (ingin || terkunci) && !panel) { delay(4000); tampil = false } // REA 4000
     }
     // Satu sumber ukuran: potret dan lanskap memakai susunan yang SAMA,
     // hanya skala (UkPotret / UkLanskap) yang berbeda.
     val uk = if (layarPenuh) UkLanskap else UkPotret
     val judulBar = "${judul.judul}  ·  Episode $episode"
-    val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci
+    val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci && !layarBerikut
     val aKontrol by animateFloatAsState(if (kontrolTampil) 1f else 0f,
         tween(100), label = "kontrol") // REA animasi kontrol 100
     Column(Modifier.fillMaxSize().background(if (layarPenuh) Color.Black else Krem)
@@ -1275,11 +1314,46 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
             }, Modifier.fillMaxSize(),
                 // Layar tetap menyala hanya selama video diputar.
-                update = { it.keepScreenOn = ingin && !gagal })
-            // Lapisan ketuk: tampil/sembunyi kontrol (tanpa riak).
-            Box(Modifier.fillMaxSize().clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null) { tampil = !tampil; ketukan++ })
+                // Cubit: cover = ZOOM (penuh), contain = FIT (pas) pola REA.
+                update = {
+                    it.keepScreenOn = ingin && !gagal
+                    it.resizeMode = if (videoPenuh)
+                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                })
+            // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
+            // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
+            // berakumulasi, cubit membesar cover / mengecil contain.
+            // Mati saat terkunci (ketuk hanya memunculkan buka kunci),
+            // panel terbuka, galat, atau layar episode berikut.
+            val gesturHidup = !terkunci && !panel && panelBawah.isEmpty() &&
+                !gagal && !layarBerikut
+            Box(Modifier.fillMaxSize()
+                .pointerInput(gesturHidup) {
+                    if (gesturHidup) detectTransformGestures { _, _, zoom, _ ->
+                        if (zoom > 1.05f) videoPenuh = true
+                        else if (zoom < 0.95f) videoPenuh = false
+                    }
+                }
+                .pointerInput(gesturHidup, durasi) {
+                    detectTapGestures(
+                        onTap = { tampil = !tampil; ketukan++ },
+                        onDoubleTap = { titik ->
+                            if (!gesturHidup) return@detectTapGestures
+                            val arah = if (titik.x >= size.width / 2) 1 else -1
+                            val kini = player.currentPosition
+                            val d = player.duration
+                            // Di tepi (0/durasi) seek tanpa animasi pola REA.
+                            val tujuan = (kini + arah * 10_000L)
+                                .coerceIn(0L, if (d > 0) d else Long.MAX_VALUE)
+                            player.seekTo(tujuan)
+                            if (tujuan != kini) {
+                                seekTotal = if (seekArah == arah) seekTotal + 10 else 10
+                                seekArah = arah; seekKunci++
+                            }
+                            ketukan++
+                        })
+                })
             // DEBUG-WAKTU: panel deteksi, ketuk untuk sembunyi.
             PanelDebugWaktu(Modifier.align(Alignment.TopStart)
                 .padding(start = uk.pad, top = 54.dp))
@@ -1306,10 +1380,55 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
             // Kontrol: muncul saat ketuk, hilang sendiri 3,5 dtk saat video
             // main; selalu tampil saat jeda/memuat.
+            // Animasi seek ketuk ganda pola REA: kotak 60 (potret 44),
+            // ikon 40 (potret 32), angka akumulasi 16 tebal di tengah,
+            // geser 80 selama 500ms, tahan 1000ms, pudar 500ms.
+            if (seekArah != 0) {
+                val geserAnim = remember { Animatable(0f) }
+                val pudarAnim = remember { Animatable(0f) }
+                LaunchedEffect(seekKunci) {
+                    geserAnim.snapTo(0f); pudarAnim.snapTo(0f)
+                    launch { geserAnim.animateTo(80f, tween(500,
+                        easing = CubicBezierEasing(0f, 0f, 0.11f, 0.99f))) }
+                    pudarAnim.animateTo(1f, tween(500, easing = LinearEasing))
+                    delay(1000)
+                    pudarAnim.animateTo(0f, tween(500, easing = LinearEasing))
+                    seekArah = 0; seekTotal = 0
+                }
+                Row(Modifier.align(Alignment.Center).alpha(pudarAnim.value),
+                    horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    // Sisi mundur
+                    Box(Modifier.size(uk.kotakSeek10)
+                        .offset(x = if (seekArah < 0) (-geserAnim.value).dp else 0.dp),
+                        Alignment.Center) {
+                        if (seekArah < 0) {
+                            Icon(Icons.Filled.FastRewind, null, tint = Putih,
+                                modifier = Modifier.size(uk.ikonSeek10))
+                            Text("$seekTotal", color = Putih,
+                                fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.size(uk.tinggiJeda * 1.8f))
+                    // Sisi maju
+                    Box(Modifier.size(uk.kotakSeek10)
+                        .offset(x = if (seekArah > 0) geserAnim.value.dp else 0.dp),
+                        Alignment.Center) {
+                        if (seekArah > 0) {
+                            Icon(Icons.Filled.FastForward, null, tint = Putih,
+                                modifier = Modifier.size(uk.ikonSeek10))
+                            Text("$seekTotal", color = Putih,
+                                fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
             if (aKontrol > 0.01f) KontrolPutar(
                 uk = uk, layarPenuh = layarPenuh, judulBar = judulBar,
                 tengah = !gagal && bingkai && (!sibuk || !ingin),
                 main = ingin, posisi = posisi, durasi = durasi,
+                terbuffer = terbuffer,
+                gambarPratinjau = judul.banner.ifBlank { judul.poster },
                 adaBerikut = judul.episodeSesudah(episode) != null,
                 onTutup = onKembali,
                 onMenu = { panel = true; ketukan++ },
@@ -1334,29 +1453,98 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onBerikut = { judul.episodeSesudah(episode)?.let { onEpisode(it) } },
                 onKunci = { terkunci = true; tampil = false },
                 modifier = Modifier.fillMaxSize().alpha(aKontrol))
-            // Tombol Lewati Intro: kotak bergaris di kanan bawah, naik di atas
-            // seek bar saat kontrol tampil, turun ke tepi saat kontrol hilang.
-            pembuka?.takeIf { posisi in it.first until it.last }?.let { r ->
-                if (!sudahLewati && Simpanan.pengaturan(ctx, "lewati", false)) LaunchedEffect(r) {
-                    sudahLewati = true; player.seekTo(r.last)
-                }
-                val bawahLewati by animateDpAsState(
-                    if (kontrolTampil) uk.lewatiBawah else 16.dp,
-                    tween(220), label = "lewati")
-                Text("Lewati Intro", Modifier.align(Alignment.BottomEnd)
-                    .padding(end = uk.pad, bottom = bawahLewati)
-                    .background(Color(0x66000000)) // REA hitam 40%
-                    .border(1.dp, Putih, RoundedCornerShape(1.dp))
-                    .clickable { player.seekTo(r.last) }
-                    .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
-                    color = Putih, fontSize = uk.teksLewati)
+            // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
+            // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
+            // seek bar saat kontrol tampil), hilang sendiri sesudah
+            // 10 detik, tidak tampil saat terkunci.
+            val rentangLewati = when {
+                pembuka != null && posisi in pembuka!!.first until pembuka!!.last ->
+                    Triple(pembuka!!, "Lewati Intro", sudahLewati)
+                penutup != null && posisi in penutup!!.first until penutup!!.last ->
+                    Triple(penutup!!, "Lewati Outro", sudahLewatiPenutup)
+                else -> null
             }
-            if (terkunci && tampil) Box(Modifier.align(Alignment.BottomStart)
-                .padding(18.dp).size(52.dp).clip(CircleShape)
-                .background(Color(0x99000000)).clickable { terkunci = false },
+            if (!terkunci && !layarBerikut) rentangLewati?.let { (r, label, sudah) ->
+                if (!sudah && Simpanan.pengaturan(ctx, "lewati", false))
+                    LaunchedEffect(r, label) {
+                        if (label == "Lewati Intro") sudahLewati = true
+                        else sudahLewatiPenutup = true
+                        player.seekTo(r.last)
+                    }
+                var lewatiTampil by remember(r, label) { mutableStateOf(true) }
+                LaunchedEffect(r, label) { delay(10_000); lewatiTampil = false }
+                if (lewatiTampil) {
+                    val bawahLewati by animateDpAsState(
+                        if (kontrolTampil) uk.lewatiBawah else 16.dp,
+                        tween(220), label = "lewati")
+                    Text(label, Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = bawahLewati)
+                        .background(Color(0x66000000)) // REA hitam 40%
+                        .border(1.dp, Putih, RoundedCornerShape(1.dp))
+                        .clickable { player.seekTo(r.last) }
+                        .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
+                        color = Putih, fontSize = uk.teksLewati)
+                }
+            }
+            // Terkunci pola REA: hanya tombol Buka kunci yang tersisa,
+            // tetap di baris bawah (bukan lingkaran kiri bawah).
+            if (terkunci && tampil) Box(Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth().padding(bottom = uk.padBawah),
                 Alignment.Center) {
-                Icon(Icons.Filled.LockOpen, "Buka kunci", tint = Putih,
-                    modifier = Modifier.size(26.dp))
+                MenuBawahPutar(Icons.Filled.Lock, "Buka kunci", uk) {
+                    terkunci = false; tampil = true; ketukan++
+                }
+            }
+            // Layar episode berikut pola REA: latar gambar + dim 0,8,
+            // tutup kiri atas, thumbnail 128x72 radius 4, judul,
+            // sinopsis abu, hitung mundur 10 detik.
+            if (layarBerikut) judul.episodeSesudah(episode)?.let { berikut ->
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
+                        Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                        cadangan = judul.poster)
+                    Box(Modifier.fillMaxSize().background(Color(0xCC000000)))
+                    IkonDatar(Icons.Filled.Close, uk.kotakIkon, uk.ikonAtas,
+                        Modifier.align(Alignment.TopStart)
+                            .padding(start = uk.pad - 8.dp, top = 16.dp)) {
+                        layarBerikut = false; batalBerikut = true; tampil = true
+                    }
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                        .clickable { onEpisode(berikut) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(
+                            if (layarPenuh) 128.dp else 96.dp,
+                            if (layarPenuh) 72.dp else 54.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF121212)), Alignment.Center) {
+                            Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
+                                Modifier.matchParentSize(),
+                                contentScale = ContentScale.Crop,
+                                cadangan = judul.poster)
+                            Icon(Icons.Filled.PlayArrow, "Putar episode berikut",
+                                tint = Putih,
+                                modifier = Modifier.size(if (layarPenuh) 32.dp else 24.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${judul.judul}  ·  Episode $berikut",
+                                color = Putih, fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            val sin = remember(judul.sinopsis) {
+                                bersihSinopsisPutar(judul.sinopsis) }
+                            if (sin.isNotBlank()) Text(sin, color = Color(0xFF8A8A8A),
+                                fontSize = 13.sp, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                            Text(if (otomatisBerikut)
+                                "Episode berikutnya dalam $hitungBerikut detik"
+                                else "Ketuk untuk episode berikutnya",
+                                color = Putih, fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
             // Semua panel (pengaturan, audio & subtitel, episode) tampil DI DALAM
             // area player: lanskap = seluruh layar, potret = kotak video 16:9.
@@ -1649,12 +1837,15 @@ private fun MenuBawahPutar(ikon: androidx.compose.ui.graphics.vector.ImageVector
 private fun KontrolPutar(
     uk: UkPutar, layarPenuh: Boolean, judulBar: String, tengah: Boolean,
     main: Boolean, posisi: Long, durasi: Long, adaBerikut: Boolean,
+    terbuffer: Long = 0L, gambarPratinjau: String = "",
     onTutup: () -> Unit, onMenu: () -> Unit,
     onMundur: () -> Unit, onMaju: () -> Unit, onJeda: () -> Unit,
     onSeek: (Float) -> Unit, onSentuh: () -> Unit, onLayarPenuh: () -> Unit,
     onAudio: () -> Unit, onDaftarEpisode: () -> Unit, onBerikut: () -> Unit,
     onKunci: () -> Unit, modifier: Modifier = Modifier,
 ) {
+    // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
+    var geserSeek by remember { mutableStateOf<Float?>(null) }
     Box(modifier) {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(96.dp)
             .background(Brush.verticalGradient(
@@ -1693,14 +1884,12 @@ private fun KontrolPutar(
                         textAlign = TextAlign.Center, maxLines = 1)
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
-                    // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
-                    var geser by remember { mutableStateOf<Float?>(null) }
-                    val pecah = geser ?: pecahPosisi
+                    val pecah = geserSeek ?: pecahPosisi
                     Slider(value = pecah,
-                        onValueChange = { geser = it; onSentuh() },
+                        onValueChange = { geserSeek = it; onSentuh() },
                         onValueChangeFinished = {
-                            geser?.let { onSeek(it) }
-                            geser = null
+                            geserSeek?.let { onSeek(it) }
+                            geserSeek = null
                         },
                         modifier = Modifier.weight(1f).height(28.dp)
                             .padding(horizontal = 16.dp),
@@ -1710,6 +1899,11 @@ private fun KontrolPutar(
                             Box(Modifier.fillMaxWidth().height(2.dp)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(Color(0x99ABABAB))) { // trek REA 2
+                                // Bilah terbuffer REA: D0D0D0 60%.
+                                val pecahBuffer = if (durasi > 0)
+                                    (terbuffer.toFloat() / durasi).coerceIn(0f, 1f) else 0f
+                                Box(Modifier.fillMaxWidth(pecahBuffer).fillMaxHeight()
+                                    .background(Color(0x99D0D0D0)))
                                 Box(Modifier.fillMaxWidth(pecah).fillMaxHeight()
                                     .background(AksenPutar))
                             }
@@ -1743,6 +1937,40 @@ private fun KontrolPutar(
                         MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
                         MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
                     }
+                }
+            }
+        }
+        // Pratinjau saat seret seek pola REA: kotak lebar 154 radius 4
+        // latar 121212, gradasi bawah, waktu 13 tebal padding bawah 8.
+        // Sumber frame thumbnail tidak ada di calon, jadi gambarnya
+        // banner judul; waktunya persis posisi seret.
+        geserSeek?.let { pecahGeser ->
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val lebarKotak = if (layarPenuh) 154.dp else 120.dp
+                val tinggiKotak = lebarKotak * 9f / 16f
+                val kiriArea = (uk.pad - 8.dp) +
+                    (if (durasi >= 3_600_000) 50.dp else 38.dp) + 16.dp
+                val lebarArea = maxWidth - kiriArea -
+                    (if (durasi >= 3_600_000) 50.dp else 38.dp) -
+                    uk.kotakIkon - (uk.pad - 8.dp) - 32.dp
+                val xKotak = (kiriArea + lebarArea * pecahGeser - lebarKotak / 2)
+                    .coerceIn(8.dp, maxWidth - lebarKotak - 8.dp)
+                Box(Modifier.align(Alignment.BottomStart)
+                    .offset(x = xKotak, y = -(uk.padBawah + 37.dp))
+                    .size(lebarKotak, tinggiKotak)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFF121212))) {
+                    if (gambarPratinjau.isNotBlank())
+                        Gambar(gambarPratinjau, null, Modifier.matchParentSize(),
+                            contentScale = ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(
+                        Brush.verticalGradient(listOf(
+                            Color.Transparent, Color(0xCC000000)))))
+                    Text(waktu((pecahGeser * durasi).toLong()),
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp),
+                        color = Putih, fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2030,6 +2258,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
