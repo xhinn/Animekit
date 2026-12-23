@@ -545,6 +545,30 @@ class UjiUnduhanTest {
             ex.release()
             return hasil
         }
+        fun kotakAtas(berkas: File): String {
+            val raf = java.io.RandomAccessFile(berkas, "r")
+            val hasil = mutableListOf<String>()
+            var pos = 0L
+            while (pos + 8 <= raf.length()) {
+                raf.seek(pos)
+                val ukuran = raf.readInt().toLong() and 0xFFFFFFFFL
+                val jenis = ByteArray(4); raf.readFully(jenis)
+                hasil += String(jenis, Charsets.US_ASCII) +
+                    "@" + pos + "+" + ukuran
+                if (ukuran < 8) break
+                pos += ukuran
+            }
+            raf.close()
+            return berkas.length().toString() + "B " +
+                hasil.joinToString(",")
+        }
+        // Tanpa sub dulu: buktikan mux video+audio polos sehat.
+        val hasilPolos = File(folder, "hasil-polos.mp4")
+        assertNull(MuxMp4.gabung(video, audio, emptyList(),
+            hasilPolos))
+        assertTrue("mux polos trek: " + trek(hasilPolos) +
+            " kotak: " + kotakAtas(hasilPolos),
+            trek(hasilPolos).any { it.first.startsWith("video/") })
         // ID + EN tertanam.
         val hasilDua = File(folder, "hasil-dua.mp4")
         val galatDua = MuxMp4.gabung(video, audio, listOf(
@@ -553,7 +577,8 @@ class UjiUnduhanTest {
         assertNull("mux ID+EN gagal: $galatDua", galatDua)
         val trekDua = trek(hasilDua)
         catat("trek hasil ID+EN: $trekDua")
-        assertTrue("trek video hilang: $trekDua",
+        assertTrue("trek video hilang: $trekDua kotak: " +
+                kotakAtas(hasilDua),
             trekDua.any { it.first.startsWith("video/") })
         assertTrue("trek audio hilang: $trekDua",
             trekDua.any { it.first.startsWith("audio/") })
