@@ -153,7 +153,9 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             "Skor Tertinggi" -> l.sortedByDescending { it.skor }
             "Terbaru" -> l.sortedByDescending { it.tahun }
             "Judul A-Z" -> l.sortedBy { it.judul.lowercase() }
-            else -> l.sortedByDescending { it.skor * 1000 + it.episode }
+            // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
+            else -> l.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
+                .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
         }
     }
     val filterAktif = genre != "Semua" || format != "Semua format" || urut != "Popularitas"
@@ -513,6 +515,12 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
     var halaman by rememberSaveable { mutableStateOf("") }
     var tentang by remember { mutableStateOf(false) }
     var segera by remember { mutableStateOf(false) }
+    var bahasa by remember { mutableStateOf(false) }
+    if (bahasa) AlertDialog(
+        onDismissRequest = { bahasa = false },
+        title = { Text("Bahasa") },
+        text = { Text("Saat ini Animekit hanya tersedia dalam Bahasa Indonesia.") },
+        confirmButton = { TextButton({ bahasa = false }) { Text("Tutup") } })
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
     if (tentang) AlertDialog(
         onDismissRequest = { tentang = false },
@@ -553,7 +561,7 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
             BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
             BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
             BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
-            BarisAkun(Icons.Filled.Language, "Bahasa") { } // REA tanpa nilai kanan
+            BarisAkun(Icons.Filled.Language, "Bahasa") { bahasa = true } // REA tanpa nilai kanan
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
@@ -781,8 +789,15 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
         notif = nilai; Simpanan.ubahPengaturan(ctx, "notif", nilai)
         CekEpisode.atur(ctx, nilai)
     }
+    fun bukaPengaturan() {
+        runCatching {
+            ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        }
+    }
+    // Izin ditolak (termasuk permanen): arahkan ke pengaturan sistem.
     val izin = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { aturNotif(it) }
+        ActivityResultContracts.RequestPermission()) { aturNotif(it); if (!it) bukaPengaturan() }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
@@ -805,11 +820,7 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
                 .background(Kuning).clickable {
                     if (Build.VERSION.SDK_INT >= 33 && !notif)
                         izin.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else runCatching {
-                        ctx.startActivity(Intent(
-                            Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
-                    }
+                    else bukaPengaturan()
                 }, Alignment.Center) {
                 Text("Ke Pengaturan", color = Hitam, fontWeight = FontWeight.Bold,
                     fontSize = 17.sp)
