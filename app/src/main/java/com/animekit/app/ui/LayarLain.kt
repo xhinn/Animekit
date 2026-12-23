@@ -37,6 +37,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -300,6 +306,12 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val progres = remember { Simpanan.progres(ctx) }
     val nilai = remember { Simpanan.semuaNilai(ctx) }
     val tabNama = listOf("Terakhir Ditonton", "Daftar Saya", "Unduhan", "Dinilai")
+    // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
+    val pagerPustaka = rememberPagerState(initialPage = tab) { tabNama.size }
+    val lingkupPustaka = rememberCoroutineScope()
+    LaunchedEffect(pagerPustaka) {
+        snapshotFlow { pagerPustaka.currentPage }.collect { if (it != tab) onTab(it) }
+    }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Pola REA Laftel Library: judul 16 bold tengah, padding 12.
         Text("Pustaka", color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
@@ -310,10 +322,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         LazyRow(Modifier.height(44.dp),
             contentPadding = PaddingValues(horizontal = 16.dp)) {
             items(tabNama.indices.toList()) { i ->
-                val aktif = i == tab
+                val aktif = i == pagerPustaka.currentPage
                 if (i > 0) Spacer(Modifier.width(24.dp))
                 Column(Modifier.fillMaxHeight().width(IntrinsicSize.Max)
-                    .clickable { onTab(i) }
+                    .clickable { lingkupPustaka.launch { pagerPustaka.animateScrollToPage(i) } }
                     .padding(top = 9.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {
                     Text(tabNama[i], color = if (aktif) Putih else Color(0xFFABABAB),
@@ -325,7 +337,9 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        when (tab) {
+        HorizontalPager(pagerPustaka, Modifier.fillMaxSize()) { halamanTab ->
+        Column(Modifier.fillMaxSize()) {
+        when (halamanTab) {
             0 -> {
                 Text("${progres.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
@@ -333,7 +347,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     Kosong("Belum ada tontonan. Putar satu episode, lanjutannya muncul di sini.")
                 LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(progres, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
@@ -377,6 +391,8 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     }
                 }
             }
+        }
+        }
         }
     }
 }
@@ -427,10 +443,10 @@ private fun Kosong(teks: String, unduhan: Boolean = false) {
     Column(Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Icon(if (unduhan) Icons.Filled.Download else Icons.Outlined.Inbox, null, tint = Color(0xFF6E6E73),
+        Icon(if (unduhan) Icons.Filled.Download else Icons.Outlined.Inbox, null, tint = Color(0xFFABABAB),
             modifier = Modifier.size(32.dp))
         Spacer(Modifier.height(8.dp))
-        Text(teks, color = Color(0xFF6E6E73), fontSize = 13.sp,
+        Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp,
             textAlign = TextAlign.Center)
     }
 }
@@ -480,7 +496,7 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
     if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
-        contentPadding = PaddingValues(top = 56.dp, bottom = ruangBawah())) {
+        contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
             Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
                 .padding(horizontal = 16.dp),
@@ -505,7 +521,7 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
             BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
             BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
             BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
-            BarisAkun(Icons.Filled.Language, "Bahasa", "Indonesia") { }
+            BarisAkun(Icons.Filled.Language, "Bahasa") { } // REA tanpa nilai kanan
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
@@ -527,9 +543,10 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 12.dp).size(30.dp).clickable { onKembali() })
+                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
             Text("Putar", color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+                fontSize = 16.sp, lineHeight = 24.sp,
+                modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Spacer(Modifier.height(8.dp))
@@ -744,9 +761,10 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 12.dp).size(30.dp).clickable { onKembali() })
+                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
             Text("Pengaturan Notifikasi", color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
+                fontSize = 16.sp, lineHeight = 24.sp,
+                modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Column(Modifier.padding(horizontal = 16.dp)) {

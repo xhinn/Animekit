@@ -1170,7 +1170,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var tampil by remember { mutableStateOf(true) }
     var ketukan by remember { mutableIntStateOf(0) }
     LaunchedEffect(tampil, ingin, ketukan, panel) {
-        if (tampil && ingin && !panel) { delay(3500); tampil = false }
+        if (tampil && ingin && !panel) { delay(4000); tampil = false } // REA 4000
     }
     // Satu sumber ukuran: potret dan lanskap memakai susunan yang SAMA,
     // hanya skala (UkPotret / UkLanskap) yang berbeda.
@@ -1178,7 +1178,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val judulBar = "${judul.judul}  ·  Episode $episode"
     val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci
     val aKontrol by animateFloatAsState(if (kontrolTampil) 1f else 0f,
-        tween(220), label = "kontrol")
+        tween(100), label = "kontrol") // REA animasi kontrol 100
     Column(Modifier.fillMaxSize().background(if (layarPenuh) Color.Black else Krem)
         .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())) {
         Box(Modifier.fillMaxWidth()
@@ -1270,8 +1270,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     tween(220), label = "lewati")
                 Text("Lewati Intro", Modifier.align(Alignment.BottomEnd)
                     .padding(end = uk.pad, bottom = bawahLewati)
-                    .background(Color(0x66000000))
-                    .border(1.dp, Putih)
+                    .background(Color(0x66000000)) // REA hitam 40%
+                    .border(1.dp, Putih, RoundedCornerShape(1.dp))
                     .clickable { player.seekTo(r.last) }
                     .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
                     color = Putih, fontSize = uk.teksLewati)
@@ -1416,12 +1416,12 @@ fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
     val bawah by animateDpAsState(when {
         layarPenuh && kontrol -> 108.dp
-        layarPenuh -> 24.dp
+        layarPenuh -> 24.dp // paddingBottom sub REA 24
         kontrol -> 76.dp
         else -> 12.dp
     }, tween(220), label = "posisiSub")
-    val ukuran = if (layarPenuh) 19.sp else 15.sp
-    val tinggiBaris = if (layarPenuh) 25.sp else 20.sp
+    val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
+    val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()
         .padding(horizontal = 28.dp)
         .padding(bottom = bawah),
@@ -1454,7 +1454,8 @@ fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
 
 private fun waktu(ms: Long): String {
     val d = (ms / 1000).coerceAtLeast(0)
-    return "%02d:%02d".format(d / 60, d % 60)
+    return if (d >= 3600) "%d:%02d:%02d".format(d / 3600, (d % 3600) / 60, d % 60)
+    else "%02d:%02d".format(d / 60, d % 60)
 }
 
 /**
@@ -1486,15 +1487,19 @@ private val UkPotret = UkPutar(
     ikonGalat = 36.dp, teksGalat = 15.sp, teksGalatKecil = 13.sp,
 )
 
+// Lanskap pola REA pemutar: atas top13 close24 judul14, tengah
+// seek40 kotak60 play64 kotak96 jarak82, bawah teks14 jarak16,
+// seek knob20 waktu13, lewati pad6x12 teks14. Potret tetap ringkas
+// (pemutar mulai potret aturan pengguna, bukan lanskap paksa Laftel).
 private val UkLanskap = UkPutar(
-    pad = 32.dp, padAtas = 12.dp, padBawah = 10.dp,
-    judul = 17.sp, teks = 14.sp,
-    kotakIkon = 48.dp, ikonAtas = 28.dp,
-    kotakSeek10 = 64.dp, ikonSeek10 = 44.dp,
-    tinggiJeda = 44.dp, jarakTengah = 88.dp, thumb = 20.dp,
-    ikonMenu = 26.dp, teksMenu = 16.sp, padMenuV = 8.dp, jarakMenu = 28.dp,
-    gradBawah = 160.dp, lewatiBawah = 112.dp, teksLewati = 15.sp,
-    padLewatiH = 18.dp, padLewatiV = 10.dp,
+    pad = 24.dp, padAtas = 13.dp, padBawah = 16.dp,
+    judul = 14.sp, teks = 13.sp,
+    kotakIkon = 48.dp, ikonAtas = 24.dp,
+    kotakSeek10 = 60.dp, ikonSeek10 = 40.dp,
+    tinggiJeda = 42.7.dp, jarakTengah = 82.dp, thumb = 20.dp,
+    ikonMenu = 24.dp, teksMenu = 14.sp, padMenuV = 6.dp, jarakMenu = 16.dp,
+    gradBawah = 160.dp, lewatiBawah = 96.dp, teksLewati = 14.sp,
+    padLewatiH = 12.dp, padLewatiV = 6.dp,
     ikonGalat = 48.dp, teksGalat = 18.sp, teksGalatKecil = 16.sp,
 )
 
@@ -1511,10 +1516,12 @@ private val PanelPotret = UkPanel(
     padBaris = 6.dp, padSisi = 20.dp, lebarKartu = 120.dp, teksKartu = 12.sp,
     kotakTutup = 36.dp, ikonTutup = 22.dp, padTutup = 2.dp,
     padAtasIsi = 36.dp, padBawahIsi = 36.dp)
+// Panel pengaturan REA: lebar 296, baris padV12 padH24 teks14,
+// kartu episode 188x106 judul14.
 private val PanelLanskap = UkPanel(
-    judul = 20.sp, baris = 19.sp, nilai = 17.sp,
-    padBaris = 16.dp, padSisi = 32.dp, lebarKartu = 196.dp, teksKartu = 17.sp,
-    kotakTutup = 48.dp, ikonTutup = 28.dp, padTutup = 12.dp,
+    judul = 16.sp, baris = 14.sp, nilai = 14.sp,
+    padBaris = 12.dp, padSisi = 24.dp, lebarKartu = 188.dp, teksKartu = 14.sp,
+    kotakTutup = 48.dp, ikonTutup = 24.dp, padTutup = 12.dp,
     padAtasIsi = 0.dp, padBawahIsi = 0.dp)
 
 private val AbuGaris = Color(0xFF333336)
@@ -1605,8 +1612,10 @@ private fun KontrolPutar(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = uk.pad - 8.dp).padding(bottom = uk.padBawah)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(waktu(posisi), Modifier.padding(start = 8.dp),
-                        color = Putih, fontSize = uk.teks)
+                    Text(waktu(posisi),
+                        Modifier.width(if (durasi >= 3_600_000) 50.dp else 38.dp),
+                        color = Putih, fontSize = uk.teks,
+                        textAlign = TextAlign.Center, maxLines = 1)
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
                     // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
@@ -1619,18 +1628,21 @@ private fun KontrolPutar(
                             geser = null
                         },
                         modifier = Modifier.weight(1f).height(28.dp)
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 16.dp),
                         thumb = { Box(Modifier.size(uk.thumb).clip(CircleShape)
                             .background(AksenPutar)) },
                         track = {
-                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
-                                .background(Color(0xFF6E6E73))) {
+                            Box(Modifier.fillMaxWidth().height(2.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x99ABABAB))) { // trek REA 2
                                 Box(Modifier.fillMaxWidth(pecah).fillMaxHeight()
                                     .background(AksenPutar))
                             }
                         })
-                    Text(if (durasi > 0) waktu(durasi) else "--:--", color = Putih,
-                        fontSize = uk.teks)
+                    Text(if (durasi > 0) waktu(durasi) else "--:--",
+                        Modifier.width(if (durasi >= 3_600_000) 50.dp else 38.dp),
+                        color = Putih, fontSize = uk.teks,
+                        textAlign = TextAlign.Center, maxLines = 1)
                     IkonDatar(if (layarPenuh) Icons.Filled.FullscreenExit
                         else Icons.Filled.Fullscreen, uk.kotakIkon, uk.ikonAtas) {
                         onLayarPenuh() }
@@ -1704,7 +1716,7 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
                        modifier: Modifier = Modifier,
                        isi: @Composable BoxScope.() -> Unit) {
     val status = remember { MutableTransitionState(false).apply { targetState = true } }
-    AnimatedVisibility(visibleState = status, enter = fadeIn(tween(180)),
+    AnimatedVisibility(visibleState = status, enter = fadeIn(tween(200)), // panel REA 200
         modifier = modifier) {
         Box(Modifier.fillMaxSize().clipToBounds().background(Color(0xF2000000))
             .clickable(interactionSource = remember { MutableInteractionSource() },
@@ -1767,7 +1779,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
             Modifier.align(Alignment.TopEnd).padding(uk.padTutup)) { onTutup() }
         Column(Modifier
             .align(if (layarPenuh) Alignment.CenterEnd else Alignment.Center)
-            .then(if (layarPenuh) Modifier.fillMaxWidth(0.5f).widthIn(max = 480.dp)
+            .then(if (layarPenuh) Modifier.width(296.dp) // panel kanan REA 296
                 else Modifier.fillMaxWidth())
             .padding(top = uk.padAtasIsi, bottom = 8.dp)
             .padding(horizontal = uk.padSisi)
@@ -1793,7 +1805,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     .forEach { h -> BarisPilihan("${h}p", kualitasPilih == h, uk,
                         when (h) { 1080 -> "Full HD"; 720 -> "HD"; else -> null }) {
                         onKualitas(h) } }
-                "kecepatan" -> listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { k ->
+                "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
                     BarisPilihan(if (k == 1f) "Normal" else "x $k", kecepatan == k, uk) {
                         onKecepatan(k); halaman = "" } }
                 "lewati" -> listOf(true, false).forEach { v ->
@@ -1903,12 +1915,12 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     if (layarPenuh) 16.dp else 12.dp)) {
                 itemsRow(daftar) { ep ->
                     val sedang = ep == episode
-                    val bentuk = RoundedCornerShape(10.dp)
+                    val bentuk = RoundedCornerShape(4.dp)
                     Column(Modifier.width(uk.lebarKartu)
                         .clickable { if (sedang) onTutup() else onEpisode(ep) }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                             .clip(bentuk).background(Color(0xFF1C1C1F))
-                            .border(if (sedang) 3.dp else 0.dp,
+                            .border(if (sedang) 2.dp else 0.dp,
                                 if (sedang) AksenPutar else Color.Transparent, bentuk)) {
                             Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                                 Modifier.matchParentSize(), contentScale = ContentScale.Crop,

@@ -38,39 +38,61 @@ val Kuning = Color(0xFFFFD400)
 /** Font logo Animekit: Outfit Bold (lisensi OFL, ada di assets/licenses). */
 val FontLogo = FontFamily(Font(R.font.outfit_bold, FontWeight.Bold))
 val Krem: Color get() = Hitam
-val KremGelap: Color get() = Color(0xFF232326)
-val Kartu: Color get() = Color(0xFF161618)
-val Tinta: Color get() = Color(0xFFFFFFFF)
-val TintaLembut: Color get() = Color(0xFFA7A7AD)
+val KremGelap: Color get() = Color(0xFF323232) // background3 REA
+val Kartu: Color get() = Color(0xFF121212) // background1 REA
+val Tinta: Color get() = Color(0xFFF7F7F7) // foreground1 REA
+val TintaLembut: Color get() = Color(0xFFABABAB) // foreground3 REA
 val Vermillion: Color get() = Kuning
-val Garis: Color get() = Color(0xFF2A2A2E)
+val Garis: Color get() = Color(0xFF323232) // border1 REA
 val Putih = Color(0xFFFFFFFF)
 
+// Skala font REA Laftel: judul 24/20/18/16, teks 14/13/12/11/10,
+// tinggi baris 1,5x ukuran. Keluarga tetap bawaan + Outfit logo.
 private val tipografi = Typography(
-    displaySmall = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
-    headlineMedium = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 25.sp, letterSpacing = (-0.3).sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+    displaySmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 36.sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 30.sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 27.sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyLarge = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 19.5.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.5.sp),
+    labelSmall = TextStyle(fontSize = 10.sp, lineHeight = 15.sp),
 )
 
+// Sudut REA Laftel hampir semua 4 dp.
 private val bentuk = Shapes(
-    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(8.dp),
 )
 
 @Composable
 fun TemaAnimekit(isi: @Composable () -> Unit) {
     Mode.gelap = true
-    val skema = darkColorScheme().copy(
+    // Semua peran diisi token gelap REA + kuning Animekit supaya
+    // warna bawaan Material (ungu-abu) tidak bocor ke chip/menu/dialog.
+    val skema = darkColorScheme(
         primary = Kuning, onPrimary = Hitam,
-        background = Hitam, onBackground = Putih,
-        surface = Kartu, onSurface = Putih,
-        surfaceVariant = KremGelap, onSurfaceVariant = TintaLembut,
-        outline = Garis,
+        primaryContainer = Color(0xFF323232), onPrimaryContainer = Color(0xFFF7F7F7),
+        secondary = Color(0xFFF7F7F7), onSecondary = Hitam,
+        secondaryContainer = Color(0xFF323232), onSecondaryContainer = Color(0xFFF7F7F7),
+        tertiary = Kuning, onTertiary = Hitam,
+        tertiaryContainer = Color(0xFF323232), onTertiaryContainer = Color(0xFFF7F7F7),
+        error = Color(0xFFF16361), onError = Hitam,
+        errorContainer = Color(0xFF323232), onErrorContainer = Color(0xFFF7F7F7),
+        background = Hitam, onBackground = Color(0xFFF7F7F7),
+        surface = Hitam, onSurface = Color(0xFFF7F7F7),
+        surfaceVariant = Color(0xFF323232), onSurfaceVariant = Color(0xFFABABAB),
+        surfaceTint = Color.Transparent,
+        inverseSurface = Color(0xFFF7F7F7), inverseOnSurface = Hitam,
+        inversePrimary = Hitam,
+        outline = Color(0xFF323232), outlineVariant = Color(0xFF505050),
+        scrim = Color.Black,
+        surfaceBright = Color(0xFF505050), surfaceDim = Hitam,
+        surfaceContainerLowest = Color.Black, surfaceContainerLow = Hitam,
+        surfaceContainer = Color(0xFF121212), surfaceContainerHigh = Color(0xFF323232),
+        surfaceContainerHighest = Color(0xFF505050),
     )
     MaterialTheme(colorScheme = skema, typography = tipografi, shapes = bentuk) {
         Surface(color = Hitam, contentColor = Putih, content = isi)

@@ -210,9 +210,10 @@ private val TAB = listOf(
 // Detail geser dari kanan, Pemutar naik dari bawah, tab memudar.
 // Durasi pendek konsisten; angka per rute Laftel belum terbukti.
 @Composable
-private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f): Modifier {
+private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
+                                  durasi: Int = 250): Modifier {
     val jalan = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { jalan.animateTo(1f, tween(250)) }
+    LaunchedEffect(Unit) { jalan.animateTo(1f, tween(durasi)) }
     return graphicsLayer {
         alpha = jalan.value
         translationX = geserX * (1f - jalan.value)
@@ -269,7 +270,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val daftar = katalog
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
-            .masukHalaman(geserY = 80f)) {
+            .masukHalaman(durasi = 300)) { // pemutar REA fade 300
             LayarPutar(putar!!.first, putar!!.second,
                 onKembali = { putar = null },
                 onEpisode = { ep -> putar = putar!!.first to ep })
@@ -285,7 +286,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         else -> Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) { tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-                key(tab) { Box(Modifier.fillMaxSize().masukHalaman()) {
+                key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
                 simpan.SaveableStateProvider("tab$tab") { when {
                     daftar == null -> KerangkaBeranda()
                     daftar.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
@@ -469,7 +470,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             item { Spacer(Modifier.height(12.dp)); JudulBagian("Lanjut Menonton")
                 Spacer(Modifier.height(12.dp)) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lanjut, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
@@ -519,10 +520,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         fun baris(judul: String, isi: List<Judul>, peringkat: Boolean = false,
                   lencana: String? = null, lebar: Int = 124) {
             if (isi.isEmpty()) return
-            item { Spacer(Modifier.height(26.dp)); JudulBagian(judul)
+            item { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
                 Spacer(Modifier.height(12.dp)) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(isi, key = { _, j -> j.id }) { i, j ->
                         KartuPoster(j, peringkat = if (peringkat) i + 1 else 0,
@@ -557,9 +558,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
         status.animateScrollToPage((status.settledPage + 1) % unggulan.size,
             animationSpec = tween(500))
     }
-    // Rasio 0,78 (bukan 0,68): crop potret tidak memperbesar gambar
-    // lanskap berlebihan, fokus tengah tetap utuh dan lebih tajam.
-    Box(Modifier.fillMaxWidth().aspectRatio(0.72f).background(Hitam)) {
+    // Tinggi hero REA 530; crop potret fokus tengah tetap utuh.
+    Box(Modifier.fillMaxWidth().height(530.dp).background(Hitam)) {
         HorizontalPager(status, Modifier.fillMaxSize(),
             beyondViewportPageCount = 1) { i ->
             val j = unggulan[i]
@@ -574,26 +574,26 @@ private fun HeroAnimekit(unggulan: List<Judul>,
         }
         TulisanLogo(26.sp,
             Modifier.align(Alignment.TopStart).statusBarsPadding()
-                .padding(start = 20.dp, top = 14.dp))
+                .padding(start = 16.dp, top = 14.dp))
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(sekarang.judul, color = Putih, textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 36.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Satu baris pendek di bawah judul, seperti tagline di Laftel.
             val kutip = sekarang.sinopsis.replace(Regex("<[^>]*>"), "").trim()
                 .substringBefore(". ").trim()
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(kutip, color = Color(0xFFE8E8EA), textAlign = TextAlign.Center,
-                    fontSize = 16.sp, lineHeight = 22.sp, maxLines = 1,
+                Text(kutip, color = Color(0xFFE2E2E2), textAlign = TextAlign.Center,
+                    fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(20.dp))
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
-            Row(Modifier.width(112.dp).height(40.dp).clip(RoundedCornerShape(4.dp))
+            Row(Modifier.width(116.dp).height(40.dp).clip(RoundedCornerShape(4.dp)) // tombol hero REA 116x40
                 .background(Putih).clickable {
                     onPutar(sekarang, prog?.episode ?: sekarang.episodePertama) },
                 horizontalArrangement = Arrangement.Center,
@@ -602,10 +602,10 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                     modifier = Modifier.size(24.dp))
                 Text(" Putar", color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
-            Spacer(Modifier.height(30.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(unggulan.size) { i ->
-                    Box(Modifier.size(if (i == status.currentPage) 7.dp else 5.dp)
+                    Box(Modifier.size(6.dp) // titik hero REA 6x6 jarak 5
                         .clip(CircleShape)
                         .background(if (i == status.currentPage) Kuning
                             else Color(0x66FFFFFF)))
@@ -727,7 +727,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                                             MutableInteractionSource() },
                                         indication = null) {
                                         sinopsisTerbuka = !sinopsisTerbuka
-                                    })
+                                    }) // tekan REA redup 0,4 lewat warna teks di bawah
                         }
                     }
                     // Daftar Saya: ikon 24, label 10, wadah min 40.

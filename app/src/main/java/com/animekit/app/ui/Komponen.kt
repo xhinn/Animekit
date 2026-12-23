@@ -82,17 +82,19 @@ fun TulisanLogo(ukuran: TextUnit, modifier: Modifier = Modifier) {
 fun JudulBagian(teks: String, modifier: Modifier = Modifier) {
     Text(teks, modifier.padding(horizontal = 16.dp),
         style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp,
-            lineHeight = 24.sp, letterSpacing = (-0.3).sp), color = Putih,
+            lineHeight = 30.sp), color = Putih,
         maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** Lencana kuning kecil di pojok poster (EP BARU / BARU / EKSKLUSIF). */
 @Composable
 fun Lencana(teks: String, modifier: Modifier = Modifier) {
-    Text(teks, modifier.clip(RoundedCornerShape(6.dp)).background(Kuning)
-        .padding(horizontal = 7.dp, vertical = 3.dp),
-        color = Hitam, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-        maxLines = 1)
+    // Lencana REA: tinggi 20, bantalan mendatar 4, radius 4, huruf 10.
+    Box(modifier.height(20.dp).clip(RoundedCornerShape(4.dp)).background(Kuning)
+        .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Text(teks, color = Hitam, fontSize = 10.sp, lineHeight = 15.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 @Composable
@@ -116,7 +118,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop, cadangan = judul.banner)
                     if (lencana != null) Lencana(lencana,
-                        Modifier.align(Alignment.TopStart).padding(6.dp))
+                        Modifier.align(Alignment.TopStart).padding(4.dp))
                 }
                 TeksKartu(judul)
             }
@@ -129,7 +131,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = judul.banner)
             if (lencana != null) Lencana(lencana,
-                Modifier.align(Alignment.TopStart).padding(6.dp))
+                Modifier.align(Alignment.TopStart).padding(4.dp))
         }
         TeksKartu(judul)
     }
@@ -138,8 +140,8 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
 /** Teks di bawah poster, sama di seluruh aplikasi: judul saja maks 2 baris (tahun/format hanya di halaman Detail). */
 @Composable
 fun TeksKartu(j: Judul) {
-    Spacer(Modifier.height(8.dp))
-    Text(j.judul, color = Putih, fontSize = 15.sp, lineHeight = 21.sp,
+    Spacer(Modifier.height(4.dp))
+    Text(j.judul, color = Putih, fontSize = 14.sp, lineHeight = 21.sp,
         fontWeight = FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
@@ -187,12 +189,12 @@ fun labelEpisode(judul: String, ep: Int): String {
  * Aktif = latar sedikit lebih terang + garis putih tipis + teks tebal
  * (kuning hanya aksen kecil di tempat lain). [bintang] menambah ikon skor.
  */
-val LatarChip = Color(0xFF2B2B2E)
-val LatarChipAktif = Color(0xFF3C3C41)
+val LatarChip = Color(0xFF323232)
+val LatarChipAktif = Color(0xFF505050)
 
 @Composable
 fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
-            ukuran: Int = 13, sudut: Int = 8, padH: Int = 10, padV: Int = 5,
+            ukuran: Int = 13, sudut: Int = 4, padH: Int = 10, padV: Int = 5,
             bintang: Boolean = false, onKlik: (() -> Unit)? = null) {
     Row(modifier.clip(RoundedCornerShape(sudut.dp))
         .background(if (aktif) LatarChipAktif else LatarChip)
@@ -221,18 +223,18 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
                   onPilih: (String) -> Unit, onTutup: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onTutup,
-        containerColor = Color(0xFF1C1C1F), contentColor = Putih,
-        scrimColor = Color(0x99000000),
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
+        containerColor = Color(0xFF121212), contentColor = Putih,
+        scrimColor = Color(0xB3000000), // peredup REA hitam 70%
+        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .navigationBarsPadding().padding(bottom = 12.dp)) {
             Text(judul, color = Putih, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 6.dp))
             pilihan.forEachIndexed { i, p ->
                 val on = p == terpilih
-                Row(Modifier.fillMaxWidth().height(52.dp).clickable { onPilih(p) },
+                Row(Modifier.fillMaxWidth().height(45.dp).clickable { onPilih(p) }, // baris urut REA min 45
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(p, Modifier.weight(1f), color = Putih, fontSize = 15.sp,
+                    Text(p, Modifier.weight(1f), color = Putih, fontSize = 14.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                     if (on) Icon(Icons.Filled.Check, null, tint = Putih,
                         modifier = Modifier.size(22.dp))

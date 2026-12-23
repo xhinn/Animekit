@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -125,54 +128,48 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         confirmButton = { TextButton({ lembarNilai = false }) { Text("Tutup") } })
 
     Box(Modifier.fillMaxSize().background(Hitam)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).background(KremGelap)) {
+        val gulirDetail = rememberScrollState()
+        val kepadatan = LocalDensity.current
+        // Zona banner REA: 360 menyusut ke 202 mengikuti guliran,
+        // gradasi bawah 171, gradasi atas 71 opacity 0,5.
+        val tinggiBanner = with(kepadatan) {
+            (360.dp - gulirDetail.value.toDp()).coerceIn(202.dp, 360.dp) }
+        Column(Modifier.fillMaxSize().verticalScroll(gulirDetail)) {
+            Box(Modifier.fillMaxWidth().height(tinggiBanner).background(KremGelap)) {
                 Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                     cadangan = judul.poster)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to Color(0x66000000), 0.55f to Color.Transparent, 1f to Hitam)))
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
+                    .background(Brush.verticalGradient(
+                        0f to Color(0x80000000), 1f to Color.Transparent)))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(171.dp)
+                    .background(Brush.verticalGradient(
+                        0f to Color.Transparent, 1f to Hitam)))
             }
             Column(Modifier.padding(horizontal = 16.dp)) {
+                // Lencana REA di atas judul: tinggi 16 radius 4 jarak 4.
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(bottom = 4.dp)) {
+                    if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
+                    if (judul.format.isNotBlank())
+                        LencanaDetail(labelFormat(judul.format))
+                    if (judul.status.isNotBlank())
+                        LencanaDetail(labelStatus(judul.status))
+                }
                 Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis)
-                if (judul.romaji.isNotBlank() && judul.romaji != judul.judul) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(judul.romaji, color = TintaLembut, fontSize = 13.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(12.dp))
-                // Baris 1: skor + format, tahun, status. Baris 2: chip genre.
-                val infoTeks = androidx.compose.ui.text.buildAnnotatedString {
-                    val f = if (judul.format.isNotBlank()) labelFormat(judul.format) else ""
-                    if (f.isNotBlank()) {
-                        pushStyle(androidx.compose.ui.text.SpanStyle(
-                            color = Putih, fontWeight = FontWeight.Medium))
-                        append(f); pop()
-                    }
-                    listOfNotNull(
-                        judul.tahun.takeIf { it > 0 }?.toString(),
-                        judul.status.takeIf { it.isNotBlank() }?.let { labelStatus(it) },
-                    ).forEach { if (length > 0) append("  ·  "); append(it) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (judul.skor > 0) ChipApp("%.1f".format(judul.skor),
-                        bintang = true, padV = 5)
-                    if (infoTeks.isNotEmpty()) Text(infoTeks, color = TintaLembut,
-                        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false))
-                }
+                    fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.heightIn(max = 76.dp).padding(bottom = 8.dp))
+                if (judul.tahun > 0) Text(judul.tahun.toString(),
+                    color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp)
                 if (judul.genre.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(judul.genre.take(2).joinToString("  ·  ") { labelGenre(it) },
-                        color = Putih, fontSize = 13.sp, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(20.dp))
-                } else Spacer(Modifier.height(18.dp))
+                    Text(judul.genre.take(2).joinToString(" · ") { labelGenre(it) },
+                        color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 20.dp))
+                } else Spacer(Modifier.height(20.dp))
                 Row(Modifier.fillMaxWidth().height(52.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(Putih)
+                    .clip(RoundedCornerShape(4.dp)).background(Putih)
                     .clickable { DebugWaktu.ketuk(); onPutar(epAktif) }, // DEBUG-WAKTU
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -202,20 +199,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 }
                 val sinopsis = remember(judul.sinopsis) { bersihkanSinopsis(judul.sinopsis) }
                 if (sinopsis.isNotBlank()) {
-                    Spacer(Modifier.height(16.dp))
                     var buka by remember { mutableStateOf(false) }
-                    Text(sinopsis, color = Color(0xFFD8D8DC), fontSize = 12.sp,
-                        lineHeight = 17.sp,
+                    // Sinopsis REA 12 maks 2 baris, "more" tebal menyatu.
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(sinopsis)
+                        if (sinopsis.length > 220) {
+                            append("  ")
+                            pushStyle(androidx.compose.ui.text.SpanStyle(
+                                color = Putih, fontWeight = FontWeight.Bold))
+                            append(if (buka) "Sembunyikan" else "Selengkapnya")
+                            pop()
+                        }
+                    }, color = Color(0xFFE2E2E2), fontSize = 12.sp,
+                        lineHeight = 18.sp,
                         maxLines = if (buka) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { buka = !buka })
-                    if (sinopsis.length > 220) Text(
-                        if (buka) "Sembunyikan" else "Selengkapnya",
-                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                        modifier = Modifier.clickable { buka = !buka }
-                            .padding(vertical = 4.dp))
-                }
-                Spacer(Modifier.height(13.dp))
+                        modifier = Modifier.padding(bottom = 13.dp)
+                            .clickable { buka = !buka })
+                } else Spacer(Modifier.height(13.dp))
                 DaftarEpisode(judul, epAktif, { unduhInfo = true },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
@@ -230,13 +231,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
 }
 
 @Composable
+private fun LencanaDetail(teks: String) {
+    Box(Modifier.height(16.dp).clip(RoundedCornerShape(4.dp))
+        .background(Color(0xFF323232)).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center) {
+        Text(teks, color = Putih, fontSize = 10.sp, lineHeight = 15.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
                        label: String, onKlik: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable { onKlik() }.padding(vertical = 4.dp)) {
         Icon(ikon, label, tint = Putih, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = Putih, fontSize = 10.sp)
+        Text(label, color = Putih, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
@@ -248,9 +257,17 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
     var pilih by remember(eps) {
         mutableIntStateOf(rentang.indexOfFirst { aktif in it }.coerceAtLeast(0))
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    var terbalik by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(bottom = 24.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Text("${eps.size} Episode", color = Putih, fontSize = 13.sp,
-            modifier = Modifier.weight(1f))
+            lineHeight = 19.5.sp, modifier = Modifier.weight(1f))
+        // Ikon urut + unduh REA 14 jarak 4 di kepala episode.
+        Icon(Icons.AutoMirrored.Filled.Sort, "Urut episode", tint = Putih,
+            modifier = Modifier.size(14.dp).clickable { terbalik = !terbalik })
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Filled.Download, "Unduh semua", tint = Putih,
+            modifier = Modifier.size(14.dp).clickable { onUnduh() })
     }
     if (rentang.size > 1) {
         Spacer(Modifier.height(12.dp))
@@ -259,13 +276,14 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
             items(rentang.indices.toList()) { i ->
                 val on = i == pilih
                 ChipApp("${rentang[i].first()}–${rentang[i].last()}", aktif = on,
-                    ukuran = 12, sudut = 20, padH = 14, padV = 7) { pilih = i }
+                    ukuran = 12, sudut = 4, padH = 10, padV = 6) { pilih = i }
             }
         }
     }
     Spacer(Modifier.height(16.dp))
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        rentang[pilih.coerceIn(0, rentang.lastIndex)].forEach { ep ->
+        (rentang[pilih.coerceIn(0, rentang.lastIndex)]
+                .let { if (terbalik) it.reversed() else it }).forEach { ep ->
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(120.dp).height(68.dp)

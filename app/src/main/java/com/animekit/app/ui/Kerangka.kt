@@ -1,10 +1,5 @@
 package com.animekit.app.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,27 +15,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 // Skeleton pola REA Laftel: seukuran kartu asli supaya tata letak
 // tidak melompat saat data datang. Poster 124x176 radius 4,
 // Lanjut Menonton 196x110 radius 4, margin 16, jarak 8.
-@Composable
-private fun Modifier.denyut(sudut: Int = 4): Modifier {
-    val alfa by rememberInfiniteTransition(label = "denyut").animateFloat(
-        1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alfa")
-    return graphicsLayer { alpha = alfa }.clip(RoundedCornerShape(sudut.dp)).background(KremGelap)
-}
+// Skeleton REA diam tanpa shimmer: background3 #323232 radius 4.
+private fun Modifier.denyut(sudut: Int = 4): Modifier =
+    clip(RoundedCornerShape(sudut.dp)).background(Color(0xFF323232))
 
 @Composable
 fun KerangkaBeranda() {
     Column(Modifier.fillMaxSize().background(Hitam)) {
         // Hero Unggulan rasio sama layar asli.
-        Box(Modifier.fillMaxWidth().aspectRatio(0.72f).denyut(0))
+        Box(Modifier.fillMaxWidth().height(530.dp).denyut(0)) // hero REA 530
         Spacer(Modifier.height(12.dp))
         Box(Modifier.padding(start = 16.dp).width(150.dp).height(20.dp).denyut())
         Spacer(Modifier.height(12.dp))
