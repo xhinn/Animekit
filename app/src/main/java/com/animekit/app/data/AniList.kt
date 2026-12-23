@@ -78,7 +78,37 @@ object AniList {
             }.getOrElse { null to null }
         }
 
+    private val cacheGambar = mutableMapOf<Int, String>()
+
+    /**
+     * Banner/poster resolusi asli AniList untuk hero Unggulan dan
+     * banner Detail. Katalog lokal bannernya lebar maks 960 (poster
+     * 372): dipotong ke hero potret 530dp / banner detail 360dp
+     * hasilnya buram, apalagi banner ultra-lebar 960x202. Di HP
+     * (IP residensial) AniList memberi bannerImage asli ±1900px.
+     * Gagal = peta kosong, pemanggil tetap memakai gambar katalog.
+     */
+    suspend fun gambarHD(id: List<Int>): Map<Int, String> =
+        withContext(Dispatchers.IO) {
+            val kurang = id.distinct().filter { it !in cacheGambar }
+            if (kurang.isNotEmpty()) runCatching {
+                val q = "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){" +
+                    "id bannerImage coverImage{extraLarge}}}}"
+                val media = tanya(q, JSONObject().put("i", JSONArray(kurang)))
+                    .getJSONObject("Page").getJSONArray("media")
+                for (n in 0 until media.length()) {
+                    val m = media.getJSONObject(n)
+                    val url = m.optString("bannerImage").ifBlank {
+                        m.optJSONObject("coverImage")?.optString("extraLarge") ?: ""
+                    }
+                    if (url.isNotBlank()) cacheGambar[m.getInt("id")] = url
+                }
+            }
+            id.mapNotNull { i -> cacheGambar[i]?.let { i to it } }.toMap()
+        }
+
     /** Rentang pembuka saja (kompatibilitas pemanggil lama). */
     suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
         lewati(id, episode, durasiMs).first
 }
+
