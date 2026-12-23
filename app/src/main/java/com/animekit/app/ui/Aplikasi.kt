@@ -317,15 +317,15 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
 // Navbar pola REA Laftel: bar 52 dp + inset, latar #121212,
 // garis atas 1 dp #323232, ikon 24 dp stroke 1,7, label 10 sp
 // regular, jarak ikon-label 0, tanpa titik Intip. Warna tetap
-// Animekit: aktif kuning, tidak aktif putih.
+// Animekit: aktif putih, tidak aktif abu.
 @Composable
 private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Hitam)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF323232)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1F1F1F)))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp)) {
             TAB.forEachIndexed { i, t ->
                 val dipilih = i == aktif
-                val warna = if (dipilih) Kuning else Putih
+                val warna = if (dipilih) Kuning else Color(0xFFABABAB)
                 Column(Modifier.weight(1f).fillMaxSize().clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null) { onPilih(i) },
@@ -664,7 +664,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             if (sinopsisTerbuka) Putih else Color(0x59FFFFFF),
             animationSpec = tween(300), label = "tonton")
         val warnaTulisanTonton by animateColorAsState(
-            if (sinopsisTerbuka) Color(0xFF121212) else Putih,
+            if (sinopsisTerbuka) Color(0xFF000000) else Putih,
             animationSpec = tween(300), label = "tulisanTonton")
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Latar: poster layar penuh diburamkan 10 (REA).

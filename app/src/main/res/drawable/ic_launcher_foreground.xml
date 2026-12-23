@@ -5,6 +5,6 @@
         <group android:translateX="-9.5" android:translateY="14.5">
             <path android:fillColor="#FFFFFF" android:pathData="M291.0,769.0 A22.0,22.0 0 0 1 272.2,735.6 L558.5,261.6 A70.0,70.0 0 0 1 687.0,283.3 L773.0,691.8 A64.0,64.0 0 0 1 710.4,769.0 L621.9,769.0 A8.0,8.0 0 0 1 614.1,762.6 L570.1,553.9 A6.0,6.0 0 0 0 559.1,552.0 L430.4,765.1 A8.0,8.0 0 0 1 423.5,769.0 Z"/>
         </group>
-        <path android:fillColor="#FFD400" android:pathData="M524.4,709.5a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M524.4,709.5a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z"/>
     </group>
 </vector>

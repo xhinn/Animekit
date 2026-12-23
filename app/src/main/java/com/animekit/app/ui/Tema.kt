@@ -30,20 +30,20 @@ object Mode {
     var gelap by mutableStateOf(true)
 }
 
-// Hitam, kuning, putih. Nama lama dipertahankan supaya layar yang
-// tidak dirombak tetap kompilasi; Vermillion kini aksen kuning.
-val Hitam = Color(0xFF121212)
-val Kuning = Color(0xFFFFD400)
+// Hitam, putih. Nama lama dipertahankan supaya layar yang
+// tidak dirombak tetap kompilasi; Vermillion kini aksen putih.
+val Hitam = Color(0xFF000000)
+val Kuning = Color(0xFFFFFFFF)
 
 /** Font logo Animekit: Outfit Bold (lisensi OFL, ada di assets/licenses). */
 val FontLogo = FontFamily(Font(R.font.outfit_bold, FontWeight.Bold))
 val Krem: Color get() = Hitam
-val KremGelap: Color get() = Color(0xFF323232) // background3 REA
-val Kartu: Color get() = Color(0xFF121212) // background1 REA
+val KremGelap: Color get() = Color(0xFF1F1F1F) // background3 REA
+val Kartu: Color get() = Color(0xFF000000) // background1 REA
 val Tinta: Color get() = Color(0xFFF7F7F7) // foreground1 REA
 val TintaLembut: Color get() = Color(0xFFABABAB) // foreground3 REA
 val Vermillion: Color get() = Kuning
-val Garis: Color get() = Color(0xFF323232) // border1 REA
+val Garis: Color get() = Color(0xFF1F1F1F) // border1 REA
 val Putih = Color(0xFFFFFFFF)
 
 // Skala font REA Laftel: judul 24/20/18/16, teks 14/13/12/11/10,
@@ -70,28 +70,28 @@ private val bentuk = Shapes(
 @Composable
 fun TemaAnimekit(isi: @Composable () -> Unit) {
     Mode.gelap = true
-    // Semua peran diisi token gelap REA + kuning Animekit supaya
+    // Semua peran diisi token gelap REA hitam-putih supaya
     // warna bawaan Material (ungu-abu) tidak bocor ke chip/menu/dialog.
     val skema = darkColorScheme(
         primary = Kuning, onPrimary = Hitam,
-        primaryContainer = Color(0xFF323232), onPrimaryContainer = Color(0xFFF7F7F7),
+        primaryContainer = Color(0xFF1F1F1F), onPrimaryContainer = Color(0xFFF7F7F7),
         secondary = Color(0xFFF7F7F7), onSecondary = Hitam,
-        secondaryContainer = Color(0xFF323232), onSecondaryContainer = Color(0xFFF7F7F7),
+        secondaryContainer = Color(0xFF1F1F1F), onSecondaryContainer = Color(0xFFF7F7F7),
         tertiary = Kuning, onTertiary = Hitam,
-        tertiaryContainer = Color(0xFF323232), onTertiaryContainer = Color(0xFFF7F7F7),
-        error = Color(0xFFF16361), onError = Hitam,
-        errorContainer = Color(0xFF323232), onErrorContainer = Color(0xFFF7F7F7),
+        tertiaryContainer = Color(0xFF1F1F1F), onTertiaryContainer = Color(0xFFF7F7F7),
+        error = Color(0xFFFFFFFF), onError = Hitam,
+        errorContainer = Color(0xFF1F1F1F), onErrorContainer = Color(0xFFF7F7F7),
         background = Hitam, onBackground = Color(0xFFF7F7F7),
         surface = Hitam, onSurface = Color(0xFFF7F7F7),
-        surfaceVariant = Color(0xFF323232), onSurfaceVariant = Color(0xFFABABAB),
+        surfaceVariant = Color(0xFF1F1F1F), onSurfaceVariant = Color(0xFFABABAB),
         surfaceTint = Color.Transparent,
         inverseSurface = Color(0xFFF7F7F7), inverseOnSurface = Hitam,
         inversePrimary = Hitam,
-        outline = Color(0xFF323232), outlineVariant = Color(0xFF505050),
+        outline = Color(0xFF1F1F1F), outlineVariant = Color(0xFF505050),
         scrim = Color.Black,
         surfaceBright = Color(0xFF505050), surfaceDim = Hitam,
         surfaceContainerLowest = Color.Black, surfaceContainerLow = Hitam,
-        surfaceContainer = Color(0xFF121212), surfaceContainerHigh = Color(0xFF323232),
+        surfaceContainer = Color(0xFF000000), surfaceContainerHigh = Color(0xFF1F1F1F),
         surfaceContainerHighest = Color(0xFF505050),
     )
     MaterialTheme(colorScheme = skema, typography = tipografi, shapes = bentuk) {

@@ -181,7 +181,7 @@ fun PanelDebugWaktu(modifier: Modifier = Modifier) {
         Text(
             if (tampil) DebugWaktu.baris().joinToString("\n")
             else "DEBUG",
-            color = Color(0xFF7CFC9A), fontSize = 9.sp,
+            color = Color(0xFFFFFFFF), fontSize = 9.sp,
             lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }

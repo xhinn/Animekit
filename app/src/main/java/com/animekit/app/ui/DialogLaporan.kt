@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.animekit.app.data.LaporanGalat
 
 private fun warnaTingkat(tingkat: String): Color = when (tingkat) {
-    "KRITIS" -> Color(0xFFFF5A5F)
-    "TINGGI" -> Color(0xFFFF9F43)
+    "KRITIS" -> Color(0xFFFFFFFF)
+    "TINGGI" -> Color(0xFFABABAB)
     "SEDANG" -> Kuning
     else -> TintaLembut
 }

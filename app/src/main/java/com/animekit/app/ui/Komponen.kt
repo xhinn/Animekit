@@ -189,7 +189,7 @@ fun labelEpisode(judul: String, ep: Int): String {
  * Aktif = latar sedikit lebih terang + garis putih tipis + teks tebal
  * (kuning hanya aksen kecil di tempat lain). [bintang] menambah ikon skor.
  */
-val LatarChip = Color(0xFF323232)
+val LatarChip = Color(0xFF1F1F1F)
 val LatarChipAktif = Color(0xFF505050)
 
 @Composable
@@ -223,7 +223,7 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
                   onPilih: (String) -> Unit, onTutup: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onTutup,
-        containerColor = Color(0xFF121212), contentColor = Putih,
+        containerColor = Color(0xFF000000), contentColor = Putih,
         scrimColor = Color(0xB3000000), // peredup REA hitam 70%
         shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)

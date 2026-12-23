@@ -156,7 +156,7 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Kolom cari: sudut lembut, garis tipis, tombol hapus berupa ikon.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-            .height(32.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF323232))
+            .height(32.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1F1F1F))
             .padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, tint = Color(0xFFF7F7F7),
@@ -198,7 +198,7 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
                 }
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp)
-                .background(Color(0xFF323232)))
+                .background(Color(0xFF1F1F1F)))
         }
         // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
         // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
@@ -645,7 +645,7 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
         Box(Modifier.matchParentSize().background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
                 0f to Color.Transparent, 0.42f to Color(0x33000000),
-                0.58f to Color(0xB3121212), 0.72f to Hitam, 1f to Hitam)))
+                0.58f to Color(0xB3000000), 0.72f to Hitam, 1f to Hitam)))
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
             .size(48.dp).clip(CircleShape).clickable { onTutup() }, Alignment.Center) {
             Icon(Icons.Filled.Close, "Tutup", tint = Putih, modifier = Modifier.size(26.dp))

@@ -233,7 +233,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
 @Composable
 private fun LencanaDetail(teks: String) {
     Box(Modifier.height(16.dp).clip(RoundedCornerShape(4.dp))
-        .background(Color(0xFF323232)).padding(horizontal = 4.dp),
+        .background(Color(0xFF1F1F1F)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center) {
         Text(teks, color = Putih, fontSize = 10.sp, lineHeight = 15.sp, maxLines = 1)
     }
