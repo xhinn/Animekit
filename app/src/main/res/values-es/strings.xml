@@ -217,8 +217,8 @@
     <string name="bagikan_di_animekit">%1$s en Animekit</string>
     <string name="sembunyikan">Ocultar</string>
     <string name="selengkapnya">Leer más</string>
-    <string name="sinopsis_coba_lagi">La sinopsis en este idioma aún no está disponible. Inténtalo de nuevo</string>
-    <string name="sinopsis_menyiapkan">Preparando la traducción en el dispositivo… descarga única del modelo de idioma de unos 30 MB, luego funciona sin conexión.</string>
+    <string name="sinopsis_coba_lagi">La sinopsis en inglés aún no está disponible.</string>
+    <string name="sinopsis_menyiapkan">La sinopsis en inglés se está preparando.</string>
     <string name="urut_episode">Ordenar episodios</string>
     <string name="unduh_semua">Descargar todo</string>
     <string name="menit_jumlah">%1$d minutos</string>

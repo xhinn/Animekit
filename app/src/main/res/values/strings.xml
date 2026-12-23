@@ -218,8 +218,8 @@
     <string name="bagikan_di_animekit">%1$s di Animekit</string>
     <string name="sembunyikan">Sembunyikan</string>
     <string name="selengkapnya">Selengkapnya</string>
-    <string name="sinopsis_coba_lagi">Sinopsis bahasa ini belum tersedia. Coba lagi</string>
-    <string name="sinopsis_menyiapkan">Menyiapkan terjemahan di HP… model bahasa sekali unduh ±30 MB, sesudah itu bisa offline.</string>
+    <string name="sinopsis_coba_lagi">Sinopsis English belum tersedia.</string>
+    <string name="sinopsis_menyiapkan">Sinopsis English sedang disiapkan.</string>
     <string name="urut_episode">Urut episode</string>
     <string name="unduh_semua">Unduh semua</string>
     <string name="menit_jumlah">%1$d menit</string>

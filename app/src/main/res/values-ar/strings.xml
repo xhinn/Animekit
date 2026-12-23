@@ -217,8 +217,8 @@
     <string name="bagikan_di_animekit">%1$s على Animekit</string>
     <string name="sembunyikan">إخفاء</string>
     <string name="selengkapnya">اقرأ المزيد</string>
-    <string name="sinopsis_coba_lagi">الملخص بهذه اللغة غير متوفر بعد. حاول مرة أخرى</string>
-    <string name="sinopsis_menyiapkan">جارٍ تجهيز الترجمة على الجهاز… تنزيل نموذج اللغة مرة واحدة بنحو 30 ميغابايت، ثم يعمل دون اتصال.</string>
+    <string name="sinopsis_coba_lagi">الملخص بالإنجليزية غير متوفر بعد.</string>
+    <string name="sinopsis_menyiapkan">جارٍ تجهيز الملخص بالإنجليزية.</string>
     <string name="urut_episode">ترتيب الحلقات</string>
     <string name="unduh_semua">تنزيل الكل</string>
     <string name="menit_jumlah">%1$d دقيقة</string>

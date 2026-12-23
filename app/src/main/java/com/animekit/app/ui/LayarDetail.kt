@@ -224,121 +224,23 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             kirim, ctx.getString(R.string.bagikan)))
                     }
                 }
-                // Sinopsis mengikuti Bahasa Aplikasi persis.
-                // Bahasa dibaca dari konfigurasi aktif (bukan
-                // remember tanpa kunci): ganti bahasa aplikasi
-                // langsung mengganti sinopsis tanpa restart,
-                // UI dan sinopsis satu bahasa. Diterjemahkan
-                // di HP dari bahasaDasar katalog ke target,
-                // cache per judul+bahasaDasar+target+hash.
-                // Fallback teks dasar
-                // hanya selama menyiapkan/gagal, ada Coba Lagi,
-                // tidak terkunci/dicache sebagai terjemahan.
-                val konfigurasi =
-                    androidx.compose.ui.platform.LocalConfiguration.current
-                val bahasaSinopsis = remember(konfigurasi) {
-                    val tag = konfigurasi.locales[0]
-                        ?.toLanguageTag() ?: "en"
-                    val dasar = tag.substringBefore('-')
-                    when {
-                        tag.startsWith("zh") -> "zh-Hans"
-                        dasar == "in" -> "id"
-                        dasar in com.animekit.app.data.Simpanan
-                            .BAHASA_GLOBAL -> dasar
-                        else -> com.animekit.app.data.Simpanan
-                            .kodeLocaleAplikasi(
-                                com.animekit.app.data.Simpanan
-                                    .bahasaAplikasi(ctx), dasar)
-                    }
-                }
-                // Dasar tampil seketika sinopsis dasar asli
-                // (bahasaDasar katalog, tidak selalu Indonesia);
-                // sama dengan Bahasa Aplikasi = tampil asli,
-                // beda = diganti terjemahan HP/cache siap.
-                val bahasaDasar = judul.bahasaDasar
-                val sinopsisDasar = remember(judul.id) {
-                    com.animekit.app.data
-                        .sinopsisDasarUntuk(judul.sinopsisDasar) }
-                var percobaanSinopsis by remember(
-                    judul.id, bahasaSinopsis) { mutableIntStateOf(0) }
-                var gagalSinopsis by remember(
-                    judul.id, bahasaSinopsis) { mutableStateOf(false) }
-                var menyiapkanSinopsis by remember(
-                    judul.id, bahasaSinopsis) { mutableStateOf(false) }
-                val hashSinopsis = remember(judul.id) {
-                    com.animekit.app.data.Simpanan
-                        .hashSinopsis(judul.sinopsisDasar) }
-                fun cacheSinopsisLayak(): String? =
-                    listOf(
-                        com.animekit.app.data.Simpanan
-                            .sinopsisCacheHash(ctx, judul.id,
-                                bahasaDasar, bahasaSinopsis,
-                                hashSinopsis),
-                        com.animekit.app.data.Simpanan
-                            .sinopsisCache(ctx, judul.id,
-                                bahasaSinopsis))
-                        .firstOrNull {
-                            com.animekit.app.data
-                                .sinopsisLayakCache(
-                                    bahasaSinopsis, bahasaDasar, it,
-                                    judul.sinopsisDasar) }
-                        ?.let { com.animekit.app.data
-                            .bersihkanTeksSinopsis(it) }
-                var sinopsis by remember(judul.id, bahasaSinopsis) {
-                    mutableStateOf(cacheSinopsisLayak()
-                        ?: sinopsisDasar) }
-                LaunchedEffect(judul.id, bahasaSinopsis,
-                    percobaanSinopsis) {
-                    val perlu = com.animekit.app.data
-                        .perluTerjemahSinopsis(bahasaSinopsis,
-                            bahasaDasar,
-                            cacheSinopsisLayak() ?: "",
-                            judul.sinopsisDasar)
-                    if (!perlu) {
-                        gagalSinopsis = false
-                        menyiapkanSinopsis = false
-                        return@LaunchedEffect
-                    }
-                    // SATU-SATUNYA jalur terjemahan sinopsis:
-                    // ML Kit on-device di HP dari bahasaDasar
-                    // katalog ke Bahasa Aplikasi (perintah
-                    // pengguna 2026-12-24: cara Altare dibuang,
-                    // dasar tidak selalu Indonesia). Tidak ada
-                    // jalur server sama sekali. Model hanya
-                    // bahasa yang dipilih, hasil dicache per
-                    // judul+bahasaDasar+target+hash,
-                    // sinopsis asli tampil selama menyiapkan
-                    // lalu berganti otomatis. Gagal = fallback
-                    // asli jujur + Coba Lagi, tidak terkunci.
-                    menyiapkanSinopsis = true
-                    val hasil = com.animekit.app.data
-                        .terjemahkanSinopsis(
-                            com.animekit.app.data
-                                .bersihkanTeksSinopsis(
-                                    judul.sinopsisDasar),
-                            bahasaDasar, bahasaSinopsis) ?: ""
-                    menyiapkanSinopsis = false
-                    if (com.animekit.app.data
-                            .sinopsisLayakCache(bahasaSinopsis,
-                                bahasaDasar, hasil,
-                                judul.sinopsisDasar)) {
-                        val bersih = com.animekit.app.data
-                            .bersihkanTeksSinopsis(hasil)
-                        com.animekit.app.data.Simpanan
-                            .simpanSinopsisCacheHash(ctx, judul.id,
-                                bahasaDasar, bahasaSinopsis,
-                                hashSinopsis, bersih)
-                        sinopsis = bersih
-                        gagalSinopsis = false
-                    } else gagalSinopsis = true
-                }
-                if (sinopsis.isNotBlank()) {
-                    var buka by remember(sinopsis) {
-                        mutableStateOf(false) }
-                    var terpotong by remember(sinopsis) {
-                        mutableStateOf(false) }
-                    Spacer(Modifier.height(8.dp))
-                    Column(Modifier.padding(bottom = 13.dp)) {
+                // Sinopsis tetap English saja (perintah
+                // pengguna 2026-12-24): tanpa mesin terjemahan, tanpa
+                // layanan/penerjemah sistem, tanpa cache.
+                // Dasar English asli tampil apa pun Bahasa
+                // Aplikasi; dasar bukan English/kosong =
+                // placeholder mengikuti Bahasa Aplikasi,
+                // teks Indonesia tidak ditampilkan.
+                val sinopsis = remember(judul.id,
+                    judul.sinopsisDasar, judul.bahasaDasar) {
+                    com.animekit.app.data.sinopsisEnglish(judul) }
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.padding(bottom = 13.dp)) {
+                    if (sinopsis != null) {
+                        var buka by remember(sinopsis) {
+                            mutableStateOf(false) }
+                        var terpotong by remember(sinopsis) {
+                            mutableStateOf(false) }
                         Column(Modifier.clickable { buka = !buka }) {
                             Text(sinopsis,
                                 color = Color(0xFFE2E2E2),
@@ -357,26 +259,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp, lineHeight = 18.sp)
                         }
-                        if (menyiapkanSinopsis) Text(
-                            stringResource(
-                                R.string.sinopsis_menyiapkan),
-                            color = Color(0xFFABABAB),
-                            fontSize = 12.sp, lineHeight = 18.sp,
-                            modifier = Modifier.padding(top = 6.dp))
-                        if (gagalSinopsis) Text(
-                            stringResource(
-                                R.string.sinopsis_coba_lagi),
-                            color = Putih, fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .clickable {
-                                    gagalSinopsis = false
-                                    percobaanSinopsis++
-                                })
-                    }
-                } else Spacer(Modifier.height(13.dp))
+                    } else Text(
+                        stringResource(
+                            R.string.sinopsis_menyiapkan),
+                        color = Color(0xFFABABAB),
+                        fontSize = 12.sp, lineHeight = 18.sp)
+                }
                 DaftarEpisode(judul, epAktif, { unduhEpisode = it },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))

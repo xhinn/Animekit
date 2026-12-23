@@ -217,8 +217,8 @@
     <string name="bagikan_di_animekit">Animekitの%1$s</string>
     <string name="sembunyikan">閉じる</string>
     <string name="selengkapnya">続きを読む</string>
-    <string name="sinopsis_coba_lagi">この言語のあらすじはまだありません。もう一度お試しください</string>
-    <string name="sinopsis_menyiapkan">端末内翻訳を準備中…言語モデルを一度だけ約30MBダウンロードすれば、以後オフラインで使えます。</string>
+    <string name="sinopsis_coba_lagi">英語のあらすじはまだありません。</string>
+    <string name="sinopsis_menyiapkan">英語のあらすじを準備中です。</string>
     <string name="urut_episode">エピソード順</string>
     <string name="unduh_semua">すべてダウンロード</string>
     <string name="menit_jumlah">%1$d分</string>

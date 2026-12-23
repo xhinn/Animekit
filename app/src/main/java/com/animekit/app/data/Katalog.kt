@@ -96,9 +96,8 @@ fun bolehTimpa(versiCache: Int, versiSegar: Int): Boolean =
 
 /** Normalisasi bahasaDasar katalog ke kode aplikasi:
  *  kosong/field lama = "id", in->id, zh*->zh-Hans,
- *  en-US->en dan sejenisnya. Kode di luar set global tetap
- *  dikembalikan apa adanya sebagai bahasa sumber terjemahan
- *  (ML Kit yang menilai dukungannya), bukan dikarang id. */
+ *  en-US->en dan sejenisnya. Kode lain dikembalikan apa
+ *  adanya; hanya "en" yang sinopsisnya ditampilkan. */
 fun normalisasiBahasaDasar(kode: String): String {
     val bersih = kode.trim().lowercase()
     if (bersih.isBlank()) return "id"

@@ -217,8 +217,8 @@
     <string name="bagikan_di_animekit">Animekit पर %1$s</string>
     <string name="sembunyikan">छिपाएँ</string>
     <string name="selengkapnya">और पढ़ें</string>
-    <string name="sinopsis_coba_lagi">इस भाषा में सारांश अभी उपलब्ध नहीं है। फिर कोशिश करें</string>
-    <string name="sinopsis_menyiapkan">डिवाइस पर अनुवाद तैयार हो रहा है… भाषा मॉडल एक बार लगभग 30 MB डाउनलोड होगा, फिर ऑफ़लाइन चलेगा।</string>
+    <string name="sinopsis_coba_lagi">अंग्रेज़ी सारांश अभी उपलब्ध नहीं है।</string>
+    <string name="sinopsis_menyiapkan">अंग्रेज़ी सारांश तैयार किया जा रहा है।</string>
     <string name="urut_episode">एपिसोड क्रमबद्ध करें</string>
     <string name="unduh_semua">सभी डाउनलोड करें</string>
     <string name="menit_jumlah">%1$d मिनट</string>

@@ -1835,8 +1835,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 color = Putih, fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
-                            val sin = remember(judul.sinopsis) {
-                                bersihSinopsisPutar(judul.sinopsis) }
+                            val sin = remember(judul.id,
+                                judul.sinopsisDasar,
+                                judul.bahasaDasar) {
+                                com.animekit.app.data
+                                    .sinopsisEnglish(judul)
+                                    ?.let { bersihSinopsisPutar(it) }
+                                    ?: "" }
                             if (sin.isNotBlank()) Text(sin, color = Color(0xFF8A8A8A),
                                 fontSize = 13.sp, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis)
@@ -1962,7 +1967,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            val sinopsis = remember(judul.sinopsis) { bersihSinopsisPutar(judul.sinopsis) }
+            val sinopsis = remember(judul.id, judul.sinopsisDasar,
+                    judul.bahasaDasar) {
+                    com.animekit.app.data.sinopsisEnglish(judul)
+                        ?.let { bersihSinopsisPutar(it) } ?: "" }
             if (sinopsis.isNotBlank()) {
                 var buka by remember { mutableStateOf(false) }
                 val panjang = sinopsis.length > 90

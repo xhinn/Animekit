@@ -15,11 +15,9 @@ data class Judul(
     val genre: List<String> = emptyList(),
     val status: String = "",
     val format: String = "",
-    // Sinopsis dasar katalog + bahasanya. Dasar TIDAK selalu
-    // Indonesia: katalog baru membawa sinopsisDasar +
-    // bahasaDasar; katalog lama hanya sinopsis (Indonesia,
-    // penanda jujur di parser Katalog). Terjemahan total di HP
-    // dari bahasaDasar ke Bahasa Aplikasi.
+    // Sinopsis dasar katalog + bahasanya. Sinopsis tetap
+    // English saja: hanya dasar bahasaDasar="en" yang
+    // ditampilkan; dasar lain/kosong = placeholder UI.
     val sinopsisDasar: String = "",
     val bahasaDasar: String = "id",
     val baris: List<String> = emptyList(),

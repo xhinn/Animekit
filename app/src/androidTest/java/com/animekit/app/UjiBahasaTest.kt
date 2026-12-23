@@ -21,12 +21,8 @@ import com.animekit.app.data.diffBaru
 import com.animekit.app.data.Calon
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.versiDariTeks
+import com.animekit.app.data.sinopsisEnglish
 import com.animekit.app.ui.susunBeranda
-import com.animekit.app.data.perluTerjemahSinopsis
-import com.animekit.app.data.sinopsisDasarUntuk
-import com.animekit.app.data.sinopsisLayakCache
-import com.animekit.app.data.bahasaMlKit
-import com.animekit.app.data.terjemahkanSinopsis
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -339,32 +335,28 @@ class UjiBahasaTest {
             diffBaru(lama, baru))
     }
 
-    // Sinopsis mengikuti Bahasa Aplikasi, total di HP dari
-    // bahasaDasar katalog (tidak selalu Indonesia):
-    // dasar English -> Indonesia wajib terjemah, -> English
-    // tampil asli, -> Arab terjemah; dasar Indonesia lama ->
-    // English terjemah, -> Indonesia asli. Fallback dasar
-    // tidak pernah dicache sebagai bahasa lain.
-    @Test fun sinopsisIkutiBahasaAplikasi() {
-        val id = "Gintama berjuang di Edo."
-        val en = "Gintama fights in Edo."
-        // Dasar Indonesia lama (field sinopsis, bahasaDasar id).
-        assertEquals(id, sinopsisDasarUntuk(id))
-        assertFalse(perluTerjemahSinopsis("id", "id", "", id))
-        assertTrue(perluTerjemahSinopsis("en", "id", "", id))
-        assertFalse(perluTerjemahSinopsis("en", "id", en, id))
-        // Dasar English katalog.
-        assertEquals(en, sinopsisDasarUntuk(en))
-        assertFalse(perluTerjemahSinopsis("en", "en", "", en))
-        assertTrue(perluTerjemahSinopsis("id", "en", "", en))
-        assertTrue(perluTerjemahSinopsis("ar", "en", "", en))
-        assertFalse(perluTerjemahSinopsis("id", "en", id, en))
-        // Salinan dasar ditolak sebagai terjemahan.
-        assertFalse(sinopsisLayakCache("en", "id", id, id))
-        assertFalse(sinopsisLayakCache("id", "en", en, en))
-        assertTrue(sinopsisLayakCache(
-            "ar", "en", "يقاتل غينتاما في إيدو.", en))
-        assertTrue(sinopsisLayakCache("en", "en", en, en))
+    // Sinopsis tetap English saja (perintah pengguna
+    // 2026-12-24): UI ikut Bahasa Aplikasi, sinopsis English
+    // asli sama persis di Indonesia/English/Arab; judul
+    // dasar Indonesia/kosong = placeholder bahasa UI, teks
+    // Indonesia tidak ditampilkan. Tanpa mesin/layanan
+    // terjemahan dan tanpa cache sinopsis.
+    @Test fun sinopsisTetapEnglishSaja() {
+        val en = "In Edo ruled by the Amanto aliens, " +
+            "samurai Gintoki Sakata runs the Yorozuya with " +
+            "Shinpachi and Kagura, taking any job to survive."
+        val id = "Di Edo yang dikuasai alien Amanto, " +
+            "samurai Gintoki Sakata menjalankan Yorozuya."
+        val judulEn = Judul(id = 114129, judul = "Gintama",
+            sinopsisDasar = en, bahasaDasar = "en")
+        val judulId = judulEn.copy(sinopsisDasar = id,
+            bahasaDasar = "id")
+        val judulKosong = judulEn.copy(sinopsisDasar = "",
+            bahasaDasar = "en")
+        // English sama persis apa pun bahasa UI.
+        assertEquals(en, sinopsisEnglish(judulEn))
+        assertEquals(null, sinopsisEnglish(judulId))
+        assertEquals(null, sinopsisEnglish(judulKosong))
         // Normalisasi bahasaDasar katalog.
         assertEquals("id",
             com.animekit.app.data.normalisasiBahasaDasar(""))
@@ -372,83 +364,27 @@ class UjiBahasaTest {
             com.animekit.app.data.normalisasiBahasaDasar("in"))
         assertEquals("en",
             com.animekit.app.data.normalisasiBahasaDasar("en-US"))
-        assertEquals("zh-Hans",
-            com.animekit.app.data.normalisasiBahasaDasar("zh"))
-        // String Coba Lagi sinopsis ikut bahasa UI.
+        // Placeholder mengikuti Bahasa Aplikasi, bukan teks
+        // sinopsis Indonesia.
         assertTrue(konteks("id").getString(
-            R.string.sinopsis_coba_lagi).contains("Coba lagi"))
+            R.string.sinopsis_menyiapkan)
+            .contains("Sinopsis English"))
         assertTrue(konteks("en").getString(
-            R.string.sinopsis_coba_lagi).contains("Try again"))
-    }
-
-    // Terjemahan sinopsis DI HP (ML Kit), satu-satunya jalur:
-    // sinopsis Indonesia Gintama ke SEMUA 10 bahasa target
-    // aplikasi, hasil tidak kosong dan tidak sama persis
-    // Indonesia, Arab aksara RTL, Indonesia asli tanpa model,
-    // cache kedua terbaca tanpa terjemahan ulang, bahasa tak
-    // didukung gagal jujur (null -> UI Coba Lagi).
-    @Test fun terjemahSinopsisDiHpSemuaBahasa() {
-        val target = listOf("en", "es", "pt", "fr", "de", "ja",
-            "ko", "zh-Hans", "hi", "ar")
-        (listOf("id") + target).forEach {
-            assertTrue("$it tidak didukung ML Kit",
-                bahasaMlKit(it) != null)
-        }
-        assertEquals(null, bahasaMlKit("xx"))
+            R.string.sinopsis_menyiapkan)
+            .contains("English synopsis"))
+        val arab = konteks("ar").getString(
+            R.string.sinopsis_menyiapkan)
+        assertTrue(Regex("[\\u0600-\\u06FF]")
+            .containsMatchIn(arab))
+        assertTrue(arab != id && !arab.contains("Di Edo"))
         assertEquals(android.view.View.LAYOUT_DIRECTION_RTL,
             konteks("ar").resources.configuration
                 .layoutDirection)
-        val id = "Di Edo yang dikuasai alien Amanto, samurai " +
-            "Gintoki Sakata menjalankan Yorozuya bersama " +
-            "Shinpachi dan Kagura, menerima pekerjaan apa pun " +
-            "demi bertahan hidup."
-        kotlinx.coroutines.runBlocking {
-            assertEquals(id, terjemahkanSinopsis(id, "id", "id"))
-            assertEquals(null,
-                terjemahkanSinopsis(id, "id", "xx"))
-            // Dasar English -> Bahasa Indonesia nyata di HP.
-            val enDasar = "In Edo ruled by the Amanto aliens, " +
-                "samurai Gintoki Sakata runs the Yorozuya with " +
-                "Shinpachi and Kagura, taking any job to survive."
-            val keId = kotlinx.coroutines.withTimeout(300_000) {
-                terjemahkanSinopsis(enDasar, "en", "id") }
-            assertTrue("en->id kosong", !keId.isNullOrBlank())
-            assertTrue("en->id masih English: $keId",
-                keId != enDasar)
-            assertTrue("en->id bukan Indonesia: $keId",
-                Regex("(?i)\\b(di|yang|dan|dengan|untuk)\\b")
-                    .containsMatchIn(keId!!))
-            for (bahasa in target) {
-                val hasil = kotlinx.coroutines
-                    .withTimeout(300_000) {
-                        terjemahkanSinopsis(id, "id", bahasa) }
-                assertTrue("$bahasa kosong",
-                    !hasil.isNullOrBlank())
-                assertTrue("$bahasa masih Indonesia: $hasil",
-                    hasil != id)
-                if (bahasa in listOf("en", "es", "pt", "fr",
-                        "de"))
-                    assertTrue("$bahasa tanpa Edo: $hasil",
-                        hasil!!.contains("Edo"))
-                if (bahasa == "en") assertTrue(
-                    "English bukan Inggris: $hasil",
-                    Regex("(?i)\\b(the|with|and|in)\\b")
-                        .containsMatchIn(hasil!!))
-                if (bahasa == "ar") assertTrue(
-                    "Arab bukan aksara Arab: $hasil",
-                    Regex("[\\u0600-\\u06FF]")
-                        .containsMatchIn(hasil!!))
-                val ctx = InstrumentationRegistry
-                    .getInstrumentation().targetContext
-                val hash = Simpanan.hashSinopsis(id)
-                Simpanan.simpanSinopsisCacheHash(
-                    ctx, 999001, "id", bahasa, hash, hasil!!)
-                assertEquals(hasil, Simpanan.sinopsisCacheHash(
-                    ctx, 999001, "id", bahasa, hash))
-                assertFalse(perluTerjemahSinopsis(
-                    bahasa, "id", hasil, id))
-            }
-        }
+        // UI Detail/navigasi tetap ikut bahasa (kunci sama).
+        assertEquals("Beranda", konteks("id")
+            .getString(R.string.nav_beranda))
+        assertEquals("Home", konteks("en")
+            .getString(R.string.nav_beranda))
     }
 
 }

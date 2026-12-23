@@ -899,7 +899,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                 fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Satu baris pendek di bawah judul, seperti tagline di Laftel.
-            val kutip = sekarang.sinopsis.replace(Regex("<[^>]*>"), "").trim()
+            val kutip = com.animekit.app.data.sinopsisEnglish(sekarang) ?: ""
                 .substringBefore(". ").trim()
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
@@ -1053,7 +1053,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                             Text(stringResource(R.string.ep_nomor, j.episodePertama), color = Putih,
                                 fontSize = 10.sp, lineHeight = 15.sp)
                         }
-                        val sinopsis = j.sinopsis
+                        val sinopsis = com.animekit.app.data.sinopsisEnglish(j) ?: ""
                             .replace(Regex("<[^>]*>"), "").trim()
                         if (sinopsis.isNotBlank()) {
                             Text(sinopsis, color = Color(0xFFABABAB),

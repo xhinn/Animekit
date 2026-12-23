@@ -134,39 +134,6 @@ object Simpanan {
         Locale.forLanguageTag(kodeLocaleAplikasi(
             bahasaAplikasi(ctx), Locale.getDefault().language))
 
-    // Cache sinopsis per judul+bahasa di HP. Katalog ringkas
-    // hanya membawa sinopsis dasar; bahasa lain diminta saat
-    // Detail dibuka lalu disimpan di sini.
-    fun sinopsisCache(ctx: Context, id: Int, bahasa: String): String =
-        prefs(ctx).getString("sinopsis-$id-$bahasa", "") ?: ""
-
-    fun simpanSinopsisCache(ctx: Context, id: Int, bahasa: String,
-                            teks: String) {
-        if (teks.isNotBlank()) prefs(ctx).edit()
-            .putString("sinopsis-$id-$bahasa", teks).apply()
-    }
-
-    // Cache terjemahan aplikasi per judul+bahasaDasar+target+
-    // hash sinopsis dasar: dasar berubah = hash berubah =
-    // terjemah ulang, hasil lama tidak tampil basi.
-    fun hashSinopsis(teks: String): String =
-        Integer.toHexString(teks.hashCode())
-
-    fun sinopsisCacheHash(ctx: Context, id: Int,
-                          bahasaDasar: String, bahasa: String,
-                          hash: String): String =
-        prefs(ctx).getString(
-            "sinopsis-$id-$bahasaDasar-$bahasa-$hash", "") ?: ""
-
-    fun simpanSinopsisCacheHash(ctx: Context, id: Int,
-                                bahasaDasar: String,
-                                bahasa: String, hash: String,
-                                teks: String) {
-        if (teks.isNotBlank()) prefs(ctx).edit()
-            .putString("sinopsis-$id-$bahasaDasar-$bahasa-$hash",
-                teks).apply()
-    }
-
     /** Bungkus konteks dengan locale pilihan (Android lama). */
     fun konteksBahasa(ctx: Context): Context {
         val locale = localeAplikasi(ctx)
