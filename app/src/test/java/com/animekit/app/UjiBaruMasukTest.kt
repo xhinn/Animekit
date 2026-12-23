@@ -5,14 +5,14 @@ import com.animekit.app.data.GalatUnduh
 import com.animekit.app.data.Judul
 import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.diffBaru
-import com.animekit.app.data.seedBaru
+import com.animekit.app.ui.susunBeranda
 import com.animekit.app.data.versiDariTeks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Uji murni "Baru Masuk": diff katalog lama ke baru, seed ekor,
+/** Uji murni diff katalog + integrasi Beranda tanpa rail baru:
  *  anti-turun versi, dan bentuk pesan galat tersimpan. */
 class UjiBaruMasukTest {
 
@@ -36,27 +36,9 @@ class UjiBaruMasukTest {
         assertTrue(baru.any { it.id == 3 })
         // Tanpa perubahan tidak ada entri baru.
         assertTrue(diffBaru(baru, baru).isEmpty())
-        // Cache kosong bukan diff (seed yang menangani).
+        // Cache kosong bukan diff: tidak ada entri karangan
+        // dari ekor katalog (seed dibuang 2026-12-24).
         assertTrue(diffBaru(emptyList(), baru).isEmpty())
-    }
-
-    @Test
-    fun seedEkorTerbaruKontiguDibatasi() {
-        val daftar = listOf(
-            judul(1, 12, listOf("tren")),
-            judul(2, 12, listOf("terbaru")),
-            judul(3, 1, listOf("terbaru")),
-            judul(4, 1, listOf("terbaru")))
-        // Ekor kontigu dibalik: paling akhir katalog dulu.
-        assertEquals(listOf(4, 3, 2), seedBaru(daftar).map { it.id })
-        assertTrue(seedBaru(daftar).all { it.episodeBaru == 0 })
-        // Ekor bukan terbaru = tidak ada seed karangan.
-        assertTrue(seedBaru(listOf(judul(1, 1),
-            judul(2, 1, listOf("tren")))).isEmpty())
-        // Batas 36.
-        val banyak = (1..50).map { judul(it, 1, listOf("terbaru")) }
-        assertEquals(36, seedBaru(banyak).size)
-        assertEquals(50, seedBaru(banyak).first().id)
     }
 
     @Test
@@ -82,5 +64,47 @@ class UjiBaruMasukTest {
             "res:galat_verifikasi\u001fg:res:galat_resolusi_sumber" +
                 "\u001es:1280x720\u001ei:480",
             bersarang.tersimpan())
+    }
+
+    // Entri diff masuk Episode Terbaru di depan, TANPA rail
+    // "Baru Masuk", tanpa kartu ganda, dan judul lama yang baru
+    // masuk katalog tidak menggeser Rilisan Terbaru Tahun Ini.
+    @Test
+    fun diffMasukEpisodeTerbaruTanpaRailDanGanda() {
+        val tahunIni = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.YEAR)
+        fun j(id: Int, ep: Int, tahun: Int,
+              baris: List<String> = emptyList(),
+              genre: List<String> = emptyList()) = Judul(
+            id = id, judul = "Judul $id", poster = "p$id",
+            banner = "https://x/img/banner/$id.webp",
+            tahun = tahun, episode = ep, baris = baris,
+            genre = genre, format = "TV",
+            subEpisode = (1..ep).toList())
+        val daftar = listOf(
+            j(10, 12, tahunIni, listOf("tren")),
+            j(11, 12, tahunIni),               // rilisan tahun ini
+            j(1, 13, 2020),                    // episode naik (diff)
+            j(3, 1, 2019),                     // judul lama baru masuk
+            j(4, 12, 2021),                    // episode terbaru sumber
+            j(5, 1, tahunIni, genre = listOf("Romance")))
+        val entri = listOf(EntriBaru(1, 13), EntriBaru(3, 0),
+            EntriBaru(5, 0))
+        val data = susunBeranda(daftar, emptySet(),
+            listOf(4 to 12, 1 to 13), emptyList(), entri)
+        // Diff di depan Episode Terbaru, lalu urutan sumber.
+        assertEquals(listOf(1, 3, 4),
+            data.episodeTerbaru.map { it.id })
+        assertEquals(13, data.nomorEpisodeTerbaru[1])
+        assertEquals(0, data.lencanaBaru[3])
+        // Judul lama baru masuk tidak ada di Rilisan Tahun Ini;
+        // judul tahun ini yang baru masuk tetap di Rilisan.
+        assertTrue(data.rilisan.none { it.id == 3 || it.id == 1 })
+        assertTrue(data.rilisan.any { it.id == 5 })
+        // Satu judul satu kartu di seluruh Beranda.
+        val semua = data.unggulan + data.tren + data.rilisan +
+            data.episodeTerbaru + data.donghua +
+            data.tema.flatMap { it.second }
+        assertEquals(semua.size, semua.distinctBy { it.id }.size)
     }
 }

@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">डाउनलोड विफल रहा।</string>
     <string name="subtitel_daftar">उपशीर्षक %1$s</string>
     <string name="hapus_unduhan_isi">%1$s एपिसोड %2$d %3$dp इस फ़ोन से हटाया जाएगा, जिसमें वीडियो (%4$s), ऑडियो, उपशीर्षक और आपके फ़ोल्डर की प्रति भी शामिल है।</string>
-    <string name="baru_masuk">नया जोड़ा गया</string>
     <string name="lanjut_menonton">देखना जारी रखें</string>
     <string name="sedang_tren">ट्रेंडिंग</string>
     <string name="rilisan_terbaru_tahun_ini">इस साल की नई रिलीज़</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">सारांश</string>
     <string name="video_gagal_judul">ओह! यह वीडियो अभी नहीं चल सकता</string>
     <string name="video_gagal_ket">अपना इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="video_gagal_kosong">इस एपिसोड के लिए इंडोनेशियाई उपशीर्षक वाला साफ़ स्रोत अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।</string>
+    <string name="video_gagal_jaringan">स्रोत सर्वर ने समय पर जवाब नहीं दिया। अपना कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="video_gagal_semua_mati">इस नेटवर्क पर आज़माए गए सभी स्रोत लोड नहीं हुए। नए लिंक के लिए फिर कोशिश करें।</string>
+    <string name="video_gagal_berkas">इस एपिसोड की डाउनलोड फ़ाइल उसके फ़ोल्डर में नहीं मिली।</string>
     <string name="normal">सामान्य</string>
     <string name="masukan_terjemahan_salah">गलत अनुवाद</string>
     <string name="masukan_salah_ketik">टाइपो</string>

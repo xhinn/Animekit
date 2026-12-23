@@ -330,6 +330,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var indeks by remember { mutableStateOf(0) }
     var memuat by remember { mutableStateOf(true) }
     var gagal by remember { mutableStateOf(false) }
+    // Sebab gagal per tahap untuk layar galat (tanpa nama sumber):
+    // kosong = server menjawab tanpa calon bersih bersub
+    // Indonesia, jaringan = server tidak menjawab, semua mati =
+    // calon ada tetapi semua gagal dimuat. Coba Lagi selalu
+    // mengambil tautan segar (paksaSegar di cobaLagi).
+    var sebabGagalRes by remember {
+        mutableStateOf(com.animekit.app.R.string.video_gagal_ket) }
+    fun sebabDariPencarian(): Int =
+        if (Sumber.sebabKosongTerakhir == "jaringan")
+            com.animekit.app.R.string.video_gagal_jaringan
+        else com.animekit.app.R.string.video_gagal_kosong
     // Galat tak terduga di korutin (jaringan, sumber berubah) tidak boleh
     // mematikan aplikasi: tampilkan layar galat + Coba lagi, catat ke Logcat.
     val scope = rememberCoroutineScope {
@@ -767,6 +778,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 } else {
                     memuat = false
                     if (baru.isEmpty()) {
+                        sebabGagalRes =
+                            com.animekit.app.R.string.video_gagal_semua_mati
                         gagal = true
                         com.animekit.app.data.LaporanGalat.kejadian("Semua sumber video habis", "id=${judul.id} ep=$episode")
                     }
@@ -774,7 +787,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
                 }
             }
-        } else { gagal = true; memuat = false }
+        } else {
+            sebabGagalRes =
+                com.animekit.app.R.string.video_gagal_semua_mati
+            gagal = true; memuat = false
+        }
     }
 
     fun cobaLagi() {
@@ -829,7 +846,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
             } else {
                 memuat = false
-                if (akhir.isEmpty()) gagal = true
+                if (akhir.isEmpty()) {
+                    sebabGagalRes = sebabDariPencarian(); gagal = true
+                }
                 else { calon = Simpanan.urutSehat(ctx, akhir)
                     indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
             }
@@ -883,6 +902,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
             if (urlVideoLokal.isBlank() ||
                 (item.adaAudioTerpisah && urlAudioLokal.isBlank())) {
+                sebabGagalRes =
+                    com.animekit.app.R.string.video_gagal_berkas
                 gagal = true; memuat = false
                 com.animekit.app.data.LaporanGalat.kejadian(
                     "Berkas unduhan tidak ditemukan",
@@ -1001,6 +1022,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         ?.let { gantiCalon(it, blacklist = false) }
             }
         } else if (daftarPenuh.isEmpty()) {
+            sebabGagalRes = sebabDariPencarian()
             gagal = true; memuat = false
             com.animekit.app.data.LaporanGalat.kejadian("Sumber video tidak ditemukan", "id=${judul.id} ep=$episode")
         }
@@ -1520,7 +1542,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (!bingkai && !gagal && calon.isNotEmpty()) {
                 totalTanpaBingkai += 500
                 if (totalTanpaBingkai >= 45000) {
-                    totalTanpaBingkai = 0; gagal = true; memuat = false
+                    totalTanpaBingkai = 0
+                    sebabGagalRes =
+                        com.animekit.app.R.string.video_gagal_semua_mati
+                    gagal = true; memuat = false
                     com.animekit.app.data.LaporanGalat.kejadian("Video tidak tampil setelah 45 detik", "id=${judul.id} ep=$episode")
                 }
             } else if (bingkai) totalTanpaBingkai = 0
@@ -1638,6 +1663,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Layar galat: ikon info abu-abu + dua baris teks di tengah,
             // tombol tutup + judul di kiri atas (susunan sama potret/lanskap).
             if (gagal) LayarGalat(uk, layarPenuh, judulBar,
+                sebabRes = sebabGagalRes,
                 onTutup = onKembali, onCoba = { cobaLagi() },
                 modifier = Modifier.fillMaxSize())
             // Overlay hanya di stream bersih; stream bersub menempel tidak
@@ -2283,6 +2309,8 @@ private fun KontrolPutar(
 /** Layar galat: ikon info abu-abu, dua baris teks, tombol coba lagi bergaris. */
 @Composable
 private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
+                       sebabRes: Int =
+                           com.animekit.app.R.string.video_gagal_ket,
                        onTutup: () -> Unit, onCoba: () -> Unit,
                        modifier: Modifier = Modifier) {
     Box(modifier.background(Color.Black)
@@ -2303,7 +2331,7 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
             Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.video_gagal_judul), color = Putih,
                 fontSize = uk.teksGalat, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.video_gagal_ket), color = Putih,
+            Text(androidx.compose.ui.res.stringResource(sebabRes), color = Putih,
                 fontSize = uk.teksGalatKecil, textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
             Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi), Modifier.border(1.dp, Putih).clickable { onCoba() }

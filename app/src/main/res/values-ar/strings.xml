@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">فشل التنزيل.</string>
     <string name="subtitel_daftar">الترجمة %1$s</string>
     <string name="hapus_unduhan_isi">سيُحذف %1$s الحلقة %2$d %3$dp من هذا الهاتف، بما في ذلك الفيديو (%4$s) والصوت والترجمة ونسخة مجلدك إن وجدت.</string>
-    <string name="baru_masuk">أُضيف حديثًا</string>
     <string name="lanjut_menonton">متابعة المشاهدة</string>
     <string name="sedang_tren">الرائج الآن</string>
     <string name="rilisan_terbaru_tahun_ini">أحدث إصدارات هذا العام</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">الملخص</string>
     <string name="video_gagal_judul">عذرًا! لا يمكن تشغيل هذا الفيديو بعد</string>
     <string name="video_gagal_ket">تحقق من اتصالك بالإنترنت وحاول مجددًا.</string>
+    <string name="video_gagal_kosong">لا يتوفر بعد مصدر نظيف بترجمة إندونيسية لهذه الحلقة. حاول لاحقًا.</string>
+    <string name="video_gagal_jaringan">لم يرد خادم المصدر في الوقت المناسب. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="video_gagal_semua_mati">فشلت كل المصادر التي جُربت على هذه الشبكة. حاول مرة أخرى لجلب روابط جديدة.</string>
+    <string name="video_gagal_berkas">لم يُعثر على ملف تنزيل هذه الحلقة في مجلده.</string>
     <string name="normal">عادي</string>
     <string name="masukan_terjemahan_salah">ترجمة خاطئة</string>
     <string name="masukan_salah_ketik">خطأ إملائي</string>

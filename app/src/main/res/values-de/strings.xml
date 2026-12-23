@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">Download fehlgeschlagen.</string>
     <string name="subtitel_daftar">Untertitel %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Episode %2$d %3$dp wird von diesem Handy gelöscht, einschließlich Video (%4$s), Audio, Untertiteln und der Kopie in deinem Ordner, falls vorhanden.</string>
-    <string name="baru_masuk">Neu hinzugefügt</string>
     <string name="lanjut_menonton">Weiter ansehen</string>
     <string name="sedang_tren">Im Trend</string>
     <string name="rilisan_terbaru_tahun_ini">Neuheiten dieses Jahres</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">Inhaltsangabe</string>
     <string name="video_gagal_judul">Ups! Dieses Video kann noch nicht abgespielt werden</string>
     <string name="video_gagal_ket">Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="video_gagal_kosong">Für diese Episode gibt es noch keine saubere Quelle mit indonesischen Untertiteln. Versuche es später erneut.</string>
+    <string name="video_gagal_jaringan">Der Quellserver hat nicht rechtzeitig geantwortet. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="video_gagal_semua_mati">Alle versuchten Quellen sind in diesem Netzwerk fehlgeschlagen. Versuche es erneut für frische Links.</string>
+    <string name="video_gagal_berkas">Die heruntergeladene Datei dieser Episode wurde in ihrem Ordner nicht gefunden.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Falsche Übersetzung</string>
     <string name="masukan_salah_ketik">Tippfehler</string>

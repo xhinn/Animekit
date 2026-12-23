@@ -89,7 +89,6 @@
     <string name="unduhan_gagal">Unduhan gagal.</string>
     <string name="subtitel_daftar">Subtitel %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Episode %2$d %3$dp akan dihapus dari HP ini, termasuk video (%4$s), audio, subtitel, dan salinan di folder pilihan bila ada. Episode tetap bisa ditonton langsung.</string>
-    <string name="baru_masuk">Baru Masuk</string>
     <string name="lanjut_menonton">Lanjut Menonton</string>
     <string name="sedang_tren">Sedang Tren</string>
     <string name="rilisan_terbaru_tahun_ini">Rilisan Terbaru Tahun Ini</string>
@@ -254,6 +253,10 @@
     <string name="sinopsis">Sinopsis</string>
     <string name="video_gagal_judul">Ups! Video belum bisa diputar</string>
     <string name="video_gagal_ket">Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="video_gagal_kosong">Server belum memberi sumber bersih bersubtitel Indonesia untuk episode ini. Coba lagi nanti.</string>
+    <string name="video_gagal_jaringan">Server sumber tidak menjawab tepat waktu. Periksa koneksi lalu coba lagi.</string>
+    <string name="video_gagal_semua_mati">Semua sumber yang dicoba gagal dimuat di jaringan ini. Coba lagi untuk mengambil tautan segar.</string>
+    <string name="video_gagal_berkas">Berkas unduhan episode ini tidak ditemukan di foldernya.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Terjemahan salah</string>
     <string name="masukan_salah_ketik">Salah ketik</string>

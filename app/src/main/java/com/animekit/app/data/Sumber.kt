@@ -100,6 +100,10 @@ object Sumber {
         return when (penyedia) {
             "vidtube" -> 2
             "megaplay" -> 3
+            "anixo" -> 4
+            "strmcx" -> 5
+            "kuroko" -> 6
+            "animepapa" -> 7
             else -> 50
         }
     }
@@ -145,6 +149,14 @@ object Sumber {
             .map { it.penyedia }.distinct()
             .forEach { Simpanan.catatLatensi(ctx, it, ms) }
     }
+
+    /** Sebab pencarian calon terakhir kosong, untuk pesan galat
+     *  jujur per tahap di pemutar (nama sumber tidak tampil):
+     *  "jaringan" = server tidak menjawab/HTTP gagal,
+     *  "kosong" = server menjawab tetapi tidak ada calon bersih
+     *  bersub Indonesia yang lolos gerbang. Kosong = belum tahu. */
+    @Volatile var sebabKosongTerakhir: String = ""
+        private set
 
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"
@@ -834,6 +846,7 @@ object Sumber {
                     "&judul=" + java.net.URLEncoder.encode(judulTeks, "UTF-8")
                 val teks = ambilJsonServer(
                     "$basis/api/stream/$id-$episode?source=miruro$qJudul", 25000)
+                if (teks == null) sebabKosongTerakhir = "jaringan"
                 val hasil = if (teks == null) emptyList()
                 else uraiCalonServer(teks, basis, id, episode,
                     kecualiHost, tolakPenyedia)
@@ -879,13 +892,21 @@ object Sumber {
     }
 
     /**
-     * Urai calon server pola Only!: data.streams, hanya provider
-     * MegaPlay, VidTube, STRM.CX yang bersih (tanpa sub menempel).
+     * Urai calon server pola Only!: data.streams dari SEMUA
+     * penyedia yang server kirim. Daftar putih lama
+     * (megaplay/vidtube/strmcx) DIBUANG: id117000 ep1 server
+     * memberi calon anixo+kuroko bersih bersub Indonesia, semua
+     * dibuang aplikasi dan tampil "Sumber video tidak ditemukan"
+     * (HP pengguna 2026-12-24 05.20). Gerbang keamanan bukan nama
+     * penyedia, melainkan per calon: https, Referer https, sub
+     * Indonesia satu paket, tanda bersih server, tolakPenyedia
+     * per judul. Penyedia baru dari server otomatis ikut dicoba,
+     * urutan belakang sampai latensinya terukur.
      * Sub satu paket dengan video: cue ikut jam video, selaras
      * tanpa geser. Sub Indonesia asli atau terjemahan server
      * dengan waktu cue tetap persis.
      */
-    private fun uraiCalonServer(teks: String, server: String,
+    internal fun uraiCalonServer(teks: String, server: String,
                                 id: Int, episode: Int,
                                 kecualiHost: Set<String>,
                                 tolakPenyedia: List<String>): List<Calon> {
@@ -894,13 +915,15 @@ object Sumber {
         val data = berkas.optJSONObject("data") ?: return emptyList()
         if (data.optString("episodeSlug") != "$id-$episode")
             return emptyList()
-        val arr = data.optJSONArray("streams") ?: return emptyList()
-        val penyediaBoleh = setOf("megaplay", "vidtube", "strmcx")
+        val arr = data.optJSONArray("streams")
+        if (arr == null || arr.length() == 0) {
+            sebabKosongTerakhir = "kosong"; return emptyList()
+        }
         val mentah = mutableListOf<Calon>()
         for (i in 0 until arr.length()) {
             val c = arr.optJSONObject(i) ?: continue
-            val penyedia = c.optString("provider")
-            if (penyedia !in penyediaBoleh || penyedia in tolakPenyedia)
+            val penyedia = c.optString("provider").trim().lowercase()
+            if (penyedia.isBlank() || penyedia in tolakPenyedia)
                 continue
             // Calon hardsub/tersangka (bersih=false) hanya cadangan
             // terakhir bila tidak ada calon bersih Jepang ber-sub
@@ -961,6 +984,11 @@ object Sumber {
                 penyedia = penyedia, server = server, bersih = bersihCalon,
                 cadangan = false, selaras = true, geserSubMs = 0)
         }
+        // Server menjawab tetapi semua calon gugur gerbang
+        // (tanpa sub Indonesia / ditolak per judul / host mati):
+        // sebabnya "kosong", bukan jaringan.
+        if (mentah.isEmpty()) sebabKosongTerakhir = "kosong"
+        else sebabKosongTerakhir = ""
         // Jepang bersih dulu, tersangka hardsub paling belakang.
         return mentah.sortedWith(compareBy<Calon> { it.dub }
             .thenBy { !it.bersih }

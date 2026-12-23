@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">O download falhou.</string>
     <string name="subtitel_daftar">Legendas %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Episódio %2$d %3$dp será eliminado deste telemóvel, incluindo vídeo (%4$s), áudio, legendas e a cópia na tua pasta, se existir.</string>
-    <string name="baru_masuk">Recém-adicionado</string>
     <string name="lanjut_menonton">Continuar assistindo</string>
     <string name="sedang_tren">Em alta</string>
     <string name="rilisan_terbaru_tahun_ini">Lançamentos deste ano</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">Sinopse</string>
     <string name="video_gagal_judul">Ops! Este vídeo ainda não pode ser reproduzido</string>
     <string name="video_gagal_ket">Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="video_gagal_kosong">Ainda não há uma fonte limpa com legendas em indonésio para este episódio. Tente mais tarde.</string>
+    <string name="video_gagal_jaringan">O servidor de fontes não respondeu a tempo. Verifique sua conexão e tente novamente.</string>
+    <string name="video_gagal_semua_mati">Todas as fontes testadas falharam nesta rede. Tente novamente para buscar links novos.</string>
+    <string name="video_gagal_berkas">O arquivo baixado deste episódio não foi encontrado na pasta.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Tradução incorreta</string>
     <string name="masukan_salah_ketik">Erro de digitação</string>

@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">La descarga falló.</string>
     <string name="subtitel_daftar">Subtítulos %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Episodio %2$d %3$dp se eliminará de este teléfono, incluido el video (%4$s), audio, subtítulos y la copia en tu carpeta si existe.</string>
-    <string name="baru_masuk">Recién añadido</string>
     <string name="lanjut_menonton">Seguir viendo</string>
     <string name="sedang_tren">Tendencias</string>
     <string name="rilisan_terbaru_tahun_ini">Estrenos de este año</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">Sinopsis</string>
     <string name="video_gagal_judul">¡Ups! Este video aún no se puede reproducir</string>
     <string name="video_gagal_ket">Revisa tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="video_gagal_kosong">Aún no hay una fuente limpia con subtítulos en indonesio para este episodio. Inténtalo más tarde.</string>
+    <string name="video_gagal_jaringan">El servidor de fuentes no respondió a tiempo. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="video_gagal_semua_mati">Todas las fuentes probadas fallaron en esta red. Inténtalo de nuevo para obtener enlaces nuevos.</string>
+    <string name="video_gagal_berkas">No se encontró el archivo descargado de este episodio en su carpeta.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Traducción incorrecta</string>
     <string name="masukan_salah_ketik">Error tipográfico</string>

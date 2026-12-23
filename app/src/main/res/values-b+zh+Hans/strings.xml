@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">下载失败。</string>
     <string name="subtitel_daftar">字幕 %1$s</string>
     <string name="hapus_unduhan_isi">将从此手机删除 %1$s 第%2$d集 %3$dp，包括视频（%4$s）、音频、字幕和所选文件夹中的副本（如有）。</string>
-    <string name="baru_masuk">最新加入</string>
     <string name="lanjut_menonton">继续观看</string>
     <string name="sedang_tren">热门趋势</string>
     <string name="rilisan_terbaru_tahun_ini">今年最新发布</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">简介</string>
     <string name="video_gagal_judul">哎呀！此视频暂时无法播放</string>
     <string name="video_gagal_ket">请检查网络连接后重试。</string>
+    <string name="video_gagal_kosong">本集尚无带印度尼西亚语字幕的干净来源。请稍后再试。</string>
+    <string name="video_gagal_jaringan">来源服务器未及时响应。请检查连接后重试。</string>
+    <string name="video_gagal_semua_mati">在此网络上尝试的所有来源均加载失败。请重试以获取新链接。</string>
+    <string name="video_gagal_berkas">在此集的文件夹中未找到下载文件。</string>
     <string name="normal">正常</string>
     <string name="masukan_terjemahan_salah">翻译错误</string>
     <string name="masukan_salah_ketik">错别字</string>

@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">Échec du téléchargement.</string>
     <string name="subtitel_daftar">Sous-titres %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Épisode %2$d %3$dp sera supprimé de ce téléphone, y compris vidéo (%4$s), audio, sous-titres et la copie dans votre dossier si elle existe.</string>
-    <string name="baru_masuk">Nouveautés</string>
     <string name="lanjut_menonton">Continuer à regarder</string>
     <string name="sedang_tren">Tendances</string>
     <string name="rilisan_terbaru_tahun_ini">Nouveautés de l’année</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">Synopsis</string>
     <string name="video_gagal_judul">Oups ! Cette vidéo ne peut pas encore être lue</string>
     <string name="video_gagal_ket">Vérifiez votre connexion Internet puis réessayez.</string>
+    <string name="video_gagal_kosong">Aucune source propre avec sous-titres indonésiens n’est encore disponible pour cet épisode. Réessaie plus tard.</string>
+    <string name="video_gagal_jaringan">Le serveur de sources n’a pas répondu à temps. Vérifie ta connexion et réessaie.</string>
+    <string name="video_gagal_semua_mati">Toutes les sources essayées ont échoué sur ce réseau. Réessaie pour obtenir des liens frais.</string>
+    <string name="video_gagal_berkas">Le fichier téléchargé de cet épisode est introuvable dans son dossier.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Traduction incorrecte</string>
     <string name="masukan_salah_ketik">Faute de frappe</string>

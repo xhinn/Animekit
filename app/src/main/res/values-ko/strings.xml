@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">다운로드에 실패했습니다.</string>
     <string name="subtitel_daftar">자막 %1$s</string>
     <string name="hapus_unduhan_isi">%1$s %2$d화 %3$dp를 이 휴대폰에서 삭제합니다. 동영상(%4$s), 오디오, 자막, 선택 폴더 복사본도 포함됩니다.</string>
-    <string name="baru_masuk">새로 추가됨</string>
     <string name="lanjut_menonton">이어보기</string>
     <string name="sedang_tren">인기 급상승</string>
     <string name="rilisan_terbaru_tahun_ini">올해 최신작</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">줄거리</string>
     <string name="video_gagal_judul">이런! 이 영상은 아직 재생할 수 없습니다</string>
     <string name="video_gagal_ket">인터넷 연결을 확인하고 다시 시도하세요.</string>
+    <string name="video_gagal_kosong">이 에피소드에는 인도네시아어 자막이 있는 깨끗한 소스가 아직 없습니다. 나중에 다시 시도하세요.</string>
+    <string name="video_gagal_jaringan">소스 서버가 제시간에 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="video_gagal_semua_mati">시도한 모든 소스가 이 네트워크에서 로드되지 않았습니다. 새 링크를 받으려면 다시 시도하세요.</string>
+    <string name="video_gagal_berkas">이 에피소드의 다운로드 파일을 폴더에서 찾을 수 없습니다.</string>
     <string name="normal">기본</string>
     <string name="masukan_terjemahan_salah">번역 오류</string>
     <string name="masukan_salah_ketik">오타</string>

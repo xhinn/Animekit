@@ -88,7 +88,6 @@
     <string name="unduhan_gagal">ダウンロードに失敗しました。</string>
     <string name="subtitel_daftar">字幕 %1$s</string>
     <string name="hapus_unduhan_isi">%1$s 第%2$d話 %3$dpをこの端末から削除します。動画（%4$s）、音声、字幕、選択フォルダのコピーも含まれます。</string>
-    <string name="baru_masuk">新着</string>
     <string name="lanjut_menonton">続きを見る</string>
     <string name="sedang_tren">トレンド</string>
     <string name="rilisan_terbaru_tahun_ini">今年の新作</string>
@@ -253,6 +252,10 @@
     <string name="sinopsis">あらすじ</string>
     <string name="video_gagal_judul">おっと！この動画はまだ再生できません</string>
     <string name="video_gagal_ket">インターネット接続を確認して再試行してください。</string>
+    <string name="video_gagal_kosong">このエピソードにはインドネシア語字幕付きのクリーンなソースがまだありません。後でもう一度お試しください。</string>
+    <string name="video_gagal_jaringan">ソースサーバーが時間内に応答しませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="video_gagal_semua_mati">試したすべてのソースがこのネットワークで読み込めませんでした。新しいリンクを取得するためもう一度お試しください。</string>
+    <string name="video_gagal_berkas">このエピソードのダウンロードファイルがフォルダーに見つかりませんでした。</string>
     <string name="normal">通常</string>
     <string name="masukan_terjemahan_salah">翻訳が間違っている</string>
     <string name="masukan_salah_ketik">誤字</string>

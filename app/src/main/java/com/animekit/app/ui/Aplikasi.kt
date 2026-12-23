@@ -429,8 +429,8 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
     }
 }
 
-private class DataBeranda(
-    val unggulan: List<Judul>, val baruMasuk: List<Judul>,
+internal class DataBeranda(
+    val unggulan: List<Judul>,
     val lencanaBaru: Map<Int, Int>, val tren: List<Judul>,
     val rilisan: List<Judul>,
     val episodeTerbaru: List<Judul>, val nomorEpisodeTerbaru: Map<Int, Int>,
@@ -570,7 +570,7 @@ private fun gambarUnggulan(url: String): String = when {
  *  Donghua hanya animasi asal Tiongkok (CN), tema hanya genre
  *  temanya. Tidak ada Film/Semua Judul di Beranda; film tetap bisa
  *  disaring di Cari. Judul Lanjut Menonton tidak diulang. */
-private fun susunBeranda(
+internal fun susunBeranda(
     daftar: List<Judul>, lanjutId: Set<Int>,
     episodeIds: List<Pair<Int, Int>>, donghuaIds: List<Int>,
     entriBaru: List<EntriBaru> = emptyList(),
@@ -592,13 +592,12 @@ private fun susunBeranda(
     val unggulan = ambil(calonUnggulan.filter { "/img/banner/" in it.banner }
         .ifEmpty { calonUnggulan.filter { it.banner.isNotBlank() } }
         .ifEmpty { calonUnggulan.filter { it.poster.isNotBlank() } }, 10)
-    // Baru Masuk diambil sesudah Unggulan/Lanjut dan sebelum bagian
-    // lain supaya batch judul/episode baru benar-benar terlihat dan
-    // tidak ganda; rail sampai 36 supaya satu batch penuh terlihat
-    // dengan geser samping. Kartu tetap dari katalog (poster/Detail
-    // benar, judul tanpa sumber tidak tampil).
-    val perIdAwal = daftar.associateBy { it.id }
-    val barisBaru = ambil(entriBaru.mapNotNull { perIdAwal[it.id] }, 36)
+    // TIDAK ada rail "Baru Masuk" (pengguna 2026-12-24: "Knp buat
+    // barisan baru?"). Entri diff katalog diintegrasikan ke
+    // barisan yang sudah ada: judul/episode baru yang belum
+    // terpakai barisan di atasnya masuk Episode Terbaru di urutan
+    // depan (di bawah), lencana BARU/EP n ikut di barisan mana pun
+    // judul itu tampil. Satu judul satu kartu tetap.
     val lencanaBaru = entriBaru.associate { it.id to it.episodeBaru }
     val barisTren = ambil(tren, 10)
     // Rilisan tahun berjalan saja, skor tertinggi dulu.
@@ -606,11 +605,27 @@ private fun susunBeranda(
     val rilisan = ambil(daftar.filter { it.tahun == tahunIni }
         .sortedByDescending { it.skor }, 12)
     val perId = daftar.associateBy { it.id }
-    // Episode Terbaru: urutan sumber dipertahankan (paling baru
-    // dulu), hanya format berepisode; film/musik bukan episode.
-    val episodeTerbaru = ambil(episodeIds.mapNotNull { perId[it.first] }
-        .filter { it.episode >= 1 && it.format != "MOVIE" && it.format != "MUSIC" }, 12)
-    val nomorEpisodeTerbaru = episodeIds.toMap()
+    // Episode Terbaru: entri diff katalog (judul baru masuk /
+    // episode naik, terbukti dari diff cache) di urutan depan,
+    // lalu urutan sumber dipertahankan (paling baru dulu).
+    // Hanya format berepisode; film/musik bukan episode.
+    // Judul lama yang baru masuk katalog TIDAK masuk Rilisan
+    // Terbaru Tahun Ini (saringan tahun di atas tetap murni);
+    // tempatnya di sini dengan lencana BARU.
+    fun berepisode(j: Judul) =
+        j.episode >= 1 && j.format != "MOVIE" && j.format != "MUSIC"
+    val diffDepan = entriBaru.mapNotNull { perId[it.id] }
+        .filter { berepisode(it) }
+    val maksEpisode = if (diffDepan.isEmpty()) 12
+        else minOf(36, maxOf(12, diffDepan.size + 12))
+    val episodeTerbaru = ambil(
+        (diffDepan + episodeIds.mapNotNull { perId[it.first] })
+            .filter { berepisode(it) }, maksEpisode)
+    // Nomor lencana: episode naik dari diff menang atas nomor
+    // sumber; judul baru (episodeBaru=0) lencananya BARU.
+    val nomorEpisodeTerbaru = episodeIds.toMap() +
+        entriBaru.filter { it.episodeBaru > 0 }
+            .associate { it.id to it.episodeBaru }
     // Donghua: daftar CN AniList; penanda "donghua" katalog (bila
     // suatu saat katalog memilikinya) ikut sebagai cadangan.
     val barisDonghua = ambil(
@@ -629,7 +644,7 @@ private fun susunBeranda(
         R.string.tema_sekolah to ambil(genre("Slice of Life"), 12),
         R.string.tema_olahraga to ambil(genre("Sports"), 12),
     ).filter { it.second.size >= 4 }
-    return DataBeranda(unggulan, barisBaru, lencanaBaru, barisTren,
+    return DataBeranda(unggulan, lencanaBaru, barisTren,
         rilisan, episodeTerbaru, nomorEpisodeTerbaru, barisDonghua,
         daftarTema)
 }
@@ -661,7 +676,6 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // Judul bagian diselesaikan di konteks composable; lambda
     // LazyColumn bukan composable.
     val tLanjut = stringResource(R.string.lanjut_menonton)
-    val tBaruMasuk = stringResource(R.string.baru_masuk)
     val tTren = stringResource(R.string.sedang_tren)
     val tRilisan = stringResource(R.string.rilisan_terbaru_tahun_ini)
     val tEpisodeTerbaru = stringResource(R.string.episode_terbaru)
@@ -778,19 +792,23 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                 }
             }
         }
-        baris(tBaruMasuk, data.baruMasuk,
-            lencanaPer = { j ->
-                val ep = data.lencanaBaru[j.id] ?: 0
-                if (ep > 0) ctx.getString(R.string.ep_nomor, ep)
+        // Lencana diff di barisan mana pun judul itu tampil:
+        // EP n bila episodenya naik, BARU bila judul baru masuk.
+        fun lencanaDiff(j: Judul): String? {
+            val ep = data.lencanaBaru[j.id] ?: return null
+            return if (ep > 0) ctx.getString(R.string.ep_nomor, ep)
                 else tLencanaBaru
-            })
+        }
         baris(tTren, data.tren, peringkat = true)
-        baris(tRilisan, data.rilisan, lencana = tLencanaBaru)
+        baris(tRilisan, data.rilisan,
+            lencanaPer = { j -> lencanaDiff(j) ?: tLencanaBaru })
         baris(tEpisodeTerbaru, data.episodeTerbaru,
             lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]
-                ?.let { ctx.getString(R.string.ep_nomor, it) } })
-        baris(tDonghua, data.donghua)
-        data.tema.forEachIndexed { i, (_, isi) -> baris(tTema[i], isi) }
+                ?.let { ctx.getString(R.string.ep_nomor, it) }
+                ?: lencanaDiff(j) })
+        baris(tDonghua, data.donghua, lencanaPer = { lencanaDiff(it) })
+        data.tema.forEachIndexed { i, (_, isi) ->
+            baris(tTema[i], isi, lencanaPer = { lencanaDiff(it) }) }
     }
 }
 

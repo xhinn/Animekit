@@ -18,8 +18,10 @@ import com.animekit.app.data.EntriBaru
 import com.animekit.app.data.Judul
 import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.diffBaru
-import com.animekit.app.data.seedBaru
+import com.animekit.app.data.Calon
+import com.animekit.app.data.Sumber
 import com.animekit.app.data.versiDariTeks
+import com.animekit.app.ui.susunBeranda
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -97,11 +99,16 @@ class UjiBahasaTest {
     @Test fun berandaDanNavigasiSatuBahasa() {
         val id = konteks("id"); val en = konteks("en")
         val ar = konteks("ar"); val de = konteks("de")
-        assertEquals("Baru Masuk", id.getString(R.string.baru_masuk))
-        assertEquals("Just Added", en.getString(R.string.baru_masuk))
-        assertEquals("أُضيف حديثًا", ar.getString(R.string.baru_masuk))
-        assertEquals("Neu hinzugefügt",
-            de.getString(R.string.baru_masuk))
+        // Rail "Baru Masuk" sudah dihapus (pengguna 2026-12-24);
+        // yang diuji barisan lama yang menampung entri diff.
+        assertEquals("Episode Terbaru",
+            id.getString(R.string.episode_terbaru))
+        assertEquals("Latest Episodes",
+            en.getString(R.string.episode_terbaru))
+        assertTrue(id.getString(R.string.video_gagal_kosong)
+            .contains("bersubtitel Indonesia"))
+        assertTrue(en.getString(R.string.video_gagal_semua_mati)
+            .contains("fresh links"))
         assertEquals("Lanjut Menonton",
             id.getString(R.string.lanjut_menonton))
         assertEquals("Continue Watching",
@@ -161,11 +168,11 @@ class UjiBahasaTest {
             Pesan.tampil(konteks("en"), "pesan lama"))
     }
 
-    // Fixture Baru Masuk: katalog lama ke baru tanpa restart.
+    // Fixture diff katalog: lama ke baru tanpa restart.
     // Judul baru lencana BARU (0), episode naik lencana EP n,
     // judul sama tidak masuk, tidak ganda, ketemu di daftar
-    // baru yang sama dengan yang dipakai Cari.
-    @Test fun fixtureBaruMasukDiffSeedAntiTurun() {
+    // baru yang sama dengan yang dipakai Cari. Tanpa seed ekor.
+    @Test fun fixtureDiffKatalogAntiTurun() {
         fun judul(id: Int, ep: Int,
                   baris: List<String> = emptyList()) = Judul(
             id = id, judul = "Judul $id", poster = "p$id",
@@ -177,13 +184,8 @@ class UjiBahasaTest {
             diffBaru(lama, baru))
         assertTrue(baru.any { it.id == 3 })
         assertTrue(diffBaru(baru, baru).isEmpty())
-        val daftar = listOf(judul(1, 12, listOf("tren")),
-            judul(2, 12, listOf("terbaru")),
-            judul(3, 1, listOf("terbaru")),
-            judul(4, 1, listOf("terbaru")))
-        assertEquals(listOf(4, 3, 2), seedBaru(daftar).map { it.id })
-        assertEquals(36, seedBaru((1..50).map {
-            judul(it, 1, listOf("terbaru")) }).size)
+        // Cache kosong bukan diff: tidak ada entri karangan.
+        assertTrue(diffBaru(emptyList(), baru).isEmpty())
         assertEquals(418, versiDariTeks("{\"versi\":418}"))
         assertTrue(bolehTimpa(417, 418))
         assertFalse(bolehTimpa(418, 417))
@@ -198,5 +200,95 @@ class UjiBahasaTest {
             Simpanan.bahasaSubEfektif("id", "en"))
         assertEquals("off",
             Simpanan.bahasaSubEfektif("off", "en"))
+    }
+
+    // Regresi id117000 ep1 (HP 2026-12-24): server memberi calon
+    // anixo+kuroko bersih bersub Indonesia; daftar putih penyedia
+    // lama membuang semuanya. Semua penyedia server wajib lolos
+    // gerbang per calon, yang tanpa sub Indonesia tetap dibuang.
+    @Test fun calonSemuaPenyediaServerLolosGerbang() {
+        fun stream(penyedia: String, subId: Boolean) = """
+            {"url":"https://contoh.invalid/$penyedia.m3u8",
+             "quality":"720p","provider":"$penyedia","audio":"ja",
+             "headers":{"Referer":"https://contoh.invalid/"},
+             "bersih":true,
+             "subtitles":[{"url":"https://contoh.invalid/s.vtt",
+               "bahasa":"${if (subId) "id" else "en"}",
+               "label":"${if (subId) "Indonesia" else "English"}"}]}
+        """.trimIndent()
+        val teks = """{"data":{"episodeSlug":"117000-1","streams":[
+            ${stream("anixo", true)},${stream("kuroko", true)},
+            ${stream("penyedia-baru", true)},
+            ${stream("anixo", false)}]}}"""
+        val calon = Sumber.uraiCalonServer(teks, "server", 117000, 1,
+            emptySet(), emptyList())
+        assertEquals(listOf("anixo", "kuroko", "penyedia-baru"),
+            calon.map { it.penyedia })
+        assertTrue(calon.all { c -> c.subs.any { it.lang == "id" } })
+        // Stream kosong: sebab jujur "kosong", bukan jaringan.
+        val kosong = Sumber.uraiCalonServer(
+            """{"data":{"episodeSlug":"117000-1","streams":[]}}""",
+            "server", 117000, 1, emptySet(), emptyList())
+        assertTrue(kosong.isEmpty())
+        assertEquals("kosong", Sumber.sebabKosongTerakhir)
+        // Tolak per judul tetap dihormati.
+        val ditolak = Sumber.uraiCalonServer(teks, "server", 117000, 1,
+            emptySet(), listOf("anixo"))
+        assertEquals(listOf("kuroko", "penyedia-baru"),
+            ditolak.map { it.penyedia })
+    }
+
+    // Calon pertama mati: ganti jalur melompat ke keluarga
+    // berbeda berikutnya (calon kedua hidup), bukan menyerah.
+    @Test fun calonPertamaMatiKeduaBedaKeluarga() {
+        fun calon(penyedia: String) = Calon(
+            url = "https://contoh.invalid/$penyedia.m3u8",
+            referer = "https://contoh.invalid/", label = "Sub",
+            penyedia = penyedia, bersih = true, selaras = true)
+        val daftar = listOf(calon("vidtube"), calon("megaplay"),
+            calon("anixo"), calon("kuroko"))
+        // vidtube mati: megaplay sekeluarga dilewati, anixo dipilih.
+        assertEquals(2, Sumber.indeksBedaKeluarga(
+            daftar, 1, "vidtube") { true })
+        // anixo mati: kuroko berikutnya.
+        assertEquals(3, Sumber.indeksBedaKeluarga(
+            daftar, 3, "anixo") { true })
+    }
+
+    // Entri diff masuk Episode Terbaru di depan, TANPA rail
+    // "Baru Masuk", tanpa kartu ganda, judul lama baru masuk
+    // tidak menggeser Rilisan Terbaru Tahun Ini.
+    @Test fun diffMasukEpisodeTerbaruTanpaRailDanGanda() {
+        val tahunIni = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.YEAR)
+        fun j(id: Int, ep: Int, tahun: Int,
+              baris: List<String> = emptyList(),
+              genre: List<String> = emptyList()) = Judul(
+            id = id, judul = "Judul $id", poster = "p$id",
+            banner = "https://x/img/banner/$id.webp",
+            tahun = tahun, episode = ep, baris = baris,
+            genre = genre, format = "TV",
+            subEpisode = (1..ep).toList())
+        val daftar = listOf(
+            j(10, 12, tahunIni, listOf("tren")),
+            j(11, 12, tahunIni),
+            j(1, 13, 2020),
+            j(3, 1, 2019),
+            j(4, 12, 2021),
+            j(5, 1, tahunIni, genre = listOf("Romance")))
+        val entri = listOf(EntriBaru(1, 13), EntriBaru(3, 0),
+            EntriBaru(5, 0))
+        val data = susunBeranda(daftar, emptySet(),
+            listOf(4 to 12, 1 to 13), emptyList(), entri)
+        assertEquals(listOf(1, 3, 4),
+            data.episodeTerbaru.map { it.id })
+        assertEquals(13, data.nomorEpisodeTerbaru[1])
+        assertEquals(0, data.lencanaBaru[3])
+        assertTrue(data.rilisan.none { it.id == 3 || it.id == 1 })
+        assertTrue(data.rilisan.any { it.id == 5 })
+        val semua = data.unggulan + data.tren + data.rilisan +
+            data.episodeTerbaru + data.donghua +
+            data.tema.flatMap { it.second }
+        assertEquals(semua.size, semua.distinctBy { it.id }.size)
     }
 }

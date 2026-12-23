@@ -89,7 +89,6 @@
     <string name="unduhan_gagal">Download failed.</string>
     <string name="subtitel_daftar">Subtitles %1$s</string>
     <string name="hapus_unduhan_isi">%1$s Episode %2$d %3$dp will be deleted from this phone, including the video (%4$s), audio, subtitles, and the copy in your chosen folder if any. You can still stream the episode.</string>
-    <string name="baru_masuk">Just Added</string>
     <string name="lanjut_menonton">Continue Watching</string>
     <string name="sedang_tren">Trending Now</string>
     <string name="rilisan_terbaru_tahun_ini">Latest Releases This Year</string>
@@ -254,6 +253,10 @@
     <string name="sinopsis">Synopsis</string>
     <string name="video_gagal_judul">Oops! This video can’t be played yet</string>
     <string name="video_gagal_ket">Check your internet connection and try again.</string>
+    <string name="video_gagal_kosong">No clean source with Indonesian subtitles is available for this episode yet. Try again later.</string>
+    <string name="video_gagal_jaringan">The source server did not answer in time. Check your connection and try again.</string>
+    <string name="video_gagal_semua_mati">Every source tried failed to load on this network. Try again to fetch fresh links.</string>
+    <string name="video_gagal_berkas">The downloaded file for this episode was not found in its folder.</string>
     <string name="normal">Normal</string>
     <string name="masukan_terjemahan_salah">Wrong translation</string>
     <string name="masukan_salah_ketik">Typo</string>

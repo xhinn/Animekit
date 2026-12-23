@@ -20,9 +20,11 @@ import java.util.concurrent.TimeUnit
  *  Animekit di Altare, video langsung gudang ke HP, sub satu paket
  *  dengan video sehingga cue ikut jam video (sinkron).
  *  Sumber lama dibuang 2026-12-22 atas perintah pengguna. */
-/** Satu entri "Baru Masuk": judul yang baru ada di katalog
+/** Satu entri diff katalog: judul yang baru ada di katalog
  *  (episodeBaru=0) atau judul lama yang episode tertingginya naik
- *  (episodeBaru=nomor episode baru tertinggi). */
+ *  (episodeBaru=nomor episode baru tertinggi). Bukan barisan
+ *  Beranda sendiri: entri ini diintegrasikan ke barisan yang
+ *  sudah ada (Episode Terbaru di depan, lencana BARU/EP n). */
 data class EntriBaru(val id: Int, val episodeBaru: Int)
 
 /** Diff murni katalog lama -> baru. Katalog tidak membawa tanggal
@@ -42,22 +44,6 @@ fun diffBaru(lama: List<Judul>, baru: List<Judul>): List<EntriBaru> {
         else if (tertinggi(j) > tertinggi(l)) hasil += EntriBaru(j.id, tertinggi(j))
     }
     return hasil.distinctBy { it.id }
-}
-
-/** Seed pertama (belum ada cache lama untuk di-diff, mis. cache
- *  sudah versi terbaru sebelum fitur ini ada, atau instalasi baru):
- *  batch judul baru server ditambahkan berurutan di ekor katalog
- *  dengan penanda baris "terbaru", jadi ekor kontigu "terbaru" di
- *  akhir katalog adalah batch masuk terakhir yang terbaca dari
- *  data yang ada — bukan metadata tanggal masuk resmi. Dibatasi
- *  36 dan dibalik (paling akhir = paling baru dulu). */
-fun seedBaru(daftar: List<Judul>, maks: Int = 36): List<EntriBaru> {
-    val ekor = mutableListOf<Judul>()
-    for (j in daftar.asReversed()) {
-        if ("terbaru" in j.baris) ekor += j else break
-        if (ekor.size >= maks) break
-    }
-    return ekor.map { EntriBaru(it.id, 0) }
 }
 
 /** Versi dari kepala teks katalog; 0 bila tidak terbaca. */
@@ -98,7 +84,8 @@ object Katalog {
     @Volatile private var konteks: Context? = null
     @Volatile var versiKatalog: Int = 0
         private set
-    /** Batch "Baru Masuk" terakhir (diff katalog), tampil di Beranda. */
+    /** Batch diff katalog terakhir; diintegrasikan ke barisan
+     *  Beranda yang sudah ada, bukan rail tersendiri. */
     @Volatile var baruMasuk: List<EntriBaru> = emptyList()
         private set
     private val lingkupLatar =
@@ -163,22 +150,26 @@ object Katalog {
             val arr = org.json.JSONArray()
             entri.forEach { arr.put(org.json.JSONArray().put(it.id).put(it.episodeBaru)) }
             val o = JSONObject().put("versi", versi)
-                .put("waktu", System.currentTimeMillis()).put("entri", arr)
+                .put("waktu", System.currentTimeMillis())
+                .put("sumber", "diff").put("entri", arr)
             File(ctx.filesDir, "baru-masuk.json").writeText(o.toString())
         }
     }
 
-    /** Baca batch Baru Masuk tersimpan; batch lebih tua dari 14 hari
-     *  dibuang supaya bagian Beranda tidak menua selamanya. Bila belum
-     *  pernah ada berkasnya, seed dari ekor katalog yang ada. */
+    /** Baca batch diff tersimpan; batch lebih tua dari 14 hari
+     *  dibuang. Tanpa berkas = belum ada diff terbukti, kosong.
+     *  Seed ekor katalog DIBUANG (tangkapan HP 2026-12-24: ekor
+     *  "terbaru" menangkap batch lama Guan Hai Ce dkk, bukan judul
+     *  yang benar baru masuk): batch lama tanpa penanda
+     *  sumber=diff adalah seed, hapus dan jangan tampilkan. */
     private fun muatBaruMasuk(ctx: Context, daftar: List<Judul>) {
         val berkas = File(ctx.filesDir, "baru-masuk.json")
-        if (!berkas.exists()) {
-            if (daftar.isNotEmpty()) simpanBaruMasuk(ctx, seedBaru(daftar), versiKatalog)
-            return
-        }
+        if (!berkas.exists()) { baruMasuk = emptyList(); return }
         runCatching {
             val o = JSONObject(berkas.readText())
+            if (o.optString("sumber") != "diff") {
+                baruMasuk = emptyList(); berkas.delete(); return
+            }
             val umur = System.currentTimeMillis() - o.optLong("waktu")
             if (umur > 14L * 24 * 60 * 60 * 1000) {
                 baruMasuk = emptyList(); berkas.delete(); return
@@ -288,7 +279,7 @@ object Katalog {
                     return@withContext lama
                 }
             }
-            // Diff SEBELUM cache ditimpa: inilah sumber "Baru Masuk".
+            // Diff SEBELUM cache ditimpa: inilah sumber entri baru.
             val daftarLama = urai(teksCacheLama)
             val diff = if (daftarLama != null) diffBaru(daftarLama, daftarSegar)
                 else emptyList()
@@ -301,7 +292,9 @@ object Katalog {
             catatVersi(ctx, teksSegar)
             when {
                 diff.isNotEmpty() -> simpanBaruMasuk(ctx, diff, versiSegar)
-                daftarLama == null -> simpanBaruMasuk(ctx, seedBaru(daftarSegar), versiSegar)
+                // Tanpa cache lama tidak ada diff terbukti:
+                // jangan karang dari ekor katalog.
+                daftarLama == null -> simpanBaruMasuk(ctx, emptyList(), versiSegar)
                 else -> muatBaruMasuk(ctx, daftarSegar)
             }
             return@withContext daftarSegar
