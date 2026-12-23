@@ -98,9 +98,14 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     }
     // Banner katalog 960px (kadang 960x202) buram di zona 360dp;
     // ambil banner asli AniList, katalog tetap cadangan.
-    var bannerHD by remember(judul.id) { mutableStateOf("") }
+    var bannerHD by remember(judul.id) {
+        mutableStateOf(com.animekit.app.data.AniList.GambarHD()) }
+    // Banner ultra-lebar (rasio >2) di-crop zona kotak 360dp
+    // pasti buram; beralih ke poster besar begitu terbaca.
+    var pakaiPoster by remember(judul.id) { mutableStateOf(false) }
     LaunchedEffect(judul.id) {
-        bannerHD = com.animekit.app.data.AniList.gambarHD(listOf(judul.id))[judul.id] ?: ""
+        bannerHD = com.animekit.app.data.AniList.gambarHD(listOf(judul.id))[judul.id]
+            ?: com.animekit.app.data.AniList.GambarHD()
     }
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
@@ -142,10 +147,16 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
             (360.dp - gulirDetail.value.toDp()).coerceIn(202.dp, 360.dp) }
         Column(Modifier.fillMaxSize().verticalScroll(gulirDetail)) {
             Box(Modifier.fillMaxWidth().height(tinggiBanner).background(KremGelap)) {
-                Gambar(bannerHD.ifBlank { judul.banner.ifBlank { judul.poster } },
+                Gambar(if (pakaiPoster)
+                        bannerHD.poster.ifBlank { judul.poster }
+                    else bannerHD.banner.ifBlank { judul.banner.ifBlank { judul.poster } },
                     judul.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = judul.banner.ifBlank { judul.poster })
+                    cadangan = if (pakaiPoster) judul.poster
+                        else judul.banner.ifBlank { judul.poster },
+                    onUkuran = { w, h ->
+                        if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
+                    })
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
                     .background(Brush.verticalGradient(
                         0f to Color(0x80000000), 1f to Color.Transparent)))
@@ -322,6 +333,7 @@ private fun bersihkanSinopsis(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
