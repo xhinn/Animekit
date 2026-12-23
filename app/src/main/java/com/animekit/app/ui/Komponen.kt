@@ -137,12 +137,12 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     }
 }
 
-/** Teks di bawah poster, sama di seluruh aplikasi: judul saja maks 2 baris (tahun/format hanya di halaman Detail). */
+/** Teks di bawah poster, sama di seluruh aplikasi: judul saja maks 1 baris (tahun/format hanya di halaman Detail). */
 @Composable
 fun TeksKartu(j: Judul) {
     Spacer(Modifier.height(4.dp))
     Text(j.judul, color = Putih, fontSize = 14.sp, lineHeight = 21.sp,
-        fontWeight = FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Ruang kosong bawah daftar. Scaffold sudah memberi inset menu bawah + navigasi sistem. */
