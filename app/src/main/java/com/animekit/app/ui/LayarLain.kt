@@ -20,6 +20,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +103,7 @@ import com.animekit.app.CekEpisode
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.labelGenre
+import com.animekit.app.data.namaBahasaSub
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
@@ -515,12 +518,6 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
     var halaman by rememberSaveable { mutableStateOf("") }
     var tentang by remember { mutableStateOf(false) }
     var segera by remember { mutableStateOf(false) }
-    var bahasa by remember { mutableStateOf(false) }
-    if (bahasa) AlertDialog(
-        onDismissRequest = { bahasa = false },
-        title = { Text("Bahasa") },
-        text = { Text("Saat ini Animekit hanya tersedia dalam Bahasa Indonesia.") },
-        confirmButton = { TextButton({ bahasa = false }) { Text("Tutup") } })
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
     if (tentang) AlertDialog(
         onDismissRequest = { tentang = false },
@@ -534,6 +531,7 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
         confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
     if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
+    if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
     if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
@@ -561,7 +559,8 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
             BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
             BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
             BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
-            BarisAkun(Icons.Filled.Language, "Bahasa") { bahasa = true } // REA tanpa nilai kanan
+            BarisAkun(Icons.Filled.Language, "Bahasa",
+                namaBahasaSub(Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
@@ -594,6 +593,85 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
             otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
         BarisSaklarAkun(Icons.Filled.PlayArrow, "Lewati pembuka otomatis", lewati) {
             lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
+    }
+}
+
+/**
+ * Pengaturan bahasa global, tiga saklar terpisah:
+ * Bahasa Aplikasi (jujur satu bahasa: Bahasa Indonesia),
+ * Subtitel bawaan, dan Audio bawaan. Sekali atur berlaku
+ * seterusnya dan sama dengan pilihan yang diingat pemutar.
+ */
+@Composable
+private fun LayarBahasaAkun(onKembali: () -> Unit) {
+    val ctx = LocalContext.current
+    var sub by remember { mutableStateOf(Simpanan.bahasaSub(ctx)) }
+    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+                modifier = Modifier.align(Alignment.CenterStart)
+                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
+            Text("Bahasa", color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 16.sp, lineHeight = 24.sp,
+                modifier = Modifier.align(Alignment.Center))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(16.dp))
+        TajukBahasaAkun("Bahasa Aplikasi")
+        BarisPilihanBahasaAkun("Bahasa Indonesia", true) { }
+        Text("Animekit saat ini hanya tersedia dalam Bahasa Indonesia.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        TajukBahasaAkun("Subtitel Bawaan")
+        // Hanya pilihan yang benar didukung panel pemutar.
+        listOf("id", "en", "off").forEach { kode ->
+            BarisPilihanBahasaAkun(namaBahasaSub(kode), sub == kode) {
+                sub = kode; Simpanan.ubahBahasaSub(ctx, kode)
+            }
+        }
+        // Pilihan lain dari panel pemutar tetap tampil jujur.
+        if (sub !in listOf("id", "en", "off"))
+            BarisPilihanBahasaAkun(namaBahasaSub(sub), true) { }
+        Text("Episode tanpa trek pilihan ini menampilkan Bahasa Indonesia, " +
+            "pilihanmu tidak dihapus.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        TajukBahasaAkun("Audio Bawaan")
+        BarisPilihanBahasaAkun("Jepang", audio == "ja") {
+            audio = "ja"; Simpanan.ubahBahasaAudio(ctx, "ja")
+        }
+        BarisPilihanBahasaAkun("Inggris", audio == "en") {
+            audio = "en"; Simpanan.ubahBahasaAudio(ctx, "en")
+        }
+        Text("Judul tanpa dub Inggris tetap memakai audio Jepang, " +
+            "pilihanmu tidak dihapus.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun TajukBahasaAkun(teks: String) {
+    Text(teks, color = Color(0xFF8A8A8A), fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+}
+
+@Composable
+private fun BarisPilihanBahasaAkun(teks: String, terpilih: Boolean,
+                                   onKlik: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onKlik() }
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(teks, color = Putih, fontWeight = FontWeight.Bold,
+            fontSize = 15.sp, modifier = Modifier.weight(1f))
+        if (terpilih) Icon(Icons.Filled.Check, "Terpilih", tint = Putih,
+            modifier = Modifier.size(20.dp))
     }
 }
 
