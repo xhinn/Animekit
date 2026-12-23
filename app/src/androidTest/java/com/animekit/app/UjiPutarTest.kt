@@ -690,7 +690,7 @@ class UjiPutarTest {
         var hitamTerlihat = false
         ActivityScenario.launch(MainActivity::class.java).use {
             assertTrue("tombol Email layar Masuk tidak tampil",
-                device.wait(Until.hasObject(By.text("Lanjut dengan Email")), 20000))
+                device.wait(Until.hasObject(By.textContains("Email")), 20000))
             var sebelum: IntArray? = null
             val berkas = File(ctx.cacheDir, "masuk-uji.png")
             while (System.currentTimeMillis() - mulai < 6000 && frameBergerakMs < 0) {

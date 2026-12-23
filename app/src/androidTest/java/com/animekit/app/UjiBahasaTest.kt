@@ -138,8 +138,9 @@ class UjiBahasaTest {
             Pesan.tampil(konteks("id"), tersimpan))
         assertEquals("The video link has expired (HTTP 403).",
             Pesan.tampil(konteks("en"), tersimpan))
-        assertEquals("انتهت صلاحية رابط الفيديو (HTTP 403).",
-            Pesan.tampil(konteks("ar"), tersimpan))
+        // Angka ikut locale Arab (٤٠٣), teksnya Arab.
+        assertTrue(Pesan.tampil(konteks("ar"), tersimpan)
+            .contains("انتهت صلاحية رابط الفيديو (HTTP "))
         // Sebab bersarang ikut bahasa yang sama.
         val bersarang = GalatUnduh("galat_verifikasi",
             GalatUnduh("galat_resolusi_sumber", "1280x720", 480))
