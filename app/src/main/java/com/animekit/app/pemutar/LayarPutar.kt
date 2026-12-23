@@ -1545,55 +1545,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     }
                 }
             }
-            // Semua panel (pengaturan, audio & subtitel, episode) tampil DI DALAM
-            // area player: lanskap = seluruh layar, potret = kotak video 16:9.
-            // Susunan sama, ukuran isi menyesuaikan (PanelPotret / PanelLanskap).
-            if (panel) PanelPengaturan(
-                kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
-                kualitasPilih = kualitasPilih,
-                onKualitas = { h ->
-                    // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
-                    // kunci trek, tidak ada = pindah calon yang punya ember itu.
-                    kualitasPilih = h; kualitasManual = true; panel = false
-                    sudahPindahKualitas = false; sudahKunciAwal = false
-                    val tujuan = Kualitas.calonUntuk(calon, h, indeks)
-                    if (tujuan == null || tujuan == indeks)
-                        Kualitas.pilih(player, pemilih, h)
-                    else gantiCalon(tujuan, blacklist = false)
-                },
-                kecepatan = kecepatan,
-                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
-                otomatis = otomatisBerikut,
-                onOtomatis = { v -> otomatisBerikut = v
-                    Simpanan.ubahPengaturan(ctx, "otomatis", v) },
-                lewati = lewatiOtomatis,
-                onLewati = { v -> lewatiOtomatis = v
-                    Simpanan.ubahPengaturan(ctx, "lewati", v) },
-                layarPenuh = layarPenuh,
-                onTutup = { panel = false },
-                modifier = Modifier.fillMaxSize())
-            if (panelBawah == "audio") PanelAudioSub(
-                calon = calon, indeks = indeks,
-                subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
-                pilihanSub = pilihanSub, subAdaId = subId != null || calon.any { c -> c.subs.any { it.lang == "id" } },
-                layarPenuh = layarPenuh,
-                onTerapkan = { dub, sub ->
-                    panelBawah = ""
-                    val dubAktif = calon.getOrNull(indeks)?.dub == true
-                    val i = calon.indexOfFirst { it.dub == dub }
-                    if (dub != dubAktif && i >= 0) {
-                        pilihanSub = sub; gantiCalon(i, blacklist = false)
-                    } else if (sub != pilihanSub) {
-                        pilihanSub = sub
-                        calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
-                    }
-                },
-                onBatal = { panelBawah = "" },
-                modifier = Modifier.fillMaxSize())
-            if (panelBawah == "episode") PanelEpisode(judul, episode, layarPenuh,
-                onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
-                onTutup = { panelBawah = "" },
-                modifier = Modifier.fillMaxSize())
         }
         if (!layarPenuh) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
@@ -1664,6 +1615,59 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
+        // Semua panel (pengaturan, audio & subtitel, episode) tampil di
+        // lapisan LAYAR PENUH, bukan di dalam kotak video potret 16:9
+        // (+-202dp): di dalam kotak, baris terakhir pengaturan terpotong
+        // di lipatan dan kontrol tembus di belakangnya (tangkapan
+        // pengguna 2026-12-23 14.25). Lanskap sama saja, kotaknya
+        // memang selayar penuh. Susunan sama pola REA, ukuran isi
+        // menyesuaikan (PanelPotret / PanelLanskap).
+        if (panel) PanelPengaturan(
+            kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
+            kualitasPilih = kualitasPilih,
+            onKualitas = { h ->
+                // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
+                // kunci trek, tidak ada = pindah calon yang punya ember itu.
+                kualitasPilih = h; kualitasManual = true; panel = false
+                sudahPindahKualitas = false; sudahKunciAwal = false
+                val tujuan = Kualitas.calonUntuk(calon, h, indeks)
+                if (tujuan == null || tujuan == indeks)
+                    Kualitas.pilih(player, pemilih, h)
+                else gantiCalon(tujuan, blacklist = false)
+            },
+            kecepatan = kecepatan,
+            onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
+            otomatis = otomatisBerikut,
+            onOtomatis = { v -> otomatisBerikut = v
+                Simpanan.ubahPengaturan(ctx, "otomatis", v) },
+            lewati = lewatiOtomatis,
+            onLewati = { v -> lewatiOtomatis = v
+                Simpanan.ubahPengaturan(ctx, "lewati", v) },
+            layarPenuh = layarPenuh,
+            onTutup = { panel = false },
+            modifier = Modifier.fillMaxSize())
+        if (panelBawah == "audio") PanelAudioSub(
+            calon = calon, indeks = indeks,
+            subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
+            pilihanSub = pilihanSub, subAdaId = subId != null || calon.any { c -> c.subs.any { it.lang == "id" } },
+            layarPenuh = layarPenuh,
+            onTerapkan = { dub, sub ->
+                panelBawah = ""
+                val dubAktif = calon.getOrNull(indeks)?.dub == true
+                val i = calon.indexOfFirst { it.dub == dub }
+                if (dub != dubAktif && i >= 0) {
+                    pilihanSub = sub; gantiCalon(i, blacklist = false)
+                } else if (sub != pilihanSub) {
+                    pilihanSub = sub
+                    calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
+                }
+            },
+            onBatal = { panelBawah = "" },
+            modifier = Modifier.fillMaxSize())
+        if (panelBawah == "episode") PanelEpisode(judul, episode, layarPenuh,
+            onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
+            onTutup = { panelBawah = "" },
+            modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -1799,11 +1803,14 @@ private class UkPanel(
     val padAtasIsi: Dp, val padBawahIsi: Dp,
 )
 
+// Panel potret kini selayar penuh (bukan kotak video), jadi ukuran
+// barisnya sama pola REA dengan lanskap; kartu episode saja lebih
+// kecil menyesuaikan lebar layar potret.
 private val PanelPotret = UkPanel(
-    judul = 14.sp, baris = 14.sp, nilai = 13.sp,
-    padBaris = 6.dp, padSisi = 20.dp, lebarKartu = 120.dp, teksKartu = 12.sp,
-    kotakTutup = 36.dp, ikonTutup = 22.dp, padTutup = 2.dp,
-    padAtasIsi = 36.dp, padBawahIsi = 36.dp)
+    judul = 16.sp, baris = 14.sp, nilai = 14.sp,
+    padBaris = 12.dp, padSisi = 24.dp, lebarKartu = 140.dp, teksKartu = 13.sp,
+    kotakTutup = 48.dp, ikonTutup = 24.dp, padTutup = 12.dp,
+    padAtasIsi = 0.dp, padBawahIsi = 0.dp)
 // Panel pengaturan REA: lebar 296, baris padV12 padH24 teks14,
 // kartu episode 188x106 judul14.
 private val PanelLanskap = UkPanel(
@@ -2062,7 +2069,10 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
             else slideInVertically(tween(200, easing = LinearEasing)) { it / 4 },
         modifier = modifier) {
         Box(Modifier.fillMaxSize().clipToBounds()
-            .background(if (kanan) Color.Transparent else Color(0x99000000)) // REA hitam 60%
+            .background(when {
+                kanan && layarPenuh -> Color.Transparent // REA: video samar
+                else -> Color(0x99000000) // hitam 60%
+            })
             .clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null) { onTutup() }
             .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
@@ -2144,9 +2154,9 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
     WadahPanel(layarPenuh, onTutup, modifier, kanan = true) {
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-            .then(if (layarPenuh) Modifier.width(296.dp) // REA panel kanan 296
-                else Modifier.fillMaxWidth())
-            .background(Color(0xCC000000)) // REA hitam 80%, video samar terlihat
+            .width(296.dp) // REA panel kanan 296, potret maupun lanskap
+            .background(Color(0xCC000000)) // REA hitam 80%, belakang samar
+            .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())
             .telanKetuk()) {
             Row(Modifier.fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
@@ -2216,6 +2226,16 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     }
 }
 
+/** Nama bahasa subtitle untuk panel; kode mentah ("en") tidak tampil. */
+private fun namaBahasaSub(lang: String): String = when (lang.lowercase()) {
+    "en" -> "Inggris"; "ja" -> "Jepang"; "id" -> "Indonesia"
+    "ms" -> "Melayu"; "th" -> "Thai"; "vi" -> "Vietnam"
+    "zh", "zh-cn", "zh-tw" -> "Mandarin"; "ko" -> "Korea"
+    "es" -> "Spanyol"; "pt", "pt-br" -> "Portugis"; "fr" -> "Prancis"
+    "de" -> "Jerman"; "ru" -> "Rusia"; "ar" -> "Arab"; "hi" -> "Hindi"
+    else -> lang.replaceFirstChar { it.uppercase() }
+}
+
 @Composable
 private fun TajukKolom(teks: String, uk: UkPanel) {
     Text(teks, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = Putih,
@@ -2236,8 +2256,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
     WadahPanel(layarPenuh, onBatal, modifier) {
         Column(Modifier.align(Alignment.Center)
             .then(if (layarPenuh) Modifier.widthIn(max = 608.dp).fillMaxWidth(0.85f)
-                else Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-            .heightIn(max = if (layarPenuh) 328.dp else 320.dp)
+                else Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            .heightIn(max = 328.dp) // REA maks 608x328
             .clip(RoundedCornerShape(4.dp)).background(Color.Black)
             .telanKetuk()) {
             Row(Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -2263,7 +2283,7 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                         calon.flatMap { it.subs }.map { it.lang }
                             .distinct().filter { it != "id" }
                             .forEach { lang ->
-                                BarisPilihan(lang.replaceFirstChar { it.uppercase() },
+                                BarisPilihan(namaBahasaSub(lang),
                                     sub == lang, uk, track = true) { sub = lang }
                             }
                         if (!subAdaId) Text("Indonesia belum tersedia untuk episode ini",
@@ -2354,6 +2374,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
