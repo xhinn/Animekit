@@ -375,9 +375,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var kunciCues by remember { mutableStateOf("") }
     var macetSejak by remember { mutableStateOf(0L) }
     // Posisi halus khusus subtitle (100 ms), terpisah dari loop 500 ms.
-    // State biasa, bukan primitif Long: crash AK-1223-133450 delegate
-    // MutableLongState null di loop ini saat pemutar mulai.
-    var posisiSub by remember { mutableStateOf(0L) }
+    // TANPA delegate `by`: crash AK-1223-133450 + AK-1223-134605
+    // delegate state null saat loop ini menulis di awal pemutar
+    // (ganti primitif Long -> state biasa tidak menyembuhkan).
+    // Holder eksplisit: loop menulis .value, overlay membaca .value.
+    val posisiSub = remember { mutableStateOf(0L) }
     var tanpaBingkai by remember { mutableStateOf(0L) }
     // Total tanpa frame per episode: TIDAK di-reset saat ganti calon/cari ulang,
     // supaya tenggat benar-benar berlaku walau calon bergilir tiap 10 dtk.
@@ -1160,7 +1162,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
 
     LaunchedEffect(Unit) {
-        while (true) { posisiSub = player.currentPosition.coerceAtLeast(0); delay(100) }
+        while (true) { posisiSub.value = player.currentPosition.coerceAtLeast(0); delay(100) }
     }
     // Hitung mundur episode berikut pola REA: 10 detik, lalu pindah
     // bila Putar Otomatis nyala. Tutup = batal, kembali ke kontrol.
@@ -1370,7 +1372,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (calon.getOrNull(indeks)?.let { !it.subMenempel } == true)
                 // Cue Indonesia digeser mengikuti timeline calon terpilih;
                 // cue Inggris milik calon itu sendiri tidak digeser.
-                Subtitel.cuePada(cues, posisiSub -
+                Subtitel.cuePada(cues, posisiSub.value -
                     if (pilihanSub == "id")
                         (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L)
                     ?.let { cue ->
@@ -2258,6 +2260,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
