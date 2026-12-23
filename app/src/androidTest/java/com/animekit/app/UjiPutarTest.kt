@@ -29,6 +29,10 @@ import com.animekit.app.data.Katalog
 import com.animekit.app.data.Calon
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.Simpanan
+import com.animekit.app.data.labelGenre
+import com.animekit.app.data.namaBahasaSub
+import com.animekit.app.data.normalisasiBahasaSub
+import com.animekit.app.data.normalisasiKodeBahasa
 import com.animekit.app.pemutar.SubOverlay
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -70,6 +74,77 @@ class UjiPutarTest {
             C.DATA_TYPE_MEDIA) == 3)
         Log.i("UjiPutar", "kebijakanUlang manifest=1 media=3 " +
             "403/404/410 langsung ganti calon")
+    }
+
+    @Test
+    fun normalisasiBahasaSubSemuaEjaanIndonesiaJadiId() {
+        // Semua ejaan Indonesia harus jadi "id": calon sehat
+        // tidak terbuang gerbang wajib sub Indonesia.
+        listOf("id", "in", "ind", "ID", "id-ID", "Indonesia",
+            "Bahasa Indonesia", "Indonesian", "Indonesia (ID)")
+            .forEach { assertTrue("$it -> id",
+                normalisasiKodeBahasa(it) == "id") }
+        listOf("en", "eng", "en-US", "English", "English (US)",
+            "Inggris").forEach { assertTrue("$it -> en",
+            normalisasiKodeBahasa(it) == "en") }
+        assertTrue(normalisasiBahasaSub("Bahasa Indonesia", "") == "id")
+        assertTrue(normalisasiBahasaSub("", "in") == "id")
+        assertTrue(normalisasiBahasaSub("English", "eng") == "en")
+        assertTrue(normalisasiBahasaSub("Português", "pt-BR") == "pt")
+        assertTrue(namaBahasaSub("id") == "Bahasa Indonesia")
+        assertTrue(namaBahasaSub("in") == "Bahasa Indonesia")
+        assertTrue(namaBahasaSub("en") == "Inggris")
+        assertTrue(namaBahasaSub("off") == "Mati")
+        // Kode tak dikenal tidak tampil mentah ke penonton.
+        assertTrue(namaBahasaSub("xx") == "Bahasa Lain")
+        Log.i("UjiPutar", "normalisasi bahasa id/in/ind/Indonesia/" +
+            "Bahasa Indonesia/Indonesian semua jadi id")
+    }
+
+    @Test
+    fun labelGenreSemuaAniListIndonesia() {
+        val peta = mapOf(
+            "Action" to "Aksi", "Adventure" to "Petualangan",
+            "Comedy" to "Komedi", "Drama" to "Drama",
+            "Ecchi" to "Ecchi", "Fantasy" to "Fantasi",
+            "Horror" to "Horor", "Mahou Shoujo" to "Gadis Penyihir",
+            "Mecha" to "Mecha", "Music" to "Musik",
+            "Mystery" to "Misteri",
+            "Psychological" to "Psikologis",
+            "Romance" to "Romantis", "Sci-Fi" to "Fiksi Ilmiah",
+            "Slice of Life" to "Kehidupan", "Sports" to "Olahraga",
+            "Supernatural" to "Supernatural",
+            "Thriller" to "Thriller")
+        peta.forEach { (inggris, indonesia) ->
+            assertTrue("$inggris -> $indonesia",
+                labelGenre(inggris) == indonesia) }
+        // Genre baru tak dikenal tidak tampil Inggris mentah.
+        assertTrue(labelGenre("GenreBaruInggris") == "Lainnya")
+        Log.i("UjiPutar", "label genre AniList semua Indonesia, " +
+            "tak dikenal jadi Lainnya")
+    }
+
+    @Test
+    fun pilihanBahasaTersimpanPersisten() {
+        val ctx = InstrumentationRegistry.getInstrumentation()
+            .targetContext
+        val audioLama = Simpanan.bahasaAudio(ctx)
+        val subLama = Simpanan.bahasaSub(ctx)
+        try {
+            Simpanan.ubahBahasaAudio(ctx, "en")
+            Simpanan.ubahBahasaSub(ctx, "in")
+            assertTrue(Simpanan.bahasaAudio(ctx) == "en")
+            assertTrue(Simpanan.bahasaSub(ctx) == "id")
+            Simpanan.ubahBahasaSub(ctx, "off")
+            assertTrue(Simpanan.bahasaSub(ctx) == "off")
+            Simpanan.ubahBahasaAudio(ctx, "ja")
+            assertTrue(Simpanan.bahasaAudio(ctx) == "ja")
+        } finally {
+            Simpanan.ubahBahasaAudio(ctx, audioLama)
+            Simpanan.ubahBahasaSub(ctx, subLama)
+        }
+        Log.i("UjiPutar", "pilihan audio/sub persisten, " +
+            "in ternormalisasi jadi id")
     }
 
     @Test
