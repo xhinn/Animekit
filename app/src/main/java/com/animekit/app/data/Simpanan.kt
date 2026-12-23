@@ -84,19 +84,25 @@ object Simpanan {
             .putString("bahasaAudio", if (kode == "en") "en" else "ja").apply()
 
     /**
-     * Bahasa aplikasi: "sistem" bawaan, "id", atau "en".
-     * Ikuti Sistem memakai bahasa HP; bahasa yang belum ada
-     * terjemahannya jatuh ke Bahasa Indonesia. Baru Indonesia
-     * dan English yang tersedia, bukan puluhan bahasa.
+     * Set bahasa aplikasi standar global ringkas (perintah
+     * pengguna: jangan ambil 63 bahasa CloudStream):
+     * Ikuti Sistem + 11 bahasa BCP 47. Bahasa sistem di luar
+     * set jatuh konsisten ke English. Arab RTL didukung
+     * supportsRtl + layout Compose start/end.
      */
+    val BAHASA_GLOBAL = listOf(
+        "en", "id", "es", "pt", "fr", "de",
+        "ja", "ko", "zh-Hans", "hi", "ar")
+
     fun bahasaAplikasi(ctx: Context): String {
         val v = prefs(ctx).getString("bahasaAplikasi", "sistem")
-        return if (v in listOf("sistem", "id", "en")) v!! else "sistem"
+        return if (v == "sistem" || v in BAHASA_GLOBAL) v!!
+            else "sistem"
     }
 
     fun ubahBahasaAplikasi(ctx: Context, kode: String) {
-        val nilai = if (kode in listOf("sistem", "id", "en")) kode
-            else "sistem"
+        val nilai = if (kode == "sistem" || kode in BAHASA_GLOBAL)
+            kode else "sistem"
         prefs(ctx).edit().putString("bahasaAplikasi", nilai).apply()
         // Bahasa per-aplikasi Android 13+: sinkron ke pengaturan
         // sistem; kosong berarti ikuti bahasa HP.
@@ -109,22 +115,36 @@ object Simpanan {
         }
     }
 
-    /** Kode locale efektif: pilihan eksplisit menang, sistem
-     *  en/id diikuti, bahasa lain jatuh ke Indonesia. */
+    /** Kode locale efektif BCP 47: pilihan eksplisit dalam set
+     *  menang; Ikuti Sistem mengikuti bahasa HP bila dalam set
+     *  (in->id, zh->zh-Hans), di luar set jatuh ke English. */
     fun kodeLocaleAplikasi(pilihan: String,
-                           bahasaSistem: String): String =
-        when (pilihan) {
-            "id" -> "id"
-            "en" -> "en"
-            else -> if (bahasaSistem == "en") "en" else "id"
+                           bahasaSistem: String): String {
+        if (pilihan in BAHASA_GLOBAL) return pilihan
+        val sistem = when (bahasaSistem) {
+            "in" -> "id"
+            "zh" -> "zh-Hans"
+            else -> bahasaSistem
         }
+        return if (sistem in BAHASA_GLOBAL) sistem else "en"
+    }
 
-    /** Locale efektif aplikasi sesudah fallback Indonesia. */
+    /** Locale efektif aplikasi sesudah fallback English. */
     fun localeAplikasi(ctx: Context): Locale =
-        if (kodeLocaleAplikasi(bahasaAplikasi(ctx),
-                Locale.getDefault().language) == "en")
-            Locale.ENGLISH
-        else Locale.forLanguageTag("id")
+        Locale.forLanguageTag(kodeLocaleAplikasi(
+            bahasaAplikasi(ctx), Locale.getDefault().language))
+
+    // Cache sinopsis per judul+bahasa di HP. Katalog ringkas
+    // hanya membawa sinopsis dasar; bahasa lain diminta saat
+    // Detail dibuka lalu disimpan di sini.
+    fun sinopsisCache(ctx: Context, id: Int, bahasa: String): String =
+        prefs(ctx).getString("sinopsis-$id-$bahasa", "") ?: ""
+
+    fun simpanSinopsisCache(ctx: Context, id: Int, bahasa: String,
+                            teks: String) {
+        if (teks.isNotBlank()) prefs(ctx).edit()
+            .putString("sinopsis-$id-$bahasa", teks).apply()
+    }
 
     /** Bungkus konteks dengan locale pilihan (Android lama). */
     fun konteksBahasa(ctx: Context): Context {
