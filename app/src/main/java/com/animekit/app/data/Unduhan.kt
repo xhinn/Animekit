@@ -418,8 +418,9 @@ object PengelolaUnduhan {
                 val nama = namaHasilUnduhan(item)
                 val namaLama = (item.judul + " Episode " +
                     item.episode + " " + item.kualitas + "p.mp4")
-                    .replace(Regex("[\\\\/:*?\\"<>|]"), " ")
-                    .trim().take(100)
+                    .map { c ->
+                        if (c in "\/:*?<>|") ' ' else c
+                    }.joinToString("").trim().take(100)
                 hapusDokumenSaf(ctx, item.uriVideo)
                 hapusNamaSamaSaf(ctx, pohon, nama)
                 if (namaLama != nama) hapusNamaSamaSaf(ctx, pohon,
