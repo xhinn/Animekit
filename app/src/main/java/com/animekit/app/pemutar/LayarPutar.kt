@@ -195,15 +195,14 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.material.icons.outlined.ErrorOutline
 
 /**
- * Kualitas TETAP (perintah pengguna 2026-12-18 22:40 WITA:
- * "720p tetap, jangan naik turun sendiri"). Bawaan 720p dikunci
- * sejak prepare, tanpa Otomatis: tidak mulai 480p lalu naik,
- * tidak turun 480p saat tersendat lalu naik lagi. Kualitas hanya
- * berubah bila penonton memilih manual di panel. Tersendat/gagal
- * ditangani buffer, coba lagi, atau ganti calon bersih+selaras
- * lain pada ember terpilih yang sama. Ember terpilih tidak ada
- * di calon mana pun: ember nyata terdekat dipakai dan label
- * menunjukkan ember itu apa adanya (Kualitas.terdekat).
+ * Kualitas OTOMATIS adaptif (perintah pengguna 2026-12-23:
+ * jangan dikunci 720p, mengikuti kekuatan jaringan). Bawaan
+ * Otomatis: ABR bebas naik/turun 480..1080 mengikuti bandwidth
+ * terukur dan kesehatan buffer, mulai aman dari tebakan
+ * bandwidth terakhir. Memilih 1080/720/480 di panel mengunci
+ * ember itu sampai penonton kembali memilih Otomatis; mode
+ * tersimpan persisten. Tersendat di Otomatis menurunkan ember
+ * dulu lewat ABR; gagal jalur tetap ganti calon bersih+selaras.
  */
 private val AksenPutar = Color.White
 private val AbuPutar = Color(0xFFABABAB) // REA DARKGRAY400
@@ -396,18 +395,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var hostMati by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sudahCariUlang by remember { mutableStateOf(0) }
     var hostSuksesTercatat by remember { mutableStateOf<String?>(null) }
-    // Panel kualitas LEBUR semua sumber: ember 1080/720/480
-    // nyata dari semua calon, tanpa Otomatis. Pilih ember di luar
-    // jalur kini = pindah calon sumber yang punya ember itu.
+    // Panel kualitas LEBUR semua sumber: Otomatis di atas,
+    // lalu ember 1080/720/480 nyata dari semua calon. Pilih
+    // ember manual di luar jalur kini = pindah calon sumber
+    // yang punya ember itu; Otomatis tidak pindah calon.
     var kualitasAda by remember { mutableStateOf<List<Int>>(emptyList()) }
     var kualitasJalan by remember { mutableStateOf(0) }
-    // Bawaan selalu 720p TETAP sejak prepare (tanpa Otomatis,
-    // tanpa naik/turun sendiri). Hanya pilihan manual penonton
-    // di panel yang mengganti ember ini.
-    var kualitasPilih by remember { mutableStateOf(Kualitas.BAWAAN) }
-    // Pilihan manual penonton episode ini: pindah otomatis demi
-    // bawaan 720p tidak boleh mengganggunya. Reset tiap episode.
-    var kualitasManual by remember { mutableStateOf(false) }
+    // Mode tersimpan penonton: 0 = Otomatis adaptif (bawaan,
+    // termasuk migrasi sekali dari kunci-720 lama), ember =
+    // manual terkunci. Dibaca ulang tiap episode dibuka.
+    var kualitasPilih by remember {
+        mutableStateOf(Simpanan.modeKualitas(ctx)) }
+    // Manual = ember dipilih; pindah calon demi ember hanya
+    // untuk manual, Otomatis menyesuaikan di jalur kini.
+    var kualitasManual by remember {
+        mutableStateOf(kualitasPilih != Kualitas.OTOMATIS) }
     var masukMs by remember { mutableStateOf(System.currentTimeMillis()) }
     // Pindah calon demi ember terpilih cukup sekali per episode
     // (cegah bolak-balik bila trek nyata tidak sesuai data probe).
@@ -425,13 +427,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // dibatasi 3 detik sekali supaya tidak memicu loop parameter.
     val kunciUlangTerakhir = remember { mutableStateOf(0L) }
     val pemilih = remember {
-        // Ember dikunci override (Kualitas.pilih); ABR tidak
-        // menaikkan/menurunkan kualitas sendiri.
+        // ABR adaptif dengan histeresis lebar (naik sesudah
+        // 15 dtk buffer sehat, tahan pilihan 30 dtk, pakai
+        // 75% estimasi bandwidth) supaya tidak naik-turun
+        // terlalu sering; manual mempersempit kolam override
+        // jadi satu ember lewat Kualitas.pilih.
         DefaultTrackSelector(ctx,
-            AdaptiveTrackSelection.Factory(12_000, 25_000, 25_000, 0.7f)).apply {
+            AdaptiveTrackSelection.Factory(15_000, 30_000, 30_000, 0.75f)).apply {
             parameters = buildUponParameters()
                 .setPreferredTextLanguage("id")
-                .setMaxVideoSize(1280, 720)
+                .setMaxVideoSize(1920, 1080)
                 .setExceedVideoConstraintsIfNecessary(true)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .build()
@@ -451,7 +456,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // selesai 7,4 dtk) karena 1 dtk media habis sebelum
             // segmen berikut tiba. Frame pertama tetap cepat
             // (0,8 dtk media dari irisan segmen pertama), sesudah
-            // macet tidak berkedip. Kualitas tetap 720p manual.
+            // macet tidak berkedip. ABR menyesuaikan ember.
             .setLoadControl(DefaultLoadControl.Builder()
                 .setBufferDurationsMs(40_000, 60_000, 800, 3_000)
                 // Utamakan durasi buffer daripada ukuran byte: di 4G
@@ -554,12 +559,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // (validasi), digabung trek pemutar begitu terbaca. Pilihan
         // manual penonton dipertahankan saat ganti calon/sub.
         kualitasAda = Kualitas.lebur(calon.ifEmpty { listOf(c) })
-        // Label kualitas sejak prepare = ember terpilih (bawaan
-        // 720p), atau ember nyata terdekat calon ini bila ember
-        // terpilih tidak disediakan calon ini. Trek terpilih
-        // memperbarui label apa adanya.
-        kualitasJalan = Kualitas.terdekat(kualitasPilih,
-            Kualitas.emberCalon(c)) ?: kualitasPilih
+        // Label kualitas sejak prepare: manual = ember terpilih
+        // atau terdekat nyata calon ini; Otomatis = perkiraan
+        // mulai aman 720p/terdekat sampai trek ABR terbaca.
+        // Trek terpilih memperbarui label apa adanya.
+        kualitasJalan = Kualitas.terdekat(
+            if (kualitasPilih == Kualitas.OTOMATIS) 720 else kualitasPilih,
+            Kualitas.emberCalon(c)) ?:
+            if (kualitasPilih == Kualitas.OTOMATIS) 0 else kualitasPilih
+        DebugWaktu.modeKualitas(kualitasPilih) // DEBUG-WAKTU
         DebugWaktu.kualitasJalan(kualitasJalan) // DEBUG-WAKTU
         pemilih.parameters = pemilih.buildUponParameters()
             // Calon audio banyak bahasa: kunci trek Jepang eksplisit,
@@ -570,23 +578,23 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             .setPreferredTextLanguage("id")
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, pilihanSub == "off" || c.subMenempel)
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            // Ember terpilih dikunci sejak prepare: batas ukuran
-            // persis ember itu (bawaan 720p, bukan mulai 480p).
-            // exceed=true hanya supaya ember nyata terdekat di
-            // atasnya tetap bisa tampil bila jalur ini tidak
-            // punya ember terpilih sama sekali; override trek di
-            // onTracksChanged mengunci ember persis/terdekat.
+            // Otomatis: batas hanya maks 1080p, ABR bebas memilih
+            // 480..1080 mengikuti bandwidth/buffer (kolam ember
+            // dipasang Kualitas.pilih begitu trek terbaca).
+            // Manual: batas ukuran+bitrate persis ember pilihan
+            // sejak prepare, override trek menguncinya.
+            // exceed=true hanya supaya ember nyata terdekat tetap
+            // bisa tampil bila jalur ini tidak punya ember itu.
             .setExceedVideoConstraintsIfNecessary(true)
-            .setMaxVideoSize(ukuranEmber(kualitasPilih).first,
-                ukuranEmber(kualitasPilih).second)
-            // Batas bitrate nyata per ember (pola Only!): batas
-            // ukuran saja membiarkan trek 1080p bitrate besar
-            // lolos di pilihan 720p, segmen pertama besar dan
-            // video tampil lama di 4G.
+            .setMaxVideoSize(
+                if (kualitasPilih == Kualitas.OTOMATIS) 1920
+                else ukuranEmber(kualitasPilih).first,
+                if (kualitasPilih == Kualitas.OTOMATIS) 1080
+                else ukuranEmber(kualitasPilih).second)
             .setMaxVideoBitrate(when (kualitasPilih) {
-                1080 -> 4_500_000
                 480 -> 1_300_000
-                else -> 2_100_000
+                720 -> 2_100_000
+                else -> 4_500_000
             })
             .build()
         // Timer macet wajib mulai dari nol untuk calon ini: timer
@@ -793,8 +801,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             ?.takeIf { it.episode == episode && !tamat(it.posisi, it.durasi) }?.posisi ?: 0L
         durasi = judul.durasiDetik * 1000L
         hostMati = emptySet(); sudahCariUlang = 0; bingkai = false
-        kualitasPilih = Kualitas.BAWAAN; kualitasAda = emptyList(); kualitasJalan = 0
-        kualitasManual = false; masukMs = System.currentTimeMillis()
+        // Mode kualitas dari simpanan (bawaan Otomatis; manual
+        // pilihan penonton dihormati lintas episode/judul).
+        kualitasPilih = Simpanan.modeKualitas(ctx)
+        kualitasAda = emptyList(); kualitasJalan = 0
+        kualitasManual = kualitasPilih != Kualitas.OTOMATIS
+        DebugWaktu.modeKualitas(kualitasPilih) // DEBUG-WAKTU
+        masukMs = System.currentTimeMillis()
         sudahPindahKualitas = false
         // Sub dan calon dicari paralel: sub ditunggu dulu membuat
         // layar stuck Memuat walau calon sudah siap (Black Clover
@@ -925,7 +938,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // kualitas kosong dari server). Probe master kecil,
             // frame pertama tidak ditahan.
             val kini = calon.getOrNull(indeks)
-            val buruBawaan = !kualitasManual && kini != null &&
+            val buruBawaan = kualitasManual && kini != null &&
                 !kini.dub && kini.bersih && kini.selaras &&
                 Kualitas.emberCalon(kini).isNotEmpty() &&
                 !Kualitas.punya(kini, kualitasPilih) &&
@@ -940,11 +953,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
     }
 
-    // Bawaan 720p wajib menang walau calon hanya-1080p tiba
-    // duluan: daftar penuh yang tiba belakangan diperiksa lagi,
-    // pindah sekali di awal episode ke calon bersih+selaras
-    // ber-720p, posisi dipertahankan gantiCalon. Pilihan manual
-    // penonton tidak diganggu (Bleach TYBW ep13 HP 2026-12-20).
+    // Ember MANUAL tersimpan wajib menang walau calon tanpa
+    // ember itu tiba duluan: pindah sekali di awal episode ke
+    // calon bersih+selaras ber-ember itu. Otomatis tidak
+    // pernah pindah demi kualitas (tujuanBawaan menolak 0).
     LaunchedEffect(calon, indeks, kualitasPilih, kualitasManual,
         sudahPindahKualitas) {
         val tujuan = Kualitas.tujuanBawaan(calon, indeks, kualitasPilih,
@@ -1136,16 +1148,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     .distinct().sortedDescending()
                 kualitasJalan = Kualitas.terpilih(player)
                 DebugWaktu.kualitasJalan(kualitasJalan) // DEBUG-WAKTU
-                // Kunci ember terpilih (bawaan 720p tetap) begitu
-                // trek terbaca, persis seperti penonton memilih
-                // manual. Jalur kini tidak punya ember terpilih:
-                // pindah sekali ke calon bersih+selaras yang punya
-                // ember itu; tidak ada di calon mana pun = ember
-                // nyata terdekat di jalur ini, label jujur, dan
-                // sesudah itu tidak naik/turun sendiri.
+                // Terapkan mode begitu trek terbaca. Otomatis:
+                // pasang kolam ember 480..1080 sekali per prepare,
+                // sesudah itu ABR bebas naik/turun sendiri dan
+                // tidak dikunci ulang. Manual: kunci ember
+                // pilihan; jalur kini tidak punya ember itu =
+                // pindah sekali ke calon bersih+selaras yang
+                // punya, tidak ada di mana pun = terdekat nyata.
                 val ada = Kualitas.tersedia(player)
                 if (ada.isNotEmpty()) {
-                    if (kualitasPilih !in ada && !sudahPindahKualitas) {
+                    if (kualitasPilih == Kualitas.OTOMATIS) {
+                        if (!sudahKunciAwal) {
+                            sudahKunciAwal = true
+                            Kualitas.pilih(player, pemilih, Kualitas.OTOMATIS)
+                        }
+                    } else if (kualitasPilih !in ada && !sudahPindahKualitas) {
                         val tujuan = Kualitas.calonUntuk(calon, kualitasPilih, indeks)
                         if (tujuan != null && tujuan != indeks) {
                             // Hanya konsumsi jatah pindah bila benar
@@ -1163,8 +1180,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     // (ABR sempat memilih varian lain): memasang
                     // parameter yang sama berulang memicu loop
                     // onTracksChanged.
-                    val sasaran = Kualitas.terdekat(kualitasPilih, ada)
-                    if (!sudahKunciAwal || kualitasJalan != sasaran) {
+                    val sasaran = if (kualitasPilih == Kualitas.OTOMATIS)
+                        null else Kualitas.terdekat(kualitasPilih, ada)
+                    if (sasaran != null &&
+                        (!sudahKunciAwal || kualitasJalan != sasaran)) {
                         sudahKunciAwal = true
                         Kualitas.pilih(player, pemilih, kualitasPilih)
                     }
@@ -1267,15 +1286,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (dariTrek.isNotEmpty()) kualitasAda =
                 (Kualitas.lebur(calon) + dariTrek)
                     .distinct().sortedDescending()
-            // Sinkron kualitas: trek jalan menyimpang dari ember
-            // terpilih (bawaan 720p) padahal ember sasaran nyata
-            // ada di jalur ini = kunci ulang ember itu. Tanpa ini
-            // baris panel bisa 1080p sementara centang 720p terus
-            // (tangkapan pengguna 2026-12-23 18.33) karena kunci
-            // awal di onTracksChanged tidak selalu menang. Ember
-            // sasaran tidak ada di jalur ini: tidak dipaksa, label
-            // panel menunjukkan ember jalan apa adanya.
-            val sasaranKunci = Kualitas.terdekat(kualitasPilih, dariTrek)
+            // Sinkron kualitas MANUAL saja: trek jalan menyimpang
+            // dari ember pilihan padahal ember itu nyata ada di
+            // jalur ini = kunci ulang. Otomatis TIDAK dikunci
+            // ulang: trek berpindah ember mengikuti jaringan
+            // adalah perilaku yang diminta, label panel mengikuti
+            // ember jalan apa adanya.
+            val sasaranKunci = if (kualitasPilih == Kualitas.OTOMATIS)
+                null else Kualitas.terdekat(kualitasPilih, dariTrek)
             if (sasaranKunci != null && kualitasJalan > 0 &&
                 kualitasJalan != sasaranKunci &&
                 System.currentTimeMillis() - kunciUlangTerakhir.value >= 3_000) {
@@ -1316,9 +1334,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 player.playbackState == Player.STATE_BUFFERING &&
                 posisi == posisiTerakhir) {
                 bufferingSejak += 500
-                // Tersendat TIDAK menurunkan kualitas (720p tetap):
-                // buffer/coba lagi di ember yang sama, lalu ganti
-                // calon bersih+selaras lain pada ember yang sama.
+                // Tersendat 10 dtk: ABR Otomatis sudah berkesempatan
+                // turun ember; tetap macet = ganti calon
+                // bersih+selaras lain (manual: ember yang sama).
                 if (bufferingSejak >= 10_000) {
                     bufferingSejak = 0; gantiCalon(indeks + 1, blacklist = false, lompatKeluarga = true)
                 }
@@ -1633,11 +1651,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
                 kualitasPilih = kualitasPilih,
                 onKualitas = { h ->
-                    // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
-                    // kunci trek, tidak ada = pindah calon yang punya ember itu.
-                    kualitasPilih = h; kualitasManual = true; panel = false
+                    // Mode disimpan persisten. Otomatis (0): lepas
+                    // kunci di jalur kini, ABR menyesuaikan, tidak
+                    // pindah calon. Manual: ember dikunci; ada di
+                    // jalur kini = kunci trek, tidak ada = pindah
+                    // calon yang punya ember itu.
+                    kualitasPilih = h
+                    kualitasManual = h != Kualitas.OTOMATIS
+                    panel = false
+                    Simpanan.ubahModeKualitas(ctx, h)
+                    DebugWaktu.modeKualitas(h) // DEBUG-WAKTU
                     sudahPindahKualitas = false; sudahKunciAwal = false
-                    val tujuan = Kualitas.calonUntuk(calon, h, indeks)
+                    val tujuan = if (h == Kualitas.OTOMATIS) null
+                        else Kualitas.calonUntuk(calon, h, indeks)
                     if (tujuan == null || tujuan == indeks)
                         Kualitas.pilih(player, pemilih, h)
                     else gantiCalon(tujuan, blacklist = false)
@@ -2211,7 +2237,7 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
  * Menu pengaturan (⋮) pola REA: panel kanan 296 latar hitam 80% tinggi
  * penuh geser dari kanan, kepala tutup kanan atas (pad atas 16, sisi 16,
  * bawah 12), baris 12x24. Sub-panel mengganti isi panel yang sama.
- * Tanpa Auto (kualitas tetap manual aturan pengguna) dan tanpa Premium.
+ * Kualitas: Otomatis adaptif bawaan + ember manual nyata; tanpa Premium.
  */
 @Composable
 private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
@@ -2224,14 +2250,13 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     var halaman by remember { mutableStateOf("") }
     var masukanTerkirim by remember { mutableStateOf("") }
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
-    // Satu angka kebenaran panel: ember yang benar-benar jalan
-    // (atau pilihan bila trek belum terbaca). Baris Kualitas dan
-    // centang wajib angka yang sama; sebelumnya baris memakai
-    // kualitasJalan dan centang kualitasPilih sehingga tampil
-    // 1080p di baris tetapi centang di 720p (18.33). Pilihan
-    // penonton tetap disimpan di kualitasPilih untuk kunci trek
-    // dan pindah calon; mengetuk ember lain tetap menggantinya.
-    val kualitasEfektif = if (kualitasJalan > 0) kualitasJalan else kualitasPilih
+    // Satu kebenaran panel: MODE terpilih menentukan centang,
+    // ember jalan menentukan label efektif. Otomatis: baris
+    // "Otomatis • 720p" dan centang di Otomatis walau ember
+    // jalan berpindah mengikuti jaringan. Manual: baris dan
+    // centang ember pilihan yang sama.
+    val kualitasEfektif = if (kualitasJalan > 0) kualitasJalan
+        else if (kualitasPilih != Kualitas.OTOMATIS) kualitasPilih else 0
     WadahPanel(layarPenuh, onTutup, modifier, kanan = true) {
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
             .width(296.dp) // REA panel kanan 296, potret maupun lanskap
@@ -2259,11 +2284,21 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (halaman) {
-                    "kualitas" -> (kualitasAda + kualitasPilih + kualitasEfektif)
-                        .filter { it in Kualitas.EMBER }.distinct().sortedDescending()
-                        .forEach { h -> BarisPilihan("${h}p", kualitasEfektif == h, uk,
-                            when (h) { 1080 -> "Full HD"; 720 -> "HD"; else -> null }) {
-                            onKualitas(h) } }
+                    "kualitas" -> {
+                        BarisPilihan(
+                            Kualitas.labelMode(Kualitas.OTOMATIS, kualitasEfektif),
+                            kualitasPilih == Kualitas.OTOMATIS, uk,
+                            "Mengikuti jaringan") {
+                            onKualitas(Kualitas.OTOMATIS) }
+                        (kualitasAda + kualitasPilih + kualitasEfektif)
+                            .filter { it in Kualitas.EMBER }.distinct()
+                            .sortedDescending()
+                            .forEach { h -> BarisPilihan("${h}p",
+                                kualitasPilih == h, uk,
+                                when (h) { 1080 -> "Full HD"; 720 -> "HD"
+                                    else -> null }) {
+                                onKualitas(h) } }
+                    }
                     "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
                         BarisPilihan(if (k == 1f) "Normal" else "x $k", kecepatan == k, uk) {
                             onKecepatan(k); halaman = "" } }
@@ -2290,7 +2325,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     }
                     else -> {
                         BarisPengaturan("Kualitas",
-                            "${kualitasEfektif}p", uk) {
+                            Kualitas.labelMode(kualitasPilih, kualitasEfektif), uk) {
                             halaman = "kualitas" }
                         BarisPengaturan("Kecepatan Putar", "x $kecepatan", uk) {
                             halaman = "kecepatan" }
