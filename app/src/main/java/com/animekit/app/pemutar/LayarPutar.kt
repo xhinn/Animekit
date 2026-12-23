@@ -411,6 +411,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // langsung tampil). Override eksplisit yang bekerja.
     var sudahKunciAwal by remember { mutableStateOf(false) }
     var sudahSentakAwal by remember { mutableStateOf(false) }
+    // Waktu kunci ulang kualitas terakhir dari loop 500ms (holder
+    // eksplisit, bukan delegate): trek menyimpang dari ember
+    // terpilih padahal ember itu ada di jalur ini = kunci ulang,
+    // dibatasi 3 detik sekali supaya tidak memicu loop parameter.
+    val kunciUlangTerakhir = remember { mutableStateOf(0L) }
     val pemilih = remember {
         // Ember dikunci override (Kualitas.pilih); ABR tidak
         // menaikkan/menurunkan kualitas sendiri.
@@ -1202,6 +1207,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (dariTrek.isNotEmpty()) kualitasAda =
                 (Kualitas.lebur(calon) + dariTrek)
                     .distinct().sortedDescending()
+            // Sinkron kualitas: trek jalan menyimpang dari ember
+            // terpilih (bawaan 720p) padahal ember sasaran nyata
+            // ada di jalur ini = kunci ulang ember itu. Tanpa ini
+            // baris panel bisa 1080p sementara centang 720p terus
+            // (tangkapan pengguna 2026-12-23 18.33) karena kunci
+            // awal di onTracksChanged tidak selalu menang. Ember
+            // sasaran tidak ada di jalur ini: tidak dipaksa, label
+            // panel menunjukkan ember jalan apa adanya.
+            val sasaranKunci = Kualitas.terdekat(kualitasPilih, dariTrek)
+            if (sasaranKunci != null && kualitasJalan > 0 &&
+                kualitasJalan != sasaranKunci &&
+                System.currentTimeMillis() - kunciUlangTerakhir.value >= 3_000) {
+                kunciUlangTerakhir.value = System.currentTimeMillis()
+                Kualitas.pilih(player, pemilih, kualitasPilih)
+            }
             // Durasi katalog tetap tampil sampai pemutar tahu durasi asli.
             if (player.duration > 0) durasi = player.duration
             tikSimpan += 500
@@ -2162,6 +2182,14 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     var halaman by remember { mutableStateOf("") }
     var masukanTerkirim by remember { mutableStateOf("") }
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
+    // Satu angka kebenaran panel: ember yang benar-benar jalan
+    // (atau pilihan bila trek belum terbaca). Baris Kualitas dan
+    // centang wajib angka yang sama; sebelumnya baris memakai
+    // kualitasJalan dan centang kualitasPilih sehingga tampil
+    // 1080p di baris tetapi centang di 720p (18.33). Pilihan
+    // penonton tetap disimpan di kualitasPilih untuk kunci trek
+    // dan pindah calon; mengetuk ember lain tetap menggantinya.
+    val kualitasEfektif = if (kualitasJalan > 0) kualitasJalan else kualitasPilih
     WadahPanel(layarPenuh, onTutup, modifier, kanan = true) {
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
             .width(296.dp) // REA panel kanan 296, potret maupun lanskap
@@ -2189,9 +2217,9 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (halaman) {
-                    "kualitas" -> (kualitasAda + kualitasPilih)
+                    "kualitas" -> (kualitasAda + kualitasPilih + kualitasEfektif)
                         .filter { it in Kualitas.EMBER }.distinct().sortedDescending()
-                        .forEach { h -> BarisPilihan("${h}p", kualitasPilih == h, uk,
+                        .forEach { h -> BarisPilihan("${h}p", kualitasEfektif == h, uk,
                             when (h) { 1080 -> "Full HD"; 720 -> "HD"; else -> null }) {
                             onKualitas(h) } }
                     "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
@@ -2220,7 +2248,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     }
                     else -> {
                         BarisPengaturan("Kualitas",
-                            "${if (kualitasJalan > 0) kualitasJalan else kualitasPilih}p", uk) {
+                            "${kualitasEfektif}p", uk) {
                             halaman = "kualitas" }
                         BarisPengaturan("Kecepatan Putar", "x $kecepatan", uk) {
                             halaman = "kecepatan" }
@@ -2392,6 +2420,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
