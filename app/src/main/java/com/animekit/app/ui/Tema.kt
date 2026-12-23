@@ -3,10 +3,6 @@ package com.animekit.app.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,16 +15,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.animekit.app.R
 import androidx.compose.ui.unit.sp
-
-// Mode dipertahankan untuk kompatibilitas simpanan lama; Animekit
-// selalu hitam pekat (pola final pengguna 2026-12-18).
-object Mode {
-    const val SISTEM = 0
-    const val TERANG = 1
-    const val GELAP = 2
-    var pilihan by mutableIntStateOf(GELAP)
-    var gelap by mutableStateOf(true)
-}
 
 // Hitam, putih. Nama lama dipertahankan supaya layar yang
 // tidak dirombak tetap kompilasi; Vermillion kini aksen putih.
@@ -69,7 +55,6 @@ private val bentuk = Shapes(
 
 @Composable
 fun TemaAnimekit(isi: @Composable () -> Unit) {
-    Mode.gelap = true
     // Semua peran diisi token gelap REA hitam-putih supaya
     // warna bawaan Material (ungu-abu) tidak bocor ke chip/menu/dialog.
     val skema = darkColorScheme(
