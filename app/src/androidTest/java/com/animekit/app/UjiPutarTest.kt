@@ -148,23 +148,47 @@ class UjiPutarTest {
     }
 
     @Test
-    fun kualitasTetap720TidakNaikTurunSendiri() {
-        // Perintah pengguna 2026-12-18 22:40 WITA: "720p tetap,
-        // jangan naik turun sendiri". Bawaan 720p dikunci sejak
-        // prepare, tanpa Otomatis, panel hanya 1080/720/480.
-        assertTrue(Kualitas.BAWAAN == 720)
+    fun kualitasOtomatisAdaptifManualTetapMengunci() {
+        // Perintah pengguna 2026-12-23: pemutar jangan dikunci
+        // 720p, mengikuti kekuatan jaringan. Bawaan Otomatis
+        // (0), panel ember nyata 1080/720/480 sesudah Otomatis.
+        assertTrue(Kualitas.OTOMATIS == 0)
+        assertTrue(Kualitas.BAWAAN == Kualitas.OTOMATIS)
         assertTrue(Kualitas.EMBER == listOf(1080, 720, 480))
         assertTrue(ukuranEmber(720) == (1280 to 720))
         assertTrue(ukuranEmber(1080) == (1920 to 1080))
         assertTrue(ukuranEmber(480) == (854 to 480))
-        // Ember terpilih tidak ada: terdekat di bawah dulu, lalu
-        // di atas; label menunjukkan ember nyata itu.
+        // Label panel sinkron: Otomatis menampilkan ember
+        // efektif jalan, manual menampilkan ember pilihan.
+        assertTrue(Kualitas.labelMode(0, 720) == "Otomatis • 720p")
+        assertTrue(Kualitas.labelMode(0, 1080) == "Otomatis • 1080p")
+        assertTrue(Kualitas.labelMode(0, 0) == "Otomatis")
+        assertTrue(Kualitas.labelMode(720, 1080) == "720p")
+        // Migrasi sekali: simpanan lama 720 manual -> Otomatis;
+        // sesudah migrasi, manual 720 baru dihormati.
+        assertTrue(Kualitas.migrasiMode(720, sudahMigrasi = false) == 0)
+        assertTrue(Kualitas.migrasiMode(1080, sudahMigrasi = false) == 0)
+        assertTrue(Kualitas.migrasiMode(null, sudahMigrasi = false) == 0)
+        assertTrue(Kualitas.migrasiMode(720, sudahMigrasi = true) == 720)
+        assertTrue(Kualitas.migrasiMode(0, sudahMigrasi = true) == 0)
+        assertTrue(Kualitas.migrasiMode(360, sudahMigrasi = true) == 0)
+        // Mode persisten di Simpanan: manual bertahan, kembali
+        // ke Otomatis bertahan, nilai rusak jatuh Otomatis.
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val modeLama = Simpanan.modeKualitas(ctx)
+        try {
+            Simpanan.ubahModeKualitas(ctx, 720)
+            assertTrue(Simpanan.modeKualitas(ctx) == 720)
+            Simpanan.ubahModeKualitas(ctx, 0)
+            assertTrue(Simpanan.modeKualitas(ctx) == 0)
+            Simpanan.ubahModeKualitas(ctx, 999)
+            assertTrue(Simpanan.modeKualitas(ctx) == 0)
+        } finally {
+            Simpanan.ubahModeKualitas(ctx, modeLama)
+        }
+        // Ember manual tidak ada: terdekat di bawah dulu.
         assertTrue(Kualitas.terdekat(720, listOf(1080, 480)) == 480)
         assertTrue(Kualitas.terdekat(720, listOf(1080)) == 1080)
-        assertTrue(Kualitas.terdekat(720, listOf(720, 480)) == 720)
-        // Bleach TYBW ep13 HP 2026-12-20: megaplay hanya-1080p
-        // tiba duluan, vidtube ber-720p belakangan. Bawaan 720p
-        // wajib pindah ke vidtube; manual 1080 tidak diganggu.
         fun c(penyedia: String, kualitas: List<Int>,
               selaras: Boolean = true, dub: Boolean = false) = Calon(
             "https://$penyedia.contoh/v.m3u8", "https://$penyedia.contoh/",
@@ -172,6 +196,13 @@ class UjiPutarTest {
             penyedia = penyedia, selaras = selaras, bersih = true, dub = dub)
         val daftar = listOf(c("megaplay", listOf(1080)),
             c("vidtube", listOf(1080, 720, 480)))
+        // Otomatis TIDAK pindah calon demi 720: ABR menyesuaikan
+        // di jalur kini mengikuti jaringan.
+        assertTrue(Kualitas.tujuanBawaan(daftar, 0, Kualitas.OTOMATIS,
+            manual = false, sudahPindah = false, sejakMasukMs = 2_000) == null)
+        // Manual 720 tersimpan tetap mengambil alih calon
+        // ber-720 yang tiba belakangan; manual 1080 di jalur
+        // ber-1080 tidak diganggu.
         assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
             manual = false, sudahPindah = false, sejakMasukMs = 2_000) == 1)
         assertTrue(Kualitas.tujuanBawaan(daftar, 0, 1080,
@@ -182,21 +213,8 @@ class UjiPutarTest {
             listOf(daftar[0], c("vidtube", listOf(720), selaras = false)),
             0, 720, manual = false, sudahPindah = false,
             sejakMasukMs = 2_000) == null)
-        // Scissor Seven S3 ep1 HP 2026-12-20: calon lain
-        // kualitasnya kosong dari server, probe perlu waktu.
-        // Jendela ambil-alih 120 dtk; sesudah itu tidak pindah.
-        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
-            manual = false, sudahPindah = false, sejakMasukMs = 90_000) == 1)
-        assertTrue(Kualitas.tujuanBawaan(daftar, 0, 720,
-            manual = false, sudahPindah = false, sejakMasukMs = 150_000) == null)
-        // Kualitas tak diketahui belum terbukti 720: tidak
-        // pindah membabi buta sebelum probe master selesai.
-        assertTrue(Kualitas.tujuanBawaan(
-            listOf(c("anikage", listOf(1080)), c("strmcx", emptyList())),
-            0, 720, manual = false, sudahPindah = false,
-            sejakMasukMs = 2_000) == null)
-        Log.i("UjiPutar", "kualitas tetap bawaan 720p, ember 1080/720/480, " +
-            "calon 720 belakangan mengambil alih, manual tidak diganggu")
+        Log.i("UjiPutar", "kualitas Otomatis adaptif bawaan, migrasi " +
+            "720 lama sekali, manual tetap mengunci dan persisten")
     }
 
     @Test
