@@ -7,6 +7,7 @@ import com.animekit.app.data.PanelDebugWaktu // DEBUG-WAKTU
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,6 +76,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Replay10 as IkonMundur
+import androidx.compose.material.icons.rounded.Forward10 as IkonMaju
+import androidx.compose.material.icons.rounded.SkipNext as IkonBerikut
+import androidx.compose.material.icons.rounded.Fullscreen as IkonPenuh
+import androidx.compose.material.icons.rounded.FullscreenExit as IkonKecil
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Forward10
@@ -102,7 +108,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as itemsRow
-import com.animekit.app.ui.LencanaDetail
 import com.animekit.app.ui.Hitam
 import com.animekit.app.ui.labelEpisode
 import androidx.compose.ui.draw.rotate
@@ -161,6 +166,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener // DEBUG-WAKTU
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
@@ -541,7 +548,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // mime eksplisit: tanpa ini pemutar membacanya sebagai
         // berkas biasa dan gagal total di semua judul yang calon
         // teratasnya dari jalur itu (AoT/A Silent Voice 2026-12-17).
-        val lokal = c.url.startsWith("file:")
+        val lokal = c.url.startsWith("file:") ||
+            c.url.startsWith("content:")
         val mp4 = c.subMenempel || c.url.contains(".mp4") ||
             c.url.contains("pixeldrain.com/api/file/") ||
             c.url.contains("googlevideo.com/videoplayback")
@@ -631,10 +639,20 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // (Death Note ep1 resume 1:33 siap 810ms frame '-',
         // segV 331KB). Snap ke awal segmen berisi posisi.
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-        player.setMediaSource(DefaultMediaSourceFactory(
-            pabrikSumber)
+        // Unduhan audio terpisah: video dan audio berkas
+        // pendamping digabung satu sumber; sub tetap overlay
+        // mengikuti jam video yang sama.
+        val sumberPutar = if (c.urlAudioLokal.isNotBlank()) {
+            val pabrikLokal = ProgressiveMediaSource.Factory(
+                DefaultDataSource.Factory(ctx))
+            MergingMediaSource(
+                pabrikLokal.createMediaSource(item),
+                pabrikLokal.createMediaSource(
+                    MediaItem.fromUri(c.urlAudioLokal)))
+        } else DefaultMediaSourceFactory(pabrikSumber)
             .setLoadErrorHandlingPolicy(kebijakanGalatPutar())
-            .createMediaSource(item), posisiAwal)
+            .createMediaSource(item)
+        player.setMediaSource(sumberPutar, posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
         player.prepare()
         player.playWhenReady = siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
@@ -848,26 +866,48 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // sub dari berkas pendamping mengikuti jam video.
             val item = unduhanLokal
             val berkas = PengelolaUnduhan.berkasVideo(ctx, item)
-            if (!berkas.exists() || berkas.length() == 0L) {
+            val berkasAudio = PengelolaUnduhan.berkasAudio(ctx, item)
+            val urlVideoLokal = when {
+                berkas.exists() && berkas.length() > 0 ->
+                    "file://" + berkas.absolutePath
+                item.uriVideo.isNotBlank() -> item.uriVideo
+                else -> ""
+            }
+            val urlAudioLokal = when {
+                !item.adaAudioTerpisah -> ""
+                berkasAudio.exists() && berkasAudio.length() > 0 ->
+                    "file://" + berkasAudio.absolutePath
+                item.uriAudio.isNotBlank() -> item.uriAudio
+                else -> ""
+            }
+            if (urlVideoLokal.isBlank() ||
+                (item.adaAudioTerpisah && urlAudioLokal.isBlank())) {
                 gagal = true; memuat = false
                 com.animekit.app.data.LaporanGalat.kejadian(
                     "Berkas unduhan tidak ditemukan",
-                    "id=${judul.id} ep=$episode")
+                    "id=${judul.id} ep=$episode folderPilihan=" +
+                        item.uriVideo.isNotBlank())
                 return@LaunchedEffect
             }
+            val petaUriSub = runCatching {
+                org.json.JSONObject(item.uriSub)
+            }.getOrDefault(org.json.JSONObject())
             pilihanDub = item.audio == "en"
             if (pilihanSub != "off" &&
                 pilihanSub !in item.subBahasa)
                 pilihanSub = item.subBahasa.firstOrNull() ?: "off"
             val calonLokal = Calon(
-                url = "file://" + berkas.absolutePath,
+                url = urlVideoLokal,
+                urlAudioLokal = urlAudioLokal,
                 referer = "", label = "Unduhan",
                 tinggi = item.kualitas,
                 kualitas = listOf(item.kualitas),
                 subs = item.subBahasa.map { bahasa ->
-                    SubBerkas(bahasa, "file://" +
-                        PengelolaUnduhan.berkasSub(ctx, item, bahasa)
-                            .absolutePath)
+                    val subLokal = PengelolaUnduhan
+                        .berkasSub(ctx, item, bahasa)
+                    SubBerkas(bahasa, if (subLokal.exists())
+                        "file://" + subLokal.absolutePath
+                    else petaUriSub.optString(bahasa))
                 },
                 dub = item.audio == "en",
                 bersih = true, selaras = true)
@@ -1158,6 +1198,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         val teks = java.io.File(
                             url.removePrefix("file://")).readText()
                         return@runCatching 200 to Subtitel.parseSemua(teks)
+                    }
+                    if (url.startsWith("content:")) {
+                        // Sub di folder pilihan SAF dibaca lewat
+                        // izin URI dokumennya.
+                        val teks = ctx.contentResolver
+                            .openInputStream(android.net.Uri.parse(url))
+                            ?.use { it.readBytes()
+                                .toString(Charsets.UTF_8) } ?: ""
+                        return@runCatching 200 to
+                            Subtitel.parseSemua(teks)
                     }
                     // Terjemahan pertama server bisa +-10 dtk;
                     // batas panggil 30 dtk, header UA persis pemutar.
@@ -1786,6 +1836,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onLewati = { v -> lewatiOtomatis = v
                     Simpanan.ubahPengaturan(ctx, "lewati", v) },
                 layarPenuh = layarPenuh,
+                onAudio = { panel = false; panelBawah = "audio" },
+                onEpisode = { panel = false; panelBawah = "episode" },
+                onKunci = { panel = false; terkunci = true; tampil = false },
                 onTutup = { panel = false },
                 modifier = Modifier.matchParentSize())
             if (panelBawah == "audio") PanelAudioSub(
@@ -1825,25 +1878,32 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         if (!layarPenuh) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
-            // Ukuran dan gaya sama dengan halaman detail (LayarDetail).
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(bottom = 4.dp)) {
-                if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
-                if (judul.format.isNotBlank()) LencanaDetail(labelFormat(judul.format))
-                if (judul.status.isNotBlank()) LencanaDetail(labelStatus(judul.status))
+            // Info rapi zip28: judul tegas, episode, chip meta+genre
+            // digeser samping, sinopsis kartu. Tombol Episode
+            // Berikutnya tetap ada (zip28 menghapusnya, ditolak).
+            Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text("Episode $episode", color = TintaLembut, fontSize = 15.sp)
+            Spacer(Modifier.height(12.dp))
+            val meta = remember(judul) {
+                buildList {
+                    if (judul.skor > 0) add("\u2605 %.1f".format(judul.skor))
+                    if (judul.tahun > 0) add(judul.tahun.toString())
+                    if (judul.format.isNotBlank()) add(labelFormat(judul.format))
+                    if (judul.status.isNotBlank()) add(labelStatus(judul.status))
+                }
             }
-            Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.heightIn(max = 76.dp).padding(bottom = 8.dp))
-            Text(listOfNotNull("Episode $episode",
-                judul.tahun.takeIf { it > 0 }?.toString()).joinToString(" · "),
-                color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp)
-            if (judul.genre.isNotEmpty())
-                Text(judul.genre.take(2).joinToString(" · ") { labelGenre(it) },
-                    color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(20.dp))
+            val genre = remember(judul) { judul.genre.take(3).map { labelGenre(it) } }
+            if (meta.isNotEmpty() || genre.isNotEmpty())
+                Row(Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    meta.forEachIndexed { idx, t ->
+                        ChipInfo(t, sorot = idx == 0 && judul.skor > 0) }
+                    genre.forEach { ChipInfo(it, sorot = false) }
+                }
+            Spacer(Modifier.height(16.dp))
             judul.episodeSesudah(episode)?.let { berikut ->
                 Row(Modifier.fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(4.dp)).background(Putih)
@@ -1860,19 +1920,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             val sinopsis = remember(judul.sinopsis) { bersihSinopsisPutar(judul.sinopsis) }
             if (sinopsis.isNotBlank()) {
                 var buka by remember { mutableStateOf(false) }
-                Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append(sinopsis)
-                    if (sinopsis.length > 220) {
-                        append("  ")
-                        pushStyle(androidx.compose.ui.text.SpanStyle(
-                            color = Putih, fontWeight = FontWeight.Bold))
-                        append(if (buka) "Sembunyikan" else "Selengkapnya")
-                        pop()
-                    }
-                }, color = Color(0xFFE2E2E2), fontSize = 12.sp, lineHeight = 18.sp,
-                    maxLines = if (buka) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { buka = !buka })
+                val panjang = sinopsis.length > 90
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .animateContentSize()
+                    .clickable(enabled = panjang) { buka = !buka }) {
+                    Text("Sinopsis", color = Putih, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(sinopsis, fontSize = 14.sp, lineHeight = 22.sp, color = Color(0xFFC9C9CE),
+                        maxLines = if (buka || !panjang) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis)
+                    if (panjang) Text(if (buka) "Sembunyikan" else "Selengkapnya",
+                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
             }
             Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp)
                 .background(Color(0x1FFFFFFF)))
@@ -1984,7 +2044,7 @@ private val UkPotret = UkPutar(
     judul = 14.sp, teks = 11.sp,
     kotakIkon = 40.dp, ikonAtas = 22.dp,
     kotakSeek10 = 44.dp, ikonSeek10 = 32.dp,
-    tinggiJeda = 30.dp, jarakTengah = 48.dp, thumb = 14.dp,
+    tinggiJeda = 30.dp, jarakTengah = 48.dp, thumb = 12.dp,
     ikonMenu = 16.dp, teksMenu = 11.sp, padMenuV = 6.dp, jarakMenu = 8.dp,
     gradBawah = 100.dp, lewatiBawah = 74.dp, teksLewati = 12.sp,
     padLewatiH = 12.dp, padLewatiV = 6.dp,
@@ -2000,8 +2060,8 @@ private val UkLanskap = UkPutar(
     judul = 14.sp, teks = 13.sp,
     kotakIkon = 48.dp, ikonAtas = 24.dp,
     kotakSeek10 = 60.dp, ikonSeek10 = 40.dp,
-    tinggiJeda = 42.7.dp, jarakTengah = 82.dp, thumb = 20.dp,
-    ikonMenu = 24.dp, teksMenu = 14.sp, padMenuV = 6.dp, jarakMenu = 16.dp,
+    tinggiJeda = 42.7.dp, jarakTengah = 82.dp, thumb = 14.dp,
+    ikonMenu = 24.dp, teksMenu = 14.sp, padMenuV = 6.dp, jarakMenu = 24.dp,
     gradBawah = 160.dp, lewatiBawah = 96.dp, teksLewati = 14.sp,
     padLewatiH = 12.dp, padLewatiV = 6.dp,
     ikonGalat = 48.dp, teksGalat = 18.sp, teksGalatKecil = 16.sp,
@@ -2091,47 +2151,44 @@ private fun KontrolPutar(
     // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
     var geserSeek by remember { mutableStateOf<Float?>(null) }
     Box(modifier) {
-        // Latar kontrol REA: hitam 50% merata di seluruh area video
-        // (PlayerControllerLayout rgba(BLACK,0.5)), bukan gradasi.
-        Box(Modifier.fillMaxSize().background(Color(0x80000000)))
-        // Isi dijaga dari takik kamera saat lanskap.
+        // Gaya Crunchyroll: lapisan gelap rata, ikon polos, tombol tengah besar.
+        Box(Modifier.fillMaxSize().background(Color(0x8C000000)))
         Box(Modifier.fillMaxSize()
             .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
-            // Atas
+            val tepi = uk.pad - 8.dp
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
-                .padding(horizontal = uk.pad - 8.dp, vertical = uk.padAtas),
+                .padding(horizontal = tepi, vertical = uk.padAtas),
                 verticalAlignment = Alignment.CenterVertically) {
-                IkonDatar(Icons.Filled.Close, uk.kotakIkon, uk.ikonAtas) { onTutup() }
-                Text(judulBar, color = Putih, fontWeight = FontWeight.Bold,
-                    fontSize = uk.judul, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                        .then(if (layarPenuh) Modifier.widthIn(max = 376.dp) else Modifier)
-                        .padding(start = 8.dp))
-                Spacer(Modifier.width(if (layarPenuh) 7.dp else 0.dp))
+                IkonDatar(Icons.AutoMirrored.Filled.ArrowBack, uk.kotakIkon, uk.ikonAtas) { onTutup() }
+                // Potret cukup nomor episode: judul seri sudah ada di bawah video.
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    if (layarPenuh) Text(judulBar.substringBeforeLast("  ·  "), color = Putih,
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(judulBar.substringAfterLast("  ·  "),
+                        color = if (layarPenuh) Color(0xB3FFFFFF) else Putih,
+                        fontSize = 13.sp, maxLines = 1)
+                }
                 IkonDatar(Icons.Filled.MoreVert, uk.kotakIkon, uk.ikonAtas) { onMenu() }
             }
-            // Tengah
             if (tengah) Row(Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
                 verticalAlignment = Alignment.CenterVertically) {
-                IkonDatar(Icons.Filled.Replay10, uk.kotakSeek10, uk.ikonSeek10) { onMundur() }
-                // REA: saat memuat tombol play diganti kotak kosong 96,
-                // spinner terpisah di tengah.
-                if (sibuk) Spacer(Modifier.size(
-                    if (layarPenuh) 96.dp else uk.tinggiJeda * 1.8f))
-                else TombolJeda(main, uk.tinggiJeda, { onJeda() },
-                    kotak = if (layarPenuh) 96.dp else uk.tinggiJeda * 1.8f) // REA kotak play 96
-                IkonDatar(Icons.Filled.Forward10, uk.kotakSeek10, uk.ikonSeek10) { onMaju() }
+                val besar = if (layarPenuh) 96.dp else 64.dp
+                val ikonLompat = if (layarPenuh) 48.dp else 36.dp
+                IkonDatar(Icons.Rounded.IkonMundur, uk.kotakSeek10, ikonLompat) { onMundur() }
+                if (sibuk) Spacer(Modifier.size(besar))
+                else TombolJeda(main, besar * 0.5f, { onJeda() }, kotak = besar)
+                IkonDatar(Icons.Rounded.IkonMaju, uk.kotakSeek10, ikonLompat) { onMaju() }
             }
-            // Bawah
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = uk.pad - 8.dp).padding(bottom = uk.padBawah),
-                verticalArrangement = Arrangement.spacedBy(if (layarPenuh) 20.dp else 2.dp)) { // REA bottom gap 20
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(waktu(posisi),
-                        Modifier.width(if (durasi >= 3_600_000) 50.dp else 38.dp),
-                        color = Putih, fontSize = uk.teks,
-                        textAlign = TextAlign.Center, maxLines = 1)
+                .padding(bottom = uk.padBawah),
+                horizontalAlignment = Alignment.End) {
+                if (layarPenuh && adaBerikut) Row(Modifier.padding(end = tepi)) {
+                    MenuBawahPutar(Icons.Rounded.IkonBerikut, "Episode Berikutnya", uk) { onBerikut() }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = uk.pad, end = tepi),
+                    verticalAlignment = Alignment.CenterVertically) {
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
                     val pecah = geserSeek ?: pecahPosisi
@@ -2141,52 +2198,29 @@ private fun KontrolPutar(
                             geserSeek?.let { onSeek(it) }
                             geserSeek = null
                         },
-                        modifier = Modifier.weight(1f).height(28.dp)
-                            .padding(horizontal = 16.dp),
+                        modifier = Modifier.weight(1f).height(28.dp),
                         thumb = { Box(Modifier.size(uk.thumb).clip(CircleShape)
                             .background(AksenPutar)) },
                         track = {
-                            Box(Modifier.fillMaxWidth().height(2.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x99ABABAB))) { // trek REA 2
-                                // Bilah terbuffer REA: D0D0D0 60%.
+                            Box(Modifier.fillMaxWidth().height(4.dp)
+                                .background(Color(0x4DFFFFFF))) {
                                 val pecahBuffer = if (durasi > 0)
                                     (terbuffer.toFloat() / durasi).coerceIn(0f, 1f) else 0f
                                 Box(Modifier.fillMaxWidth(pecahBuffer).fillMaxHeight()
-                                    .background(Color(0x99D0D0D0)))
+                                    .background(Color(0x80FFFFFF)))
                                 Box(Modifier.fillMaxWidth(pecah).fillMaxHeight()
                                     .background(AksenPutar))
                             }
                         })
-                    Text(if (durasi > 0) waktu(durasi) else "--:--",
-                        Modifier.width(if (durasi >= 3_600_000) 50.dp else 38.dp),
-                        color = Putih, fontSize = uk.teks,
-                        textAlign = TextAlign.Center, maxLines = 1)
-                    IkonDatar(if (layarPenuh) Icons.Filled.FullscreenExit
-                        else Icons.Filled.Fullscreen, uk.kotakIkon, uk.ikonAtas) {
-                        onLayarPenuh() }
-                }
-                if (layarPenuh) {
-                    // Lanskap: empat menu, termasuk Episode Berikutnya.
-                    Row(Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            uk.jarakMenu, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        MenuBawahPutar(Icons.Filled.Subtitles, "Audio & Subtitel", uk) { onAudio() }
-                        MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
-                        if (adaBerikut) MenuBawahPutar(Icons.Filled.SkipNext,
-                            "Episode Berikutnya", uk) { onBerikut() }
-                        MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
-                    }
-                } else {
-                    // Potret: tiga menu saja, dibagi rata selebar layar.
-                    Row(Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        MenuBawahPutar(Icons.Filled.Subtitles, "Audio & Subtitel", uk) { onAudio() }
-                        MenuBawahPutar(Icons.Filled.VideoLibrary, "Episode", uk) { onDaftarEpisode() }
-                        MenuBawahPutar(Icons.Filled.LockOpen, "Kunci", uk) { onKunci() }
-                    }
+                    // Sisa waktu, mengikuti posisi jari saat digeser.
+                    Text(if (durasi > 0) waktu(durasi - (pecah * durasi).toLong()) else "--:--",
+                        Modifier.padding(start = 12.dp, end = 4.dp), color = Putih,
+                        fontSize = uk.teks, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    // Potret: ikon di baris seek bar supaya subtitel punya ruang.
+                    if (!layarPenuh && adaBerikut) IkonDatar(Icons.Rounded.IkonBerikut,
+                        uk.kotakIkon, uk.ikonAtas + 4.dp) { onBerikut() }
+                    IkonDatar(if (layarPenuh) Icons.Rounded.IkonKecil else Icons.Rounded.IkonPenuh,
+                        uk.kotakIkon, uk.ikonAtas + 4.dp) { onLayarPenuh() }
                 }
             }
         }
@@ -2198,15 +2232,13 @@ private fun KontrolPutar(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val lebarKotak = if (layarPenuh) 154.dp else 120.dp
                 val tinggiKotak = lebarKotak * 9f / 16f
-                val kiriArea = (uk.pad - 8.dp) +
-                    (if (durasi >= 3_600_000) 50.dp else 38.dp) + 16.dp
-                val lebarArea = maxWidth - kiriArea -
-                    (if (durasi >= 3_600_000) 50.dp else 38.dp) -
-                    uk.kotakIkon - (uk.pad - 8.dp) - 32.dp
+                val kiriArea = uk.pad
+                val lebarArea = maxWidth - uk.pad - 70.dp -
+                    uk.kotakIkon * (if (!layarPenuh && adaBerikut) 2 else 1)
                 val xKotak = (kiriArea + lebarArea * pecahGeser - lebarKotak / 2)
                     .coerceIn(8.dp, maxWidth - lebarKotak - 8.dp)
                 Box(Modifier.align(Alignment.BottomStart)
-                    .offset(x = xKotak, y = -(uk.padBawah + 37.dp))
+                    .offset(x = xKotak, y = -(uk.padBawah + 44.dp))
                     .size(lebarKotak, tinggiKotak)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color(0xFF121212))) {
@@ -2271,12 +2303,20 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
 private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
                        modifier: Modifier = Modifier,
                        kanan: Boolean = false,
-                       isi: @Composable BoxScope.() -> Unit) {
+                       isi: @Composable BoxScope.(() -> Unit) -> Unit) {
     val status = remember { MutableTransitionState(false).apply { targetState = true } }
+    // Tutup: geser balik dulu, baru panel dilepas (zip28).
+    val tutup: () -> Unit = { status.targetState = false }
+    LaunchedEffect(status.isIdle, status.currentState) {
+        if (status.isIdle && !status.currentState && !status.targetState) onTutup()
+    }
     AnimatedVisibility(visibleState = status,
         enter = fadeIn(tween(200, easing = LinearEasing)) +
             if (kanan) slideInHorizontally(tween(200, easing = LinearEasing)) { it }
             else slideInVertically(tween(200, easing = LinearEasing)) { it / 4 },
+        exit = fadeOut(tween(200, easing = LinearEasing)) +
+            if (kanan) slideOutHorizontally(tween(200, easing = LinearEasing)) { it }
+            else slideOutVertically(tween(200, easing = LinearEasing)) { it / 4 },
         modifier = modifier) {
         Box(Modifier.fillMaxSize().clipToBounds()
             .background(when {
@@ -2284,9 +2324,9 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
                 else -> Color(0x99000000) // hitam 60%
             })
             .clickable(interactionSource = remember { MutableInteractionSource() },
-                indication = null) { onTutup() }
+                indication = null) { tutup() }
             .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
-            isi()
+            isi(tutup)
         }
     }
 }
@@ -2358,6 +2398,8 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             otomatis: Boolean, onOtomatis: (Boolean) -> Unit,
                             lewati: Boolean, onLewati: (Boolean) -> Unit,
                             layarPenuh: Boolean,
+                            onAudio: () -> Unit, onEpisode: () -> Unit,
+                            onKunci: () -> Unit,
                             onTutup: () -> Unit, modifier: Modifier = Modifier) {
     var halaman by remember { mutableStateOf("") }
     var masukanTerkirim by remember { mutableStateOf("") }
@@ -2369,14 +2411,15 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     // centang ember pilihan yang sama.
     val kualitasEfektif = if (kualitasJalan > 0) kualitasJalan
         else if (kualitasPilih != Kualitas.OTOMATIS) kualitasPilih else 0
-    WadahPanel(layarPenuh, onTutup, modifier, kanan = true) {
+    WadahPanel(layarPenuh, onTutup, modifier, kanan = true) { tutup ->
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
             .width(296.dp) // REA panel kanan 296, potret maupun lanskap
-            .background(Color(0xCC000000)) // REA hitam 80%, belakang samar
+            .background(Color(0xF2141416)) // zip28: nyaris pekat, tetap hitam-putih
             .telanKetuk()) {
             Row(Modifier.fillMaxWidth()
-                .padding(horizontal = if (layarPenuh) 16.dp else 8.dp,
-                    vertical = if (layarPenuh) 12.dp else 2.dp),
+                .padding(start = 16.dp, end = 8.dp,
+                    top = if (layarPenuh) 12.dp else 2.dp,
+                    bottom = if (layarPenuh) 12.dp else 2.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
                 if (halaman.isNotEmpty()) {
@@ -2392,9 +2435,16 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                         fontWeight = FontWeight.Bold, fontSize = uk.judul, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 } else Spacer(Modifier.weight(1f))
-                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { onTutup() }
+                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup() }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                if (halaman.isEmpty()) {
+                    // Menu bawah kontrol pindah ke panel (zip28);
+                    // Episode ikut supaya daftar episode tetap terjangkau.
+                    BarisPengaturan("Audio & Subtitel", "", uk, onAudio)
+                    BarisPengaturan("Episode", "", uk, onEpisode)
+                    BarisPengaturan("Kunci", "", uk, onKunci)
+                }
                 when (halaman) {
                     "kualitas" -> {
                         BarisPilihan(
@@ -2475,14 +2525,14 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
     var dub by remember { mutableStateOf(pilihanDub) }
     var sub by remember { mutableStateOf(pilihanSub) }
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
-    WadahPanel(layarPenuh, onBatal, modifier) {
+    WadahPanel(layarPenuh, onBatal, modifier) { tutup ->
         Column(Modifier.align(Alignment.Center)
             .then(if (layarPenuh) Modifier.widthIn(max = 608.dp).fillMaxWidth(0.85f)
-                else Modifier.fillMaxSize())
+                else Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             .heightIn(max = 328.dp) // REA maks 608x328
-            .clip(RoundedCornerShape(4.dp)).background(Color.Black)
+            .clip(RoundedCornerShape(16.dp)).background(Color(0xF2141416))
             .telanKetuk()) {
-            Row(Modifier.fillMaxWidth().weight(1f, fill = !layarPenuh)
+            Row(Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())) {
                 Column(Modifier.weight(1f)) {
                     Text("Audio", Modifier.fillMaxWidth()
@@ -2537,7 +2587,7 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             Box(Modifier.fillMaxWidth().height(1.dp).background(AbuGaris))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Batal", Modifier.clickable { onBatal() }
+                Text("Batal", Modifier.clickable { tutup() }
                     .padding(horizontal = 20.dp,
                         vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -2559,7 +2609,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
     val gulir = rememberLazyListState(
         initialFirstVisibleItemIndex = daftar.indexOf(episode).coerceAtLeast(0))
-    WadahPanel(layarPenuh, onTutup, modifier) {
+    WadahPanel(layarPenuh, onTutup, modifier) { tutup ->
         Column(Modifier.align(Alignment.Center).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = uk.padSisi),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -2567,7 +2617,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     .then(if (layarPenuh) Modifier.widthIn(max = 346.dp) else Modifier),
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { onTutup() }
+                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup() }
             }
             Spacer(Modifier.height(if (layarPenuh) 16.dp else 8.dp))
             LazyRow(state = gulir,
@@ -2578,7 +2628,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     val sedang = ep == episode
                     val bentuk = RoundedCornerShape(4.dp)
                     Column(Modifier.width(uk.lebarKartu)
-                        .clickable { if (sedang) onTutup() else onEpisode(ep) }) {
+                        .clickable { if (sedang) tutup() else onEpisode(ep) }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                             .clip(bentuk).background(Color(0xFF1C1C1F))
                             .border(if (sedang) 2.dp else 0.dp,
@@ -2607,11 +2657,18 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
     }
 }
 
+@Composable
+private fun ChipInfo(teks: String, sorot: Boolean) {
+    ChipApp(if (sorot) teks.removePrefix("\u2605 ") else teks, ukuran = 14, sudut = 12,
+        padH = 14, padV = 8, bintang = sorot)
+}
+
 private fun bersihSinopsisPutar(s: String): String =
     s.replace(Regex("<[^>]*>"), "")
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
