@@ -141,6 +141,20 @@ object Simpanan {
     fun ubahWifiSajaUnduhan(ctx: Context, nilai: Boolean) =
         prefs(ctx).edit().putBoolean("unduhWifiSaja", nilai).apply()
 
+    // Folder tujuan unduhan pilihan penonton lewat Storage Access
+    // Framework: yang disimpan hanya URI pohon + nama tampilnya,
+    // izinnya izin URI persisten dari pemilih folder Android.
+    // Kosong = folder khusus aplikasi seperti sebelumnya.
+    fun folderUnduhanUri(ctx: Context): String =
+        prefs(ctx).getString("folderUnduhanUri", "") ?: ""
+
+    fun namaFolderUnduhan(ctx: Context): String =
+        prefs(ctx).getString("folderUnduhanNama", "") ?: ""
+
+    fun ubahFolderUnduhan(ctx: Context, uri: String, nama: String) =
+        prefs(ctx).edit().putString("folderUnduhanUri", uri)
+            .putString("folderUnduhanNama", nama).apply()
+
     // Kesehatan host lokal (pola QoE Media3 PlaybackStatsListener):
     // host yang terbukti gagal di jaringan HP ini dicatat di HP saja,
     // tidak dikirim ke mana pun. Skor -6..6; sukses +1, gagal -2.
