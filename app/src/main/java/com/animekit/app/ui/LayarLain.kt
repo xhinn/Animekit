@@ -637,14 +637,25 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         TajukBahasaAkun(androidx.compose.ui.res
             .stringResource(R.string.bahasa_aplikasi))
+        // Set standar global ringkas, nama bahasa dalam
+        // bahasanya sendiri. Bukan 63 bahasa CloudStream.
         listOf(
-            "sistem" to R.string.ikuti_sistem,
-            "id" to R.string.bahasa_indonesia,
-            "en" to R.string.inggris,
-        ).forEach { (kode, labelRes) ->
+            "sistem" to null,
+            "en" to "English",
+            "id" to "Bahasa Indonesia",
+            "es" to "Español",
+            "pt" to "Português",
+            "fr" to "Français",
+            "de" to "Deutsch",
+            "ja" to "日本語",
+            "ko" to "한국어",
+            "zh-Hans" to "中文（简体）",
+            "hi" to "हिन्दी",
+            "ar" to "العربية",
+        ).forEach { (kode, namaSendiri) ->
             BarisPilihanBahasaAkun(
-                if (kode == "en") "English"
-                else androidx.compose.ui.res.stringResource(labelRes),
+                namaSendiri ?: androidx.compose.ui.res
+                    .stringResource(R.string.ikuti_sistem),
                 aplikasi == kode) {
                 if (aplikasi != kode) {
                     aplikasi = kode
