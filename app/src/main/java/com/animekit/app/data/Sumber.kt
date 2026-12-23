@@ -172,7 +172,9 @@ object Sumber {
                 else List(kual.length()) { kual.optInt(it) },
             subs = if (subs == null) emptyList() else List(subs.length()) {
                 val s = subs.getJSONObject(it)
-                SubBerkas(s.optString("lang"), s.optString("url")) },
+                SubBerkas(s.optString("lang"),
+                    com.animekit.app.pemutar.Subtitel
+                        .normalisasiUrl(s.optString("url"))) },
             dub = o.optBoolean("dub"), headers = hdr,
             cepatMs = o.optLong("cepatMs", Long.MAX_VALUE),
             penyedia = o.optString("penyedia"), server = o.optString("server"),
@@ -889,8 +891,16 @@ object Sumber {
                     label.startsWith("English", true) -> "en"
                     else -> label.lowercase()
                 }
-                if (subs.none { it.lang == lang })
-                    subs += SubBerkas(lang, berkasSub)
+                // Jangan dedupe per bahasa: trek bahasa sama bisa
+                // satu .jpeg samaran (502) dan satu .vtt asli;
+                // membuang .vtt-nya membuang jalan cadangan sub
+                // Indonesia (audit 2026-12-23). Panel tetap unik
+                // per bahasa. URL dinormalisasi ke pintu https
+                // resmi server (server memberi http port nonstandar).
+                val urlSub = com.animekit.app.pemutar.Subtitel
+                    .normalisasiUrl(berkasSub)
+                if (subs.none { it.url == urlSub })
+                    subs += SubBerkas(lang, urlSub)
             }
             // Wajib sub Indonesia satu paket; tanpa itu calon
             // tidak diputar (hardsub Inggris tidak boleh tampil
