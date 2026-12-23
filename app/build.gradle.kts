@@ -305,13 +305,21 @@ tasks.matching { it.name == "preBuild" }.configureEach {
 // tanpa mengubah workflow. Split x86_64 tetap ada untuk
 // connectedDebugAndroidTest emulator (AGP memilih split
 // sesuai ABI perangkat dari metadata keluaran).
-val siapkanApkArm64 = tasks.register<Copy>("siapkanApkArm64") {
-    description = "APK kiriman arm64 saja sebagai app-debug.apk"
-    from(layout.buildDirectory.file(
-        "outputs/apk/debug/app-arm64-v8a-debug.apk"))
-    into(layout.buildDirectory.dir("outputs/apk/debug"))
-    rename { "app-debug.apk" }
-}
+// Bukan tugas Copy terpisah: menulis ke folder keluaran APK
+// dari tugas lain memicu validasi implicit dependency Gradle
+// (gagal CI 51457381205). Salin di doLast assembleDebug.
 tasks.matching { it.name == "assembleDebug" }.configureEach {
-    finalizedBy(siapkanApkArm64)
+    doLast {
+        val sumber = layout.buildDirectory.file(
+            "outputs/apk/debug/app-arm64-v8a-debug.apk")
+            .get().asFile
+        val tujuan = layout.buildDirectory.file(
+            "outputs/apk/debug/app-debug.apk").get().asFile
+        check(sumber.exists()) {
+            "Split arm64 tidak ada: ${sumber.path}" }
+        sumber.copyTo(tujuan, overwrite = true)
+        logger.lifecycle(
+            "APK kiriman arm64 saja: ${tujuan.name} " +
+                "${tujuan.length()} byte")
+    }
 }
