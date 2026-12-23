@@ -730,10 +730,14 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                     .ruangKosong(ctx)),
             color = Putih, fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Text("Unduhan tersimpan di folder khusus aplikasi, " +
-            "tanpa izin penyimpanan luas.",
+        Text("Tanpa folder pilihan, unduhan tersimpan di " +
+            "folder khusus aplikasi, tanpa izin penyimpanan luas.",
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            BarisFolderUnduhan()
+        }
         Spacer(Modifier.height(16.dp))
         BarisAkun(Icons.Filled.Download, "Lihat daftar unduhan") {
             onBukaDaftar()
