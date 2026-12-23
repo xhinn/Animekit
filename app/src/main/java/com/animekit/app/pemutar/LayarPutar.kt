@@ -1721,19 +1721,13 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Posisi mengikuti kontrol: saat bar bawah tampil, sub duduk tepat di atas
- * seek bar; saat kontrol hilang, sub turun ke dekat tepi bawah video (seperti
- * pemutar lain) supaya tidak menutupi wajah/adegan. Turun-naik dianimasikan.
+ * Posisi tetap di dekat tepi bawah video, ada atau tidak ada kontrol.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
-    val bawah by animateDpAsState(when {
-        layarPenuh && kontrol -> 108.dp
-        layarPenuh -> 24.dp // paddingBottom sub REA 24
-        kontrol -> 76.dp
-        else -> 12.dp
-    }, tween(220), label = "posisiSub")
+    // Posisi tetap: tidak naik-turun mengikuti kontrol.
+    val bawah = if (layarPenuh) 24.dp else 12.dp
     val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
     val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()
