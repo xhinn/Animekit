@@ -705,7 +705,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
     // Banner katalog 960px buram di hero 530dp; ambil banner asli
     // AniList (±1900px) untuk 10 unggulan, katalog jadi cadangan.
-    var gambarHD by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var gambarHD by remember {
+        mutableStateOf<Map<Int, com.animekit.app.data.AniList.GambarHD>>(emptyMap()) }
     LaunchedEffect(unggulan.map { it.id }) {
         gambarHD = com.animekit.app.data.AniList.gambarHD(unggulan.map { it.id })
     }
@@ -714,11 +715,24 @@ private fun HeroAnimekit(unggulan: List<Judul>,
         HorizontalPager(status, Modifier.fillMaxSize(),
             beyondViewportPageCount = 1) { i ->
             val j = unggulan[i]
+            // Banner ultra-lebar (rasio >2, mis. 960x202) di-crop
+            // potret 530dp pasti buram walau versi besarnya ada:
+            // begitu ukuran aslinya terbaca terlalu lebar, hero
+            // beralih ke poster besar 550x780 yang jauh lebih tajam.
+            var pakaiPoster by remember(j.id) { mutableStateOf(false) }
+            val hd = gambarHD[j.id]
+            val urlHero = if (pakaiPoster)
+                hd?.poster?.ifBlank { j.poster } ?: j.poster
+            else hd?.banner?.ifBlank { gambarUnggulan(j.banner.ifBlank { j.poster }) }
+                ?: gambarUnggulan(j.banner.ifBlank { j.poster })
             Box(Modifier.fillMaxSize().clickable { onDetail(j) }) {
-                Gambar(gambarHD[j.id] ?: gambarUnggulan(j.banner.ifBlank { j.poster }),
-                    j.judul, Modifier.matchParentSize(),
+                Gambar(urlHero, j.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = j.banner.ifBlank { j.poster })
+                    cadangan = if (pakaiPoster) j.poster
+                        else j.banner.ifBlank { j.poster },
+                    onUkuran = { w, h ->
+                        if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
+                    })
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     0f to Color(0x59000000), 0.45f to Color.Transparent,
                     0.78f to Color(0xCC0A0A0A), 1f to Hitam)))
@@ -1314,6 +1328,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
