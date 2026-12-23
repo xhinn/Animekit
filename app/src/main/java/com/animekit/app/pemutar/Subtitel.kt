@@ -51,6 +51,59 @@ object Subtitel {
         cues.firstOrNull { posisiMs in it.mulaiMs until it.selesaiMs }
 
     /**
+     * Urai berkas sub apa pun dari gudang langsung: VTT, SRT, atau
+     * ASS tersamar .jpeg (STRM.CX). Server gagal mengambil .jpeg
+     * itu (502, Origin wajib), HP bisa mengambilnya langsung
+     * dengan Origin; cue/waktu tidak diubah.
+     */
+    fun parseSemua(isi: String): List<CueSub> {
+        if (isi.contains("[Script Info]") || isi.contains("Dialogue:")) {
+            val hasil = mutableListOf<CueSub>()
+            var format: List<String>? = null
+            for (baris in isi.lines()) {
+                when {
+                    baris.startsWith("Format:", true) ->
+                        format = baris.substring(7).split(",")
+                            .map { it.trim().lowercase() }
+                    baris.startsWith("Dialogue:", true) && format != null -> {
+                        val f = format!!
+                        val potong = mutableListOf<String>()
+                        var sisa = baris.substring(9)
+                        for (i in 0 until f.size - 1) {
+                            val koma = sisa.indexOf(',')
+                            if (koma < 0) break
+                            potong += sisa.substring(0, koma)
+                            sisa = sisa.substring(koma + 1)
+                        }
+                        potong += sisa
+                        fun ambil(nama: String) =
+                            potong.getOrNull(f.indexOf(nama)) ?: ""
+                        fun waktu(t: String): Long? {
+                            val m = Regex("""(\d+):(\d{2}):(\d{2})[.,](\d{1,3})""")
+                                .find(t.trim()) ?: return null
+                            val g = m.groupValues
+                            return ((g[1].toLong() * 3600 + g[2].toLong() * 60 +
+                                g[3].toLong()) * 1000 +
+                                g[4].padEnd(3, '0').toLong())
+                        }
+                        val mulai = waktu(ambil("start"))
+                        val selesai = waktu(ambil("end"))
+                        val teks = ambil("text")
+                            .replace(Regex("""\{[^}]*\}"""), "")
+                            .replace("\\N", "\n", true)
+                            .replace("\\h", " ", true).trim()
+                        if (mulai != null && selesai != null &&
+                            selesai > mulai && teks.isNotEmpty())
+                            hasil += CueSub(mulai, selesai, teks)
+                    }
+                }
+            }
+            if (hasil.isNotEmpty()) return hasil.sortedBy { it.mulaiMs }
+        }
+        return parse(isi)
+    }
+
+    /**
      * Server memberi URL sub http://<host>.altare.global:<port nonstandar>/...
      * (audit 2026-12-23: 100% trek sampel begitu). Di HP jalur itu rapuh
      * (cleartext + port nonstandar bisa ditolak jaringan), padahal pintu
@@ -93,3 +146,4 @@ object Subtitel {
             java.net.URLEncoder.encode(asli, "UTF-8") + "&tl=id&sl=auto"
     }
 }
+
