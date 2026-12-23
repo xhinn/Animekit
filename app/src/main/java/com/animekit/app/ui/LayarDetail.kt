@@ -249,7 +249,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
 }
 
 @Composable
-private fun LencanaDetail(teks: String) {
+internal fun LencanaDetail(teks: String) {
     Box(Modifier.height(16.dp).clip(RoundedCornerShape(4.dp))
         .background(Color(0xFF1F1F1F)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center) {
