@@ -741,16 +741,17 @@ class UjiPutarTest {
             assertTrue("frame hitam terlihat di layar Masuk", !hitamTerlihat)
             // Tutup X ke Beranda.
             val tutup = device.findObject(By.desc("Tutup"))
+                ?: device.findObject(By.desc("Close"))
             assertTrue("tombol X layar Masuk tidak ada", tutup != null)
             tutup.click()
             assertTrue("layar Masuk tidak tertutup",
-                device.wait(Until.gone(By.text("Lanjut dengan Email")), 10000))
+                device.wait(Until.gone(By.textContains("Email")), 10000))
         }
         // Buka lagi: tidak tampil lagi.
         ActivityScenario.launch(MainActivity::class.java).use {
             Thread.sleep(3000)
             assertTrue("layar Masuk tampil lagi sesudah ditutup",
-                device.findObject(By.text("Lanjut dengan Email")) == null)
+                device.findObject(By.textContains("Email")) == null)
             Log.i("UjiPutar", "MASUK-VIDEO sekali tampil terbukti")
         }
     }

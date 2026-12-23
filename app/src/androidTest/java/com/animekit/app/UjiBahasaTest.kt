@@ -14,6 +14,13 @@ import com.animekit.app.data.labelFormat
 import com.animekit.app.data.labelGenre
 import com.animekit.app.data.labelStatus
 import com.animekit.app.data.namaBahasaSub
+import com.animekit.app.data.EntriBaru
+import com.animekit.app.data.Judul
+import com.animekit.app.data.bolehTimpa
+import com.animekit.app.data.diffBaru
+import com.animekit.app.data.seedBaru
+import com.animekit.app.data.versiDariTeks
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -152,6 +159,34 @@ class UjiBahasaTest {
         // Pesan lama polos tampil apa adanya.
         assertEquals("pesan lama",
             Pesan.tampil(konteks("en"), "pesan lama"))
+    }
+
+    // Fixture Baru Masuk: katalog lama ke baru tanpa restart.
+    // Judul baru lencana BARU (0), episode naik lencana EP n,
+    // judul sama tidak masuk, tidak ganda, ketemu di daftar
+    // baru yang sama dengan yang dipakai Cari.
+    @Test fun fixtureBaruMasukDiffSeedAntiTurun() {
+        fun judul(id: Int, ep: Int,
+                  baris: List<String> = emptyList()) = Judul(
+            id = id, judul = "Judul $id", poster = "p$id",
+            episode = ep, baris = baris,
+            subEpisode = (1..ep).toList())
+        val lama = listOf(judul(1, 12), judul(2, 5))
+        val baru = listOf(judul(1, 13), judul(2, 5), judul(3, 1))
+        assertEquals(listOf(EntriBaru(1, 13), EntriBaru(3, 0)),
+            diffBaru(lama, baru))
+        assertTrue(baru.any { it.id == 3 })
+        assertTrue(diffBaru(baru, baru).isEmpty())
+        val daftar = listOf(judul(1, 12, listOf("tren")),
+            judul(2, 12, listOf("terbaru")),
+            judul(3, 1, listOf("terbaru")),
+            judul(4, 1, listOf("terbaru")))
+        assertEquals(listOf(4, 3, 2), seedBaru(daftar).map { it.id })
+        assertEquals(36, seedBaru((1..50).map {
+            judul(it, 1, listOf("terbaru")) }).size)
+        assertEquals(418, versiDariTeks("{\"versi\":418}"))
+        assertTrue(bolehTimpa(417, 418))
+        assertFalse(bolehTimpa(418, 417))
     }
 
     @Test fun subIkutiSistemFallbackIndonesia() {
