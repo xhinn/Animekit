@@ -73,6 +73,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -330,7 +331,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         onPutar = { j, ep -> putar = j to ep })
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                         onDetail = { detail = it }, onPutar = { j, ep -> putar = j to ep })
-                    else -> LayarAkun { subPustaka = it; tab = 3 }
+                    else -> LayarAkun {
+                        // Buang posisi tab lama supaya tab yang diminta terbuka.
+                        simpan.removeState("tab3"); subPustaka = it; tab = 3 }
                 } } } }
             }
         }
@@ -1019,13 +1022,34 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 .setBufferDurationsMs(12_000, 24_000, 400, 1_200)
                 .setBackBuffer(15_000, true)
                 .setPrioritizeTimeOverSizeThresholds(true).build())
+            // Fokus audio: tidak bertumpuk dengan musik aplikasi lain.
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .build().apply {
                 volume = 1f
                 repeatMode = Player.REPEAT_MODE_ONE
             }
     }
+    // Jeda saat aplikasi ke latar, lanjut saat kembali.
+    val pemilik = ctx as androidx.lifecycle.LifecycleOwner
+    var diDepan by remember(j.id) { mutableStateOf(
+        pemilik.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) }
+    val aktifKini by rememberUpdatedState(aktif)
     DisposableEffect(j.id) {
-        onDispose { player.release() }
+        val pengamat = androidx.lifecycle.LifecycleEventObserver { _, kejadian ->
+            if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                diDepan = false; player.pause()
+            } else if (kejadian == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                diDepan = true
+                if (aktifKini && !jedaManual) player.play()
+            }
+        }
+        pemilik.lifecycle.addObserver(pengamat)
+        onDispose {
+            pemilik.lifecycle.removeObserver(pengamat)
+            player.release()
+        }
     }
 
     // Cari calon bersih+selaras pertama, sama seperti pemutar
@@ -1224,7 +1248,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         val c = calon ?: return@LaunchedEffect
         if (!siap) { player.pause(); return@LaunchedEffect }
         if (player.currentMediaItem?.localConfiguration?.uri?.toString() == c.url) {
-            player.playWhenReady = aktif && !jedaManual
+            player.playWhenReady = aktif && !jedaManual && diDepan
             return@LaunchedEffect
         }
         if (!aktif) delay(4_000)
@@ -1246,7 +1270,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)))
                 .createMediaSource(item), mulaiKlip)
         player.prepare()
-        player.playWhenReady = aktif && !jedaManual
+        player.playWhenReady = aktif && !jedaManual && diDepan
     }
 
     // Posisi untuk cue sub; berhenti memantau saat halaman tidak aktif.
