@@ -330,6 +330,10 @@ class UjiUnduhanTest {
                             siap.countDown()
                         }
                     })
+                    // Tanpa permukaan video, onRenderedFirstFrame
+                    // tidak pernah terpanggil walau dekode jalan.
+                    setVideoSurface(android.view.Surface(
+                        android.graphics.SurfaceTexture(0)))
                     setMediaSource(DefaultMediaSourceFactory(
                         DefaultDataSource.Factory(ctx))
                         .createMediaSource(MediaItem.fromUri(
