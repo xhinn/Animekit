@@ -35,11 +35,22 @@ class BatalUnduh : Exception("batal")
 
 enum class KontrolUnduh { LANJUT, JEDA, JEDA_WIFI, BATAL }
 
+data class RendisiAudio(
+    val grup: String,
+    val nama: String,
+    val bahasa: String,
+    val url: String,
+    val bawaan: Boolean = false,
+    val pilihOtomatis: Boolean = false,
+)
+
 data class VarianHls(
     val url: String,
     val tinggi: Int,
     val bandwidth: Long,
     val audioTerpisah: Boolean = false,
+    val audioGrup: String? = null,
+    val rendisiAudio: List<RendisiAudio> = emptyList(),
 )
 
 data class SegmenHls(
@@ -59,6 +70,7 @@ data class DaftarPutarHls(
     val rentangInit: Pair<Long, Long>? = null,
     val durasiTotal: Double = 0.0,
     val enkripsiTakDidukung: Boolean = false,
+    val rendisiAudio: List<RendisiAudio> = emptyList(),
 )
 
 object UraiHls {
@@ -93,8 +105,9 @@ object UraiHls {
             throw GalatUnduh("Daftar putar video tidak terbaca.")
         val varian = mutableListOf<VarianHls>()
         val segmen = mutableListOf<SegmenHls>()
-        // Grup audio terpisah: nama grup -> URI daftar putar audionya.
-        val grupAudio = mutableMapOf<String, String>()
+        // Rendisi audio terpisah EXT-X-MEDIA TYPE=AUDIO: grup,
+        // bahasa, dan URI daftar putar audionya sendiri.
+        val rendisiAudio = mutableListOf<RendisiAudio>()
         var petaInit: String? = null
         var rentangInit: Pair<Long, Long>? = null
         var urutanMedia = 0L
@@ -115,7 +128,15 @@ object UraiHls {
                         val grup = atribut(baris, "GROUP-ID") ?: ""
                         val uri = atribut(baris, "URI")
                         if (grup.isNotEmpty() && !uri.isNullOrBlank())
-                            grupAudio[grup] = gabung(basisUrl, uri)
+                            rendisiAudio += RendisiAudio(
+                                grup = grup,
+                                nama = atribut(baris, "NAME") ?: "",
+                                bahasa = atribut(baris, "LANGUAGE") ?: "",
+                                url = gabung(basisUrl, uri),
+                                bawaan = atribut(baris, "DEFAULT")
+                                    ?.equals("YES", true) == true,
+                                pilihOtomatis = atribut(baris, "AUTOSELECT")
+                                    ?.equals("YES", true) == true)
                     }
                 }
                 baris.startsWith("#EXT-X-STREAM-INF:") -> {
@@ -156,9 +177,12 @@ object UraiHls {
                     val url = gabung(basisUrl, baris)
                     val v = varianMenunggu
                     if (v != null) {
+                        val rendisiGrup = rendisiAudio.filter {
+                            it.grup == v.third }
                         varian += VarianHls(url, v.first, v.second,
-                            audioTerpisah = v.third != null &&
-                                grupAudio.containsKey(v.third))
+                            audioTerpisah = rendisiGrup.isNotEmpty(),
+                            audioGrup = v.third,
+                            rendisiAudio = rendisiGrup)
                         varianMenunggu = null
                     } else {
                         val akhir = if (url == urlRentangTerakhir)
@@ -178,7 +202,8 @@ object UraiHls {
             }
         }
         return DaftarPutarHls(varian, segmen, petaInit, rentangInit,
-            segmen.sumOf { it.durasi }, enkripsiTakDidukung)
+            segmen.sumOf { it.durasi }, enkripsiTakDidukung,
+            rendisiAudio)
     }
 
     fun heksKeByte(heks: String): ByteArray? {
@@ -209,6 +234,31 @@ object UraiHls {
             ?: varian.singleOrNull()
                 ?.takeIf { it.tinggi == 0 && tinggiCalon == kualitas }
 
+    /** Samakan kode bahasa audio: ja/jpn/Japanese, en/eng/English. */
+    fun normalisasiBahasaAudio(bahasa: String): String =
+        when (bahasa.trim().lowercase()) {
+            "ja", "jpn", "japanese", "jepang" -> "ja"
+            "en", "eng", "english", "inggris" -> "en"
+            else -> bahasa.trim().lowercase()
+        }
+
+    /**
+     * Rendisi audio grup varian terpilih untuk bahasa penonton.
+     * Bahasa persis dulu, lalu DEFAULT, AUTOSELECT, pertama.
+     * Rendisi tanpa LANGUAGE dianggap bahasa bawaan grupnya.
+     */
+    fun pilihRendisiAudio(rendisi: List<RendisiAudio>,
+                          bahasaMau: String): RendisiAudio? {
+        if (rendisi.isEmpty()) return null
+        val mau = normalisasiBahasaAudio(bahasaMau)
+        return rendisi.firstOrNull {
+            normalisasiBahasaAudio(it.bahasa) == mau }
+            ?: rendisi.firstOrNull { it.bahasa.isBlank() && it.bawaan }
+            ?: rendisi.firstOrNull { it.bawaan }
+            ?: rendisi.firstOrNull { it.pilihOtomatis }
+            ?: rendisi.first()
+    }
+
     /** Perkiraan ukuran dari bandwidth varian dan durasi episode. */
     fun perkiraanByte(bandwidth: Long, durasiDetik: Double,
                       kualitas: Int): Long {
@@ -229,6 +279,11 @@ data class ProgresMesin(
     val bytePerkiraan: Long,
     val kecepatanBps: Long,
     val sisaDetik: Long,
+    // Titik lanjut per berkas: video dan audio terpisah.
+    val indeksVideo: Int = 0,
+    val totalVideo: Int = 0,
+    val indeksAudio: Int = 0,
+    val totalAudio: Int = 0,
 )
 
 data class HasilMesin(
@@ -236,6 +291,10 @@ data class HasilMesin(
     val totalSegmen: Int,
     val byteTotal: Long,
     val durasiDetik: Double,
+    val ekstensiAudio: String = "",
+    val totalSegmenAudio: Int = 0,
+    val byteAudio: Long = 0,
+    val adaAudioTerpisah: Boolean = false,
 )
 
 object MesinUnduh {
@@ -332,11 +391,25 @@ object MesinUnduh {
      * sama dengan unduhan sebelumnya, kalau tidak mulai dari nol
      * supaya berkas tidak rusak campuran dua daftar putar.
      */
+    /**
+     * Unduh satu episode dari calon segar. Berkas sebagian yang
+     * sudah ada diteruskan dari indeks tersimpan; jumlah segmen
+     * harus sama dengan unduhan sebelumnya, kalau tidak mulai
+     * dari nol supaya berkas tidak rusak campuran dua daftar
+     * putar. Varian dengan audio HLS terpisah (EXT-X-MEDIA
+     * TYPE=AUDIO, kasus BLEACH 480p) diunduh sebagai berkas
+     * audio pendamping dengan jeda/lanjut sendiri, lalu diputar
+     * offline digabung MergingMediaSource.
+     */
     suspend fun unduh(http: OkHttpClient, calon: Calon, kualitas: Int,
                       berkasSebagian: File, mulaiIndeks: Int,
                       totalSegmenDiketahui: Int,
                       kontrol: () -> KontrolUnduh,
-                      onProgres: (ProgresMesin) -> Unit): HasilMesin {
+                      onProgres: (ProgresMesin) -> Unit,
+                      berkasAudioSebagian: File? = null,
+                      bahasaAudio: String = "ja",
+                      mulaiIndeksAudio: Int = 0,
+                      totalSegmenAudioDiketahui: Int = 0): HasilMesin {
         if (calon.url.contains(".mp4"))
             return unduhBerkasLangsung(http, calon, berkasSebagian,
                 kontrol, onProgres)
@@ -344,14 +417,21 @@ object MesinUnduh {
             calon.url, calon.kunciPlaylist)
         val daftar: DaftarPutarHls
         var bandwidth = 0L
+        var rendisi: RendisiAudio? = null
         if (master.varian.isNotEmpty()) {
             val varian = UraiHls.pilihVarian(master.varian, kualitas,
                 calon.tinggi)
                 ?: throw GalatUnduh(
                     "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
-            if (varian.audioTerpisah) throw GalatUnduh(
-                "Format audio terpisah episode ini belum didukung unduhan.")
             bandwidth = varian.bandwidth
+            if (varian.audioTerpisah) {
+                rendisi = UraiHls.pilihRendisiAudio(
+                    varian.rendisiAudio, bahasaAudio)
+                    ?: throw GalatUnduh(
+                        "Audio episode ini tidak terbaca dari daftar putar.")
+                if (berkasAudioSebagian == null) throw GalatUnduh(
+                    "Format audio terpisah episode ini belum didukung unduhan.")
+            }
             daftar = UraiHls.urai(ambilTeks(http, calon, varian.url),
                 varian.url, calon.kunciPlaylist)
         } else {
@@ -366,6 +446,97 @@ object MesinUnduh {
             "Enkripsi video episode ini belum didukung unduhan.")
         if (daftar.segmen.isEmpty()) throw GalatUnduh(
             "Daftar segmen video kosong.")
+        // Daftar putar audio rendisi terpilih; master audio
+        // dipilih varian bandwidth terbesarnya.
+        var daftarAudio: DaftarPutarHls? = null
+        if (rendisi != null) {
+            var audio = UraiHls.urai(
+                ambilTeks(http, calon, rendisi.url), rendisi.url,
+                calon.kunciPlaylist)
+            if (audio.varian.isNotEmpty()) {
+                val vAudio = audio.varian.maxByOrNull { it.bandwidth }
+                    ?: audio.varian.first()
+                audio = UraiHls.urai(
+                    ambilTeks(http, calon, vAudio.url), vAudio.url,
+                    calon.kunciPlaylist)
+            }
+            if (audio.enkripsiTakDidukung) throw GalatUnduh(
+                "Enkripsi audio episode ini belum didukung unduhan.")
+            if (audio.segmen.isEmpty()) throw GalatUnduh(
+                "Daftar segmen audio kosong.")
+            daftarAudio = audio
+        }
+        val totalVideo = daftar.segmen.size
+        val totalAudio = daftarAudio?.segmen?.size ?: 0
+        var indeksVideo = mulaiIndeks
+        var indeksAudio = mulaiIndeksAudio
+        var byteVideo = 0L
+        var byteAudio = 0L
+        val mulaiWaktu = System.currentTimeMillis()
+        var byteSesi = 0L
+        var perkiraan = UraiHls.perkiraanByte(bandwidth,
+            daftar.durasiTotal, kualitas)
+        fun lapor() {
+            val byteSelesai = byteVideo + byteAudio
+            if (indeksVideo + indeksAudio > 0 &&
+                totalVideo + totalAudio > 0) {
+                val rata = byteSelesai /
+                    (indeksVideo + indeksAudio).coerceAtLeast(1)
+                perkiraan = maxOf(perkiraan, byteSelesai,
+                    rata * (totalVideo + totalAudio))
+            }
+            val detik = (System.currentTimeMillis() - mulaiWaktu)
+                .coerceAtLeast(1) / 1000.0
+            val kecepatan = (byteSesi / detik).toLong()
+            onProgres(ProgresMesin(
+                indeksVideo + indeksAudio, totalVideo + totalAudio,
+                byteSelesai, perkiraan, kecepatan,
+                if (kecepatan > 0)
+                    (perkiraan - byteSelesai).coerceAtLeast(0) /
+                        kecepatan else 0L,
+                indeksVideo, totalVideo, indeksAudio, totalAudio))
+        }
+        val hasilVideo = unduhDaftar(http, calon, daftar,
+            berkasSebagian, mulaiIndeks, totalSegmenDiketahui,
+            kontrol) { indeks, _, byteBerkas, byteBaru ->
+            indeksVideo = indeks; byteVideo = byteBerkas
+            byteSesi += byteBaru; lapor()
+        }
+        indeksVideo = hasilVideo.totalSegmen
+        byteVideo = hasilVideo.byteTotal
+        var hasilAudio: HasilMesin? = null
+        if (daftarAudio != null && berkasAudioSebagian != null) {
+            hasilAudio = unduhDaftar(http, calon, daftarAudio,
+                berkasAudioSebagian, mulaiIndeksAudio,
+                totalSegmenAudioDiketahui, kontrol)
+            { indeks, _, byteBerkas, byteBaru ->
+                indeksAudio = indeks; byteAudio = byteBerkas
+                byteSesi += byteBaru; lapor()
+            }
+            indeksAudio = hasilAudio.totalSegmen
+            byteAudio = hasilAudio.byteTotal
+        }
+        lapor()
+        return HasilMesin(hasilVideo.ekstensi, hasilVideo.totalSegmen,
+            hasilVideo.byteTotal, daftar.durasiTotal,
+            ekstensiAudio = hasilAudio?.ekstensi ?: "",
+            totalSegmenAudio = hasilAudio?.totalSegmen ?: 0,
+            byteAudio = hasilAudio?.byteTotal ?: 0L,
+            adaAudioTerpisah = hasilAudio != null)
+    }
+
+    /**
+     * Unduh satu daftar putar media (video atau audio) ke satu
+     * berkas: init fMP4, segmen 3 paralel ditulis urut,
+     * AES-128 dan byte-range ditangani, jeda/lanjut dari indeks.
+     */
+    private suspend fun unduhDaftar(
+        http: OkHttpClient, calon: Calon, daftar: DaftarPutarHls,
+        berkasSebagian: File, mulaiIndeks: Int,
+        totalSegmenDiketahui: Int,
+        kontrol: () -> KontrolUnduh,
+        onSegmen: (Int, Int, Long, Long) -> Unit,
+    ): HasilMesin {
         val total = daftar.segmen.size
         var indeks = mulaiIndeks
         if (indeks > 0 && (totalSegmenDiketahui != total ||
@@ -394,10 +565,6 @@ object MesinUnduh {
             return isi
         }
         var byteSelesai = if (indeks > 0) berkasSebagian.length() else 0L
-        var perkiraan = UraiHls.perkiraanByte(bandwidth,
-            daftar.durasiTotal, kualitas)
-        val mulaiWaktu = System.currentTimeMillis()
-        var byteSesi = 0L
         var ekstensi = if (daftar.petaInit != null) "mp4" else ""
         FileOutputStream(berkasSebagian, indeks > 0).use { keluar ->
             if (indeks == 0 && daftar.petaInit != null) {
@@ -405,7 +572,7 @@ object MesinUnduh {
                     daftar.rentangInit)
                 keluar.write(init)
                 byteSelesai += init.size
-                byteSesi += init.size
+                onSegmen(indeks, total, byteSelesai, init.size.toLong())
             }
             while (indeks < total) {
                 coroutineContext.ensureActive()
@@ -437,20 +604,8 @@ object MesinUnduh {
                     keluar.write(isi)
                     indeks++
                     byteSelesai += isi.size
-                    byteSesi += isi.size
-                    // Perkiraan diperhalus dari rata-rata segmen nyata.
-                    if (indeks > 0) {
-                        val rata = byteSelesai / indeks
-                        perkiraan = maxOf(byteSelesai, rata * total)
-                    }
-                    val detik = (System.currentTimeMillis() -
-                        mulaiWaktu).coerceAtLeast(1) / 1000.0
-                    val kecepatan = (byteSesi / detik).toLong()
-                    val sisa = if (kecepatan > 0)
-                        (perkiraan - byteSelesai).coerceAtLeast(0) /
-                            kecepatan else 0L
-                    onProgres(ProgresMesin(indeks, total, byteSelesai,
-                        perkiraan, kecepatan, sisa))
+                    onSegmen(indeks, total, byteSelesai,
+                        isi.size.toLong())
                 }
                 keluar.flush()
             }
