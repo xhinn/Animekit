@@ -296,7 +296,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     // ML Kit on-device di HP dari sinopsis
                     // Indonesia katalog (perintah pengguna
                     // 2026-12-24: cara Altare dibuang). Tidak
-                    // ada endpoint server, tidak ada sinopsisEn
+                    // ada jalur server sama sekali.
                     // katalog. Model hanya bahasa yang dipilih,
                     // hasil dicache per judul+bahasa+hash,
                     // sinopsis asli tampil selama menyiapkan

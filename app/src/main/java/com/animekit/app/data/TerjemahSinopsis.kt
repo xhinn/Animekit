@@ -14,9 +14,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  *  API acak. Model bahasa (±30 MB per bahasa menurut
  *  dokumentasi ML Kit) hanya diunduh saat bahasa itu
  *  dipilih/dibutuhkan di Detail; sesudah model ada,
- *  terjemahan jalan offline. Server sinopsisEn/endpoint tetap
- *  dipakai lebih dulu/diparalel untuk kualitas; jalur ini
- *  membuat sinopsis tetap sinkron walau server belum siap. */
+ *  terjemahan jalan offline. Ini satu-satunya jalur
+ *  terjemahan sinopsis; server tidak ikut campur. */
 
 /** Kode ML Kit untuk bahasa aplikasi; null = tidak didukung
  *  model (fallback jujur: dasar English/Indonesia + coba lagi).

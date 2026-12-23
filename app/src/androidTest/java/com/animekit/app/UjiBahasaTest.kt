@@ -22,7 +22,7 @@ import com.animekit.app.data.Calon
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.versiDariTeks
 import com.animekit.app.ui.susunBeranda
-import com.animekit.app.data.perluSinopsisServer
+import com.animekit.app.data.perluTerjemahSinopsis
 import com.animekit.app.data.sinopsisDasarUntuk
 import com.animekit.app.data.sinopsisLayakCache
 import com.animekit.app.data.bahasaMlKit
@@ -297,31 +297,32 @@ class UjiBahasaTest {
         assertEquals(semua.size, semua.distinctBy { it.id }.size)
     }
 
-    // Sinopsis mengikuti Bahasa Aplikasi: Indonesia -> English
-    // -> Indonesia berubah persis, Arab lewat endpoint/cache,
-    // fallback Indonesia tidak pernah dicache sebagai English.
+    // Sinopsis mengikuti Bahasa Aplikasi, total di HP:
+    // Indonesia asli, English diterjemahkan dari Indonesia
+    // (dasar tampil fallback asli selama menyiapkan, wajib
+    // terjemah), kembali Indonesia asli, Arab lewat model,
+    // fallback Indonesia tidak pernah dicache sebagai bahasa
+    // lain. Tidak ada jalur server.
     @Test fun sinopsisIkutiBahasaAplikasi() {
         val id = "Gintama berjuang di Edo."
         val en = "Gintama fights in Edo."
-        assertEquals(id, sinopsisDasarUntuk("id", id, en))
-        assertEquals(en, sinopsisDasarUntuk("en", id, en))
-        // Kembali Indonesia: berubah lagi, tidak terkunci English.
-        assertEquals(id, sinopsisDasarUntuk("id", id, en))
-        // English tanpa sinopsisEn katalog: dasar fallback id
-        // selama memuat, tetapi WAJIB minta server.
-        assertEquals(id, sinopsisDasarUntuk("en", id, ""))
-        assertTrue(perluSinopsisServer("en", "", id, ""))
-        assertFalse(perluSinopsisServer("en", "", id, en))
-        assertFalse(perluSinopsisServer("id", "", id, ""))
-        // Arab: dasar English dulu, server diminta, hasil Arab
-        // layak cache; jawaban salinan Indonesia ditolak.
-        assertEquals(en, sinopsisDasarUntuk("ar", id, en))
-        assertTrue(perluSinopsisServer("ar", "", id, en))
-        assertTrue(sinopsisLayakCache("ar", "يقاتل غينتاما في إيدو.", id))
+        assertEquals(id, sinopsisDasarUntuk("id", id))
+        // Dasar English sebelum terjemahan siap = asli id,
+        // tetapi wajib diterjemahkan di HP.
+        assertEquals(id, sinopsisDasarUntuk("en", id))
+        assertTrue(perluTerjemahSinopsis("en", "", id))
+        assertFalse(perluTerjemahSinopsis("id", "", id))
+        assertFalse(perluTerjemahSinopsis("en", en, id))
+        // Arab: dasar asli, model diminta, hasil Arab layak
+        // cache; salinan Indonesia ditolak.
+        assertEquals(id, sinopsisDasarUntuk("ar", id))
+        assertTrue(perluTerjemahSinopsis("ar", "", id))
+        assertTrue(sinopsisLayakCache(
+            "ar", "يقاتل غينتاما في إيدو.", id))
         assertFalse(sinopsisLayakCache("en", id, id))
         assertFalse(sinopsisLayakCache("ar", id, id))
-        assertFalse(perluSinopsisServer(
-            "ar", "يقاتل غينتاما في إيدو.", id, en))
+        assertFalse(perluTerjemahSinopsis(
+            "ar", "يقاتل غينتاما في إيدو.", id))
         // String Coba Lagi sinopsis ikut bahasa UI.
         assertTrue(konteks("id").getString(
             R.string.sinopsis_coba_lagi).contains("Coba lagi"))
@@ -381,8 +382,8 @@ class UjiBahasaTest {
                     ctx, 999001, bahasa, hash, hasil!!)
                 assertEquals(hasil, Simpanan.sinopsisCacheHash(
                     ctx, 999001, bahasa, hash))
-                assertFalse(perluSinopsisServer(
-                    bahasa, hasil, id, ""))
+                assertFalse(perluTerjemahSinopsis(
+                    bahasa, hasil, id))
             }
         }
     }
