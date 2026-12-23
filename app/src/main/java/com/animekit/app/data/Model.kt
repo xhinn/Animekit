@@ -91,14 +91,27 @@ data class Calon(
     val kunciPlaylist: String = "",
 )
 
-fun labelGenre(g: String): String = when (g) {
+fun labelGenre(g: String): String = when (g.trim()) {
     "Action" -> "Aksi"; "Adventure" -> "Petualangan"; "Comedy" -> "Komedi"
     "Drama" -> "Drama"; "Fantasy" -> "Fantasi"; "Horror" -> "Horor"
     "Mystery" -> "Misteri"; "Romance" -> "Romantis"; "Sci-Fi" -> "Fiksi Ilmiah"
     "Slice of Life" -> "Kehidupan"; "Sports" -> "Olahraga"
     "Supernatural" -> "Supernatural"; "Thriller" -> "Thriller"
     "Award Winning" -> "Pemenang Penghargaan"; "Suspense" -> "Tegang"
-    else -> g
+    "Ecchi" -> "Ecchi"; "Mahou Shoujo" -> "Gadis Penyihir"
+    "Mecha" -> "Mecha"; "Music" -> "Musik"
+    "Psychological" -> "Psikologis"; "Isekai" -> "Isekai"
+    "Shounen" -> "Shounen"; "Shoujo" -> "Shoujo"
+    "Seinen" -> "Seinen"; "Josei" -> "Josei"
+    "Martial Arts" -> "Bela Diri"; "School" -> "Sekolah"
+    "Historical" -> "Sejarah"; "Military" -> "Militer"
+    "Space" -> "Luar Angkasa"; "Vampire" -> "Vampir"
+    "Demons" -> "Iblis"; "Magic" -> "Sihir"; "Game" -> "Permainan"
+    "Parody" -> "Parodi"; "Samurai" -> "Samurai"; "Police" -> "Polisi"
+    "Cars" -> "Mobil"; "Kids" -> "Anak"; "Dementia" -> "Psikologis"
+    // Genre tak dikenal tidak tampil Inggris mentah ke penonton.
+    // Audit bahasa di build menjaga daftar ini tetap lengkap.
+    else -> "Lainnya"
 }
 
 fun labelFormat(f: String): String = when (f.uppercase()) {
