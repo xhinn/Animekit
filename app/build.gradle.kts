@@ -114,3 +114,52 @@ dependencies {
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }
 
+
+// Penjaga audit bahasa: tulisan UI Inggris baru di layar/pemutar
+// menggagalkan build. Istilah wajar yang sudah ada (DEBUG, Email,
+// Google, Apple, ONA, OVA, HDR, Intro, Outro, Audio, Episode,
+// Detail, genre kunci katalog) tidak dilarang; yang dijaga adalah
+// kata UI Inggris yang seharusnya Bahasa Indonesia.
+val auditBahasa = tasks.register("auditBahasa") {
+    description = "Menolak tulisan UI Inggris baru di ui dan pemutar"
+    doLast {
+        val terlarang = listOf(
+            "Settings", "Search", "Home", "Library", "Downloads",
+            "Subtitle", "Subtitles", "Quality", "Speed", "Cancel",
+            "Apply", "Loading", "Retry", "Trending", "Popular",
+            "Latest", "Watch Now", "Play Now", "Pause", "Back",
+            "Close", "Next Episode", "Previous", "Account",
+            "Notifications", "Language", "History", "Favorites",
+            "Bookmark", "Share", "Report", "Feedback", "Comment",
+            "Comments", "Send", "Delete", "Edit", "Save", "Done",
+            "Skip Intro", "Skip Outro", "Fullscreen", "Cast")
+        val akar = file("src/main/java/com/animekit/app")
+        val berkas = listOf("ui", "pemutar").flatMap { dir ->
+            file("$akar/$dir").walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }.toList()
+        }
+        val temuan = mutableListOf<String>()
+        val polaTeks = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+        berkas.forEach { f ->
+            f.readLines().forEachIndexed { i, baris ->
+                val kode = baris.substringBefore("//")
+                polaTeks.findAll(kode).forEach { m ->
+                    val teks = m.groupValues[1]
+                    terlarang.forEach { kata ->
+                        if (Regex("(?i)(?<![A-Za-z])" +
+                                Regex.escape(kata) +
+                                "(?![A-Za-z])").containsMatchIn(teks))
+                            temuan += "${f.name}:${i + 1} \"$teks\" ($kata)"
+                    }
+                }
+            }
+        }
+        if (temuan.isNotEmpty()) throw GradleException(
+            "Audit bahasa: tulisan UI Inggris ditemukan, " +
+                "terjemahkan ke Bahasa Indonesia:\n" +
+                temuan.joinToString("\n"))
+    }
+}
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(auditBahasa)
+}
