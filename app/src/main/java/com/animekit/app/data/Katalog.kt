@@ -57,6 +57,19 @@ fun versiDariTeks(teks: String): Int =
 fun bolehTimpa(versiCache: Int, versiSegar: Int): Boolean =
     versiCache <= 0 || versiSegar >= versiCache
 
+/** Normalisasi bahasaDasar katalog ke kode aplikasi:
+ *  kosong/field lama = "id", in->id, zh*->zh-Hans,
+ *  en-US->en dan sejenisnya. Kode di luar set global tetap
+ *  dikembalikan apa adanya sebagai bahasa sumber terjemahan
+ *  (ML Kit yang menilai dukungannya), bukan dikarang id. */
+fun normalisasiBahasaDasar(kode: String): String {
+    val bersih = kode.trim().lowercase()
+    if (bersih.isBlank()) return "id"
+    if (bersih.startsWith("zh")) return "zh-Hans"
+    val dasar = bersih.substringBefore('-').substringBefore('_')
+    return if (dasar == "in") "id" else dasar
+}
+
 object Katalog {
     const val PAGES = "https://animekit-3jw.pages.dev"
     const val SERVER = "https://animekit.go.altare.global"
@@ -316,7 +329,14 @@ object Katalog {
                 tahun = o.optInt("tahun"), episode = o.optInt("episode"),
                 genre = o.optJSONArray("genre")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 status = o.optString("status"), format = o.optString("format"),
-                sinopsis = o.optString("sinopsis"),
+                // Dasar baru sinopsisDasar+bahasaDasar;
+                // fallback field lama sinopsis = Indonesia
+                // (katalog lama memang berbahasa Indonesia,
+                // penanda jujur bahasaDasar="id" di bawah).
+                sinopsisDasar = o.optString("sinopsisDasar")
+                    .ifBlank { o.optString("sinopsis") },
+                bahasaDasar = normalisasiBahasaDasar(
+                    o.optString("bahasaDasar")),
                 baris = o.optJSONArray("baris")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 subEpisode = o.optJSONArray("subEpisode")?.let { g -> List(g.length()) { g.optInt(it) } } ?: emptyList(),
                 durasiDetik = o.optInt("durasi"),

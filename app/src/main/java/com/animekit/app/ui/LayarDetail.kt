@@ -228,9 +228,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 // Bahasa dibaca dari konfigurasi aktif (bukan
                 // remember tanpa kunci): ganti bahasa aplikasi
                 // langsung mengganti sinopsis tanpa restart,
-                // UI dan sinopsis satu bahasa. English dari
-                // diterjemahkan di HP dari sinopsis Indonesia,
-                // cache per judul+bahasa+hash. Fallback asli
+                // UI dan sinopsis satu bahasa. Diterjemahkan
+                // di HP dari bahasaDasar katalog ke target,
+                // cache per judul+bahasaDasar+target+hash.
+                // Fallback teks dasar
                 // hanya selama menyiapkan/gagal, ada Coba Lagi,
                 // tidak terkunci/dicache sebagai terjemahan.
                 val konfigurasi =
@@ -250,12 +251,14 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                                     .bahasaAplikasi(ctx), dasar)
                     }
                 }
-                // Dasar tampil seketika selalu sinopsis asli
-                // Indonesia; bahasa lain menggantinya sesudah
-                // terjemahan HP/cache siap.
+                // Dasar tampil seketika sinopsis dasar asli
+                // (bahasaDasar katalog, tidak selalu Indonesia);
+                // sama dengan Bahasa Aplikasi = tampil asli,
+                // beda = diganti terjemahan HP/cache siap.
+                val bahasaDasar = judul.bahasaDasar
                 val sinopsisDasar = remember(judul.id) {
                     com.animekit.app.data
-                        .bersihkanTeksSinopsis(judul.sinopsis) }
+                        .sinopsisDasarUntuk(judul.sinopsisDasar) }
                 var percobaanSinopsis by remember(
                     judul.id, bahasaSinopsis) { mutableIntStateOf(0) }
                 var gagalSinopsis by remember(
@@ -264,20 +267,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     judul.id, bahasaSinopsis) { mutableStateOf(false) }
                 val hashSinopsis = remember(judul.id) {
                     com.animekit.app.data.Simpanan
-                        .hashSinopsis(judul.sinopsis) }
+                        .hashSinopsis(judul.sinopsisDasar) }
                 fun cacheSinopsisLayak(): String? =
                     listOf(
                         com.animekit.app.data.Simpanan
                             .sinopsisCacheHash(ctx, judul.id,
-                                bahasaSinopsis, hashSinopsis),
+                                bahasaDasar, bahasaSinopsis,
+                                hashSinopsis),
                         com.animekit.app.data.Simpanan
                             .sinopsisCache(ctx, judul.id,
                                 bahasaSinopsis))
                         .firstOrNull {
                             com.animekit.app.data
                                 .sinopsisLayakCache(
-                                    bahasaSinopsis, it,
-                                    judul.sinopsis) }
+                                    bahasaSinopsis, bahasaDasar, it,
+                                    judul.sinopsisDasar) }
                         ?.let { com.animekit.app.data
                             .bersihkanTeksSinopsis(it) }
                 var sinopsis by remember(judul.id, bahasaSinopsis) {
@@ -285,20 +289,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                         ?: sinopsisDasar) }
                 LaunchedEffect(judul.id, bahasaSinopsis,
                     percobaanSinopsis) {
-                    val perlu = bahasaSinopsis != "id" &&
-                        cacheSinopsisLayak() == null
+                    val perlu = com.animekit.app.data
+                        .perluTerjemahSinopsis(bahasaSinopsis,
+                            bahasaDasar,
+                            cacheSinopsisLayak() ?: "",
+                            judul.sinopsisDasar)
                     if (!perlu) {
                         gagalSinopsis = false
                         menyiapkanSinopsis = false
                         return@LaunchedEffect
                     }
                     // SATU-SATUNYA jalur terjemahan sinopsis:
-                    // ML Kit on-device di HP dari sinopsis
-                    // Indonesia katalog (perintah pengguna
-                    // 2026-12-24: cara Altare dibuang). Tidak
-                    // ada jalur server sama sekali.
-                    // katalog. Model hanya bahasa yang dipilih,
-                    // hasil dicache per judul+bahasa+hash,
+                    // ML Kit on-device di HP dari bahasaDasar
+                    // katalog ke Bahasa Aplikasi (perintah
+                    // pengguna 2026-12-24: cara Altare dibuang,
+                    // dasar tidak selalu Indonesia). Tidak ada
+                    // jalur server sama sekali. Model hanya
+                    // bahasa yang dipilih, hasil dicache per
+                    // judul+bahasaDasar+target+hash,
                     // sinopsis asli tampil selama menyiapkan
                     // lalu berganti otomatis. Gagal = fallback
                     // asli jujur + Coba Lagi, tidak terkunci.
@@ -307,15 +315,19 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                         .terjemahkanSinopsis(
                             com.animekit.app.data
                                 .bersihkanTeksSinopsis(
-                                    judul.sinopsis),
-                            "id", bahasaSinopsis) ?: ""
+                                    judul.sinopsisDasar),
+                            bahasaDasar, bahasaSinopsis) ?: ""
                     menyiapkanSinopsis = false
-                    if (hasil.isNotBlank()) {
+                    if (com.animekit.app.data
+                            .sinopsisLayakCache(bahasaSinopsis,
+                                bahasaDasar, hasil,
+                                judul.sinopsisDasar)) {
                         val bersih = com.animekit.app.data
                             .bersihkanTeksSinopsis(hasil)
                         com.animekit.app.data.Simpanan
                             .simpanSinopsisCacheHash(ctx, judul.id,
-                                bahasaSinopsis, hashSinopsis, bersih)
+                                bahasaDasar, bahasaSinopsis,
+                                hashSinopsis, bersih)
                         sinopsis = bersih
                         gagalSinopsis = false
                     } else gagalSinopsis = true

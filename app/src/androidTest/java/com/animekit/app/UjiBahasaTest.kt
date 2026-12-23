@@ -297,32 +297,41 @@ class UjiBahasaTest {
         assertEquals(semua.size, semua.distinctBy { it.id }.size)
     }
 
-    // Sinopsis mengikuti Bahasa Aplikasi, total di HP:
-    // Indonesia asli, English diterjemahkan dari Indonesia
-    // (dasar tampil fallback asli selama menyiapkan, wajib
-    // terjemah), kembali Indonesia asli, Arab lewat model,
-    // fallback Indonesia tidak pernah dicache sebagai bahasa
-    // lain. Tidak ada jalur server.
+    // Sinopsis mengikuti Bahasa Aplikasi, total di HP dari
+    // bahasaDasar katalog (tidak selalu Indonesia):
+    // dasar English -> Indonesia wajib terjemah, -> English
+    // tampil asli, -> Arab terjemah; dasar Indonesia lama ->
+    // English terjemah, -> Indonesia asli. Fallback dasar
+    // tidak pernah dicache sebagai bahasa lain.
     @Test fun sinopsisIkutiBahasaAplikasi() {
         val id = "Gintama berjuang di Edo."
         val en = "Gintama fights in Edo."
-        assertEquals(id, sinopsisDasarUntuk("id", id))
-        // Dasar English sebelum terjemahan siap = asli id,
-        // tetapi wajib diterjemahkan di HP.
-        assertEquals(id, sinopsisDasarUntuk("en", id))
-        assertTrue(perluTerjemahSinopsis("en", "", id))
-        assertFalse(perluTerjemahSinopsis("id", "", id))
-        assertFalse(perluTerjemahSinopsis("en", en, id))
-        // Arab: dasar asli, model diminta, hasil Arab layak
-        // cache; salinan Indonesia ditolak.
-        assertEquals(id, sinopsisDasarUntuk("ar", id))
-        assertTrue(perluTerjemahSinopsis("ar", "", id))
+        // Dasar Indonesia lama (field sinopsis, bahasaDasar id).
+        assertEquals(id, sinopsisDasarUntuk(id))
+        assertFalse(perluTerjemahSinopsis("id", "id", "", id))
+        assertTrue(perluTerjemahSinopsis("en", "id", "", id))
+        assertFalse(perluTerjemahSinopsis("en", "id", en, id))
+        // Dasar English katalog.
+        assertEquals(en, sinopsisDasarUntuk(en))
+        assertFalse(perluTerjemahSinopsis("en", "en", "", en))
+        assertTrue(perluTerjemahSinopsis("id", "en", "", en))
+        assertTrue(perluTerjemahSinopsis("ar", "en", "", en))
+        assertFalse(perluTerjemahSinopsis("id", "en", id, en))
+        // Salinan dasar ditolak sebagai terjemahan.
+        assertFalse(sinopsisLayakCache("en", "id", id, id))
+        assertFalse(sinopsisLayakCache("id", "en", en, en))
         assertTrue(sinopsisLayakCache(
-            "ar", "يقاتل غينتاما في إيدو.", id))
-        assertFalse(sinopsisLayakCache("en", id, id))
-        assertFalse(sinopsisLayakCache("ar", id, id))
-        assertFalse(perluTerjemahSinopsis(
-            "ar", "يقاتل غينتاما في إيدو.", id))
+            "ar", "en", "يقاتل غينتاما في إيدو.", en))
+        assertTrue(sinopsisLayakCache("en", "en", en, en))
+        // Normalisasi bahasaDasar katalog.
+        assertEquals("id",
+            com.animekit.app.data.normalisasiBahasaDasar(""))
+        assertEquals("id",
+            com.animekit.app.data.normalisasiBahasaDasar("in"))
+        assertEquals("en",
+            com.animekit.app.data.normalisasiBahasaDasar("en-US"))
+        assertEquals("zh-Hans",
+            com.animekit.app.data.normalisasiBahasaDasar("zh"))
         // String Coba Lagi sinopsis ikut bahasa UI.
         assertTrue(konteks("id").getString(
             R.string.sinopsis_coba_lagi).contains("Coba lagi"))
@@ -355,6 +364,18 @@ class UjiBahasaTest {
             assertEquals(id, terjemahkanSinopsis(id, "id", "id"))
             assertEquals(null,
                 terjemahkanSinopsis(id, "id", "xx"))
+            // Dasar English -> Bahasa Indonesia nyata di HP.
+            val enDasar = "In Edo ruled by the Amanto aliens, " +
+                "samurai Gintoki Sakata runs the Yorozuya with " +
+                "Shinpachi and Kagura, taking any job to survive."
+            val keId = kotlinx.coroutines.withTimeout(300_000) {
+                terjemahkanSinopsis(enDasar, "en", "id") }
+            assertTrue("en->id kosong", !keId.isNullOrBlank())
+            assertTrue("en->id masih English: $keId",
+                keId != enDasar)
+            assertTrue("en->id bukan Indonesia: $keId",
+                Regex("(?i)\\b(di|yang|dan|dengan|untuk)\\b")
+                    .containsMatchIn(keId!!))
             for (bahasa in target) {
                 val hasil = kotlinx.coroutines
                     .withTimeout(300_000) {
@@ -379,11 +400,11 @@ class UjiBahasaTest {
                     .getInstrumentation().targetContext
                 val hash = Simpanan.hashSinopsis(id)
                 Simpanan.simpanSinopsisCacheHash(
-                    ctx, 999001, bahasa, hash, hasil!!)
+                    ctx, 999001, "id", bahasa, hash, hasil!!)
                 assertEquals(hasil, Simpanan.sinopsisCacheHash(
-                    ctx, 999001, bahasa, hash))
+                    ctx, 999001, "id", bahasa, hash))
                 assertFalse(perluTerjemahSinopsis(
-                    bahasa, hasil, id))
+                    bahasa, "id", hasil, id))
             }
         }
     }

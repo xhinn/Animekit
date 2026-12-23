@@ -15,7 +15,13 @@ data class Judul(
     val genre: List<String> = emptyList(),
     val status: String = "",
     val format: String = "",
-    val sinopsis: String = "",
+    // Sinopsis dasar katalog + bahasanya. Dasar TIDAK selalu
+    // Indonesia: katalog baru membawa sinopsisDasar +
+    // bahasaDasar; katalog lama hanya sinopsis (Indonesia,
+    // penanda jujur di parser Katalog). Terjemahan total di HP
+    // dari bahasaDasar ke Bahasa Aplikasi.
+    val sinopsisDasar: String = "",
+    val bahasaDasar: String = "id",
     val baris: List<String> = emptyList(),
     val subEpisode: List<Int> = emptyList(),
     // Durasi episode dari katalog (detik), tampil seketika sebelum pemutar siap.
@@ -35,6 +41,8 @@ data class Judul(
     // (perilaku lama). Di luar daftar, cadangan tidak dicoba sama sekali.
     val cadanganEpisode: List<Int> = emptyList(),
 ) {
+    /** Alias lama: teks sinopsis dasar apa adanya. */
+    val sinopsis: String get() = sinopsisDasar
     val jumlahEpisode: Int get() = if (episode > 0) episode else 1
     // Hanya episode bersub Indonesia yang tampil.
     val episodeTampil: List<Int> get() = subEpisode.ifEmpty { listOf(1) }
