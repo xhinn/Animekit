@@ -343,6 +343,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     BackHandler(layarPenuh && !panel && panelBawah.isEmpty()) { layarPenuh = false }
     var bingkai by remember { mutableStateOf(false) }
     var cues by remember { mutableStateOf<List<CueSub>>(emptyList()) }
+    // Cue yang sudah berhasil dimuat per kunci pilihan+URL utama:
+    // daftar calon berubah (probe kualitas, sumber lengkap menyusul)
+    // tidak boleh membatalkan/mengulang muat sub yang sudah jadi.
+    val cacheCues = remember { mutableMapOf<String, List<CueSub>>() }
+    var kunciCues by remember { mutableStateOf("") }
     var macetSejak by remember { mutableLongStateOf(0L) }
     // Posisi halus khusus subtitle (100 ms), terpisah dari loop 500 ms.
     var posisiSub by remember { mutableLongStateOf(0L) }
@@ -894,12 +899,23 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
 
     // Overlay subtitle: ambil VTT terpilih, gambar cue mengikuti posisi.
+    // Akar sub kosong 2026-12-23: satu kali coba ambil URL Indonesia
+    // server; URL itu http port nonstandar dan sumber dalamnya sering
+    // .jpeg samaran yang server gagal ambil (502) -> cues kosong
+    // selamanya walau video jalan. Sekarang: pintu https resmi,
+    // cadangan terjemah dari trek .vtt asli satu paket, coba ulang
+    // URL utama sekali, dan hasil jadi di-cache per URL utama.
     LaunchedEffect(pilihanSub, subId, indeks, calon) {
         // Calon sub menempel: overlay mati, cue tidak dimuat sama sekali.
         if (calon.getOrNull(indeks)?.subMenempel == true) {
             cues = emptyList(); return@LaunchedEffect
         }
-        val url = when (pilihanSub) {
+        if (pilihanSub == "off") {
+            cues = emptyList()
+            DebugWaktu.sub(pilihanSub, 0, 0, "mati") // DEBUG-WAKTU
+            return@LaunchedEffect
+        }
+        val utama = (when (pilihanSub) {
             // Pola Only!: sub Indonesia satu paket calon, cue
             // ikut jam video. Bukan sub katalog lama, bukan
             // Inggris cadangan.
@@ -907,28 +923,70 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 ?.firstOrNull { it.lang == "id" }?.url ?: subId
             else -> calon.getOrNull(indeks)?.subs
                 ?.firstOrNull { it.lang == pilihanSub }?.url
-        }
-        var cacheId = if (pilihanSub == "id") Katalog.isiSubIndonesia(judul.id, episode) else null
-        // Isi sub belum ada/gagal ambil: coba lagi beberapa kali,
-        // jangan kosong sampai calon berubah (donghua sub kosong).
-        var percobaan = 0
-        while (pilihanSub == "id" && cacheId == null && url == null && percobaan < 3) {
-            percobaan++
-            Katalog.subIndonesia(judul.id, episode)
-            cacheId = Katalog.isiSubIndonesia(judul.id, episode)
-            if (cacheId == null) delay(2500)
-        }
-        cues = when {
-            cacheId != null -> Subtitel.parse(cacheId)
-            url == null -> emptyList()
-            else -> withContext(Dispatchers.IO) {
-            runCatching {
-                Katalog.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    if (r.isSuccessful) Subtitel.parse(r.body?.string() ?: "") else emptyList()
-                }
-            }.getOrDefault(emptyList())
+        })?.let { Subtitel.normalisasiUrl(it) }
+        if (utama == null) {
+            if (calon.isNotEmpty()) {
+                cues = emptyList()
+                DebugWaktu.sub(pilihanSub, 0, 0, "tanpa-url") // DEBUG-WAKTU
             }
+            return@LaunchedEffect
         }
+        val kunci = "$pilihanSub|$utama"
+        cacheCues[kunci]?.takeIf { it.isNotEmpty() }?.let {
+            kunciCues = kunci; cues = it; return@LaunchedEffect
+        }
+        if (kunciCues != kunci) { kunciCues = kunci; cues = emptyList() }
+        // Antrean coba: utama, cadangan, utama sekali lagi.
+        // Cadangan Indonesia = trek .vtt asli mana pun dari semua
+        // calon (Inggris didahulukan) diterjemahkan server ke
+        // Indonesia, cue tetap persis. Bahasa lain = trek sebahasa
+        // berikutnya. Maks 3 cadangan supaya tidak menunggu lama.
+        val cadangan = if (pilihanSub == "id") {
+            calon.flatMap { it.subs }
+                .sortedBy { if (it.lang == "en") 0 else 1 }
+                .mapNotNull { Subtitel.urlTerjemahId(it.url) }
+                .distinct().filter { it != utama }.take(3)
+        } else {
+            calon.flatMap { it.subs }
+                .filter { it.lang == pilihanSub }
+                .map { Subtitel.normalisasiUrl(it.url) }
+                .distinct().filter { it != utama }.take(3)
+        }
+        val antrean = (listOf(utama to "utama") +
+            cadangan.map { it to "cadangan-vtt" } +
+            listOf(utama to "utama-ulang"))
+        var kodeTerakhir = 0
+        for ((url, jalur) in antrean) {
+            val (kode, hasil) = withContext(Dispatchers.IO) {
+                runCatching {
+                    // Terjemahan pertama server bisa +-10 dtk;
+                    // batas panggil 30 dtk, header UA persis pemutar.
+                    Katalog.http.newBuilder()
+                        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                        .newCall(Request.Builder().url(url)
+                            .header("User-Agent",
+                                "Mozilla/5.0 (Linux; Android 14) " +
+                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                                "Chrome/149.0.0.0 Mobile Safari/537.36")
+                            .build()).execute().use { r ->
+                            r.code to if (r.isSuccessful)
+                                Subtitel.parse(r.body?.string() ?: "")
+                            else emptyList()
+                        }
+                }.getOrDefault(0 to emptyList())
+            }
+            kodeTerakhir = kode
+            if (hasil.isNotEmpty()) {
+                cacheCues[kunci] = hasil
+                cues = hasil
+                DebugWaktu.sub(pilihanSub, hasil.size, kode, jalur) // DEBUG-WAKTU
+                return@LaunchedEffect
+            }
+            if (jalur == "utama" && cadangan.isEmpty()) delay(1500)
+        }
+        cues = emptyList()
+        DebugWaktu.sub(pilihanSub, 0, kodeTerakhir, "gagal") // DEBUG-WAKTU
     }
 
     // Home / pindah aplikasi: jeda dan simpan posisi.
