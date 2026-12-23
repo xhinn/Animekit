@@ -5,7 +5,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.os.StatFs
+import android.provider.DocumentsContract
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +44,17 @@ data class ItemUnduhan(
     val status: StatusUnduhan = StatusUnduhan.ANTRE,
     val indeksSegmen: Int = 0,
     val totalSegmen: Int = 0,
+    // Audio HLS terpisah: indeks/total/ekstensi sendiri supaya
+    // jeda-lanjut audio tidak mengulang video yang sudah utuh.
+    val indeksAudio: Int = 0,
+    val totalAudio: Int = 0,
+    val ekstensiAudio: String = "",
+    val adaAudioTerpisah: Boolean = false,
+    // URI dokumen folder pilihan SAF sesudah hasil akhir
+    // disalin; kosong = berkas masih di folder aplikasi.
+    val uriVideo: String = "",
+    val uriAudio: String = "",
+    val uriSub: String = "{}", // JSON bahasa -> URI dokumen
     val byteSelesai: Long = 0,
     val bytePerkiraan: Long = 0,
     val kecepatanBps: Long = 0,
@@ -64,8 +77,9 @@ data class ItemUnduhan(
     val progres: Float
         get() = when {
             status == StatusUnduhan.SELESAI -> 1f
-            totalSegmen > 0 -> (indeksSegmen.toFloat() / totalSegmen)
-                .coerceIn(0f, 1f)
+            totalSegmen + totalAudio > 0 ->
+                ((indeksSegmen + indeksAudio).toFloat() /
+                    (totalSegmen + totalAudio)).coerceIn(0f, 1f)
             bytePerkiraan > 0 -> (byteSelesai.toFloat() / bytePerkiraan)
                 .coerceIn(0f, 1f)
             else -> 0f
@@ -78,6 +92,13 @@ data class ItemUnduhan(
         .put("status", status.name)
         .put("indeksSegmen", indeksSegmen)
         .put("totalSegmen", totalSegmen)
+        .put("indeksAudio", indeksAudio)
+        .put("totalAudio", totalAudio)
+        .put("ekstensiAudio", ekstensiAudio)
+        .put("adaAudioTerpisah", adaAudioTerpisah)
+        .put("uriVideo", uriVideo)
+        .put("uriAudio", uriAudio)
+        .put("uriSub", uriSub)
         .put("byteSelesai", byteSelesai)
         .put("bytePerkiraan", bytePerkiraan)
         .put("ekstensi", ekstensi)
@@ -116,6 +137,13 @@ data class ItemUnduhan(
                 }.getOrDefault(StatusUnduhan.GAGAL),
                 indeksSegmen = o.optInt("indeksSegmen"),
                 totalSegmen = o.optInt("totalSegmen"),
+                indeksAudio = o.optInt("indeksAudio"),
+                totalAudio = o.optInt("totalAudio"),
+                ekstensiAudio = o.optString("ekstensiAudio"),
+                adaAudioTerpisah = o.optBoolean("adaAudioTerpisah"),
+                uriVideo = o.optString("uriVideo"),
+                uriAudio = o.optString("uriAudio"),
+                uriSub = o.optString("uriSub", "{}"),
                 byteSelesai = o.optLong("byteSelesai"),
                 bytePerkiraan = o.optLong("bytePerkiraan"),
                 ekstensi = o.optString("ekstensi"),
@@ -176,6 +204,148 @@ object PengelolaUnduhan {
 
     fun berkasSebagian(ctx: Context, item: ItemUnduhan): File =
         File(folderItem(ctx, item), "video.part")
+
+    fun berkasAudio(ctx: Context, item: ItemUnduhan): File {
+        val ext = item.ekstensiAudio.ifBlank { "ts" }
+        return File(folderItem(ctx, item), "audio.$ext")
+    }
+
+    fun berkasAudioSebagian(ctx: Context, item: ItemUnduhan): File =
+        File(folderItem(ctx, item), "audio.part")
+
+    /** URI folder pilihan yang izin tulisnya masih hidup. */
+    fun folderPilihan(ctx: Context): Uri? {
+        val teks = Simpanan.folderUnduhanUri(ctx)
+        if (teks.isBlank()) return null
+        val uri = runCatching { Uri.parse(teks) }.getOrNull()
+            ?: return null
+        val hidup = ctx.contentResolver.persistedUriPermissions
+            .any { it.uri == uri && it.isWritePermission }
+        return if (hidup) uri else null
+    }
+
+    /** Nama folder tujuan untuk ditampilkan di dialog/Akun. */
+    fun namaFolderTujuan(ctx: Context): String {
+        val uriTeks = Simpanan.folderUnduhanUri(ctx)
+        if (uriTeks.isBlank()) return "Folder khusus aplikasi"
+        val nama = Simpanan.namaFolderUnduhan(ctx)
+        val dasar = nama.ifBlank { "Folder pilihan" }
+        return if (folderPilihan(ctx) != null) dasar
+        else "$dasar (izin hilang, pilih ulang)"
+    }
+
+    private fun mimeBerkas(nama: String): String = when {
+        nama.endsWith(".mp4") -> "video/mp4"
+        nama.endsWith(".ts") -> "video/mp2t"
+        nama.endsWith(".aac") -> "audio/aac"
+        nama.endsWith(".vtt") -> "text/vtt"
+        nama.endsWith(".img") -> "image/jpeg"
+        else -> "application/octet-stream"
+    }
+
+    private fun salinSatuKeSaf(ctx: Context, folderDokumen: Uri,
+                               berkas: File, nama: String): Uri {
+        val resolver = ctx.contentResolver
+        val dokumen = DocumentsContract.createDocument(resolver,
+            folderDokumen, mimeBerkas(nama), nama)
+            ?: throw java.io.IOException("dokumen tidak tercipta")
+        resolver.openOutputStream(dokumen, "w")?.use { keluar ->
+            berkas.inputStream().use { masuk -> masuk.copyTo(keluar) }
+        } ?: throw java.io.IOException("folder tidak bisa ditulis")
+        val ukuran = runCatching {
+            resolver.openFileDescriptor(dokumen, "r")?.use {
+                it.statSize
+            } ?: -1L
+        }.getOrDefault(-1L)
+        if (ukuran in 0 until berkas.length())
+            throw java.io.IOException("salinan tidak utuh")
+        return dokumen
+    }
+
+    private fun hapusDokumenSaf(ctx: Context, uriTeks: String) {
+        if (uriTeks.isBlank()) return
+        runCatching {
+            DocumentsContract.deleteDocument(ctx.contentResolver,
+                Uri.parse(uriTeks))
+        }
+    }
+
+    /**
+     * Salin hasil akhir ke folder pilihan SAF. Unduhan segmen
+     * tetap berjalan di folder aplikasi supaya jeda/lanjut
+     * indeks segmen aman; yang disalin hanya berkas utuh
+     * video+audio+sub. Sukses: berkas lokal besar dihapus dan
+     * URI dokumen disimpan. Gagal: berkas lokal dipertahankan,
+     * pesan jelas dikembalikan, unduhan tidak dianggap gagal.
+     * Mengembalikan null bila sukses/tidak ada folder pilihan.
+     */
+    fun salinKeFolderPilihan(ctx: Context, item: ItemUnduhan): String? {
+        val pohon = folderPilihan(ctx) ?: return null
+        val video = berkasVideo(ctx, item)
+        val audio = berkasAudio(ctx, item)
+        val adaLokal = video.exists() || audio.exists() ||
+            item.subBahasa.any { berkasSub(ctx, item, it).exists() }
+        if (!adaLokal) return null
+        return runCatching {
+            val resolver = ctx.contentResolver
+            val akarDokumen = DocumentsContract
+                .buildDocumentUriUsingTree(pohon,
+                    DocumentsContract.getTreeDocumentId(pohon))
+            val namaFolder = (item.judul + " Episode " + item.episode +
+                " " + item.kualitas + "p")
+                .replace(Regex("[\\\\/:*?\"<>|]"), " ")
+                .trim().take(80)
+            val folderItemSaf = DocumentsContract.createDocument(
+                resolver, akarDokumen,
+                DocumentsContract.Document.MIME_TYPE_DIR, namaFolder)
+                ?: throw java.io.IOException("folder episode gagal dibuat")
+            var uriVideoBaru = item.uriVideo
+            var uriAudioBaru = item.uriAudio
+            val petaSub = runCatching { JSONObject(item.uriSub) }
+                .getOrDefault(JSONObject())
+            if (video.exists() && video.length() > 0) {
+                hapusDokumenSaf(ctx, item.uriVideo)
+                uriVideoBaru = salinSatuKeSaf(ctx, folderItemSaf,
+                    video, "video." + item.ekstensi.ifBlank { "ts" })
+                    .toString()
+            }
+            if (item.adaAudioTerpisah && audio.exists() &&
+                audio.length() > 0) {
+                hapusDokumenSaf(ctx, item.uriAudio)
+                uriAudioBaru = salinSatuKeSaf(ctx, folderItemSaf,
+                    audio, "audio." +
+                        item.ekstensiAudio.ifBlank { "ts" }).toString()
+            }
+            for (bahasa in item.subBahasa) {
+                val sub = berkasSub(ctx, item, bahasa)
+                if (sub.exists() && sub.length() > 0) {
+                    hapusDokumenSaf(ctx, petaSub.optString(bahasa))
+                    petaSub.put(bahasa, salinSatuKeSaf(ctx,
+                        folderItemSaf, sub, "sub-$bahasa.vtt")
+                        .toString())
+                }
+            }
+            ubah(ctx, item.kunci) {
+                it.copy(uriVideo = uriVideoBaru,
+                    uriAudio = uriAudioBaru,
+                    uriSub = petaSub.toString())
+            }
+            // Salinan terbukti utuh: berkas lokal besar dilepas,
+            // poster lokal kecil tetap untuk daftar Unduhan.
+            if (uriVideoBaru.isNotBlank()) video.delete()
+            if (uriAudioBaru.isNotBlank()) audio.delete()
+            item.subBahasa.forEach { bahasa ->
+                if (petaSub.optString(bahasa).isNotBlank())
+                    berkasSub(ctx, item, bahasa).delete()
+            }
+            null
+        }.getOrElse { e ->
+            "Folder pilihan tidak bisa ditulis (" +
+                (e.message ?: "izin folder hilang") +
+                "). Hasil tetap tersimpan di folder aplikasi; " +
+                "pilih ulang folder di Akun > Unduhan."
+        }
+    }
 
     fun berkasSub(ctx: Context, item: ItemUnduhan, bahasa: String): File =
         File(folderItem(ctx, item), "sub-$bahasa.vtt")
@@ -321,6 +491,13 @@ object PengelolaUnduhan {
             return
         }
         val item = item(kunci) ?: return
+        // Berkas di folder pilihan ikut dihapus lewat URI-nya.
+        hapusDokumenSaf(app, item.uriVideo)
+        hapusDokumenSaf(app, item.uriAudio)
+        runCatching {
+            val peta = JSONObject(item.uriSub)
+            peta.keys().forEach { hapusDokumenSaf(app, peta.optString(it)) }
+        }
         folderItem(app, item).deleteRecursively()
         _daftar.value = _daftar.value.filter { it.kunci != kunci }
         simpan(app)
@@ -532,7 +709,11 @@ object PengelolaUnduhan {
             }
         } catch (e: BatalUnduh) {
             val item = item(kunci)
-            if (item != null) folderItem(ctx, item).deleteRecursively()
+            if (item != null) {
+                hapusDokumenSaf(ctx, item.uriVideo)
+                hapusDokumenSaf(ctx, item.uriAudio)
+                folderItem(ctx, item).deleteRecursively()
+            }
             _daftar.value = _daftar.value.filter { it.kunci != kunci }
             simpan(ctx)
         } catch (e: Exception) {
@@ -569,23 +750,37 @@ object PengelolaUnduhan {
                                   calon: Calon) {
         val kunci = item.kunci
         val sebagian = berkasSebagian(ctx, item)
+        val sebagianAudio = berkasAudioSebagian(ctx, item)
         val sudahAda = berkasVideo(ctx, item)
+        val audioSudahAda = berkasAudio(ctx, item)
+        val videoUtuh = (sudahAda.exists() && sudahAda.length() > 0) ||
+            item.uriVideo.isNotBlank()
+        val audioUtuh = !item.adaAudioTerpisah ||
+            (audioSudahAda.exists() && audioSudahAda.length() > 0) ||
+            item.uriAudio.isNotBlank()
         val hasil: HasilMesin
         if (item.indeksSegmen >= item.totalSegmen &&
-            item.totalSegmen > 0 && sudahAda.exists() &&
-            sudahAda.length() > 0) {
-            // Video sudah utuh dari percobaan sebelumnya, tinggal sub.
+            item.totalSegmen > 0 && videoUtuh && audioUtuh &&
+            item.totalAudio <= item.indeksAudio) {
+            // Video+audio sudah utuh dari percobaan sebelumnya,
+            // tinggal sub dan salin folder pilihan.
             hasil = HasilMesin(item.ekstensi.ifBlank { "ts" },
-                item.totalSegmen, sudahAda.length(),
-                item.durasiDetik.toDouble())
+                item.totalSegmen,
+                maxOf(item.byteSelesai, sudahAda.length()),
+                item.durasiDetik.toDouble(),
+                ekstensiAudio = item.ekstensiAudio,
+                totalSegmenAudio = item.totalAudio,
+                adaAudioTerpisah = item.adaAudioTerpisah)
         } else {
             hasil = MesinUnduh.unduh(Katalog.http, calon, item.kualitas,
                 sebagian, item.indeksSegmen, item.totalSegmen,
                 kontrol = { kontrol(ctx, kunci) },
                 onProgres = { p ->
                     ubah(ctx, kunci, paksaSimpan = false) {
-                        it.copy(indeksSegmen = p.indeksSelesai,
-                            totalSegmen = p.totalSegmen,
+                        it.copy(indeksSegmen = p.indeksVideo,
+                            totalSegmen = p.totalVideo,
+                            indeksAudio = p.indeksAudio,
+                            totalAudio = p.totalAudio,
                             byteSelesai = p.byteSelesai,
                             bytePerkiraan = p.bytePerkiraan,
                             kecepatanBps = p.kecepatanBps,
@@ -594,20 +789,39 @@ object PengelolaUnduhan {
                     // Indeks segmen titik lanjut wajib tersimpan
                     // berkala, bukan hanya di memori.
                     if (p.indeksSelesai % 5 == 0) simpan(ctx)
-                })
-            val tujuan = File(folderItem(ctx, item),
-                "video.${hasil.ekstensi}")
-            if (tujuan.exists()) tujuan.delete()
-            if (!sebagian.renameTo(tujuan)) {
-                sebagian.copyTo(tujuan, overwrite = true)
-                sebagian.delete()
+                },
+                berkasAudioSebagian = sebagianAudio,
+                bahasaAudio = item.audio,
+                mulaiIndeksAudio = item.indeksAudio,
+                totalSegmenAudioDiketahui = item.totalAudio)
+            if (sebagian.exists()) {
+                val tujuan = File(folderItem(ctx, item),
+                    "video.${hasil.ekstensi}")
+                if (tujuan.exists()) tujuan.delete()
+                if (!sebagian.renameTo(tujuan)) {
+                    sebagian.copyTo(tujuan, overwrite = true)
+                    sebagian.delete()
+                }
+            }
+            if (hasil.adaAudioTerpisah && sebagianAudio.exists()) {
+                val tujuanAudio = File(folderItem(ctx, item),
+                    "audio.${hasil.ekstensiAudio.ifBlank { "ts" }}")
+                if (tujuanAudio.exists()) tujuanAudio.delete()
+                if (!sebagianAudio.renameTo(tujuanAudio)) {
+                    sebagianAudio.copyTo(tujuanAudio, overwrite = true)
+                    sebagianAudio.delete()
+                }
             }
         }
         ubah(ctx, kunci) {
             it.copy(indeksSegmen = hasil.totalSegmen,
                 totalSegmen = hasil.totalSegmen,
-                byteSelesai = hasil.byteTotal,
-                bytePerkiraan = hasil.byteTotal,
+                indeksAudio = hasil.totalSegmenAudio,
+                totalAudio = hasil.totalSegmenAudio,
+                ekstensiAudio = hasil.ekstensiAudio,
+                adaAudioTerpisah = hasil.adaAudioTerpisah,
+                byteSelesai = hasil.byteTotal + hasil.byteAudio,
+                bytePerkiraan = hasil.byteTotal + hasil.byteAudio,
                 ekstensi = hasil.ekstensi,
                 durasiDetik = if (hasil.durasiDetik > 0)
                     hasil.durasiDetik.toInt() else it.durasiDetik,
@@ -649,15 +863,33 @@ object PengelolaUnduhan {
             }
             if (ok) berhasil += b
         }
-        if (bahasa.isNotEmpty() && berhasil.isEmpty())
+        if (bahasa.isNotEmpty() && berhasil.isEmpty() &&
+            item.subBahasa.isEmpty())
             throw GalatUnduh(
                 "Video selesai, subtitel gagal diunduh. " +
                     "Tekan ulang untuk mengambil subtitelnya.")
+        val subAkhir = (berhasil + item.subBahasa).distinct()
+        ubah(ctx, kunci) {
+            it.copy(subBahasa = subAkhir)
+        }
+        // Hasil akhir disalin ke folder pilihan SAF bila ada;
+        // gagal salin tidak menggagalkan unduhan, berkas lokal
+        // dipertahankan dan pesannya jelas.
+        val pesanFolder = withContext(Dispatchers.IO) {
+            salinKeFolderPilihan(ctx, item(kunci) ?: item)
+        }
         ubah(ctx, kunci) {
             it.copy(status = StatusUnduhan.SELESAI,
-                subBahasa = berhasil, kecepatanBps = 0, sisaDetik = 0,
-                pesan = if (bahasa.size > berhasil.size)
-                    "Sebagian subtitel tidak tersedia." else "")
+                subBahasa = subAkhir, kecepatanBps = 0, sisaDetik = 0,
+                pesan = listOfNotNull(
+                    pesanFolder,
+                    if (bahasa.size > berhasil.size &&
+                        subAkhir.size < bahasa.size)
+                        "Sebagian subtitel tidak tersedia." else null,
+                    if (pesanFolder == null &&
+                        it.uriVideo.isNotBlank())
+                        "Tersimpan di folder pilihan." else null,
+                ).joinToString(" "))
         }
     }
 }
