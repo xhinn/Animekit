@@ -140,11 +140,22 @@ object Kualitas {
     fun pilih(player: Player, pemilih: DefaultTrackSelector, tinggi: Int) {
         val b = pemilih.buildUponParameters()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            .setMaxVideoSize(1920, 1080)
         if (tinggi in EMBER) {
             // Jalur ini tidak punya ember yang diminta (mis. tanpa 720p):
             // pakai ember terdekat, jangan biarkan ABR bebas naik ke 1080p.
             val sasaran = terdekat(tinggi, tersedia(player)) ?: tinggi
+            // Batas ukuran+bitrate ember sasaran tetap dipasang:
+            // dulu pilih() membuka batas ke 1920x1080 tanpa batas
+            // bitrate, ABR bisa memilih varian se-ember berbitrate
+            // raksasa dan segmen membengkak (rebuffer di 4G).
+            // Angka sama dengan batas prepare di LayarPutar.
+            b.setMaxVideoSize(
+                when (sasaran) { 1080 -> 1920; 480 -> 854; else -> 1280 },
+                when (sasaran) { 1080 -> 1080; 480 -> 480; else -> 720 })
+                .setMaxVideoBitrate(when (sasaran) {
+                    1080 -> 4_500_000; 480 -> 1_300_000; else -> 2_100_000
+                })
+                .setExceedVideoConstraintsIfNecessary(true)
             for (grup in player.currentTracks.groups) {
                 if (grup.type != C.TRACK_TYPE_VIDEO) continue
                 val indeks = (0 until grup.length).filter {

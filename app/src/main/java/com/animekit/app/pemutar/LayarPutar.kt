@@ -400,13 +400,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Meter bersama: ABR membaca estimasi jaringan yang sama
             // dengan yang mengunduh segmen, bertahan antar-episode.
             .setBandwidthMeter(Sumber.meterBandwidth(ctx))
-            // Segmen-cepat: buffer siap 30-60 dtk, mulai sesudah
-            // 0,25 dtk buffer (irisan pertama server ±128KB =
-            // ±0,3 dtk media; ambang lama 0,8 dtk memaksa menunggu
-            // irisan berikut sebelum frame), lanjut sesudah macet
-            // 1,0 dtk. Kualitas tetap 720p, tidak naik/turun sendiri.
+            // Buffer 40-60 dtk sesudah jalan. Mulai sesudah 0,8 dtk
+            // buffer, lanjut sesudah macet hanya bila 3,0 dtk buffer
+            // terkumpul: ambang lama 0,25/1,0 dtk membuat pemutar
+            // jalan-macet berulang (panel HP Dandadan ep1
+            // 2026-12-23 buffering x15, segmen pertama 3,3 MB
+            // selesai 7,4 dtk) karena 1 dtk media habis sebelum
+            // segmen berikut tiba. Frame pertama tetap cepat
+            // (0,8 dtk media dari irisan segmen pertama), sesudah
+            // macet tidak berkedip. Kualitas tetap 720p manual.
             .setLoadControl(DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 60_000, 250, 1_000)
+                .setBufferDurationsMs(40_000, 60_000, 800, 3_000)
                 // Utamakan durasi buffer daripada ukuran byte: di 4G
                 // naik-turun kualitas varian berubah, target waktu
                 // buffer tetap tercapai (fitur Media3 terbuka).
@@ -799,14 +803,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // sehat dulu; batas tunggu supaya panel/episode berikut tetap
     // akhirnya dilengkapi di jaringan yang tidak pernah sehat.
     suspend fun tungguBufferSehat(minDepanMs: Long = 20_000,
-                                  maksTungguMs: Long = 90_000) {
+                                  maksTungguMs: Long = 90_000): Boolean {
         val mulai = System.currentTimeMillis()
         while (System.currentTimeMillis() - mulai < maksTungguMs) {
             if (bingkai &&
                 player.bufferedPosition - player.currentPosition >= minDepanMs)
-                return
+                return true
             delay(1_000)
         }
+        return bingkai &&
+            player.bufferedPosition - player.currentPosition >= minDepanMs
     }
 
     // Ember calon antrean ganti-jalur dilengkapi di latar (probe
@@ -874,7 +880,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     LaunchedEffect(calon.isNotEmpty(), judul.id, episode) {
         if (calon.isEmpty() || sudahLengkapiSumber) return@LaunchedEffect
         sudahLengkapiSumber = true
-        tungguBufferSehat(25_000)
+        // Kerja latar berat (siapkan server lagi) HANYA bila buffer
+        // depan benar sehat; batas tunggu lama membuatnya jalan
+        // juga saat buffer tipis dan ikut menyebabkan rebuffer.
+        // Coba lagi berkala, lewati bila tidak pernah sehat.
+        var sehat = false
+        repeat(6) { if (!sehat) sehat = tungguBufferSehat(25_000, 60_000) }
+        if (!sehat) return@LaunchedEffect
         val lengkap = runCatching { Sumber.calon(judul.id, episode,
             paksaSegar = true, tungguSemua = true,
             cadanganId = judul.cadanganId,
@@ -1105,7 +1117,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     LaunchedEffect(bingkai, episode) {
         val berikut = judul.episodeSesudah(episode)
         if (bingkai && berikut != null) {
-            tungguBufferSehat(25_000)
+            var sehat = false
+            repeat(3) { if (!sehat) sehat = tungguBufferSehat(25_000, 60_000) }
+            if (!sehat) return@LaunchedEffect
             Sumber.praAmbil(judul.id, berikut, judul.cadanganId, judul.cadanganRute,
                 bersihTambahan = judul.bersihTambahan,
                 tolakPenyedia = judul.tolakPenyedia,
@@ -1138,6 +1152,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 player.seekTo(posisi)
             }
             kualitasJalan = Kualitas.terpilih(player)
+            DebugWaktu.bufferDepan(
+                (player.bufferedPosition - player.currentPosition)
+                    .coerceAtLeast(0)) // DEBUG-WAKTU
             // DEBUG-WAKTU: panel ikut loop 500ms; onTracksChanged
             // bisa terbit sebelum trek terpilih sehingga label
             // kualitas macet '-' padahal video jalan (DN ep2).

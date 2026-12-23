@@ -20,6 +20,8 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.common.C
 import androidx.media3.datasource.cache.SimpleCache
@@ -343,10 +345,19 @@ object Sumber {
                 override fun open(dataSpec: DataSpec): Long {
                     val jalur = (dataSpec.uri.path ?: "").lowercase()
                     val host = dataSpec.uri.host ?: ""
+                    // Segmen samaran gambar (.jpg/.jpeg/.png/.webp)
+                    // WAJIB ikut: segmen megaplay/vidtube bernama
+                    // seg-*.jpg (terukur Dandadan ep1 2026-12-23),
+                    // dulu tidak masuk cache HP sama sekali sehingga
+                    // geser/ulang/rebuffer mengunduh segmen lagi.
+                    // Pabrik ini hanya dipakai pemutar, bukan poster.
                     val segmen = jalur.endsWith(".ts") ||
                         jalur.endsWith(".m4s") || jalur.endsWith(".mp4") ||
                         jalur.endsWith(".aac") || jalur.endsWith(".m4a") ||
                         jalur.endsWith(".mp3") || jalur.endsWith(".webm") ||
+                        jalur.endsWith(".jpg") || jalur.endsWith(".jpeg") ||
+                        jalur.endsWith(".png") || jalur.endsWith(".webp") ||
+                        jalur.endsWith(".gif") || jalur.endsWith(".m4v") ||
                         host.contains("googlevideo.com") ||
                         jalur.contains("pixeldrain.com/api/file/")
                     val ds = if (segmen) pabrikSegmen.createDataSource()
@@ -1199,7 +1210,8 @@ object Sumber {
                          tolakPenyedia: List<String> = emptyList(),
                          cadanganEpisode: List<Int> = emptyList(),
                          judulTeks: String = "", donghua: Boolean = false,
-                         ctx: Context? = null, dariAntre: Boolean = false) {
+                         ctx: Context? = null, dariAntre: Boolean = false,
+                         segmenPertama: Boolean = false) {
         // Pra-ambil nyata (Detail/episode berikut) mengalahkan
         // antre spekulatif Beranda.
         if (!dariAntre) antrePra?.cancel()
@@ -1234,11 +1246,11 @@ object Sumber {
                     return@runCatching
                 }
                 val master = teks(teratas.url)
-                // Varian <=480p tertinggi, sama dengan batas awal
-                // pemutar (frame pertama ringan, naik sesudah buffer
-                // sehat); varian pertama playlist bisa 1080p berat.
+                // Varian <=720p tertinggi = ember bawaan yang benar-
+                // benar diputar; dulu <=480p sehingga playlist varian
+                // 720p tetap diunduh ulang saat Putar.
                 val baris = master.lines().map { it.trim() }
-                val varian = baris.indices
+                val pilihanVarian = baris.indices
                     .filter { baris[it].startsWith("#EXT-X-STREAM-INF") }
                     .mapNotNull { i ->
                         val h = Regex("RESOLUTION=\\d+x(\\d+)").find(baris[i])
@@ -1246,16 +1258,46 @@ object Sumber {
                         baris.getOrNull(i + 1)?.takeIf { it.isNotBlank() && !it.startsWith("#") }
                             ?.let { h to it }
                     }
-                    .sortedBy { if (it.first in 1..480) -it.first else it.first }
-                    .firstOrNull()?.second
+                    .sortedBy { if (it.first in 1..720) -it.first else it.first }
+                    .firstOrNull()
+                val varian = pilihanVarian?.second
+                val tinggiVarian = pilihanVarian?.first ?: 0
                 val urlVarian = if (varian == null) teratas.url else gabung(teratas.url, varian)
                 val daftar = if (urlVarian == teratas.url) master else teks(urlVarian)
-                // Segmen TIDAK dihangatkan ke HP: Range 32KB ke
-                // proksi memaksa server mengambil seluruh grup
-                // segmen dan berebut 4G dengan ketuk Putar
-                // (panel DEBUG 2026-12-18: frame1 4.444 ms).
-                // Segmen pertama dihangatkan di cache server
-                // lewat /hangatkan saat Detail dibuka.
+                // Segmen pertama ke cache segmen HP, HANYA episode
+                // aktif di Detail (segmenPertama=true dari
+                // LayarDetail; antre Beranda/episode berikut tidak,
+                // jangan boros kuota spekulatif) dan hanya varian
+                // <=720p. Dibatasi 2 MB pertama: segmen 720p utuh
+                // umumnya di bawah itu, segmen raksasa hanya
+                // terisi sebagian dan pemutar melanjutkannya dari
+                // cache (span parsial SimpleCache). Ketuk Putar
+                // lalu frame dari lokal, bukan menunggu jaringan.
+                val cache = cacheSegmen
+                if (segmenPertama && cache != null &&
+                    (tinggiVarian in 1..720 || varian == null)) {
+                    val seg1 = daftar.lines().map { it.trim() }
+                        .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                    val urlSeg = seg1?.let { gabung(urlVarian, it) }
+                    val jalurSeg = urlSeg?.substringBefore("?")
+                        ?.lowercase() ?: ""
+                    if (urlSeg != null && listOf(".ts", ".m4s", ".mp4",
+                            ".jpg", ".jpeg", ".png", ".webp")
+                            .any { jalurSeg.endsWith(it) }) {
+                        val upstream = OkHttpDataSource.Factory(
+                            Katalog.http.newBuilder()
+                                .callTimeout(15, TimeUnit.SECONDS).build())
+                            .setUserAgent(UA)
+                            .setDefaultRequestProperties(
+                                teratas.headers.ifEmpty {
+                                    mapOf("Referer" to teratas.referer) })
+                            .createDataSource()
+                        CacheWriter(cache,
+                            DataSpec.Builder().setUri(Uri.parse(urlSeg))
+                                .setLength(2_000_000).build(),
+                            upstream, null, null).cache()
+                    }
+                }
             }
             }
         }

@@ -47,6 +47,11 @@ object DebugWaktu {
     @Volatile private var siapkanCache = ""
     @Volatile private var siapkanServerMs = ""
     @Volatile private var jumlahBuffering = 0
+    @Volatile private var jumlahAwal = 0
+    @Volatile private var jumlahRebuffer = 0
+    @Volatile private var rebufferMs = 0L
+    @Volatile private var rebufferMulai = 0L
+    @Volatile private var bufferDepanMs = 0L
     @Volatile private var kualitas = 0
     @Volatile private var penyedia = ""
     @Volatile private var selaras = false
@@ -69,7 +74,9 @@ object DebugWaktu {
         masukPada = 0; calonPada = 0; preparePada = 0
         bufferingPada = 0; framePada = 0; siapPada = 0
         siapkanMs = -1; siapkanCache = ""; siapkanServerMs = ""
-        jumlahBuffering = 0; kualitas = 0; penyedia = ""
+        jumlahBuffering = 0; jumlahAwal = 0; jumlahRebuffer = 0
+        rebufferMs = 0; rebufferMulai = 0; bufferDepanMs = 0
+        kualitas = 0; penyedia = ""
         playlistPada = 0; segVideoPada = 0; segAudioPada = 0
         segVideoByte = 0; segAudioByte = 0
         subInfo = "-"
@@ -120,7 +127,18 @@ object DebugWaktu {
         if (!AKTIF) return
         jumlahBuffering++
         if (bufferingPada == 0L) bufferingPada = sekarang()
+        // Pisah buffering AWAL (sebelum frame1, wajar) dari
+        // REBUFFER sesudah frame1 (yang dirasakan penonton macet):
+        // angka gabungan x15 tidak bisa dibedakan sebabnya.
+        if (framePada == 0L) jumlahAwal++
+        else { jumlahRebuffer++; rebufferMulai = sekarang() }
         sentuh()
+    }
+
+    /** Buffer media di depan posisi kini (ms), dari loop pemutar. */
+    fun bufferDepan(ms: Long) {
+        if (!AKTIF || ms == bufferDepanMs) return
+        bufferDepanMs = ms; sentuh()
     }
 
     fun framePertama() {
@@ -129,8 +147,12 @@ object DebugWaktu {
     }
 
     fun siap() {
-        if (!AKTIF || siapPada > 0) return
-        siapPada = sekarang(); sentuh()
+        if (!AKTIF) return
+        if (rebufferMulai > 0) {
+            rebufferMs += sekarang() - rebufferMulai; rebufferMulai = 0
+        }
+        if (siapPada == 0L) siapPada = sekarang()
+        sentuh()
     }
 
     /** Muat pertama selesai: playlist / segmen video / audio. */
@@ -168,7 +190,9 @@ object DebugWaktu {
                 (if (siapkanServerMs.isNotBlank()) " kerjaServer=${siapkanServerMs}ms" else ""),
             "calon tiba ${rel(calonPada)} $penyedia selaras=$selaras",
             "prepare ${rel(preparePada)}",
-            "buffering1 ${rel(bufferingPada)} x$jumlahBuffering",
+            "buffering1 ${rel(bufferingPada)} awal x$jumlahAwal" +
+                " rebuffer x$jumlahRebuffer ${rebufferMs}ms" +
+                " depan ${bufferDepanMs}ms",
             "playlist ${rel(playlistPada)} segV ${rel(segVideoPada)}" +
                 " ${segVideoByte / 1024}KB segA ${rel(segAudioPada)}" +
                 " ${segAudioByte / 1024}KB",

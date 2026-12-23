@@ -11,7 +11,10 @@ package com.animekit.app.data
 object CachePlaylist {
     private class Isi(val waktu: Long, val teks: String)
 
-    private const val UMUR_MS = 45_000L
+    // 90 dtk: penonton membaca Detail lebih lama dari 45 dtk lama
+    // membuat playlist pra-ambil basi dan diunduh ulang saat
+    // Putar. Playlist VOD tetap; sekali pakai tetap berlaku.
+    private const val UMUR_MS = 90_000L
     private const val MAKS = 16
 
     private val peta = object : LinkedHashMap<String, Isi>(16, 0.75f, true) {

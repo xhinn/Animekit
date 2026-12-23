@@ -81,7 +81,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
             tolakPenyedia = judul.tolakPenyedia,
             cadanganEpisode = judul.cadanganEpisode,
             judulTeks = judul.judul, donghua = "donghua" in judul.baris,
-            ctx = ctx)
+            ctx = ctx, segmenPertama = true)
         // Mirror episode berikut disiapkan metadata-nya saja
         // (calon+playlist+sub, tanpa unduh episode penuh) selagi
         // penonton di Detail, berurutan sesudah episode aktif
