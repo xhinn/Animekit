@@ -249,7 +249,7 @@ private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
 fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val ctx = LocalContext.current
     var katalog by remember { mutableStateOf<List<Judul>?>(null) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Judul?>(null) }
     var putar by remember { mutableStateOf<Pair<Judul, Int>?>(null) }
     var ulang by remember { mutableIntStateOf(0) }
@@ -560,6 +560,13 @@ private fun susunBeranda(
         nomorEpisodeTerbaru, barisDonghua, daftarTema)
 }
 
+// Disimpan di luar layar: Beranda dibongkar saat pindah halaman. Tanpa
+// ini baris tambahan dan banner HD kosong sesaat ketika kembali, daftar
+// memendek dan posisi gulir loncat ke bagian lain.
+private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
+    emptyList<Pair<Int, Int>>() to emptyList<Int>()
+private var gambarTersimpan: Map<Int, com.animekit.app.data.AniList.GambarHD> = emptyMap()
+
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit) {
@@ -568,10 +575,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     // Episode Terbaru + Donghua diambil sekali (simpanan 6 jam);
     // Beranda tampil dulu tanpa dua baris itu, lalu barisnya masuk
     // begitu datanya tiba dan tema tersusun ulang tanpa ganda.
-    var barisTambahan by remember {
-        mutableStateOf<Pair<List<Pair<Int, Int>>, List<Int>>>(emptyList<Pair<Int, Int>>() to emptyList<Int>())
+    var barisTambahan by remember { mutableStateOf(barisTersimpan) }
+    LaunchedEffect(daftar) {
+        barisTambahan = ambilBarisBeranda(ctx, daftar).also { barisTersimpan = it }
     }
-    LaunchedEffect(daftar) { barisTambahan = ambilBarisBeranda(ctx, daftar) }
     val data = remember(daftar, lanjut, barisTambahan) {
         susunBeranda(daftar, lanjut.map { it.id }.toSet(),
             barisTambahan.first, barisTambahan.second)
@@ -708,10 +715,10 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
     // Banner katalog 960px buram di hero 530dp; ambil banner asli
     // AniList (±1900px) untuk 10 unggulan, katalog jadi cadangan.
-    var gambarHD by remember {
-        mutableStateOf<Map<Int, com.animekit.app.data.AniList.GambarHD>>(emptyMap()) }
+    var gambarHD by remember { mutableStateOf(gambarTersimpan) }
     LaunchedEffect(unggulan.map { it.id }) {
         gambarHD = com.animekit.app.data.AniList.gambarHD(unggulan.map { it.id })
+            .also { gambarTersimpan = it }
     }
     // Tinggi hero REA 530; crop potret fokus tengah tetap utuh.
     Box(Modifier.fillMaxWidth().height(530.dp).background(Hitam)) {
@@ -1006,6 +1013,24 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     var bingkai by remember(j.id) { mutableStateOf(false) }
     var jedaManual by remember(j.id) { mutableStateOf(false) }
     var tampilTombol by remember(j.id) { mutableStateOf(0) }
+    var gagal by remember(j.id) { mutableStateOf(false) }
+    var ditolak by remember(j.id) { mutableStateOf(setOf<String>()) }
+
+    // Calon bersih+selaras pertama yang belum terbukti gagal.
+    fun pilih(daftar: List<Calon>): Calon? {
+        val sisa = daftar.filter { it.url !in ditolak }
+        return sisa.firstOrNull { it.bersih && it.selaras && !it.dub }
+            ?: sisa.firstOrNull { it.bersih && it.selaras }
+    }
+    // Calon sekarang macet atau galat: pindah ke calon berikutnya.
+    fun gantiCalon() {
+        val c = calon ?: return
+        ditolak = ditolak + c.url
+        val lain = pilih(semuaCalon)
+        if (lain == null) { gagal = true; return }
+        bingkai = false
+        calon = lain
+    }
 
     val player = remember(j.id) {
         val pemilih = DefaultTrackSelector(ctx).apply {
@@ -1063,9 +1088,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         if (!siap || calon != null) return@LaunchedEffect
         if (!aktif) delay(1_500)
         val ep = j.episodePertama
-        fun pilih(daftar: List<Calon>): Calon? =
-            daftar.firstOrNull { it.bersih && it.selaras && !it.dub }
-                ?: daftar.firstOrNull { it.bersih && it.selaras }
+        gagal = false
         runCatching {
             Sumber.calon(j.id, ep, cadanganId = j.cadanganId,
                 cadanganRute = j.cadanganRute,
@@ -1081,6 +1104,29 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             semuaCalon = semua
             if (calon == null) calon = pilih(semua)
         }
+        // Tidak ada calon sama sekali: hentikan putaran memuat.
+        if (calon == null) gagal = true
+    }
+
+    DisposableEffect(player) {
+        val pendengar = object : Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                bingkai = false
+                gantiCalon()
+            }
+        }
+        player.addListener(pendengar)
+        onDispose { player.removeListener(pendengar) }
+    }
+    // Daftar calon lengkap datang sesudah calon pertama gagal.
+    LaunchedEffect(semuaCalon) {
+        if (gagal) pilih(semuaCalon)?.let { gagal = false; bingkai = false; calon = it }
+    }
+    // 20 detik tanpa gambar = sumber macet.
+    LaunchedEffect(calon, aktif, diDepan, jedaManual, bingkai) {
+        if (calon == null || !aktif || !diDepan || jedaManual || bingkai) return@LaunchedEffect
+        delay(20_000)
+        gantiCalon()
     }
 
     // Sub Indonesia satu paket, pola REA Laftel: klip highlight
@@ -1321,9 +1367,13 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 cadangan = j.poster)
             Box(Modifier.matchParentSize().background(Color(0x4D000000)))
         }
-        if (aktif && !bingkai) {
+        if (aktif && !bingkai && !gagal) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(20.dp),
                 color = Putih, strokeWidth = 2.dp)
+        }
+        if (!bingkai && gagal) {
+            Text("Cuplikan belum bisa diputar", color = Putih, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.Center))
         }
         if (tampilTombol > 0) {
             // Tombol jeda/putar REA: 56x56 sudut 28, ikon 29,65.
@@ -1336,7 +1386,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             }
         }
         val c = calon
-        if (c != null && c.bersih && !c.subMenempel) {
+        // Sub hanya tampil bila videonya sudah tampil.
+        if (bingkai && c != null && c.bersih && !c.subMenempel) {
             Subtitel.cuePada(cues, posisi - c.geserSubMs)?.let { cue ->
                 // Subtitle REA: huruf 14, jarak bawah 16.
                 Text(cue.teks.replace("\n", " "), color = Putih,
