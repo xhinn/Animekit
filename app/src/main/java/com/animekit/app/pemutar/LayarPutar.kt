@@ -2318,30 +2318,37 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
 private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
                        modifier: Modifier = Modifier,
                        kanan: Boolean = false,
-                       isi: @Composable BoxScope.(() -> Unit) -> Unit) {
+                       isi: @Composable BoxScope.((() -> Unit) -> Unit) -> Unit) {
     val status = remember { MutableTransitionState(false).apply { targetState = true } }
-    // Tutup: geser balik dulu, baru panel dilepas (zip28).
-    val tutup: () -> Unit = { status.targetState = false }
-    LaunchedEffect(status.isIdle, status.currentState) {
-        if (status.isIdle && !status.currentState && !status.targetState) onTutup()
+    // Tutup zip30: panel geser keluar dulu, baru aksinya
+    // dijalankan, supaya panel berikutnya tidak tumpang tindih.
+    var lanjut by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val tutup: (() -> Unit) -> Unit = { aksi ->
+        if (lanjut == null) { lanjut = aksi; status.targetState = false }
     }
-    AnimatedVisibility(visibleState = status,
-        enter = fadeIn(tween(200, easing = LinearEasing)) +
-            if (kanan) slideInHorizontally(tween(200, easing = LinearEasing)) { it }
-            else slideInVertically(tween(200, easing = LinearEasing)) { it / 4 },
-        exit = fadeOut(tween(200, easing = LinearEasing)) +
-            if (kanan) slideOutHorizontally(tween(200, easing = LinearEasing)) { it }
-            else slideOutVertically(tween(200, easing = LinearEasing)) { it / 4 },
-        modifier = modifier) {
-        Box(Modifier.fillMaxSize().clipToBounds()
-            .background(when {
-                kanan && layarPenuh -> Color.Transparent // REA: video samar
-                else -> Color(0x99000000) // hitam 60%
-            })
-            .clickable(interactionSource = remember { MutableInteractionSource() },
-                indication = null) { tutup() }
-            .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
-            isi(tutup)
+    LaunchedEffect(status.isIdle, status.currentState) {
+        if (status.isIdle && !status.currentState && !status.targetState)
+            lanjut?.invoke()
+    }
+    BackHandler { tutup(onTutup) }
+    // Latar gelap diam, hanya isi panel yang bergeser.
+    Box(modifier.clipToBounds().background(when {
+            kanan && layarPenuh -> Color.Transparent // REA: video samar
+            else -> Color(0x99000000) // hitam 60%
+        })
+        .clickable(interactionSource = remember { MutableInteractionSource() },
+            indication = null) { tutup(onTutup) }) {
+        AnimatedVisibility(visibleState = status,
+            enter = fadeIn(tween(200, easing = LinearEasing)) +
+                if (kanan) slideInHorizontally(tween(200, easing = LinearEasing)) { it }
+                else slideInVertically(tween(200, easing = LinearEasing)) { it / 4 },
+            exit = fadeOut(tween(200, easing = LinearEasing)) +
+                if (kanan) slideOutHorizontally(tween(200, easing = LinearEasing)) { it }
+                else slideOutVertically(tween(200, easing = LinearEasing)) { it / 4 }) {
+            Box(Modifier.fillMaxSize()
+                .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
+                isi(tutup)
+            }
         }
     }
 }
@@ -2455,15 +2462,15 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                         fontWeight = FontWeight.Bold, fontSize = uk.judul, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 } else Spacer(Modifier.weight(1f))
-                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup() }
+                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup(onTutup) }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (halaman.isEmpty()) {
                     // Menu bawah kontrol pindah ke panel (zip28);
                     // Episode ikut supaya daftar episode tetap terjangkau.
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio_subtitel), "", uk, onAudio)
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode), "", uk, onEpisode)
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kunci), "", uk, onKunci)
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio_subtitel), "", uk) { tutup(onAudio) }
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode), "", uk) { tutup(onEpisode) }
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kunci), "", uk) { tutup(onKunci) }
                 }
                 when (halaman) {
                     "kualitas" -> {
@@ -2471,7 +2478,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             Kualitas.labelMode(Kualitas.OTOMATIS, kualitasEfektif),
                             kualitasPilih == Kualitas.OTOMATIS, uk,
                             androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mengikuti_jaringan)) {
-                            onKualitas(Kualitas.OTOMATIS) }
+                            tutup { onKualitas(Kualitas.OTOMATIS) } }
                         (kualitasAda + kualitasPilih + kualitasEfektif)
                             .filter { it in Kualitas.EMBER }.distinct()
                             .sortedDescending()
@@ -2479,7 +2486,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                                 kualitasPilih == h, uk,
                                 when (h) { 1080 -> "Full HD"; 720 -> "HD"
                                     else -> null }) {
-                                onKualitas(h) } }
+                                tutup { onKualitas(h) } } }
                     }
                     "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
                         BarisPilihan(if (k == 1f) "Normal" else "x $k", kecepatan == k, uk) {
@@ -2618,11 +2625,11 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             Box(Modifier.fillMaxWidth().height(1.dp).background(AbuGaris))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal), Modifier.clickable { tutup() }
+                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal), Modifier.clickable { tutup(onBatal) }
                     .padding(horizontal = 20.dp,
                         vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.terapkan), Modifier.clickable { onTerapkan(dub, sub) }
+                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.terapkan), Modifier.clickable { tutup { onTerapkan(dub, sub) } }
                     .padding(horizontal = 20.dp,
                         vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -2648,7 +2655,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     .then(if (layarPenuh) Modifier.widthIn(max = 346.dp) else Modifier),
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup() }
+                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup(onTutup) }
             }
             Spacer(Modifier.height(if (layarPenuh) 16.dp else 8.dp))
             LazyRow(state = gulir,
@@ -2659,7 +2666,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     val sedang = ep == episode
                     val bentuk = RoundedCornerShape(4.dp)
                     Column(Modifier.width(uk.lebarKartu)
-                        .clickable { if (sedang) tutup() else onEpisode(ep) }) {
+                        .clickable { if (sedang) tutup(onTutup) else tutup { onEpisode(ep) } }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                             .clip(bentuk).background(Color(0xFF1C1C1F))
                             .border(if (sedang) 2.dp else 0.dp,
