@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -58,7 +57,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -200,13 +198,26 @@ private val IkonPustaka = ikonGaris("Pustaka") {
     horizontalLineTo(20.5f)
 }
 
+// Gaya garis yang sama dengan ikon tab lain; aktif hanya berubah warna.
+private val IkonAkun = ikonGaris("Akun") {
+    moveTo(21f, 12f)
+    arcTo(9f, 9f, 0f, true, true, 3f, 12f)
+    arcTo(9f, 9f, 0f, true, true, 21f, 12f); close()
+    moveTo(15f, 9.5f)
+    arcTo(3f, 3f, 0f, true, true, 9f, 9.5f)
+    arcTo(3f, 3f, 0f, true, true, 15f, 9.5f); close()
+    moveTo(6f, 18.5f)
+    curveTo(7.4f, 16.4f, 9.6f, 15.5f, 12f, 15.5f)
+    curveTo(14.4f, 15.5f, 16.6f, 16.4f, 18f, 18.5f)
+}
+
 private data class TabNav(val label: String, val ikon: ImageVector, val ikonAktif: ImageVector)
 private val TAB = listOf(
     TabNav("Beranda", IkonBeranda, IkonBeranda),
     TabNav("Cari", IkonCari, IkonCari),
     TabNav("Cuplikan", IkonIntip, IkonIntip),
     TabNav("Pustaka", IkonPustaka, IkonPustaka),
-    TabNav("Akun", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
+    TabNav("Akun", IkonAkun, IkonAkun),
 )
 
 
@@ -1148,6 +1159,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
