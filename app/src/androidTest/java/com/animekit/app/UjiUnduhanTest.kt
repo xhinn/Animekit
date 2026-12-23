@@ -17,6 +17,7 @@ import com.animekit.app.data.JedaUnduh
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.KontrolUnduh
 import com.animekit.app.data.MesinUnduh
+import com.animekit.app.data.MuxMp4
 import com.animekit.app.data.StatusUnduhan
 import com.animekit.app.data.SubBerkas
 import com.animekit.app.data.UraiHls
@@ -509,5 +510,114 @@ class UjiUnduhanTest {
         } finally {
             server.berhenti()
         }
+    }
+
+    @Test
+    fun muxSatuBerkasSubIdEnSatuSubDanTanpaSub() {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val ctx = instr.targetContext
+        val tsUtuh = instr.context.assets.open("uji.ts")
+            .use { it.readBytes() }
+        val folder = File(ctx.cacheDir, "uji-mux")
+            .apply { deleteRecursively(); mkdirs() }
+        val video = File(folder, "video.ts").apply { writeBytes(tsUtuh) }
+        val audio = File(folder, "audio.ts").apply { writeBytes(tsUtuh) }
+        val subId = File(folder, "sub-id.vtt").apply {
+            writeText("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\n" +
+                "Halo dunia\n\n00:00:02.500 --> 00:00:03.500\n" +
+                "Baris kedua\n")
+        }
+        val subEn = File(folder, "sub-en.vtt").apply {
+            writeText("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\n" +
+                "Hello world\n")
+        }
+        fun trek(berkas: File): List<Pair<String, String>> {
+            val ex = android.media.MediaExtractor()
+            ex.setDataSource(berkas.absolutePath)
+            val hasil = (0 until ex.trackCount).map { i ->
+                val f = ex.getTrackFormat(i)
+                (f.getString(android.media.MediaFormat.KEY_MIME) ?: "") to
+                    (runCatching {
+                        f.getString(
+                            android.media.MediaFormat.KEY_LANGUAGE)
+                    }.getOrNull() ?: "")
+            }
+            ex.release()
+            return hasil
+        }
+        // ID + EN tertanam.
+        val hasilDua = File(folder, "hasil-dua.mp4")
+        val galatDua = MuxMp4.gabung(video, audio, listOf(
+            MuxMp4.SubTanam("id", subId),
+            MuxMp4.SubTanam("en", subEn)), hasilDua)
+        assertNull("mux ID+EN gagal: $galatDua", galatDua)
+        val trekDua = trek(hasilDua)
+        catat("trek hasil ID+EN: $trekDua")
+        assertTrue(trekDua.any { it.first.startsWith("video/") })
+        assertTrue(trekDua.any { it.first.startsWith("audio/") })
+        val trekSub = trekDua.filter {
+            it.first.contains("tx3g") || it.first.contains("text") }
+        assertEquals(2, trekSub.size)
+        assertTrue(trekSub.any { it.second == "ind" })
+        assertTrue(trekSub.any { it.second == "eng" })
+        val cuesId = MuxMp4.bacaSubTertanam(ctx,
+            "file://" + hasilDua.absolutePath, "id")
+        assertEquals(2, cuesId.size)
+        assertEquals("Halo dunia", cuesId[0].teks)
+        assertEquals(500L, cuesId[0].mulaiMs)
+        val cuesEn = MuxMp4.bacaSubTertanam(ctx,
+            "file://" + hasilDua.absolutePath, "en")
+        assertEquals(1, cuesEn.size)
+        assertEquals("Hello world", cuesEn[0].teks)
+        catat("mux satu berkas ID+EN lulus")
+        // Satu sub saja.
+        val hasilSatu = File(folder, "hasil-satu.mp4")
+        assertNull(MuxMp4.gabung(video, audio, listOf(
+            MuxMp4.SubTanam("id", subId)), hasilSatu))
+        assertEquals(1, trek(hasilSatu).count {
+            it.first.contains("tx3g") || it.first.contains("text") })
+        catat("mux satu sub lulus")
+        // Tanpa sub: hanya video+audio.
+        val hasilTanpa = File(folder, "hasil-tanpa.mp4")
+        assertNull(MuxMp4.gabung(video, audio, emptyList(), hasilTanpa))
+        val trekTanpa = trek(hasilTanpa)
+        assertTrue(trekTanpa.any { it.first.startsWith("video/") })
+        assertTrue(trekTanpa.any { it.first.startsWith("audio/") })
+        assertEquals(0, trekTanpa.count {
+            it.first.contains("tx3g") || it.first.contains("text") })
+        catat("mux tanpa sub lulus")
+        // Hasil satu berkas benar diputar Media3.
+        val siap = CountDownLatch(1)
+        val galat = arrayOfNulls<String>(1)
+        var player: ExoPlayer? = null
+        instr.runOnMainSync {
+            player = ExoPlayer.Builder(ctx).build().apply {
+                addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() {
+                        siap.countDown()
+                    }
+                    override fun onPlayerError(
+                        error: androidx.media3.common
+                            .PlaybackException) {
+                        galat[0] = error.errorCodeName
+                        siap.countDown()
+                    }
+                })
+                setVideoSurface(android.view.Surface(
+                    android.graphics.SurfaceTexture(0)))
+                setMediaSource(DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(ctx))
+                    .createMediaSource(MediaItem.fromUri(
+                        "file://" + hasilDua.absolutePath)))
+                prepare()
+                playWhenReady = true
+            }
+        }
+        val tampil = siap.await(20, TimeUnit.SECONDS)
+        instr.runOnMainSync { player?.release() }
+        assertTrue("frame hasil mux tidak tampil: ${galat[0]}", tampil)
+        assertNull(galat[0])
+        catat("putar hasil mux satu berkas lulus")
+        folder.deleteRecursively()
     }
 }
