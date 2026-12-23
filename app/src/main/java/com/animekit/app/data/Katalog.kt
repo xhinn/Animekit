@@ -143,11 +143,16 @@ object Katalog {
         val (segar, _) = coroutineScope {
             val aturan = async { segarkanAturan(ctx) }
             val katalogTeks = async {
-                runCatching {
-                    cepat.newCall(Request.Builder().url("$PAGES/katalog.json").build()).execute().use { r ->
+                // Katalog otomatis di Altare dibaca DULU.
+                // Pages cadangan saja bila Altare tidak menjawab.
+                fun ambil(url: String): String? = runCatching {
+                    cepat.newCall(Request.Builder().url(url).build()).execute().use { r ->
                         if (r.isSuccessful) r.body?.string() else null
                     }
                 }.getOrNull()
+                ambil("$SERVER/api/katalog.json")?.takeIf {
+                    runCatching { uraiKatalog(it).isNotEmpty() }.getOrDefault(false)
+                } ?: ambil("$PAGES/katalog.json")
             }
             katalogTeks.await() to aturan.await()
         }
