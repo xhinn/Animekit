@@ -123,7 +123,7 @@ object MuxMp4 {
                             MediaFormat.KEY_MAX_INPUT_SIZE)
                     }.getOrDefault(0)
                     ByteBuffer.allocate(maxOf(maks, 1024 * 1024))
-                }
+                }.toMutableList()
                 val info = MediaCodec.BufferInfo()
                 val selesai = BooleanArray(sumber.size)
                 while (selesai.any { !it }) {
