@@ -109,7 +109,9 @@ import com.animekit.app.pemutar.LayarPutar
 import com.animekit.app.pemutar.PenambahResolusi
 import com.animekit.app.pemutar.PlaylistLangsung
 import com.animekit.app.pemutar.Subtitel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
@@ -126,6 +128,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import okhttp3.Request
 
 // Ikon Intip: kotak tegak membulat + segitiga putar + garis tegak
 // kiri-kanan, tanpa titik (pola final pengguna).
@@ -843,12 +846,40 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 
-    // Sub Indonesia katalog untuk overlay di bawah video.
-    LaunchedEffect(j.id, siap) {
-        if (!siap || cues.isNotEmpty()) return@LaunchedEffect
-        val ep = j.episodePertama
-        Katalog.subIndonesia(j.id, ep)
-        Katalog.isiSubIndonesia(j.id, ep)?.let { cues = Subtitel.parse(it) }
+    // Sub Indonesia dari calon.subs lang "id", satu paket dengan
+    // video Cuplikan (pola pemutar utama). Bukan sub katalog lama:
+    // Katalog.subIndonesia selalu null, cue Cuplikan kosong terus.
+    // Utama gagal (mis. .jpeg samaran server 502) -> cadangan trek
+    // .vtt asli calon diterjemahkan server ke Indonesia, cue tetap,
+    // lalu utama dicoba sekali lagi.
+    LaunchedEffect(j.id, calon) {
+        val c = calon ?: return@LaunchedEffect
+        if (c.subMenempel || cues.isNotEmpty()) return@LaunchedEffect
+        val utama = c.subs.firstOrNull { it.lang == "id" }?.url
+            ?.let { Subtitel.normalisasiUrl(it) } ?: return@LaunchedEffect
+        val cadangan = c.subs.sortedBy { if (it.lang == "en") 0 else 1 }
+            .mapNotNull { Subtitel.urlTerjemahId(it.url) }
+            .distinct().filter { it != utama }.take(3)
+        for (url in listOf(utama) + cadangan + listOf(utama)) {
+            val hasil = withContext(Dispatchers.IO) {
+                runCatching {
+                    Katalog.http.newBuilder()
+                        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                        .newCall(Request.Builder().url(url)
+                            .header("User-Agent",
+                                "Mozilla/5.0 (Linux; Android 14) " +
+                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                                "Chrome/149.0.0.0 Mobile Safari/537.36")
+                            .build()).execute().use { r ->
+                            if (r.isSuccessful)
+                                Subtitel.parse(r.body?.string() ?: "")
+                            else emptyList()
+                        }
+                }.getOrDefault(emptyList())
+            }
+            if (hasil.isNotEmpty()) { cues = hasil; break }
+        }
     }
 
     // Pasang calon ke pemutar; mulai sesudah pembuka supaya langsung
@@ -959,6 +990,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
