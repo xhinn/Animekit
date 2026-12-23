@@ -66,4 +66,26 @@
     <string name="kunci">ロック</string>
     <string name="nyala">オン</string>
     <string name="mengikuti_jaringan">回線に合わせます</string>
+    <string name="unduhan_jumlah">%1$d話 · %2$s</string>
+    <string name="ruang_kosong_tersimpan">空き容量 %1$s · この端末に保存</string>
+    <string name="belum_ada_unduhan">ダウンロードはまだありません。詳細画面のダウンロードアイコンをタップすると、この端末に保存されオフラインで見られます。</string>
+    <string name="hapus_unduhan_judul">ダウンロードを削除しますか？</string>
+    <string name="hapus">削除</string>
+    <string name="putar">再生</string>
+    <string name="jeda">一時停止</string>
+    <string name="lanjut">再開</string>
+    <string name="ulang">再試行</string>
+    <string name="putar_offline">オフライン再生</string>
+    <string name="pilihan_kualitas">選択 %1$dp</string>
+    <string name="aktual_resolusi">実際 %1$s</string>
+    <string name="belum_terverifikasi">未確認です。解像度と音声を確認するため再ダウンロードしてください</string>
+    <string name="selesai_terverifikasi">完了・確認済み · %1$s · %2$s · 音声 %3$s</string>
+    <string name="selesai_belum_terverifikasi">古いダウンロード未確認 · %1$s · 解像度と音声が未証明、再ダウンロードしてください</string>
+    <string name="mengunduh_status">ダウンロード中 %1$d%% · %2$s / %3$s</string>
+    <string name="antre_status">待機中 · 約 %1$s</string>
+    <string name="jeda_status">%1$d%%で一時停止 · %2$s / %3$s</string>
+    <string name="menunggu_wifi">Wi-Fi待ち</string>
+    <string name="unduhan_gagal">ダウンロードに失敗しました。</string>
+    <string name="subtitel_daftar">字幕 %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s 第%2$d話 %3$dpをこの端末から削除します。動画（%4$s）、音声、字幕、選択フォルダのコピーも含まれます。</string>
 </resources>

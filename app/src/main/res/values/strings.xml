@@ -67,4 +67,26 @@
     <string name="kunci">Kunci</string>
     <string name="nyala">Nyala</string>
     <string name="mengikuti_jaringan">Mengikuti jaringan</string>
+    <string name="unduhan_jumlah">%1$d episode · %2$s</string>
+    <string name="ruang_kosong_tersimpan">Ruang kosong %1$s · tersimpan di HP ini</string>
+    <string name="belum_ada_unduhan">Belum ada unduhan. Ketuk ikon unduh di halaman detail, episode tersimpan di HP ini dan bisa ditonton tanpa jaringan.</string>
+    <string name="hapus_unduhan_judul">Hapus unduhan?</string>
+    <string name="hapus">Hapus</string>
+    <string name="putar">Putar</string>
+    <string name="jeda">Jeda</string>
+    <string name="lanjut">Lanjut</string>
+    <string name="ulang">Ulang</string>
+    <string name="putar_offline">Putar offline</string>
+    <string name="pilihan_kualitas">pilihan %1$dp</string>
+    <string name="aktual_resolusi">aktual %1$s</string>
+    <string name="belum_terverifikasi">belum terverifikasi, unduh ulang untuk membuktikan resolusi dan audio</string>
+    <string name="selesai_terverifikasi">Selesai terverifikasi · %1$s · %2$s · audio %3$s</string>
+    <string name="selesai_belum_terverifikasi">Selesai lama belum terverifikasi · %1$s · resolusi dan audio belum terbukti, unduh ulang</string>
+    <string name="mengunduh_status">Mengunduh %1$d%% · %2$s dari %3$s</string>
+    <string name="antre_status">Antre · perkiraan %1$s</string>
+    <string name="jeda_status">Jeda di %1$d%% · %2$s dari %3$s</string>
+    <string name="menunggu_wifi">Menunggu Wi-Fi</string>
+    <string name="unduhan_gagal">Unduhan gagal.</string>
+    <string name="subtitel_daftar">Subtitel %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s Episode %2$d %3$dp akan dihapus dari HP ini, termasuk video (%4$s), audio, subtitel, dan salinan di folder pilihan bila ada. Episode tetap bisa ditonton langsung.</string>
 </resources>

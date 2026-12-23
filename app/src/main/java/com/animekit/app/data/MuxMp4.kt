@@ -36,10 +36,154 @@ object MuxMp4 {
         MediaFormat.MIMETYPE_VIDEO_HEVC,
         "video/av01",
     )
+    // Hanya AAC yang disalin apa adanya ke MP4. AC3/EAC3/Opus/
+    // MP3/Vorbis/FLAC ditranscode ke AAC: treknya ada di berkas
+    // tetapi banyak pemutar luar tidak bisa membunyikannya,
+    // dan itu terbaca penonton sebagai "audio tidak ikut".
     private val AUDIO_DIDUKUNG = setOf(
         MediaFormat.MIMETYPE_AUDIO_AAC,
-        "audio/ac3", "audio/eac3", "audio/mp4a-latm",
+        "audio/mp4a-latm",
     )
+
+    data class HasilProbe(
+        val lebar: Int = 0,
+        val tinggi: Int = 0,
+        val mimeVideo: String = "",
+        val mimeAudio: String = "",
+        val bahasaAudio: String = "",
+        val kanalAudio: Int = 0,
+        val sampleRateAudio: Int = 0,
+        val subBahasa: List<String> = emptyList(),
+        val durasiMs: Long = 0,
+    ) {
+        val kelasKualitas: Int get() =
+            UraiHls.kelasKualitas(lebar, tinggi)
+        val labelAudio: String get() {
+            val codec = when (mimeAudio.lowercase()) {
+                "audio/mp4a-latm", "audio/aac" -> "AAC"
+                "audio/ac3" -> "AC3"
+                "audio/eac3" -> "EAC3"
+                "audio/opus" -> "Opus"
+                "audio/mpeg" -> "MP3"
+                else -> mimeAudio.substringAfter("/")
+                    .uppercase().ifBlank { "?" }
+            }
+            return codec + if (kanalAudio > 0) " ${kanalAudio}ch" else ""
+        }
+    }
+
+    /** Probe trek berkas lokal; null bila tidak terbaca sama sekali. */
+    fun probe(berkas: File): HasilProbe? {
+        if (!berkas.exists() || berkas.length() == 0L) return null
+        val ex = MediaExtractor()
+        return try {
+            ex.setDataSource(berkas.absolutePath)
+            probeExtractor(ex)
+        } catch (e: Exception) {
+            null
+        } finally {
+            ex.release()
+        }
+    }
+
+    /** Probe trek dokumen folder pilihan SAF. */
+    fun probeUri(ctx: Context, uri: Uri): HasilProbe? {
+        val ex = MediaExtractor()
+        return try {
+            ex.setDataSource(ctx, uri, null)
+            probeExtractor(ex)
+        } catch (e: Exception) {
+            null
+        } finally {
+            ex.release()
+        }
+    }
+
+    private fun probeExtractor(ex: MediaExtractor): HasilProbe {
+        var lebar = 0; var tinggi = 0; var mimeVideo = ""
+        var mimeAudio = ""; var bahasaAudio = ""
+        var kanal = 0; var sampleRate = 0; var durasiMs = 0L
+        val subs = mutableListOf<String>()
+        for (i in 0 until ex.trackCount) {
+            val f = ex.getTrackFormat(i)
+            val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+            val durasi = runCatching {
+                f.getLong(MediaFormat.KEY_DURATION) / 1000
+            }.getOrDefault(0L)
+            if (durasi > durasiMs) durasiMs = durasi
+            when {
+                mime.startsWith("video/") && mimeVideo.isEmpty() -> {
+                    mimeVideo = mime
+                    lebar = runCatching {
+                        f.getInteger(MediaFormat.KEY_WIDTH)
+                    }.getOrDefault(0)
+                    tinggi = runCatching {
+                        f.getInteger(MediaFormat.KEY_HEIGHT)
+                    }.getOrDefault(0)
+                    val rotasi = runCatching {
+                        f.getInteger(MediaFormat.KEY_ROTATION)
+                    }.getOrDefault(0)
+                    if (rotasi == 90 || rotasi == 270) {
+                        val t = lebar; lebar = tinggi; tinggi = t
+                    }
+                }
+                mime.startsWith("audio/") && mimeAudio.isEmpty() -> {
+                    mimeAudio = mime
+                    bahasaAudio = runCatching {
+                        f.getString(MediaFormat.KEY_LANGUAGE)
+                    }.getOrNull() ?: ""
+                    kanal = runCatching {
+                        f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    }.getOrDefault(0)
+                    sampleRate = runCatching {
+                        f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    }.getOrDefault(0)
+                }
+                mime.contains("tx3g") || mime.contains("text") -> {
+                    val lang = runCatching {
+                        f.getString(MediaFormat.KEY_LANGUAGE)
+                    }.getOrNull() ?: ""
+                    if (lang.isNotBlank()) subs += lang
+                }
+            }
+        }
+        return HasilProbe(lebar, tinggi, mimeVideo, mimeAudio,
+            bahasaAudio, kanal, sampleRate, subs, durasiMs)
+    }
+
+    /**
+     * Gerbang hasil akhir sebelum dinyatakan selesai/disalin:
+     * trek video ada, resolusi nyata sekelas kualitas pilihan
+     * (crop lebar dihitung kelasKualitas), trek audio AAC ada,
+     * dan trek sub persis pilihan. Gagal = GalatUnduh jelas,
+     * bukan berkas bisu/salah kualitas berstatus sukses.
+     */
+    fun verifikasi(berkas: File, kualitasMau: Int,
+                   subMau: List<String>? = null): HasilProbe {
+        val hasil = probe(berkas) ?: throw GalatUnduh(
+            "Hasil unduhan tidak terbaca untuk diverifikasi.")
+        if (hasil.mimeVideo.isEmpty()) throw GalatUnduh(
+            "Hasil unduhan tidak punya trek video.")
+        if (kualitasMau > 0 && hasil.kelasKualitas != kualitasMau)
+            throw GalatUnduh(
+                "Resolusi hasil ${hasil.lebar}x${hasil.tinggi} " +
+                    "tidak sesuai pilihan ${kualitasMau}p; " +
+                    "unduhan tidak disimpan sebagai sukses.")
+        if (hasil.mimeAudio.isEmpty()) throw GalatUnduh(
+            "Hasil unduhan tidak punya trek audio; video bisu " +
+                "tidak disimpan sebagai sukses.")
+        if (hasil.mimeAudio.lowercase() !in AUDIO_DIDUKUNG)
+            throw GalatUnduh(
+                "Audio hasil ${hasil.labelAudio} belum AAC; " +
+                    "pemutar umum bisa tidak membunyikannya.")
+        if (subMau != null) {
+            val mauIso = subMau.map { bahasaIso3(it) }.toSet()
+            if (hasil.subBahasa.toSet() != mauIso) throw GalatUnduh(
+                "Subtitel hasil ${hasil.subBahasa} tidak sesuai " +
+                    "pilihan $subMau.")
+        }
+        return hasil
+    }
 
     /**
      * Gabung [berkasVideo] (+ [berkasAudio] terpisah bila ada,
@@ -48,22 +192,65 @@ object MuxMp4 {
      * Mengembalikan null sukses, atau pesan sebab gagal.
      */
     fun gabung(berkasVideo: File, berkasAudio: File?,
-               subs: List<SubTanam>, tujuan: File): String? {
+               subs: List<SubTanam>, tujuan: File,
+               kualitasMau: Int = 0,
+               subMau: List<String>? = null): String? {
         val sementara = File(tujuan.parentFile, tujuan.name + ".mux")
+        val audioAac = File(tujuan.parentFile,
+            tujuan.name + ".audio-aac.m4a")
         return try {
-            muxVideoAudio(berkasVideo, berkasAudio, sementara)
+            // Resolusi sumber dicek sebelum mux panjang: varian
+            // berlabel 1080p tetapi isinya 720p berhenti di sini.
+            if (kualitasMau > 0) {
+                val sumber = probe(berkasVideo) ?: throw GalatUnduh(
+                    "Berkas video sumber tidak terbaca.")
+                if (sumber.mimeVideo.isEmpty()) throw GalatUnduh(
+                    "Trek video tidak ditemukan untuk digabung.")
+                if (sumber.kelasKualitas != kualitasMau)
+                    throw GalatUnduh(
+                        "Resolusi sumber ${sumber.lebar}x" +
+                            "${sumber.tinggi} tidak sesuai pilihan " +
+                            "${kualitasMau}p; unduhan tidak " +
+                            "disimpan sebagai sukses.")
+            }
+            // Audio wajib: dari berkas terpisah bila ada, kalau
+            // tidak dari berkas video. Tidak ada trek audio =
+            // gagal jelas, bukan MP4 bisu.
+            val berkasSumberAudio = berkasAudio
+                ?.takeIf { it.exists() && it.length() > 0 }
+                ?: berkasVideo
+            val probeAudio = probe(berkasSumberAudio)
+            if (probeAudio == null || probeAudio.mimeAudio.isEmpty())
+                throw GalatUnduh(
+                    "Trek audio tidak ditemukan; video bisu " +
+                        "tidak disimpan sebagai sukses.")
+            val audioSiap = if (probeAudio.mimeAudio.lowercase()
+                    in AUDIO_DIDUKUNG) berkasAudio
+            else {
+                transcodeAudioKeAac(berkasSumberAudio, audioAac)
+                audioAac
+            }
+            muxVideoAudio(berkasVideo, audioSiap, sementara)
             if (subs.isNotEmpty()) tanamSub(sementara, subs)
+            // Probe hasil akhir sebelum menggantikan tujuan.
+            verifikasi(sementara, kualitasMau,
+                subMau ?: subs.map { it.bahasa })
             if (tujuan.exists()) tujuan.delete()
             if (!sementara.renameTo(tujuan)) {
                 sementara.copyTo(tujuan, overwrite = true)
                 sementara.delete()
             }
+            audioAac.delete()
             null
         } catch (e: Exception) {
             sementara.delete()
+            audioAac.delete()
             e.message ?: "penggabungan gagal"
         }
     }
+
+    private class PotongPcm(val byte: ByteArray, val ptsUs: Long,
+                            var offset: Int = 0)
 
     private class TrekSumber(
         val extractor: MediaExtractor,
@@ -92,31 +279,38 @@ object MuxMp4 {
             ?: throw GalatUnduh("Trek video tidak ditemukan untuk digabung.")
         val audio = if (berkasAudio != null && berkasAudio.exists())
             cariTrek(berkasAudio, "audio/")
+                ?: cariTrek(berkasVideo, "audio/")
         else cariTrek(berkasVideo, "audio/")
+        if (audio == null) {
+            video.extractor.release()
+            throw GalatUnduh(
+                "Trek audio tidak ditemukan; video bisu tidak " +
+                    "disimpan sebagai sukses.")
+        }
         try {
             val mimeVideo = video.format
                 .getString(MediaFormat.KEY_MIME) ?: ""
             if (mimeVideo !in VIDEO_DIDUKUNG) throw GalatUnduh(
                 "Codec video $mimeVideo belum bisa digabung ke MP4 " +
                     "tanpa encode ulang.")
-            val mimeAudio = audio?.format
-                ?.getString(MediaFormat.KEY_MIME) ?: ""
-            if (audio != null && mimeAudio !in AUDIO_DIDUKUNG)
+            val mimeAudio = audio.format
+                .getString(MediaFormat.KEY_MIME) ?: ""
+            if (mimeAudio.lowercase() !in AUDIO_DIDUKUNG)
                 throw GalatUnduh(
-                    "Codec audio $mimeAudio belum bisa digabung ke " +
-                        "MP4 tanpa encode ulang.")
+                    "Codec audio $mimeAudio belum AAC sesudah " +
+                        "transcode.")
             tujuan.parentFile?.mkdirs()
             if (tujuan.exists()) tujuan.delete()
             val muxer = MediaMuxer(tujuan.absolutePath,
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             try {
                 val trekVideo = muxer.addTrack(video.format)
-                val trekAudio = audio?.let { muxer.addTrack(it.format) }
+                val trekAudio = muxer.addTrack(audio.format)
                 muxer.start()
                 // Sampel ditulis urut waktu dari kedua sumber.
-                val sumber = listOfNotNull(
+                val sumber = listOf(
                     video to trekVideo,
-                    audio?.let { it to trekAudio!! })
+                    audio to trekAudio)
                 val penyangga = sumber.map { (s, _) ->
                     val maks = runCatching {
                         s.format.getInteger(
@@ -126,6 +320,7 @@ object MuxMp4 {
                 }.toMutableList()
                 val info = MediaCodec.BufferInfo()
                 val selesai = BooleanArray(sumber.size)
+                val sampelTertulis = LongArray(sumber.size)
                 while (selesai.any { !it }) {
                     var pilih = -1
                     var waktuPilih = Long.MAX_VALUE
@@ -157,15 +352,288 @@ object MuxMp4 {
                         MediaExtractor.SAMPLE_FLAG_SYNC != 0)
                         MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                     muxer.writeSampleData(trekTujuan, buf, info)
+                    sampelTertulis[pilih]++
                     s.extractor.advance()
                 }
+                if (sampelTertulis[0] == 0L)
+                    throw GalatUnduh("Tidak ada sampel video tertulis.")
+                if (sampelTertulis[1] == 0L)
+                    throw GalatUnduh(
+                        "Tidak ada sampel audio tertulis; video " +
+                            "bisu tidak disimpan sebagai sukses.")
                 muxer.stop()
             } finally {
                 runCatching { muxer.release() }
             }
         } finally {
             video.extractor.release()
-            audio?.extractor?.release()
+            audio.extractor.release()
+        }
+    }
+
+    /**
+     * Transcode trek audio apa pun yang bisa didekode perangkat
+     * (AC3/EAC3/Opus/MP3/Vorbis/FLAC) ke AAC-LC dalam MP4,
+     * supaya pemutar luar umum benar membunyikannya. Decoder
+     * tidak tersedia = GalatUnduh jelas, bukan video bisu.
+     */
+    private fun transcodeAudioKeAac(sumber: File, tujuan: File) {
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        var encoder: MediaCodec? = null
+        var muxer: MediaMuxer? = null
+        try {
+            extractor.setDataSource(sumber.absolutePath)
+            var trekAudio = -1
+            var formatMasuk: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i)
+                val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    trekAudio = i; formatMasuk = f; break
+                }
+            }
+            val format = formatMasuk ?: throw GalatUnduh(
+                "Trek audio tidak ditemukan untuk ditranscode.")
+            extractor.selectTrack(trekAudio)
+            val mimeMasuk = format.getString(MediaFormat.KEY_MIME) ?: ""
+            val sampleRateAwal = runCatching {
+                format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            }.getOrDefault(48000).coerceIn(8000, 96000)
+            val kanalAwal = runCatching {
+                format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            }.getOrDefault(2).coerceIn(1, 8)
+            val kanalKeluar = minOf(kanalAwal, 2)
+            decoder = try {
+                MediaCodec.createDecoderByType(mimeMasuk)
+            } catch (e: Exception) {
+                throw GalatUnduh(
+                    "Perangkat tidak bisa mendekode audio " +
+                        "$mimeMasuk untuk diubah ke AAC.")
+            }
+            decoder.configure(format, null, null, 0)
+            decoder.start()
+            val formatEncoder = MediaFormat.createAudioFormat(
+                MediaFormat.MIMETYPE_AUDIO_AAC, sampleRateAwal,
+                kanalKeluar).apply {
+                setInteger(MediaFormat.KEY_BIT_RATE,
+                    if (kanalKeluar == 1) 96_000 else 160_000)
+                setInteger(MediaFormat.KEY_AAC_PROFILE,
+                    android.media.MediaCodecInfo.CodecProfileLevel
+                        .AACObjectLC)
+                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)
+            }
+            encoder = MediaCodec.createEncoderByType(
+                MediaFormat.MIMETYPE_AUDIO_AAC)
+            encoder.configure(formatEncoder, null, null,
+                MediaCodec.CONFIGURE_FLAG_ENCODE)
+            encoder.start()
+            tujuan.parentFile?.mkdirs()
+            if (tujuan.exists()) tujuan.delete()
+            muxer = MediaMuxer(tujuan.absolutePath,
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var trekMuxer = -1
+            var muxerJalan = false
+            var sampelAac = 0L
+            // Antrean PCM 16-bit hasil decode, siap encode.
+            val antrePcm = ArrayDeque<PotongPcm>()
+            var sampleRatePcm = sampleRateAwal
+            var kanalPcm = kanalAwal
+            var pcmFloat = false
+            var decoderEosMasuk = false
+            var decoderEosKeluar = false
+            var encoderEosMasuk = false
+            var encoderEosKeluar = false
+            var kemajuanTerakhir = System.currentTimeMillis()
+            val info = MediaCodec.BufferInfo()
+            fun konversiPcm(buf: ByteBuffer, ukuran: Int): ByteArray {
+                buf.position(0)
+                if (!pcmFloat && kanalPcm == kanalKeluar) {
+                    val hasil = ByteArray(ukuran)
+                    buf.get(hasil)
+                    return hasil
+                }
+                val bytePerSampel = if (pcmFloat) 4 else 2
+                val bingkai = ukuran / (bytePerSampel * kanalPcm)
+                val hasil = ByteBuffer.allocate(
+                    bingkai * kanalKeluar * 2)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                for (fr in 0 until bingkai) {
+                    for (ch in 0 until kanalKeluar) {
+                        val kanalSumber = minOf(ch, kanalPcm - 1)
+                        val pos = (fr * kanalPcm + kanalSumber) *
+                            bytePerSampel
+                        val nilai = if (pcmFloat) {
+                            val f = buf.order(ByteOrder.LITTLE_ENDIAN)
+                                .getFloat(pos).coerceIn(-1f, 1f)
+                            (f * 32767).toInt()
+                        } else {
+                            buf.order(ByteOrder.LITTLE_ENDIAN)
+                                .getShort(pos).toInt()
+                        }
+                        hasil.putShort(nilai.toShort())
+                    }
+                }
+                return hasil.array()
+            }
+            while (!encoderEosKeluar) {
+                if (System.currentTimeMillis() - kemajuanTerakhir >
+                        60_000)
+                    throw GalatUnduh(
+                        "Transcode audio $mimeMasuk ke AAC macet.")
+                // 1) Isi decoder dari extractor.
+                if (!decoderEosMasuk) {
+                    val idx = decoder.dequeueInputBuffer(10_000)
+                    if (idx >= 0) {
+                        val buf = decoder.getInputBuffer(idx)
+                            ?: throw GalatUnduh("Penyangga decoder kosong.")
+                        val ukuran = extractor.readSampleData(buf, 0)
+                        if (ukuran < 0) {
+                            decoder.queueInputBuffer(idx, 0, 0, 0,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            decoderEosMasuk = true
+                        } else {
+                            decoder.queueInputBuffer(idx, 0, ukuran,
+                                extractor.sampleTime.coerceAtLeast(0), 0)
+                            extractor.advance()
+                        }
+                        kemajuanTerakhir = System.currentTimeMillis()
+                    }
+                }
+                // 2) Ambil PCM dari decoder.
+                if (!decoderEosKeluar) {
+                    val idx = decoder.dequeueOutputBuffer(info, 10_000)
+                    when {
+                        idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val f = decoder.outputFormat
+                            sampleRatePcm = runCatching {
+                                f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            }.getOrDefault(sampleRatePcm)
+                            kanalPcm = runCatching {
+                                f.getInteger(
+                                    MediaFormat.KEY_CHANNEL_COUNT)
+                            }.getOrDefault(kanalPcm).coerceIn(1, 8)
+                            pcmFloat = runCatching {
+                                f.getInteger(
+                                    MediaFormat.KEY_PCM_ENCODING)
+                            }.getOrDefault(2) == 4
+                            kemajuanTerakhir =
+                                System.currentTimeMillis()
+                        }
+                        idx >= 0 -> {
+                            val buf = decoder.getOutputBuffer(idx)
+                            if (buf != null && info.size > 0) {
+                                buf.position(info.offset)
+                                buf.limit(info.offset + info.size)
+                                val potong = buf.slice()
+                                antrePcm.addLast(PotongPcm(
+                                    konversiPcm(potong, info.size),
+                                    info.presentationTimeUs))
+                            }
+                            val eos = info.flags and
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            decoder.releaseOutputBuffer(idx, false)
+                            if (eos) decoderEosKeluar = true
+                            kemajuanTerakhir =
+                                System.currentTimeMillis()
+                        }
+                    }
+                }
+                // 3) Isi encoder dari antrean PCM / EOS.
+                if (!encoderEosMasuk &&
+                        (antrePcm.isNotEmpty() || decoderEosKeluar)) {
+                    val idx = encoder.dequeueInputBuffer(10_000)
+                    if (idx >= 0) {
+                        val buf = encoder.getInputBuffer(idx)
+                            ?: throw GalatUnduh("Penyangga encoder kosong.")
+                        buf.clear()
+                        if (antrePcm.isEmpty()) {
+                            if (decoderEosKeluar) {
+                                encoder.queueInputBuffer(idx, 0, 0, 0,
+                                    MediaCodec
+                                        .BUFFER_FLAG_END_OF_STREAM)
+                                encoderEosMasuk = true
+                            } else {
+                                encoder.queueInputBuffer(idx, 0, 0, 0,
+                                    MediaCodec
+                                        .BUFFER_FLAG_END_OF_STREAM)
+                                encoderEosMasuk = true
+                            }
+                        } else {
+                            val kepala = antrePcm.first()
+                            val sisa = kepala.byte.size - kepala.offset
+                            val ambil = minOf(sisa, buf.capacity())
+                            buf.put(kepala.byte, kepala.offset, ambil)
+                            val bingkaiAwal = kepala.offset /
+                                (2 * kanalKeluar)
+                            val pts = kepala.ptsUs +
+                                bingkaiAwal * 1_000_000L /
+                                sampleRatePcm.coerceAtLeast(1)
+                            kepala.offset += ambil
+                            if (kepala.offset >= kepala.byte.size)
+                                antrePcm.removeFirst()
+                            encoder.queueInputBuffer(idx, 0, ambil,
+                                pts, 0)
+                        }
+                        kemajuanTerakhir = System.currentTimeMillis()
+                    }
+                }
+                // 4) Ambil AAC dari encoder ke muxer.
+                val idxKeluar = encoder.dequeueOutputBuffer(info, 10_000)
+                when {
+                    idxKeluar ==
+                        MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        if (muxerJalan) throw GalatUnduh(
+                            "Format AAC berubah di tengah transcode.")
+                        trekMuxer = muxer.addTrack(encoder.outputFormat)
+                        muxer.start()
+                        muxerJalan = true
+                        kemajuanTerakhir = System.currentTimeMillis()
+                    }
+                    idxKeluar >= 0 -> {
+                        val buf = encoder.getOutputBuffer(idxKeluar)
+                        val eos = info.flags and
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        val config = info.flags and
+                            MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                        if (buf != null && info.size > 0 && !config) {
+                            if (!muxerJalan) throw GalatUnduh(
+                                "Encoder AAC belum memberi format.")
+                            buf.position(info.offset)
+                            buf.limit(info.offset + info.size)
+                            muxer.writeSampleData(trekMuxer, buf, info)
+                            sampelAac++
+                        }
+                        encoder.releaseOutputBuffer(idxKeluar, false)
+                        if (eos) encoderEosKeluar = true
+                        kemajuanTerakhir = System.currentTimeMillis()
+                    }
+                }
+            }
+            if (!muxerJalan || sampelAac == 0L) throw GalatUnduh(
+                "Transcode audio $mimeMasuk ke AAC tidak " +
+                    "menghasilkan sampel.")
+            muxer.stop()
+            val hasil = probe(tujuan)
+            if (hasil == null || hasil.mimeAudio.lowercase()
+                    !in AUDIO_DIDUKUNG)
+                throw GalatUnduh(
+                    "Hasil transcode audio bukan AAC yang terbaca.")
+        } catch (e: GalatUnduh) {
+            tujuan.delete()
+            throw e
+        } catch (e: Exception) {
+            tujuan.delete()
+            throw GalatUnduh(
+                "Transcode audio ke AAC gagal: " +
+                    (e.message ?: e.javaClass.simpleName))
+        } finally {
+            runCatching { decoder?.stop() }
+            runCatching { decoder?.release() }
+            runCatching { encoder?.stop() }
+            runCatching { encoder?.release() }
+            runCatching { muxer?.release() }
+            extractor.release()
         }
     }
 

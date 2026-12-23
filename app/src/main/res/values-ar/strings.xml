@@ -66,4 +66,26 @@
     <string name="kunci">قفل</string>
     <string name="nyala">تشغيل</string>
     <string name="mengikuti_jaringan">يتبع شبكتك</string>
+    <string name="unduhan_jumlah">%1$d حلقة · %2$s</string>
+    <string name="ruang_kosong_tersimpan">المساحة الحرة %1$s · محفوظ على هذا الهاتف</string>
+    <string name="belum_ada_unduhan">لا توجد تنزيلات بعد. اضغط أيقونة التنزيل في صفحة التفاصيل؛ تُحفظ الحلقات على هذا الهاتف ويمكن مشاهدتها دون اتصال.</string>
+    <string name="hapus_unduhan_judul">حذف التنزيل؟</string>
+    <string name="hapus">حذف</string>
+    <string name="putar">تشغيل</string>
+    <string name="jeda">إيقاف مؤقت</string>
+    <string name="lanjut">استئناف</string>
+    <string name="ulang">إعادة المحاولة</string>
+    <string name="putar_offline">تشغيل دون اتصال</string>
+    <string name="pilihan_kualitas">المختار %1$dp</string>
+    <string name="aktual_resolusi">الفعلي %1$s</string>
+    <string name="belum_terverifikasi">غير مُتحقق منه بعد، نزّل مجددًا لإثبات الدقة والصوت</string>
+    <string name="selesai_terverifikasi">اكتمل وتم التحقق · %1$s · %2$s · الصوت %3$s</string>
+    <string name="selesai_belum_terverifikasi">تنزيل قديم غير مُتحقق · %1$s · الدقة والصوت غير مثبتين، نزّل مجددًا</string>
+    <string name="mengunduh_status">جارٍ التنزيل %1$d%% · %2$s من %3$s</string>
+    <string name="antre_status">في الانتظار · نحو %1$s</string>
+    <string name="jeda_status">متوقف عند %1$d%% · %2$s من %3$s</string>
+    <string name="menunggu_wifi">بانتظار Wi-Fi</string>
+    <string name="unduhan_gagal">فشل التنزيل.</string>
+    <string name="subtitel_daftar">الترجمة %1$s</string>
+    <string name="hapus_unduhan_isi">سيُحذف %1$s الحلقة %2$d %3$dp من هذا الهاتف، بما في ذلك الفيديو (%4$s) والصوت والترجمة ونسخة مجلدك إن وجدت.</string>
 </resources>

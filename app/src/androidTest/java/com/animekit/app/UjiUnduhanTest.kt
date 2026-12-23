@@ -649,4 +649,113 @@ class UjiUnduhanTest {
         catat("putar hasil mux satu berkas lulus")
         folder.deleteRecursively()
     }
+
+    @Test
+    fun uraiRendisiSesudahVarianCropDanBahasaSalah() {
+        // Penyedia menulis EXT-X-MEDIA sesudah STREAM-INF:
+        // audio terpisah tetap harus terbaca.
+        val master = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,AUDIO="aud"
+            480.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x816,AUDIO="aud"
+            1080crop.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,NAME="720p",AUDIO="aud"
+            720nama.m3u8
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",URI="audio-en.m3u8"
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        assertEquals(3, master.varian.size)
+        assertTrue(master.varian.all { it.audioTerpisah })
+        assertEquals("https://gudang.example/1080crop.m3u8",
+            UraiHls.pilihVarian(master.varian, 1080)?.url)
+        assertEquals("https://gudang.example/720nama.m3u8",
+            UraiHls.pilihVarian(master.varian, 720)?.url)
+        assertEquals(480, UraiHls.kelasKualitas(854, 360))
+        assertEquals(0, UraiHls.kelasKualitas(640, 360))
+        // Hanya audio Inggris tersedia, minta Jepang = null
+        // (gagal jelas), bukan audio bahasa salah diam-diam.
+        assertNull(UraiHls.pilihRendisiAudio(
+            master.varian[0].rendisiAudio, "ja"))
+        assertEquals("en", UraiHls.pilihRendisiAudio(
+            master.varian[0].rendisiAudio, "en")?.bahasa)
+        catat("rendisi sesudah varian + crop + bahasa salah lulus")
+    }
+
+    @Test
+    fun muxVerifikasiResolusiAudioDanTranscode() {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val ctx = instr.targetContext
+        val folder = File(ctx.cacheDir, "uji-verifikasi")
+            .apply { deleteRecursively(); mkdirs() }
+        fun salinAsset(nama: String): File {
+            val tujuan = File(folder, nama)
+            instr.context.assets.open(nama).use { masuk ->
+                tujuan.outputStream().use { masuk.copyTo(it) }
+            }
+            return tujuan
+        }
+        // 480 AAC lulus gerbang 480, gagal gerbang 720.
+        val aac = salinAsset("uji480-aac.ts")
+        val hasilAac = File(folder, "hasil-aac.mp4")
+        assertNull(MuxMp4.gabung(aac, null, emptyList(), hasilAac,
+            kualitasMau = 480, subMau = emptyList()))
+        val probeAac = MuxMp4.probe(hasilAac)
+        assertEquals(854, probeAac?.lebar)
+        assertEquals(480, probeAac?.tinggi)
+        assertTrue(probeAac!!.mimeAudio.contains("mp4a"))
+        val hasilSalah = File(folder, "hasil-salah.mp4")
+        val galatSalah = MuxMp4.gabung(aac, null, emptyList(),
+            hasilSalah, kualitasMau = 720, subMau = emptyList())
+        assertTrue("kualitas salah harus gagal: $galatSalah",
+            galatSalah != null && galatSalah.contains("Resolusi"))
+        assertFalse(hasilSalah.exists())
+        // Video bisu tidak pernah jadi sukses.
+        val bisu = salinAsset("uji480-bisu.ts")
+        val hasilBisu = File(folder, "hasil-bisu.mp4")
+        val galatBisu = MuxMp4.gabung(bisu, null, emptyList(),
+            hasilBisu, kualitasMau = 480, subMau = emptyList())
+        assertTrue("video bisu harus gagal: $galatBisu",
+            galatBisu != null && galatBisu.contains("audio"))
+        assertFalse(hasilBisu.exists())
+        catat("gerbang resolusi + bisu lulus")
+        // AC3/EAC3/Opus: sukses wajib AAC terbukti probe;
+        // decoder tidak ada di emulator = gagal jelas dan
+        // tidak ada berkas hasil bisu tertinggal.
+        for (nama in listOf("uji480-ac3.ts", "uji480-eac3.ts",
+                "uji480-opus.mkv")) {
+            val sumber = salinAsset(nama)
+            val hasil = File(folder, "hasil-$nama.mp4")
+            val galat = MuxMp4.gabung(sumber, null, emptyList(),
+                hasil, kualitasMau = 480, subMau = emptyList())
+            if (galat == null) {
+                val probe = MuxMp4.probe(hasil)
+                assertEquals("$nama lebar", 854, probe?.lebar)
+                assertEquals("$nama tinggi", 480, probe?.tinggi)
+                assertTrue("$nama audio harus AAC: $probe",
+                    probe!!.mimeAudio.contains("mp4a"))
+                catat("$nama transcode AAC lulus: ${probe.labelAudio}")
+            } else {
+                assertFalse("$nama gagal tetapi berkas tertinggal",
+                    hasil.exists())
+                assertTrue("$nama galat tidak jelas: $galat",
+                    galat.contains("AAC") || galat.contains("audio"))
+                catat("$nama gagal jelas di emulator: $galat")
+            }
+        }
+        // Nama hasil memakai kualitas aktual terverifikasi.
+        val item = ItemUnduhan(id = 1, episode = 1,
+            judul = "Black Clover Season 2", kualitas = 480,
+            audio = "ja", subPilihan = "id+en",
+            kualitasAktual = 480, lebarAktual = 854,
+            tinggiAktual = 480, audioAktual = "AAC 2ch")
+        assertEquals(
+            "Black Clover Season 2 Episode 1 480p Jepang Sub ID+EN.mp4",
+            com.animekit.app.data.PengelolaUnduhan
+                .namaHasilUnduhan(item))
+        val pulih = ItemUnduhan.dariJson(item.keJson())
+        assertEquals(480, pulih.kualitasAktual)
+        assertEquals("AAC 2ch", pulih.audioAktual)
+        folder.deleteRecursively()
+    }
 }

@@ -66,4 +66,26 @@
     <string name="kunci">लॉक</string>
     <string name="nyala">चालू</string>
     <string name="mengikuti_jaringan">आपके नेटवर्क के अनुसार</string>
+    <string name="unduhan_jumlah">%1$d एपिसोड · %2$s</string>
+    <string name="ruang_kosong_tersimpan">खाली जगह %1$s · इस फ़ोन में सहेजा गया</string>
+    <string name="belum_ada_unduhan">अभी कोई डाउनलोड नहीं है। विवरण पेज पर डाउनलोड आइकन दबाएँ; एपिसोड इस फ़ोन में सहेजे जाते हैं और ऑफ़लाइन देखे जा सकते हैं।</string>
+    <string name="hapus_unduhan_judul">डाउनलोड हटाएँ?</string>
+    <string name="hapus">हटाएँ</string>
+    <string name="putar">चलाएँ</string>
+    <string name="jeda">रोकें</string>
+    <string name="lanjut">जारी रखें</string>
+    <string name="ulang">फिर कोशिश करें</string>
+    <string name="putar_offline">ऑफ़लाइन चलाएँ</string>
+    <string name="pilihan_kualitas">चुना %1$dp</string>
+    <string name="aktual_resolusi">वास्तविक %1$s</string>
+    <string name="belum_terverifikasi">अभी सत्यापित नहीं, रिज़ॉल्यूशन और ऑडियो साबित करने के लिए फिर डाउनलोड करें</string>
+    <string name="selesai_terverifikasi">पूर्ण और सत्यापित · %1$s · %2$s · ऑडियो %3$s</string>
+    <string name="selesai_belum_terverifikasi">पुराना डाउनलोड असत्यापित · %1$s · रिज़ॉल्यूशन और ऑडियो साबित नहीं, फिर डाउनलोड करें</string>
+    <string name="mengunduh_status">डाउनलोड हो रहा है %1$d%% · %2$s / %3$s</string>
+    <string name="antre_status">कतार में · लगभग %1$s</string>
+    <string name="jeda_status">%1$d%% पर रुका · %2$s / %3$s</string>
+    <string name="menunggu_wifi">Wi-Fi की प्रतीक्षा</string>
+    <string name="unduhan_gagal">डाउनलोड विफल रहा।</string>
+    <string name="subtitel_daftar">उपशीर्षक %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s एपिसोड %2$d %3$dp इस फ़ोन से हटाया जाएगा, जिसमें वीडियो (%4$s), ऑडियो, उपशीर्षक और आपके फ़ोल्डर की प्रति भी शामिल है।</string>
 </resources>

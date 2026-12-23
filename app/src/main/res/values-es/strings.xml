@@ -66,4 +66,26 @@
     <string name="kunci">Bloquear</string>
     <string name="nyala">Activado</string>
     <string name="mengikuti_jaringan">Sigue tu red</string>
+    <string name="unduhan_jumlah">%1$d episodios · %2$s</string>
+    <string name="ruang_kosong_tersimpan">Espacio libre %1$s · guardado en este teléfono</string>
+    <string name="belum_ada_unduhan">Aún no hay descargas. Toca el icono de descarga en el detalle; los episodios se guardan en este teléfono y se pueden ver sin conexión.</string>
+    <string name="hapus_unduhan_judul">¿Eliminar descarga?</string>
+    <string name="hapus">Eliminar</string>
+    <string name="putar">Reproducir</string>
+    <string name="jeda">Pausar</string>
+    <string name="lanjut">Continuar</string>
+    <string name="ulang">Reintentar</string>
+    <string name="putar_offline">Reproducir sin conexión</string>
+    <string name="pilihan_kualitas">elegido %1$dp</string>
+    <string name="aktual_resolusi">real %1$s</string>
+    <string name="belum_terverifikasi">aún sin verificar, descarga de nuevo para probar resolución y audio</string>
+    <string name="selesai_terverifikasi">Listo y verificado · %1$s · %2$s · audio %3$s</string>
+    <string name="selesai_belum_terverifikasi">Descarga antigua sin verificar · %1$s · resolución y audio sin probar, descarga de nuevo</string>
+    <string name="mengunduh_status">Descargando %1$d%% · %2$s de %3$s</string>
+    <string name="antre_status">En cola · unos %1$s</string>
+    <string name="jeda_status">Pausado en %1$d%% · %2$s de %3$s</string>
+    <string name="menunggu_wifi">Esperando Wi-Fi</string>
+    <string name="unduhan_gagal">La descarga falló.</string>
+    <string name="subtitel_daftar">Subtítulos %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s Episodio %2$d %3$dp se eliminará de este teléfono, incluido el video (%4$s), audio, subtítulos y la copia en tu carpeta si existe.</string>
 </resources>

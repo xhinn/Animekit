@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Antrean unduhan Animekit target global: persisten, anti-dobel,
@@ -60,6 +61,13 @@ data class ItemUnduhan(
     // Hasil akhir sudah digabung satu berkas MP4 berisi
     // video+audio+sub tertanam.
     val satuBerkas: Boolean = false,
+    // Hasil probe berkas akhir: 0/kosong = belum terverifikasi
+    // (item lama sebelum gerbang probe), wajib unduh ulang.
+    val kualitasAktual: Int = 0,
+    val lebarAktual: Int = 0,
+    val tinggiAktual: Int = 0,
+    val audioAktual: String = "",
+    val namaBerkasAkhir: String = "",
     val byteSelesai: Long = 0,
     val bytePerkiraan: Long = 0,
     val kecepatanBps: Long = 0,
@@ -106,6 +114,11 @@ data class ItemUnduhan(
         .put("uriSub", uriSub)
         .put("subPilihan", subPilihan)
         .put("satuBerkas", satuBerkas)
+        .put("kualitasAktual", kualitasAktual)
+        .put("lebarAktual", lebarAktual)
+        .put("tinggiAktual", tinggiAktual)
+        .put("audioAktual", audioAktual)
+        .put("namaBerkasAkhir", namaBerkasAkhir)
         .put("byteSelesai", byteSelesai)
         .put("bytePerkiraan", bytePerkiraan)
         .put("ekstensi", ekstensi)
@@ -153,6 +166,11 @@ data class ItemUnduhan(
                 uriSub = o.optString("uriSub", "{}"),
                 subPilihan = o.optString("subPilihan", "id+en"),
                 satuBerkas = o.optBoolean("satuBerkas"),
+                kualitasAktual = o.optInt("kualitasAktual"),
+                lebarAktual = o.optInt("lebarAktual"),
+                tinggiAktual = o.optInt("tinggiAktual"),
+                audioAktual = o.optString("audioAktual"),
+                namaBerkasAkhir = o.optString("namaBerkasAkhir"),
                 byteSelesai = o.optLong("byteSelesai"),
                 bytePerkiraan = o.optLong("bytePerkiraan"),
                 ekstensi = o.optString("ekstensi"),
@@ -252,22 +270,120 @@ object PengelolaUnduhan {
         else -> "application/octet-stream"
     }
 
+    /** Nama berkas akhir di folder pilihan, dari kualitas aktual. */
+    fun namaHasilUnduhan(item: ItemUnduhan): String {
+        val kualitas = item.kualitasAktual.takeIf { it > 0 }
+            ?: item.kualitas
+        val audio = if (item.audio == "en") "Dub Inggris" else "Jepang"
+        val sub = when (item.subPilihan) {
+            "off" -> "Tanpa Sub"
+            "en" -> "Sub EN"
+            "id" -> "Sub ID"
+            else -> "Sub ID+EN"
+        }
+        return (item.judul + " Episode " + item.episode + " " +
+            kualitas + "p " + audio + " " + sub + ".mp4")
+            .replace(Regex("[\\/:*?\"<>|]"), " ")
+            .replace(Regex("\\s+"), " ").trim().take(110)
+    }
+
+    private fun hashBerkas(berkas: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        berkas.inputStream().use { masuk ->
+            val buf = ByteArray(128 * 1024)
+            while (true) {
+                val n = masuk.read(buf)
+                if (n == -1) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun hashDokumenSaf(ctx: Context, uri: Uri): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        ctx.contentResolver.openInputStream(uri)?.use { masuk ->
+            val buf = ByteArray(128 * 1024)
+            while (true) {
+                val n = masuk.read(buf)
+                if (n == -1) break
+                md.update(buf, 0, n)
+            }
+        } ?: throw java.io.IOException("salinan tidak bisa dibaca ulang")
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun namaDokumenSaf(ctx: Context, uri: Uri): String =
+        runCatching {
+            ctx.contentResolver.query(uri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null, null, null)?.use { kursor ->
+                if (kursor.moveToFirst()) kursor.getString(0) else null
+            }
+        }.getOrNull() ?: ""
+
+    /**
+     * Hapus dokumen bernama persis sama di akar folder pilihan.
+     * createDocument Android membuat "nama (1).mp4" bila nama
+     * sudah ada; berkas lama salah kualitas/bisu lalu tetap
+     * yang dibuka penonton dari folder.
+     */
+    private fun hapusNamaSamaSaf(ctx: Context, pohon: Uri,
+                                 nama: String) {
+        val resolver = ctx.contentResolver
+        val anak = DocumentsContract.buildChildDocumentsUriUsingTree(
+            pohon, DocumentsContract.getTreeDocumentId(pohon))
+        val target = mutableListOf<Uri>()
+        resolver.query(anak, arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null)?.use { kursor ->
+            while (kursor.moveToNext()) {
+                if (kursor.getString(1) == nama) {
+                    target += DocumentsContract
+                        .buildDocumentUriUsingTree(pohon,
+                            kursor.getString(0))
+                }
+            }
+        }
+        target.forEach { uri ->
+            runCatching {
+                DocumentsContract.deleteDocument(resolver, uri)
+            }
+        }
+    }
+
     private fun salinSatuKeSaf(ctx: Context, folderDokumen: Uri,
                                berkas: File, nama: String): Uri {
         val resolver = ctx.contentResolver
         val dokumen = DocumentsContract.createDocument(resolver,
             folderDokumen, mimeBerkas(nama), nama)
             ?: throw java.io.IOException("dokumen tidak tercipta")
-        resolver.openOutputStream(dokumen, "w")?.use { keluar ->
-            berkas.inputStream().use { masuk -> masuk.copyTo(keluar) }
-        } ?: throw java.io.IOException("folder tidak bisa ditulis")
-        val ukuran = runCatching {
-            resolver.openFileDescriptor(dokumen, "r")?.use {
-                it.statSize
-            } ?: -1L
-        }.getOrDefault(-1L)
-        if (ukuran in 0 until berkas.length())
-            throw java.io.IOException("salinan tidak utuh")
+        try {
+            resolver.openOutputStream(dokumen, "wt")?.use { keluar ->
+                berkas.inputStream().use { masuk ->
+                    masuk.copyTo(keluar) }
+            } ?: throw java.io.IOException("folder tidak bisa ditulis")
+            val ukuran = runCatching {
+                resolver.openFileDescriptor(dokumen, "r")?.use {
+                    it.statSize
+                } ?: -1L
+            }.getOrDefault(-1L)
+            if (ukuran != berkas.length())
+                throw java.io.IOException(
+                    "salinan tidak utuh (ukuran $ukuran dari " +
+                        "${berkas.length()})")
+            if (hashDokumenSaf(ctx, dokumen) != hashBerkas(berkas))
+                throw java.io.IOException(
+                    "salinan tidak utuh (hash tidak cocok)")
+        } catch (e: Exception) {
+            // Salinan gagal tidak ditinggalkan sebagai berkas
+            // setengah jadi yang bisa dibuka penonton.
+            runCatching {
+                DocumentsContract.deleteDocument(resolver, dokumen)
+            }
+            throw e
+        }
         return dokumen
     }
 
@@ -299,14 +415,21 @@ object PengelolaUnduhan {
                 val akarDokumen = DocumentsContract
                     .buildDocumentUriUsingTree(pohon,
                         DocumentsContract.getTreeDocumentId(pohon))
-                val nama = (item.judul + " Episode " + item.episode +
-                    " " + item.kualitas + "p.mp4")
-                    .replace(Regex("[\\\\/:*?\"<>|]"), " ")
+                val nama = namaHasilUnduhan(item)
+                val namaLama = (item.judul + " Episode " +
+                    item.episode + " " + item.kualitas + "p.mp4")
+                    .replace(Regex("[\\\\/:*?\\"<>|]"), " ")
                     .trim().take(100)
                 hapusDokumenSaf(ctx, item.uriVideo)
+                hapusNamaSamaSaf(ctx, pohon, nama)
+                if (namaLama != nama) hapusNamaSamaSaf(ctx, pohon,
+                    namaLama)
                 val uri = salinSatuKeSaf(ctx, akarDokumen, video, nama)
+                val namaAktual = namaDokumenSaf(ctx, uri)
+                    .ifBlank { nama }
                 ubah(ctx, item.kunci) {
-                    it.copy(uriVideo = uri.toString())
+                    it.copy(uriVideo = uri.toString(),
+                        namaBerkasAkhir = namaAktual)
                 }
                 video.delete()
                 null
@@ -464,10 +587,34 @@ object PengelolaUnduhan {
         siapkan(ctx)
         val app = ctx.applicationContext
         item(baru.kunci)?.let { lama ->
+            // Item selesai lama sebelum gerbang probe (kualitas/
+            // audio aktual kosong atau bukan satu berkas) tidak
+            // dipercaya: antre ulang dari nol, salinan folder
+            // lama diganti sesudah hasil baru terverifikasi.
+            val belumTerverifikasi =
+                lama.status == StatusUnduhan.SELESAI &&
+                    (!lama.satuBerkas || lama.kualitasAktual == 0 ||
+                        lama.audioAktual.isBlank())
             if (lama.status == StatusUnduhan.GAGAL ||
-                lama.status == StatusUnduhan.JEDA) {
+                lama.status == StatusUnduhan.JEDA ||
+                belumTerverifikasi) {
                 ubah(app, lama.kunci) {
-                    it.copy(status = StatusUnduhan.ANTRE, pesan = "")
+                    if (belumTerverifikasi) it.copy(
+                        status = StatusUnduhan.ANTRE,
+                        subPilihan = baru.subPilihan,
+                        subBahasa = baru.subBahasa,
+                        indeksSegmen = 0, totalSegmen = 0,
+                        indeksAudio = 0, totalAudio = 0,
+                        ekstensiAudio = "", adaAudioTerpisah = false,
+                        ekstensi = "", satuBerkas = false,
+                        kualitasAktual = 0, lebarAktual = 0,
+                        tinggiAktual = 0, audioAktual = "",
+                        byteSelesai = 0,
+                        pesan = "Hasil lama belum terverifikasi " +
+                            "resolusi dan audionya, diunduh ulang.")
+                    else it.copy(status = StatusUnduhan.ANTRE,
+                        subPilihan = baru.subPilihan,
+                        subBahasa = baru.subBahasa, pesan = "")
                 }
                 jalankanPekerja(app)
                 return item(lama.kunci)!! to false
@@ -499,11 +646,28 @@ object PengelolaUnduhan {
         siapkan(app)
         if (mintaJeda == kunci) mintaJeda = null
         ubah(app, kunci) {
-            if (it.status == StatusUnduhan.JEDA ||
-                it.status == StatusUnduhan.GAGAL ||
-                it.status == StatusUnduhan.TUNGGU_WIFI)
-                it.copy(status = StatusUnduhan.ANTRE, pesan = "")
-            else it
+            when {
+                it.status == StatusUnduhan.JEDA ||
+                    it.status == StatusUnduhan.GAGAL ||
+                    it.status == StatusUnduhan.TUNGGU_WIFI ->
+                    it.copy(status = StatusUnduhan.ANTRE, pesan = "")
+                // Selesai lama belum terverifikasi: Ulang benar
+                // mengunduh ulang, bukan memutar berkas lama.
+                it.status == StatusUnduhan.SELESAI &&
+                    (!it.satuBerkas || it.kualitasAktual == 0 ||
+                        it.audioAktual.isBlank()) ->
+                    it.copy(status = StatusUnduhan.ANTRE,
+                        indeksSegmen = 0, totalSegmen = 0,
+                        indeksAudio = 0, totalAudio = 0,
+                        ekstensiAudio = "", adaAudioTerpisah = false,
+                        ekstensi = "", satuBerkas = false,
+                        kualitasAktual = 0, lebarAktual = 0,
+                        tinggiAktual = 0, audioAktual = "",
+                        byteSelesai = 0,
+                        pesan = "Hasil lama belum terverifikasi " +
+                            "resolusi dan audionya, diunduh ulang.")
+                else -> it
+            }
         }
         jalankanPekerja(app)
     }
@@ -549,9 +713,23 @@ object PengelolaUnduhan {
         StatFs(ctx.filesDir.absolutePath).availableBytes
     }.getOrDefault(0L)
 
-    fun totalTerpakai(ctx: Context): Long =
-        folder(ctx).walkTopDown().filter { it.isFile }
+    /**
+     * Total ukuran unduhan yang ditampilkan: berkas lokal yang
+     * masih ada DITAMBAH hasil selesai di folder pilihan SAF
+     * (lokalnya sudah dihapus sesudah salin terverifikasi).
+     * Dulu hanya folder lokal yang dihitung, jadi header
+     * menampilkan 38 KB padahal item folder pilihan 169 MB.
+     */
+    fun totalTerpakai(ctx: Context): Long {
+        val lokal = folder(ctx).walkTopDown().filter { it.isFile }
             .sumOf { it.length() }
+        val diFolderPilihan = _daftar.value
+            .filter { it.status == StatusUnduhan.SELESAI &&
+                it.uriVideo.isNotBlank() &&
+                !berkasVideo(ctx, it).exists() }
+            .sumOf { maxOf(it.byteSelesai, it.bytePerkiraan) }
+        return lokal + diFolderPilihan
+    }
 
     fun adaWifi(ctx: Context): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
@@ -781,18 +959,141 @@ object PengelolaUnduhan {
             .filter { it.bersih && it.selaras && it.dub == mauDub }
     }
 
-    private suspend fun unduhSatu(ctx: Context, item: ItemUnduhan,
-                                  calon: Calon) {
+    private fun pesanSelesai(item: ItemUnduhan): String {
+        val resolusi = if (item.lebarAktual > 0)
+            "${item.lebarAktual}x${item.tinggiAktual}" else
+            "${item.kualitasAktual}p"
+        val tempat = if (item.uriVideo.isNotBlank())
+            "di folder pilihan" else "di folder aplikasi"
+        val nama = item.namaBerkasAkhir.ifBlank {
+            namaHasilUnduhan(item) }
+        return "Selesai terverifikasi $resolusi, audio " +
+            "${item.audioAktual.ifBlank { "AAC" }} $tempat: $nama"
+    }
+
+    /**
+     * Salin hasil terverifikasi ke folder pilihan lalu tandai
+     * selesai. Folder pilihan diatur tetapi salin gagal/izin
+     * hilang = GAGAL jelas (berkas lokal terverifikasi tetap,
+     * Ulang hanya menyalin), bukan selesai palsu di folder
+     * yang isinya berkas lama.
+     */
+    private suspend fun selesaikanSalinFolder(
+        ctx: Context, item: ItemUnduhan, subAkhir: List<String>) {
         val kunci = item.kunci
+        val adaFolderPilihan =
+            Simpanan.folderUnduhanUri(ctx).isNotBlank()
+        val pesanFolder = withContext(Dispatchers.IO) {
+            salinKeFolderPilihan(ctx, item(kunci) ?: item)
+        }
+        if (adaFolderPilihan &&
+                (item(kunci)?.uriVideo.isNullOrBlank() ||
+                    pesanFolder != null)) {
+            throw GalatUnduh(
+                (pesanFolder ?: "Folder pilihan tidak bisa ditulis. ") +
+                    "Hasil terverifikasi tetap di folder aplikasi; " +
+                    "pilih ulang folder lalu tekan ulang untuk " +
+                    "menyalinnya.")
+        }
+        val akhir = item(kunci) ?: item
+        ubah(ctx, kunci) {
+            it.copy(status = StatusUnduhan.SELESAI,
+                subBahasa = subAkhir, kecepatanBps = 0, sisaDetik = 0,
+                pesan = pesanSelesai(akhir.copy(
+                    uriVideo = it.uriVideo,
+                    namaBerkasAkhir = it.namaBerkasAkhir)))
+        }
+    }
+
+    private suspend fun unduhSatu(ctx: Context, itemAwal: ItemUnduhan,
+                                  calon: Calon) {
+        val kunci = itemAwal.kunci
+        // Sub yang wajib ada di hasil akhir menurut pilihan.
+        val tersediaAwal = calon.subs.map { it.lang }.distinct()
+        val bahasaWajib = MesinUnduh.bahasaSubUnduhanPilihan(
+            itemAwal.subPilihan, tersediaAwal)
+        // Hasil satu berkas yang sudah ada hanya dipercaya bila
+        // probe membuktikan resolusi kelas pilihan + audio AAC
+        // + sub pilihan. Gagal probe = berkas lokal dibuang dan
+        // diunduh ulang dari calon segar; salinan folder lama
+        // baru diganti sesudah hasil baru lulus gerbang.
+        val lokalAwal = berkasVideo(ctx, itemAwal)
+        if (itemAwal.satuBerkas && lokalAwal.exists() &&
+                lokalAwal.length() > 0) {
+            val probeLokal = withContext(Dispatchers.IO) {
+                runCatching {
+                    MuxMp4.verifikasi(lokalAwal, itemAwal.kualitas,
+                        bahasaWajib)
+                }.getOrNull()
+            }
+            if (probeLokal != null) {
+                ubah(ctx, kunci) {
+                    it.copy(kualitasAktual = probeLokal.kelasKualitas,
+                        lebarAktual = probeLokal.lebar,
+                        tinggiAktual = probeLokal.tinggi,
+                        audioAktual = probeLokal.labelAudio,
+                        subBahasa = bahasaWajib,
+                        byteSelesai = lokalAwal.length(),
+                        bytePerkiraan = lokalAwal.length())
+                }
+                selesaikanSalinFolder(ctx, item(kunci) ?: itemAwal,
+                    bahasaWajib)
+                return
+            }
+            lokalAwal.delete()
+            berkasSebagian(ctx, itemAwal).delete()
+            berkasAudioSebagian(ctx, itemAwal).delete()
+            berkasAudio(ctx, itemAwal).delete()
+            ubah(ctx, kunci) {
+                it.copy(indeksSegmen = 0, totalSegmen = 0,
+                    indeksAudio = 0, totalAudio = 0,
+                    ekstensiAudio = "", adaAudioTerpisah = false,
+                    ekstensi = "", satuBerkas = false,
+                    kualitasAktual = 0, lebarAktual = 0,
+                    tinggiAktual = 0, audioAktual = "",
+                    byteSelesai = 0)
+            }
+        } else if (itemAwal.satuBerkas &&
+                itemAwal.uriVideo.isNotBlank() &&
+                itemAwal.kualitasAktual == itemAwal.kualitas &&
+                itemAwal.audioAktual.isNotBlank()) {
+            // Sudah tersalin dan terverifikasi sebelumnya.
+            val probeSaf = withContext(Dispatchers.IO) {
+                runCatching {
+                    MuxMp4.probeUri(ctx,
+                        android.net.Uri.parse(itemAwal.uriVideo))
+                }.getOrNull()
+            }
+            if (probeSaf != null &&
+                    probeSaf.kelasKualitas == itemAwal.kualitas &&
+                    probeSaf.mimeAudio.isNotBlank()) {
+                ubah(ctx, kunci) {
+                    it.copy(status = StatusUnduhan.SELESAI,
+                        kecepatanBps = 0, sisaDetik = 0,
+                        pesan = pesanSelesai(itemAwal))
+                }
+                return
+            }
+            ubah(ctx, kunci) {
+                it.copy(indeksSegmen = 0, totalSegmen = 0,
+                    indeksAudio = 0, totalAudio = 0,
+                    ekstensiAudio = "", adaAudioTerpisah = false,
+                    ekstensi = "", satuBerkas = false,
+                    kualitasAktual = 0, lebarAktual = 0,
+                    tinggiAktual = 0, audioAktual = "",
+                    byteSelesai = 0)
+            }
+        }
+        val item = item(kunci) ?: itemAwal
         val sebagian = berkasSebagian(ctx, item)
         val sebagianAudio = berkasAudioSebagian(ctx, item)
         val sudahAda = berkasVideo(ctx, item)
         val audioSudahAda = berkasAudio(ctx, item)
-        val videoUtuh = (sudahAda.exists() && sudahAda.length() > 0) ||
-            item.uriVideo.isNotBlank()
+        // URI folder lama TIDAK dihitung video utuh: berkas itu
+        // bisa hasil lama salah kualitas/bisu.
+        val videoUtuh = sudahAda.exists() && sudahAda.length() > 0
         val audioUtuh = !item.adaAudioTerpisah ||
-            (audioSudahAda.exists() && audioSudahAda.length() > 0) ||
-            item.uriAudio.isNotBlank()
+            (audioSudahAda.exists() && audioSudahAda.length() > 0)
         val hasil: HasilMesin
         if (item.indeksSegmen >= item.totalSegmen &&
             item.totalSegmen > 0 && videoUtuh && audioUtuh &&
@@ -898,23 +1199,21 @@ object PengelolaUnduhan {
             }
             if (ok) berhasil += b
         }
-        if (bahasa.isNotEmpty() && berhasil.isEmpty() &&
-            item.subBahasa.isEmpty())
-            throw GalatUnduh(
-                "Video selesai, subtitel gagal diunduh. " +
-                    "Tekan ulang untuk mengambil subtitelnya.")
         val subAkhir = (berhasil + item.subBahasa)
             .filter { it in bahasa }.distinct()
+        if (subAkhir.toSet() != bahasa.toSet())
+            throw GalatUnduh(
+                "Subtitel pilihan belum lengkap terunduh " +
+                    "(${subAkhir} dari $bahasa). Tekan ulang " +
+                    "untuk mengambil subtitelnya.")
         ubah(ctx, kunci) {
             it.copy(subBahasa = subAkhir)
         }
-        // Gabung jadi SATU berkas MP4: video+audio+sub tertanam
-        // trek teks (bukan dibakar). Tanpa sub = video+audio
-        // saja. Codec tidak bisa MP4 tanpa encode ulang =
-        // pendamping dipertahankan, pesannya jujur.
-        var pesanMux: String? = null
+        // Gabung jadi SATU berkas MP4 dan probe hasilnya.
+        // Mux/verifikasi gagal = status GAGAL jelas. Tidak ada
+        // lagi selesai pendamping video bisu/salah kualitas.
         val itemMux = item(kunci) ?: item
-        if (!itemMux.satuBerkas && itemMux.uriVideo.isBlank()) {
+        if (!itemMux.satuBerkas) {
             val berkasV = berkasVideo(ctx, itemMux)
             val berkasA = berkasAudio(ctx, itemMux)
                 .takeIf { itemMux.adaAudioTerpisah && it.exists() }
@@ -923,74 +1222,84 @@ object PengelolaUnduhan {
                     .takeIf { it.exists() && it.length() > 0 }
                     ?.let { MuxMp4.SubTanam(b, it) }
             }
+            if (subTanam.map { it.bahasa }.toSet() !=
+                    subAkhir.toSet())
+                throw GalatUnduh(
+                    "Berkas subtitel pilihan tidak lengkap untuk " +
+                        "ditanam. Tekan ulang.")
             val ruangMux = berkasV.length() +
                 (berkasA?.length() ?: 0L) + 50L * 1024 * 1024
-            pesanMux = when {
-                !berkasV.exists() -> "Berkas video tidak ditemukan " +
-                    "untuk digabung."
-                ruangKosong(ctx) < ruangMux ->
+            if (!berkasV.exists() || berkasV.length() == 0L)
+                throw GalatUnduh(
+                    "Berkas video tidak ditemukan untuk digabung. " +
+                        "Tekan ulang.")
+            if (ruangKosong(ctx) < ruangMux)
+                throw GalatUnduh(
                     "Ruang kosong tidak cukup untuk menggabung " +
-                        "satu berkas; tersimpan sebagai pendamping."
-                else -> withContext(Dispatchers.IO) {
-                    val hasilMux = File(folderItem(ctx, itemMux),
-                        "hasil.mp4")
-                    val galat = MuxMp4.gabung(berkasV, berkasA,
-                        subTanam, hasilMux)
-                    if (galat == null) {
-                        val tujuan = File(folderItem(ctx, itemMux),
-                            "video.mp4")
-                        if (berkasV != tujuan) berkasV.delete()
-                        berkasA?.delete()
-                        subTanam.forEach { it.berkasVtt.delete() }
-                        if (tujuan.exists()) tujuan.delete()
-                        if (!hasilMux.renameTo(tujuan)) {
-                            hasilMux.copyTo(tujuan, overwrite = true)
-                            hasilMux.delete()
-                        }
-                        ubah(ctx, kunci) {
-                            it.copy(ekstensi = "mp4",
-                                adaAudioTerpisah = false,
-                                satuBerkas = true,
-                                byteSelesai = tujuan.length(),
-                                bytePerkiraan = tujuan.length())
-                        }
-                        null
-                    } else {
-                        hasilMux.delete()
-                        "Belum bisa digabung satu berkas: $galat " +
-                            "Tersimpan video, audio, dan subtitel " +
-                            "pendamping."
+                        "satu berkas. Kosongkan ruang lalu tekan ulang.")
+            val hasilMux = File(folderItem(ctx, itemMux), "hasil.mp4")
+            val galat = withContext(Dispatchers.IO) {
+                MuxMp4.gabung(berkasV, berkasA, subTanam, hasilMux,
+                    kualitasMau = itemMux.kualitas,
+                    subMau = subAkhir)
+            }
+            if (galat != null) {
+                hasilMux.delete()
+                // Resolusi/audio sumber salah: buang sumber lokal
+                // dan nolkan indeks supaya Ulang benar mengambil
+                // calon segar lain, bukan mengulang berkas buruk
+                // yang sama dari shortcut indeks lengkap.
+                val sumberBuruk = galat.contains("Resolusi") ||
+                    galat.contains("Trek audio tidak ditemukan") ||
+                    galat.contains("Tidak ada sampel audio")
+                if (sumberBuruk) {
+                    berkasV.delete(); berkasA?.delete()
+                    berkasSebagian(ctx, itemMux).delete()
+                    berkasAudioSebagian(ctx, itemMux).delete()
+                    ubah(ctx, kunci) {
+                        it.copy(indeksSegmen = 0, totalSegmen = 0,
+                            indeksAudio = 0, totalAudio = 0,
+                            ekstensiAudio = "",
+                            adaAudioTerpisah = false,
+                            ekstensi = "", satuBerkas = false,
+                            kualitasAktual = 0, lebarAktual = 0,
+                            tinggiAktual = 0, audioAktual = "",
+                            byteSelesai = 0)
                     }
                 }
+                throw GalatUnduh(
+                    "Hasil unduhan belum lulus verifikasi: $galat " +
+                        "Tidak disimpan sebagai sukses. Tekan ulang.")
+            }
+            val tujuan = File(folderItem(ctx, itemMux), "video.mp4")
+            if (berkasV != tujuan) berkasV.delete()
+            berkasA?.delete()
+            subTanam.forEach { it.berkasVtt.delete() }
+            if (tujuan.exists()) tujuan.delete()
+            if (!hasilMux.renameTo(tujuan)) {
+                hasilMux.copyTo(tujuan, overwrite = true)
+                hasilMux.delete()
+            }
+            // Probe sekali lagi di nama akhir sebelum salin.
+            val probeAkhir = withContext(Dispatchers.IO) {
+                MuxMp4.verifikasi(tujuan, itemMux.kualitas, subAkhir)
+            }
+            ubah(ctx, kunci) {
+                it.copy(ekstensi = "mp4",
+                    adaAudioTerpisah = false,
+                    satuBerkas = true,
+                    kualitasAktual = probeAkhir.kelasKualitas,
+                    lebarAktual = probeAkhir.lebar,
+                    tinggiAktual = probeAkhir.tinggi,
+                    audioAktual = probeAkhir.labelAudio,
+                    namaBerkasAkhir = namaHasilUnduhan(
+                        it.copy(
+                            kualitasAktual = probeAkhir.kelasKualitas)),
+                    byteSelesai = tujuan.length(),
+                    bytePerkiraan = tujuan.length())
             }
         }
-        // Hasil akhir disalin ke folder pilihan SAF bila ada;
-        // gagal salin tidak menggagalkan unduhan, berkas lokal
-        // dipertahankan dan pesannya jelas.
-        val pesanFolder = withContext(Dispatchers.IO) {
-            salinKeFolderPilihan(ctx, item(kunci) ?: item)
-        }
-        ubah(ctx, kunci) {
-            it.copy(status = StatusUnduhan.SELESAI,
-                subBahasa = subAkhir, kecepatanBps = 0, sisaDetik = 0,
-                pesan = listOfNotNull(
-                    pesanMux,
-                    pesanFolder,
-                    if (bahasa.size > berhasil.size &&
-                        subAkhir.size < bahasa.size)
-                        "Sebagian subtitel tidak tersedia." else null,
-                    if (pesanFolder == null &&
-                        it.uriVideo.isNotBlank())
-                        if (it.satuBerkas)
-                            "Satu berkas MP4 di folder pilihan, " +
-                                "audio dan subtitel tertanam."
-                        else "Tersimpan di folder pilihan."
-                    else if (it.satuBerkas)
-                        "Satu berkas MP4, audio dan subtitel " +
-                            "tertanam."
-                    else null,
-                ).joinToString(" "))
-        }
+        selesaikanSalinFolder(ctx, item(kunci) ?: item, subAkhir)
     }
 }
 

@@ -66,4 +66,26 @@
     <string name="kunci">잠금</string>
     <string name="nyala">켜짐</string>
     <string name="mengikuti_jaringan">네트워크를 따릅니다</string>
+    <string name="unduhan_jumlah">%1$d개 에피소드 · %2$s</string>
+    <string name="ruang_kosong_tersimpan">여유 공간 %1$s · 이 휴대폰에 저장됨</string>
+    <string name="belum_ada_unduhan">아직 다운로드가 없습니다. 상세 화면의 다운로드 아이콘을 누르면 이 휴대폰에 저장되어 오프라인으로 볼 수 있습니다.</string>
+    <string name="hapus_unduhan_judul">다운로드를 삭제할까요?</string>
+    <string name="hapus">삭제</string>
+    <string name="putar">재생</string>
+    <string name="jeda">일시정지</string>
+    <string name="lanjut">계속</string>
+    <string name="ulang">다시 시도</string>
+    <string name="putar_offline">오프라인 재생</string>
+    <string name="pilihan_kualitas">선택 %1$dp</string>
+    <string name="aktual_resolusi">실제 %1$s</string>
+    <string name="belum_terverifikasi">아직 확인되지 않음, 해상도와 오디오를 증명하려면 다시 다운로드하세요</string>
+    <string name="selesai_terverifikasi">완료 및 확인됨 · %1$s · %2$s · 오디오 %3$s</string>
+    <string name="selesai_belum_terverifikasi">오래된 다운로드 미확인 · %1$s · 해상도와 오디오가 증명되지 않음, 다시 다운로드하세요</string>
+    <string name="mengunduh_status">다운로드 중 %1$d%% · %2$s / %3$s</string>
+    <string name="antre_status">대기 중 · 약 %1$s</string>
+    <string name="jeda_status">%1$d%%에서 일시정지 · %2$s / %3$s</string>
+    <string name="menunggu_wifi">Wi-Fi 대기 중</string>
+    <string name="unduhan_gagal">다운로드에 실패했습니다.</string>
+    <string name="subtitel_daftar">자막 %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s %2$d화 %3$dp를 이 휴대폰에서 삭제합니다. 동영상(%4$s), 오디오, 자막, 선택 폴더 복사본도 포함됩니다.</string>
 </resources>

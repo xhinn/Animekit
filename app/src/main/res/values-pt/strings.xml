@@ -66,4 +66,26 @@
     <string name="kunci">Bloquear</string>
     <string name="nyala">Ligado</string>
     <string name="mengikuti_jaringan">Segue sua rede</string>
+    <string name="unduhan_jumlah">%1$d episódios · %2$s</string>
+    <string name="ruang_kosong_tersimpan">Espaço livre %1$s · guardado neste telemóvel</string>
+    <string name="belum_ada_unduhan">Ainda sem downloads. Toca no ícone de download no detalhe; os episódios ficam neste telemóvel e podem ser vistos offline.</string>
+    <string name="hapus_unduhan_judul">Eliminar download?</string>
+    <string name="hapus">Eliminar</string>
+    <string name="putar">Reproduzir</string>
+    <string name="jeda">Pausar</string>
+    <string name="lanjut">Continuar</string>
+    <string name="ulang">Repetir</string>
+    <string name="putar_offline">Reproduzir offline</string>
+    <string name="pilihan_kualitas">escolhido %1$dp</string>
+    <string name="aktual_resolusi">real %1$s</string>
+    <string name="belum_terverifikasi">ainda não verificado, baixa de novo para provar resolução e áudio</string>
+    <string name="selesai_terverifikasi">Concluído e verificado · %1$s · %2$s · áudio %3$s</string>
+    <string name="selesai_belum_terverifikasi">Download antigo não verificado · %1$s · resolução e áudio não provados, baixa de novo</string>
+    <string name="mengunduh_status">A baixar %1$d%% · %2$s de %3$s</string>
+    <string name="antre_status">Na fila · cerca de %1$s</string>
+    <string name="jeda_status">Pausado em %1$d%% · %2$s de %3$s</string>
+    <string name="menunggu_wifi">À espera de Wi-Fi</string>
+    <string name="unduhan_gagal">O download falhou.</string>
+    <string name="subtitel_daftar">Legendas %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s Episódio %2$d %3$dp será eliminado deste telemóvel, incluindo vídeo (%4$s), áudio, legendas e a cópia na tua pasta, se existir.</string>
 </resources>

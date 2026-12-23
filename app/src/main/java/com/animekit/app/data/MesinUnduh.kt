@@ -51,7 +51,14 @@ data class VarianHls(
     val audioTerpisah: Boolean = false,
     val audioGrup: String? = null,
     val rendisiAudio: List<RendisiAudio> = emptyList(),
-)
+    val lebar: Int = 0,
+    val nama: String = "",
+    val codecs: String = "",
+) {
+    /** Kelas 480/720/1080 dari resolusi nyata (crop lebar ikut). */
+    val kelasKualitas: Int get() =
+        UraiHls.kelasKualitas(lebar, tinggi, nama)
+}
 
 data class SegmenHls(
     val url: String,
@@ -118,7 +125,7 @@ object UraiHls {
         var enkripsiTakDidukung = false
         var akhirRentang = 0L
         var urlRentangTerakhir = ""
-        var varianMenunggu: Triple<Int, Long, String?>? = null
+        var varianMenunggu: VarianHls? = null
         for (mentah in bersih.lines()) {
             val baris = mentah.trim()
             if (baris.isEmpty()) continue
@@ -141,13 +148,20 @@ object UraiHls {
                 }
                 baris.startsWith("#EXT-X-STREAM-INF:") -> {
                     val resolusi = atribut(baris, "RESOLUTION") ?: ""
+                    val lebar = resolusi.substringBefore("x", "")
+                        .toIntOrNull() ?: 0
                     val tinggi = resolusi.substringAfter("x", "")
                         .toIntOrNull() ?: 0
                     val bandwidth = (atribut(baris, "AVERAGE-BANDWIDTH")
                         ?: atribut(baris, "BANDWIDTH"))
                         ?.toLongOrNull() ?: 0L
-                    varianMenunggu = Triple(tinggi, bandwidth,
-                        atribut(baris, "AUDIO"))
+                    varianMenunggu = VarianHls(
+                        url = "", tinggi = tinggi,
+                        bandwidth = bandwidth,
+                        audioGrup = atribut(baris, "AUDIO"),
+                        lebar = lebar,
+                        nama = atribut(baris, "NAME") ?: "",
+                        codecs = atribut(baris, "CODECS") ?: "")
                 }
                 baris.startsWith("#EXT-X-MEDIA-SEQUENCE:") ->
                     urutanMedia = baris.substringAfter(":").trim()
@@ -177,12 +191,12 @@ object UraiHls {
                     val url = gabung(basisUrl, baris)
                     val v = varianMenunggu
                     if (v != null) {
-                        val rendisiGrup = rendisiAudio.filter {
-                            it.grup == v.third }
-                        varian += VarianHls(url, v.first, v.second,
-                            audioTerpisah = rendisiGrup.isNotEmpty(),
-                            audioGrup = v.third,
-                            rendisiAudio = rendisiGrup)
+                        // Rendisi audio diisi sesudah seluruh master
+                        // terbaca: sebagian penyedia menulis
+                        // EXT-X-MEDIA sesudah EXT-X-STREAM-INF, dan
+                        // urutan itu dulu membuat audio terpisah
+                        // tidak terbaca lalu video bisu terunduh.
+                        varian += v.copy(url = url)
                         varianMenunggu = null
                     } else {
                         val akhir = if (url == urlRentangTerakhir)
@@ -201,9 +215,15 @@ object UraiHls {
                 }
             }
         }
-        return DaftarPutarHls(varian, segmen, petaInit, rentangInit,
-            segmen.sumOf { it.durasi }, enkripsiTakDidukung,
-            rendisiAudio)
+        val varianLengkap = varian.map { v ->
+            val rendisiGrup = rendisiAudio.filter {
+                it.grup == v.audioGrup }
+            v.copy(audioTerpisah = rendisiGrup.isNotEmpty(),
+                rendisiAudio = rendisiGrup)
+        }
+        return DaftarPutarHls(varianLengkap, segmen, petaInit,
+            rentangInit, segmen.sumOf { it.durasi },
+            enkripsiTakDidukung, rendisiAudio)
     }
 
     fun heksKeByte(heks: String): ByteArray? {
@@ -223,16 +243,37 @@ object UraiHls {
     }
 
     /**
-     * Varian persis kualitas pilihan. Tidak ada = null, pemanggil
-     * wajib memberitahu penonton; tidak pernah turun diam-diam.
-     * Varian tanpa RESOLUTION (tinggi 0) hanya cocok bila satu-
-     * satunya dan calon menyatakan tinggi itu.
+     * Kelas kualitas dari resolusi nyata. Tinggi persis menang;
+     * crop lebar (1920x816, 1280x544, 854x360) dihitung dari
+     * lebar 16:9 dan hanya masuk kelas bila efektifnya dekat
+     * standar (toleransi +-8 persen). Tanpa RESOLUTION, NAME
+     * "720p" yang eksplisit boleh dipakai. Selain itu 0 =
+     * tidak diketahui, tidak pernah ditebak.
+     */
+    fun kelasKualitas(lebar: Int, tinggi: Int,
+                      nama: String = ""): Int {
+        if (tinggi in listOf(480, 720, 1080)) return tinggi
+        val efektif = maxOf(tinggi, lebar * 9 / 16)
+        for (standar in listOf(1080, 720, 480)) {
+            if (efektif in (standar * 92 / 100)..(standar * 108 / 100))
+                return standar
+        }
+        val dariNama = Regex("(480|720|1080)p")
+            .find(nama.lowercase())?.groupValues?.get(1)?.toIntOrNull()
+        return dariNama ?: 0
+    }
+
+    /**
+     * Varian persis kelas kualitas pilihan, bandwidth terbesar
+     * bila ada beberapa varian sekelas. Tidak ada = null,
+     * pemanggil wajib gagal jelas; tidak pernah turun diam-diam
+     * dan tidak percaya label calon untuk varian tanpa
+     * RESOLUTION/NAME.
      */
     fun pilihVarian(varian: List<VarianHls>, kualitas: Int,
                     tinggiCalon: Int = 0): VarianHls? =
-        varian.firstOrNull { it.tinggi == kualitas }
-            ?: varian.singleOrNull()
-                ?.takeIf { it.tinggi == 0 && tinggiCalon == kualitas }
+        varian.filter { it.kelasKualitas == kualitas }
+            .maxByOrNull { it.bandwidth }
 
     /** Samakan kode bahasa audio: ja/jpn/Japanese, en/eng/English. */
     fun normalisasiBahasaAudio(bahasa: String): String =
@@ -251,12 +292,14 @@ object UraiHls {
                           bahasaMau: String): RendisiAudio? {
         if (rendisi.isEmpty()) return null
         val mau = normalisasiBahasaAudio(bahasaMau)
-        return rendisi.firstOrNull {
+        val persis = rendisi.firstOrNull {
             normalisasiBahasaAudio(it.bahasa) == mau }
-            ?: rendisi.firstOrNull { it.bahasa.isBlank() && it.bawaan }
-            ?: rendisi.firstOrNull { it.bawaan }
-            ?: rendisi.firstOrNull { it.pilihOtomatis }
-            ?: rendisi.first()
+        if (persis != null) return persis
+        // Rendisi tanpa LANGUAGE dianggap bawaan grupnya. Bila
+        // semua rendisi menyatakan bahasa lain, jangan ambil
+        // audio bahasa yang salah diam-diam: null = gagal jelas.
+        return rendisi.firstOrNull { it.bahasa.isBlank() && it.bawaan }
+            ?: rendisi.singleOrNull { it.bahasa.isBlank() }
     }
 
     /** Perkiraan ukuran dari bandwidth varian dan durasi episode. */
@@ -361,7 +404,11 @@ object MesinUnduh {
     fun probeKualitas(http: OkHttpClient, calon: Calon,
                       durasiDetik: Int): Map<Int, Long> {
         if (calon.url.contains(".mp4")) {
-            val t = calon.tinggi.takeIf { it in listOf(480, 720, 1080) }
+            // MP4 langsung hanya ditawarkan bila metadata calon
+            // menyatakan kelas itu; hasil akhir tetap diprobe
+            // resolusi nyatanya sebelum disimpan sebagai sukses.
+            val t = calon.tinggi.takeIf {
+                it in listOf(480, 720, 1080) && it in calon.kualitas }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
                 durasiDetik.toDouble(), t))
@@ -369,16 +416,22 @@ object MesinUnduh {
         val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
             calon.url, calon.kunciPlaylist)
         if (master.varian.isEmpty()) {
-            val t = calon.tinggi.takeIf { it in listOf(480, 720, 1080) }
+            // Playlist media langsung tanpa varian: hanya kelas
+            // yang dinyatakan calon DAN ada di daftar kualitas
+            // tervalidasi. Label saja tidak cukup.
+            val t = calon.tinggi.takeIf {
+                it in listOf(480, 720, 1080) && it in calon.kualitas }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
                 master.durasiTotal.ifZero(durasiDetik.toDouble()), t))
         }
         return master.varian
-            .filter { it.tinggi in listOf(480, 720, 1080) }
-            .associate { v ->
-                v.tinggi to UraiHls.perkiraanByte(v.bandwidth,
-                    durasiDetik.toDouble(), v.tinggi)
+            .filter { it.kelasKualitas in listOf(480, 720, 1080) }
+            .groupBy { it.kelasKualitas }
+            .mapValues { (kelas, daftar) ->
+                val terbaik = daftar.maxByOrNull { it.bandwidth }!!
+                UraiHls.perkiraanByte(terbaik.bandwidth,
+                    durasiDetik.toDouble(), kelas)
             }
     }
 
@@ -410,9 +463,13 @@ object MesinUnduh {
                       bahasaAudio: String = "ja",
                       mulaiIndeksAudio: Int = 0,
                       totalSegmenAudioDiketahui: Int = 0): HasilMesin {
-        if (calon.url.contains(".mp4"))
+        if (calon.url.contains(".mp4")) {
+            if (calon.tinggi != kualitas || kualitas !in calon.kualitas)
+                throw GalatUnduh(
+                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
             return unduhBerkasLangsung(http, calon, berkasSebagian,
                 kontrol, onProgres)
+        }
         val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
             calon.url, calon.kunciPlaylist)
         val daftar: DaftarPutarHls
@@ -424,19 +481,35 @@ object MesinUnduh {
                 ?: throw GalatUnduh(
                     "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
             bandwidth = varian.bandwidth
+            if (varian.audioGrup != null && !varian.audioTerpisah) {
+                // Grup audio dinyatakan tetapi rendisinya tidak
+                // ada URI-nya. Hanya boleh lanjut bila CODECS
+                // membuktikan audio menyatu di varian; selain
+                // itu berhenti sebelum mengunduh video bisu.
+                val codecs = varian.codecs.lowercase()
+                val audioMenyatu = listOf("mp4a", "ac-3", "ec-3",
+                    "opus", "mp3").any { it in codecs }
+                if (!audioMenyatu) throw GalatUnduh(
+                    "Audio episode ini tidak terbaca dari daftar " +
+                        "putar, unduhan dihentikan supaya tidak " +
+                        "menyimpan video bisu.")
+            }
             if (varian.audioTerpisah) {
                 rendisi = UraiHls.pilihRendisiAudio(
                     varian.rendisiAudio, bahasaAudio)
                     ?: throw GalatUnduh(
-                        "Audio episode ini tidak terbaca dari daftar putar.")
+                        "Audio bahasa pilihan tidak tersedia untuk " +
+                            "episode ini.")
                 if (berkasAudioSebagian == null) throw GalatUnduh(
                     "Format audio terpisah episode ini belum didukung unduhan.")
             }
             daftar = UraiHls.urai(ambilTeks(http, calon, varian.url),
                 varian.url, calon.kunciPlaylist)
         } else {
-            if (calon.tinggi != 0 && calon.tinggi != kualitas &&
-                calon.kualitas.isNotEmpty() &&
+            // Playlist media langsung: kelas harus dinyatakan
+            // calon dan tervalidasi. Tinggi 0/kualitas kosong
+            // dulu lolos untuk kualitas apa pun.
+            if (calon.tinggi != kualitas ||
                 kualitas !in calon.kualitas)
                 throw GalatUnduh(
                     "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")

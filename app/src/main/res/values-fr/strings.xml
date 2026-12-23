@@ -66,4 +66,26 @@
     <string name="kunci">Verrouiller</string>
     <string name="nyala">Activé</string>
     <string name="mengikuti_jaringan">Suit votre réseau</string>
+    <string name="unduhan_jumlah">%1$d épisodes · %2$s</string>
+    <string name="ruang_kosong_tersimpan">Espace libre %1$s · stocké sur ce téléphone</string>
+    <string name="belum_ada_unduhan">Aucun téléchargement. Touchez l’icône de téléchargement sur la fiche ; les épisodes sont stockés sur ce téléphone et visibles hors ligne.</string>
+    <string name="hapus_unduhan_judul">Supprimer le téléchargement ?</string>
+    <string name="hapus">Supprimer</string>
+    <string name="putar">Lire</string>
+    <string name="jeda">Pause</string>
+    <string name="lanjut">Reprendre</string>
+    <string name="ulang">Réessayer</string>
+    <string name="putar_offline">Lire hors ligne</string>
+    <string name="pilihan_kualitas">choisi %1$dp</string>
+    <string name="aktual_resolusi">réel %1$s</string>
+    <string name="belum_terverifikasi">pas encore vérifié, retéléchargez pour prouver résolution et audio</string>
+    <string name="selesai_terverifikasi">Terminé et vérifié · %1$s · %2$s · audio %3$s</string>
+    <string name="selesai_belum_terverifikasi">Ancien téléchargement non vérifié · %1$s · résolution et audio non prouvés, retéléchargez</string>
+    <string name="mengunduh_status">Téléchargement %1$d%% · %2$s sur %3$s</string>
+    <string name="antre_status">En file · environ %1$s</string>
+    <string name="jeda_status">En pause à %1$d%% · %2$s sur %3$s</string>
+    <string name="menunggu_wifi">En attente du Wi-Fi</string>
+    <string name="unduhan_gagal">Échec du téléchargement.</string>
+    <string name="subtitel_daftar">Sous-titres %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s Épisode %2$d %3$dp sera supprimé de ce téléphone, y compris vidéo (%4$s), audio, sous-titres et la copie dans votre dossier si elle existe.</string>
 </resources>

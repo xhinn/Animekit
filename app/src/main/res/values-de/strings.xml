@@ -66,4 +66,26 @@
     <string name="kunci">Sperren</string>
     <string name="nyala">An</string>
     <string name="mengikuti_jaringan">Folgt deinem Netzwerk</string>
+    <string name="unduhan_jumlah">%1$d Episoden · %2$s</string>
+    <string name="ruang_kosong_tersimpan">Freier Speicher %1$s · auf diesem Handy gespeichert</string>
+    <string name="belum_ada_unduhan">Noch keine Downloads. Tippe auf das Download-Symbol in den Details; Episoden werden auf diesem Handy gespeichert und sind offline verfügbar.</string>
+    <string name="hapus_unduhan_judul">Download löschen?</string>
+    <string name="hapus">Löschen</string>
+    <string name="putar">Abspielen</string>
+    <string name="jeda">Pause</string>
+    <string name="lanjut">Fortsetzen</string>
+    <string name="ulang">Erneut</string>
+    <string name="putar_offline">Offline abspielen</string>
+    <string name="pilihan_kualitas">gewählt %1$dp</string>
+    <string name="aktual_resolusi">tatsächlich %1$s</string>
+    <string name="belum_terverifikasi">noch nicht geprüft, erneut herunterladen, um Auflösung und Audio zu beweisen</string>
+    <string name="selesai_terverifikasi">Fertig und geprüft · %1$s · %2$s · Audio %3$s</string>
+    <string name="selesai_belum_terverifikasi">Alter Download ungeprüft · %1$s · Auflösung und Audio nicht bewiesen, erneut herunterladen</string>
+    <string name="mengunduh_status">Download %1$d%% · %2$s von %3$s</string>
+    <string name="antre_status">In Warteschlange · ca. %1$s</string>
+    <string name="jeda_status">Pausiert bei %1$d%% · %2$s von %3$s</string>
+    <string name="menunggu_wifi">Warten auf WLAN</string>
+    <string name="unduhan_gagal">Download fehlgeschlagen.</string>
+    <string name="subtitel_daftar">Untertitel %1$s</string>
+    <string name="hapus_unduhan_isi">%1$s Episode %2$d %3$dp wird von diesem Handy gelöscht, einschließlich Video (%4$s), Audio, Untertiteln und der Kopie in deinem Ordner, falls vorhanden.</string>
 </resources>
