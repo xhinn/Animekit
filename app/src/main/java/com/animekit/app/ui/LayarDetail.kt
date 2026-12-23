@@ -1,5 +1,7 @@
 package com.animekit.app.ui
 
+import com.animekit.app.R
+
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -198,18 +200,19 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
                         modifier = Modifier.size(28.dp))
-                    Text(if (progres != null) " Lanjut Episode ${progres.episode}"
-                        else " Tonton Sekarang",
+                    Text(if (progres != null)
+                        androidx.compose.ui.res.stringResource(R.string.lanjut_episode, progres.episode)
+                    else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
                         color = Hitam, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     AksiDetail(if (favorit) Icons.Filled.Check else Icons.Filled.Add,
-                        "Daftar Saya") { favorit = Simpanan.ubahFavorit(ctx, judul.id) }
+                        androidx.compose.ui.res.stringResource(R.string.daftar_saya)) { favorit = Simpanan.ubahFavorit(ctx, judul.id) }
                     AksiDetail(if (nilai > 0) Icons.Filled.Star
-                        else Icons.Outlined.StarBorder, "Nilai") { lembarNilai = true }
-                    AksiDetail(Icons.Filled.Share, "Bagikan") {
+                        else Icons.Outlined.StarBorder, androidx.compose.ui.res.stringResource(R.string.nilai)) { lembarNilai = true }
+                    AksiDetail(Icons.Filled.Share, androidx.compose.ui.res.stringResource(R.string.bagikan)) {
                         val kirim = android.content.Intent(
                             android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
