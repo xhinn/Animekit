@@ -412,7 +412,8 @@ object MesinUnduh {
             // menyatakan kelas itu; hasil akhir tetap diprobe
             // resolusi nyatanya sebelum disimpan sebagai sukses.
             val t = calon.tinggi.takeIf {
-                it in listOf(480, 720, 1080) && it in calon.kualitas }
+                it in listOf(480, 720, 1080) &&
+                    calon.kualitas == listOf(it) }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
                 durasiDetik.toDouble(), t))
@@ -424,7 +425,8 @@ object MesinUnduh {
             // yang dinyatakan calon DAN ada di daftar kualitas
             // tervalidasi. Label saja tidak cukup.
             val t = calon.tinggi.takeIf {
-                it in listOf(480, 720, 1080) && it in calon.kualitas }
+                it in listOf(480, 720, 1080) &&
+                    calon.kualitas == listOf(it) }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
                 master.durasiTotal.ifZero(durasiDetik.toDouble()), t))
@@ -468,7 +470,8 @@ object MesinUnduh {
                       mulaiIndeksAudio: Int = 0,
                       totalSegmenAudioDiketahui: Int = 0): HasilMesin {
         if (calon.url.contains(".mp4")) {
-            if (calon.tinggi != kualitas || kualitas !in calon.kualitas)
+            if (calon.tinggi != kualitas ||
+                    calon.kualitas != listOf(kualitas))
                 throw GalatUnduh(
                     "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
             return unduhBerkasLangsung(http, calon, berkasSebagian,
@@ -513,8 +516,12 @@ object MesinUnduh {
             // Playlist media langsung: kelas harus dinyatakan
             // calon dan tervalidasi. Tinggi 0/kualitas kosong
             // dulu lolos untuk kualitas apa pun.
+            // Daftar kualitas banyak berarti URL ini bisa
+            // rendition HD dari master yang sama; tanpa varian
+            // untuk dipilih, jangan tebak. Ini jalur 480p
+            // terunduh HD yang dilaporkan pengguna.
             if (calon.tinggi != kualitas ||
-                kualitas !in calon.kualitas)
+                calon.kualitas != listOf(kualitas))
                 throw GalatUnduh(
                     "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
             daftar = master

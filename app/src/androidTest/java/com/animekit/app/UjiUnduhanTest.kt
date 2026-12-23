@@ -70,6 +70,29 @@ class UjiUnduhanTest {
             master.varian.map { it.tinggi })
         assertEquals("https://gudang.example/720.m3u8",
             UraiHls.pilihVarian(master.varian, 720)?.url)
+        // Regresi 480p terunduh HD: master 480/720/1080 urutan
+        // HD dulu, tiap pilihan wajib rendition persisnya,
+        // tidak naik dan tidak turun diam-diam.
+        assertEquals("https://gudang.example/480.m3u8",
+            UraiHls.pilihVarian(master.varian, 480)?.url)
+        assertEquals("https://gudang.example/1080.m3u8",
+            UraiHls.pilihVarian(master.varian, 1080)?.url)
+        val acak = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080
+            hd.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480
+            sd480.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720
+            hd720.m3u8
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        assertEquals("https://gudang.example/sd480.m3u8",
+            UraiHls.pilihVarian(acak.varian, 480)?.url)
+        assertEquals("https://gudang.example/hd720.m3u8",
+            UraiHls.pilihVarian(acak.varian, 720)?.url)
+        assertEquals("https://gudang.example/hd.m3u8",
+            UraiHls.pilihVarian(acak.varian, 1080)?.url)
         // Kualitas tidak tersedia tidak turun diam-diam.
         val tanpa1080 = master.varian.filter { it.tinggi != 1080 }
         assertNull(UraiHls.pilihVarian(tanpa1080, 1080))
