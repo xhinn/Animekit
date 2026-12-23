@@ -57,6 +57,7 @@ object DebugWaktu {
     @Volatile private var segAudioByte = 0L
     @Volatile private var judulId = 0
     @Volatile private var episode = 0
+    @Volatile private var subInfo = "-"
 
     private fun sekarang() = System.currentTimeMillis()
     private fun sentuh() { versi.intValue++ }
@@ -71,6 +72,14 @@ object DebugWaktu {
         jumlahBuffering = 0; kualitas = 0; penyedia = ""
         playlistPada = 0; segVideoPada = 0; segAudioPada = 0
         segVideoByte = 0; segAudioByte = 0
+        subInfo = "-"
+        sentuh()
+    }
+
+    /** Hasil muat sub overlay: pilihan, jumlah cue, kode HTTP, jalur. */
+    fun sub(pilihan: String, cues: Int, kodeHttp: Int, jalur: String) {
+        if (!AKTIF) return
+        subInfo = "$pilihan cues=$cues http=$kodeHttp $jalur"
         sentuh()
     }
 
@@ -165,6 +174,7 @@ object DebugWaktu {
                 " ${segAudioByte / 1024}KB",
             "frame1 ${rel(framePada)} siap ${rel(siapPada)}",
             "kualitas ${if (kualitas > 0) "${kualitas}p" else "-"} ep$episode",
+            "sub $subInfo",
         )
     }
 }
