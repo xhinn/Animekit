@@ -42,3 +42,12 @@
 # tidak mencegah R8 MEMBUANG metodenya -> NoSuchMethodError saat uji panel
 # pengaturan (terbukti logcat 1.0.13). Seluruh stdlib dipertahankan.
 -keep class kotlin.** { *; }
+
+
+# JEBAKAN TERBUKTI 2026-12-23: crash delegate state null di pemutar
+# (AK-1223-133450 MutableLongState, AK-1223-134605 MutableState,
+# loop posisi subtitle 100 ms tepat saat pemutar mulai) sesudah
+# pemutar membesar pola Laftel. Kelas aplikasi sudah -keep, jadi
+# yang tersisa adalah optimasi badan metode R8. Matikan optimasi;
+# penyusutan + pengaburan nama tetap jalan, ukuran APK nyaris sama.
+-dontoptimize
