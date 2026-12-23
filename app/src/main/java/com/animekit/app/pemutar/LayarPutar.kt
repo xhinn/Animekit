@@ -1649,12 +1649,22 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         if (panelBawah == "audio") PanelAudioSub(
             calon = calon, indeks = indeks,
             subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
-            pilihanSub = pilihanSub, subAdaId = subId != null || calon.any { c -> c.subs.any { it.lang == "id" } },
+            pilihanSub = pilihanSub,
+            // Indonesia tersedia bila ada trek id ATAU trek bahasa
+            // lain yang bisa diterjemahkan server cue tetap.
+            subAdaId = subId != null || calon.any { c -> c.subs.isNotEmpty() },
             layarPenuh = layarPenuh,
             onTerapkan = { dub, sub ->
                 panelBawah = ""
                 val dubAktif = calon.getOrNull(indeks)?.dub == true
-                val i = calon.indexOfFirst { it.dub == dub }
+                // Calon audio terpilih = yang terbaik, bukan yang
+                // pertama: bersih + selaras + sub tidak menempel dulu.
+                val i = calon.withIndex().filter { it.value.dub == dub }
+                    .maxWithOrNull(compareBy(
+                        { it.value.bersih }, { it.value.selaras },
+                        { !it.value.subMenempel },
+                        { it.value.subs.any { s -> s.lang == "id" } },
+                        { it.value.kualitas.isNotEmpty() }))?.index ?: -1
                 if (dub != dubAktif && i >= 0) {
                     pilihanSub = sub; gantiCalon(i, blacklist = false)
                 } else if (sub != pilihanSub) {
@@ -2267,9 +2277,16 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                         .padding(top = 24.dp, bottom = 16.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         textAlign = TextAlign.Center)
-                    BarisPilihan("Jepang", !dub, uk, track = true) { dub = false }
+                    // Hanya audio yang benar-benar ada yang tampil:
+                    // judul dub-saja tidak menampilkan Jepang palsu,
+                    // judul sub-saja tidak menampilkan Inggris palsu.
+                    if (calon.any { !it.dub })
+                        BarisPilihan("Jepang", !dub, uk, track = true) { dub = false }
                     if (calon.any { it.dub })
                         BarisPilihan("Inggris", dub, uk, track = true) { dub = true }
+                    if (calon.isEmpty()) Text("Sumber belum siap",
+                        Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp),
+                        color = AbuPutar, fontSize = 12.sp)
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Subtitel", Modifier.fillMaxWidth()
@@ -2279,7 +2296,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                     if (subMenempel) BarisPilihan("Indonesia", true, uk, track = true) { }
                     else {
                         BarisPilihan("Mati", sub == "off", uk, track = true) { sub = "off" }
-                        BarisPilihan("Indonesia", sub == "id", uk, track = true) { sub = "id" }
+                        if (subAdaId)
+                            BarisPilihan("Indonesia", sub == "id", uk, track = true) { sub = "id" }
                         calon.flatMap { it.subs }.map { it.lang }
                             .distinct().filter { it != "id" }
                             .forEach { lang ->
@@ -2374,6 +2392,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
