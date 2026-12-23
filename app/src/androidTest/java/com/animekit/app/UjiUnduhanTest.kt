@@ -7,6 +7,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.animekit.app.data.Calon
@@ -347,6 +349,162 @@ class UjiUnduhanTest {
             assertTrue("frame pertama tidak tampil: ${galat[0]}", tampil)
             assertNull(galat[0])
             catat("putar hasil rakitan lulus")
+            folder.deleteRecursively()
+        } finally {
+            server.berhenti()
+        }
+    }
+
+    @Test
+    fun unduhAudioTerpisahJedaLanjutDanGabungPutar() {
+        // Fixture pola BLEACH: varian 480p audio grup terpisah.
+        // Segmen audio memakai potongan TS yang sama (trek audio
+        // di dalamnya) supaya gabungan terbukti punya trek audio.
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val ctx = instr.targetContext
+        val tsUtuh = instr.context.assets.open("uji.ts")
+            .use { it.readBytes() }
+        val batas = tsUtuh.size / 2
+        val segmen = listOf(tsUtuh.copyOfRange(0, batas),
+            tsUtuh.copyOfRange(batas, tsUtuh.size))
+        val master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Japanese",LANGUAGE="jpn",DEFAULT=YES,URI="audio-ja.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",URI="audio-en.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,AUDIO="aud"
+            480.m3u8
+            """.trimIndent()
+        val varian = """
+            #EXTM3U
+            #EXTINF:1.0,
+            v0.ts
+            #EXTINF:1.0,
+            v1.ts
+            #EXT-X-ENDLIST
+            """.trimIndent()
+        val audio = """
+            #EXTM3U
+            #EXTINF:1.0,
+            a0.ts
+            #EXTINF:1.0,
+            a1.ts
+            #EXT-X-ENDLIST
+            """.trimIndent()
+        val server = ServerUji(mapOf(
+            "/master.m3u8" to master.toByteArray(),
+            "/480.m3u8" to varian.toByteArray(),
+            "/audio-ja.m3u8" to audio.toByteArray(),
+            "/audio-en.m3u8" to audio.toByteArray(),
+            "/v0.ts" to segmen[0], "/v1.ts" to segmen[1],
+            "/a0.ts" to segmen[0], "/a1.ts" to segmen[1],
+        )).mulai()
+        try {
+            val basis = "http://127.0.0.1:${server.port}"
+            val calon = Calon(url = "$basis/master.m3u8", referer = "",
+                label = "Sub", tinggi = 480, kualitas = listOf(480),
+                bersih = true, selaras = true)
+            val folder = File(ctx.cacheDir, "uji-audio-terpisah")
+                .apply { deleteRecursively(); mkdirs() }
+            val videoPart = File(folder, "video.part")
+            val audioPart = File(folder, "audio.part")
+            // Jeda saat audio mulai: video utuh, audio indeks 1.
+            val indeksAudio = AtomicInteger(0)
+            var jeda = false
+            try {
+                runBlocking {
+                    MesinUnduh.unduh(Katalog.http, calon, 480, videoPart,
+                        mulaiIndeks = 0, totalSegmenDiketahui = 0,
+                        kontrol = {
+                            if (indeksAudio.get() >= 1)
+                                KontrolUnduh.JEDA
+                            else KontrolUnduh.LANJUT
+                        },
+                        onProgres = {
+                            indeksAudio.set(it.indeksAudio)
+                        },
+                        berkasAudioSebagian = audioPart,
+                        bahasaAudio = "ja")
+                }
+                fail("unduhan audio seharusnya jeda")
+            } catch (e: JedaUnduh) {
+                jeda = true
+            }
+            assertTrue(jeda)
+            assertArrayEquals(tsUtuh, videoPart.readBytes())
+            assertEquals(segmen[0].size.toLong(), audioPart.length())
+            catat("jeda audio terpisah lulus")
+            // Lanjut audio saja dari indeks tersimpan.
+            val hasil = runBlocking {
+                MesinUnduh.unduh(Katalog.http, calon, 480, videoPart,
+                    mulaiIndeks = 2, totalSegmenDiketahui = 2,
+                    kontrol = { KontrolUnduh.LANJUT },
+                    onProgres = { indeksAudio.set(it.indeksAudio) },
+                    berkasAudioSebagian = audioPart,
+                    bahasaAudio = "ja",
+                    mulaiIndeksAudio = indeksAudio.get(),
+                    totalSegmenAudioDiketahui = 2)
+            }
+            assertTrue(hasil.adaAudioTerpisah)
+            assertEquals(2, hasil.totalSegmenAudio)
+            assertArrayEquals(tsUtuh, audioPart.readBytes())
+            catat("lanjut audio terpisah lulus")
+            // Gabung putar video+audio: frame tampil, trek audio ada.
+            val berkasVideo = File(folder, "video.ts")
+            val berkasAudio = File(folder, "audio.ts")
+            videoPart.renameTo(berkasVideo)
+            audioPart.renameTo(berkasAudio)
+            val siap = CountDownLatch(1)
+            val galat = arrayOfNulls<String>(1)
+            val adaTrekAudio = java.util.concurrent.atomic
+                .AtomicBoolean(false)
+            var player: ExoPlayer? = null
+            instr.runOnMainSync {
+                player = ExoPlayer.Builder(ctx).build().apply {
+                    addListener(object : Player.Listener {
+                        override fun onRenderedFirstFrame() {
+                            siap.countDown()
+                        }
+                        override fun onTracksChanged(
+                            tracks: androidx.media3.common.Tracks) {
+                            if (tracks.groups.any {
+                                    it.type == androidx.media3.common
+                                        .C.TRACK_TYPE_AUDIO &&
+                                        it.isSelected })
+                                adaTrekAudio.set(true)
+                        }
+                        override fun onPlayerError(
+                            error: androidx.media3.common
+                                .PlaybackException) {
+                            galat[0] = error.errorCodeName
+                            siap.countDown()
+                        }
+                    })
+                    setVideoSurface(android.view.Surface(
+                        android.graphics.SurfaceTexture(0)))
+                    val pabrik = ProgressiveMediaSource.Factory(
+                        DefaultDataSource.Factory(ctx))
+                    setMediaSource(MergingMediaSource(
+                        pabrik.createMediaSource(MediaItem.fromUri(
+                            "file://" + berkasVideo.absolutePath)),
+                        pabrik.createMediaSource(MediaItem.fromUri(
+                            "file://" + berkasAudio.absolutePath))))
+                    prepare()
+                    playWhenReady = true
+                }
+            }
+            val tampil = siap.await(20, TimeUnit.SECONDS)
+            // Beri waktu trek terbaca sesudah frame pertama.
+            var tunggu = 0
+            while (!adaTrekAudio.get() && tunggu < 50) {
+                Thread.sleep(100); tunggu++
+            }
+            instr.runOnMainSync { player?.release() }
+            assertTrue("frame gabungan tidak tampil: ${galat[0]}",
+                tampil)
+            assertNull(galat[0])
+            assertTrue("trek audio gabungan tidak terpilih",
+                adaTrekAudio.get())
+            catat("gabung putar video+audio lulus")
             folder.deleteRecursively()
         } finally {
             server.berhenti()
