@@ -13,6 +13,9 @@ data class Judul(
     val status: String = "",
     val format: String = "",
     val sinopsis: String = "",
+    // Sinopsis English dasar bila katalog menyediakannya;
+    // bahasa global lain diminta saat Detail dibuka.
+    val sinopsisEn: String = "",
     val baris: List<String> = emptyList(),
     val subEpisode: List<Int> = emptyList(),
     // Durasi episode dari katalog (detik), tampil seketika sebelum pemutar siap.
