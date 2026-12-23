@@ -49,4 +49,47 @@ object Subtitel {
 
     fun cuePada(cues: List<CueSub>, posisiMs: Long): CueSub? =
         cues.firstOrNull { posisiMs in it.mulaiMs until it.selesaiMs }
+
+    /**
+     * Server memberi URL sub http://<host>.altare.global:<port nonstandar>/...
+     * (audit 2026-12-23: 100% trek sampel begitu). Di HP jalur itu rapuh
+     * (cleartext + port nonstandar bisa ditolak jaringan), padahal pintu
+     * https resmi server yang sama melayani path+query persis sama
+     * (terbukti byte-identik 18.378, 252 cue). Selalu pakai pintu https.
+     */
+    fun normalisasiUrl(url: String): String {
+        val m = Regex("""^https?://[^/]*\.altare\.global(?::\d+)?(/.*)$""")
+            .find(url.trim()) ?: return url.trim()
+        return "https://animekit.go.altare.global" + m.groupValues[1]
+    }
+
+    /** URL berkas sub asli di dalam parameter u= URL sub-terjemah. */
+    fun sumberDalam(url: String): String? {
+        val q = url.substringAfter('?', "")
+        if (q.isEmpty()) return null
+        for (pasang in q.split('&')) {
+            if (pasang.startsWith("u=")) return runCatching {
+                java.net.URLDecoder.decode(pasang.substring(2), "UTF-8")
+            }.getOrNull()
+        }
+        return null
+    }
+
+    /**
+     * Akar sub kosong 2026-12-23: trek Indonesia server diterjemahkan
+     * dari berkas .jpeg samaran STRM.CX; server gagal mengambilnya
+     * (502, direct 403) sehingga overlay kosong walau video jalan
+     * (8 dari 10 judul sampel). Bila trek lain satu paket punya berkas
+     * .vtt asli, minta server menerjemahkan berkas itu ke Indonesia
+     * (cue/waktu tetap persis; terbukti trek Portugis -> 234 cue
+     * Indonesia). Null bila trek ini bukan .vtt asli.
+     */
+    fun urlTerjemahId(urlTrek: String): String? {
+        val asli = sumberDalam(urlTrek) ?: urlTrek
+        val jalur = asli.substringBefore('?').lowercase()
+        if (!jalur.endsWith(".vtt")) return null
+        if (urlTrek.contains("tl=id")) return normalisasiUrl(urlTrek)
+        return "https://animekit.go.altare.global/api/sub-terjemah?u=" +
+            java.net.URLEncoder.encode(asli, "UTF-8") + "&tl=id&sl=auto"
+    }
 }
