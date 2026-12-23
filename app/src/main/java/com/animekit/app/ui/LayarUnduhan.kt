@@ -1,5 +1,7 @@
 package com.animekit.app.ui
 
+import com.animekit.app.R
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -352,17 +354,16 @@ fun BarisFolderUnduhan() {
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Folder tujuan", color = Putih, fontSize = 13.sp)
+            Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan), color = Putih, fontSize = 13.sp)
             Text(nama, color = TintaLembut, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Hasil akhir disalin ke folder ini. " +
-                "Unduhan berjalan di folder aplikasi supaya " +
-                "jeda dan lanjut aman.",
+            Text(androidx.compose.ui.res.stringResource(R.string.folder_ket),
                 color = TintaLembut, fontSize = 12.sp)
         }
         TextButton(onClick = { pemilih.launch(null) }) {
             Text(if (Simpanan.folderUnduhanUri(ctx).isBlank())
-                "Pilih Folder" else "Ganti", color = Putih)
+                androidx.compose.ui.res.stringResource(R.string.pilih_folder)
+            else androidx.compose.ui.res.stringResource(R.string.ganti), color = Putih)
         }
     }
 }
@@ -464,8 +465,9 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         onDismissRequest = onTutup,
         title = {
             Text(if (episodeList.size == 1)
-                "Unduh Episode ${episodeList.first()}"
-            else "Unduh ${episodeList.size} Episode")
+                androidx.compose.ui.res.stringResource(R.string.unduh_episode, episodeList.first())
+            else androidx.compose.ui.res.stringResource(R.string.unduh_banyak_episode,
+                episodeList.size))
         },
         text = {
             Column {
@@ -474,32 +476,34 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp), color = Putih)
                         Spacer(Modifier.width(12.dp))
-                        Text("Memeriksa kualitas yang tersedia…",
+                        Text(androidx.compose.ui.res.stringResource(R.string.memeriksa_kualitas),
                             color = Putih, fontSize = 13.sp)
                     }
                 } else if (galat.isNotEmpty()) {
                     Text(galat, color = Putih, fontSize = 13.sp)
                 } else {
-                    Text("Kualitas", color = TintaLembut, fontSize = 12.sp)
+                    Text(androidx.compose.ui.res.stringResource(R.string.kualitas), color = TintaLembut, fontSize = 12.sp)
                     listOf(480, 720, 1080).forEach { k ->
                         val ada = k in kualitasAudio
                         BarisPilihUnduh(
                             label = "${k}p" + if (ada)
-                                " · perkiraan " +
-                                    formatUkuran(kualitasAudio[k] ?: 0) +
+                                " · " + androidx.compose.ui.res.stringResource(R.string.perkiraan,
+                                    formatUkuran(kualitasAudio[k] ?: 0)) +
                                     if (episodeList.size > 1)
-                                        " per episode" else ""
-                            else " · tidak tersedia",
+                                        " " + androidx.compose.ui.res.stringResource(R.string.per_episode)
+                                    else ""
+                            else " · " + androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
                             dipilih = kualitas == k,
                             aktif = ada) { kualitas = k }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Audio", color = TintaLembut, fontSize = 12.sp)
-                    BarisPilihUnduh("Jepang", audio == "ja",
+                    Text(androidx.compose.ui.res.stringResource(R.string.audio), color = TintaLembut, fontSize = 12.sp)
+                    BarisPilihUnduh(androidx.compose.ui.res.stringResource(R.string.jepang), audio == "ja",
                         aktif = "ja" in tersedia) { audio = "ja" }
                     BarisPilihUnduh(
-                        if ("en" in tersedia) "Dub Inggris"
-                        else "Dub Inggris · tidak tersedia",
+                        if ("en" in tersedia) androidx.compose.ui.res.stringResource(R.string.dub_inggris)
+                        else androidx.compose.ui.res.stringResource(R.string.dub_inggris) + " · " +
+                            androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
                         audio == "en", aktif = "en" in tersedia) {
                         audio = "en"
                         if (kualitas !in (tersedia["en"] ?: emptyMap()))
@@ -509,43 +513,45 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                                 } ?: kualitas
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Subtitel tertanam di berkas", color = TintaLembut,
+                    Text(androidx.compose.ui.res.stringResource(R.string.subtitel_tertanam), color = TintaLembut,
                         fontSize = 12.sp)
                     BarisPilihUnduh(
-                        "Bahasa Indonesia + Inggris" +
+                        androidx.compose.ui.res.stringResource(R.string.sub_id_en) +
                             if (subIdAda && subEnAda) ""
-                            else " · tidak lengkap tersedia",
+                            else " · " + androidx.compose.ui.res.stringResource(
+                                R.string.tidak_lengkap_tersedia),
                         pilihanSub == "id+en",
                         aktif = subIdAda && subEnAda) {
                         pilihanSub = "id+en" }
                     BarisPilihUnduh(
-                        "Bahasa Indonesia saja" +
-                            if (subIdAda) "" else " · tidak tersedia",
+                        androidx.compose.ui.res.stringResource(R.string.sub_id_saja) +
+                            if (subIdAda) "" else " · " +
+                                androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
                         pilihanSub == "id", aktif = subIdAda) {
                         pilihanSub = "id" }
                     BarisPilihUnduh(
-                        "Inggris saja" +
-                            if (subEnAda) "" else " · tidak tersedia",
+                        androidx.compose.ui.res.stringResource(R.string.sub_en_saja) +
+                            if (subEnAda) "" else " · " +
+                                androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
                         pilihanSub == "en", aktif = subEnAda) {
                         pilihanSub = "en" }
-                    BarisPilihUnduh("Tanpa sub",
+                    BarisPilihUnduh(androidx.compose.ui.res.stringResource(R.string.tanpa_sub),
                         pilihanSub == "off", aktif = true) {
                         pilihanSub = "off" }
                     Text(if (pilihanSub == "off")
-                        "Hasil satu berkas MP4 hanya video dan audio."
-                    else "Hasil satu berkas MP4, subtitel trek " +
-                        "tertanam bisa dipilih atau dimatikan.",
+                        androidx.compose.ui.res.stringResource(R.string.hasil_tanpa_sub)
+                    else androidx.compose.ui.res.stringResource(R.string.hasil_dengan_sub),
                         color = TintaLembut, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Wi-Fi saja", color = Putih,
+                            Text(androidx.compose.ui.res.stringResource(R.string.wifi_saja), color = Putih,
                                 fontSize = 13.sp)
                             Text(if (wifiSaja &&
                                     !PengelolaUnduhan.adaWifi(ctx))
-                                "Sekarang bukan Wi-Fi, unduhan menunggu."
-                            else "Hemat kuota seluler.",
+                                androidx.compose.ui.res.stringResource(R.string.wifi_bukan_sekarang)
+                            else androidx.compose.ui.res.stringResource(R.string.hemat_kuota),
                                 color = TintaLembut, fontSize = 12.sp)
                         }
                         Switch(checked = wifiSaja, onCheckedChange = {
@@ -559,13 +565,13 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                     Spacer(Modifier.height(8.dp))
                     BarisFolderUnduhan()
                     Spacer(Modifier.height(8.dp))
-                    Text("Perkiraan total " +
-                        formatUkuran(perkiraanTotal) +
-                        " · ruang kosong " + formatUkuran(ruang),
+                    Text(androidx.compose.ui.res.stringResource(R.string.perkiraan_total,
+                        formatUkuran(perkiraanTotal),
+                        formatUkuran(ruang)),
                         color = if (ruangCukup) TintaLembut
                         else Color(0xFFFF8A80), fontSize = 12.sp)
                     if (!ruangCukup) Text(
-                        "Ruang kosong tidak cukup untuk unduhan ini.",
+                        androidx.compose.ui.res.stringResource(R.string.ruang_tidak_cukup),
                         color = Color(0xFFFF8A80), fontSize = 12.sp)
                 }
             }
@@ -610,11 +616,11 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                         "jalan satu-satu. Lihat di Pustaka > Unduhan."
                     else -> "Episode ini sudah ada di unduhan."
                 })
-            }) { Text("Unduh", color = if (bisaUnduh) Putih
+            }) { Text(androidx.compose.ui.res.stringResource(R.string.unduh), color = if (bisaUnduh) Putih
                 else TintaLembut) }
         },
         dismissButton = {
-            TextButton(onTutup) { Text("Batal") }
+            TextButton(onTutup) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
         })
 }
 
