@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -28,16 +28,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.animekit.app.ui.Kartu
 import com.animekit.app.ui.Tinta
 import com.animekit.app.ui.TintaLembut
-import com.animekit.app.ui.Vermillion
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -83,20 +82,24 @@ fun ingatKomentar(judulId: Int, episode: Int): StatusKomentar {
 @Composable
 fun BagianKomentar(status: StatusKomentar) {
     Column(Modifier.fillMaxWidth()) {
-        Text("Komentar (${status.daftar.size})", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold)
-        Text("Hanya tersimpan di perangkat ini.", color = TintaLembut, fontSize = 12.sp)
+        Text("Komentar (${status.daftar.size})", color = Tinta, fontSize = 14.sp,
+            lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+        Text("Hanya tersimpan di perangkat ini.", color = TintaLembut,
+            fontSize = 12.sp, lineHeight = 18.sp)
         if (status.daftar.isEmpty()) Text("Belum ada komentar.", color = TintaLembut,
-            fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp))
+            fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 16.dp))
         status.daftar.forEach { k ->
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                Text(k.teks, fontSize = 14.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                Text(k.teks, color = Tinta, fontSize = 13.sp, lineHeight = 19.5.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(DateUtils.getRelativeTimeSpanString(k.waktu).toString(),
-                        color = TintaLembut, fontSize = 11.sp)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Hapus", color = Vermillion, fontSize = 12.sp,
-                        modifier = Modifier.clickable { status.hapus(k) }.padding(6.dp))
+                        Modifier.weight(1f), color = TintaLembut, fontSize = 10.sp,
+                        lineHeight = 15.sp)
+                    Text("Hapus", color = TintaLembut, fontSize = 10.sp,
+                        lineHeight = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { status.hapus(k) }
+                            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp))
                 }
             }
         }
@@ -106,22 +109,27 @@ fun BagianKomentar(status: StatusKomentar) {
 @Composable
 fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
                   modifier: Modifier = Modifier) {
+    val bisaKirim = draf.value.isNotBlank()
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        .clip(RoundedCornerShape(24.dp)).background(Kartu)
+        .heightIn(min = 52.dp)
+        .clip(RoundedCornerShape(4.dp)).background(Color(0xFF1F1F1F))
         .padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(value = draf.value,
             onValueChange = { draf.value = it.take(500) },
-            modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-            textStyle = TextStyle(color = Tinta, fontSize = 14.sp),
-            cursorBrush = SolidColor(Vermillion), maxLines = 4,
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            textStyle = TextStyle(color = Tinta, fontSize = 13.sp),
+            cursorBrush = SolidColor(Tinta), maxLines = 4,
             decorationBox = { isian ->
                 if (draf.value.isEmpty())
-                    Text("Tulis komentar", color = TintaLembut, fontSize = 14.sp)
+                    Text("Tulis komentar", color = TintaLembut, fontSize = 13.sp)
                 isian()
             })
-        IconButton(onClick = {
-            val teks = draf.value.trim()
-            if (teks.isNotEmpty()) { onKirim(teks); draf.value = "" }
-        }) { Icon(Icons.AutoMirrored.Filled.Send, "Kirim", tint = Vermillion) }
+        IconButton(enabled = bisaKirim, onClick = {
+            onKirim(draf.value.trim()); draf.value = ""
+        }) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Kirim",
+                tint = if (bisaKirim) Tinta else TintaLembut,
+                modifier = Modifier.size(24.dp))
+        }
     }
 }
