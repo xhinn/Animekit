@@ -223,7 +223,64 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             kirim, "Bagikan"))
                     }
                 }
-                val sinopsis = remember(judul.sinopsis) { bersihkanSinopsis(judul.sinopsis) }
+                // Sinopsis mengikuti Bahasa Aplikasi/Ikuti
+                // Sistem set global. Dasar katalog: Indonesia
+                // (+English bila ada). Bahasa lain diminta ke
+                // server saat Detail dibuka dan di-cache per
+                // judul+bahasa; selama belum ada, fallback
+                // English lalu Indonesia tampil, tidak kosong.
+                val bahasaSinopsis = remember {
+                    Simpanan.kodeLocaleAplikasi(
+                        Simpanan.bahasaAplikasi(ctx),
+                        java.util.Locale.getDefault().language) }
+                val sinopsisDasar = remember(judul.id, bahasaSinopsis) {
+                    bersihkanSinopsis(when (bahasaSinopsis) {
+                        "id" -> judul.sinopsis
+                        else -> judul.sinopsisEn.ifBlank {
+                            judul.sinopsis }
+                    }) }
+                var sinopsis by remember(judul.id, bahasaSinopsis) {
+                    mutableStateOf(
+                        Simpanan.sinopsisCache(ctx, judul.id,
+                            bahasaSinopsis)
+                            .ifBlank { sinopsisDasar }) }
+                LaunchedEffect(judul.id, bahasaSinopsis) {
+                    val perluServer = bahasaSinopsis != "id" &&
+                        Simpanan.sinopsisCache(ctx, judul.id,
+                            bahasaSinopsis).isBlank() &&
+                        !(bahasaSinopsis == "en" &&
+                            judul.sinopsisEn.isNotBlank())
+                    if (perluServer) {
+                        val hasil = kotlinx.coroutines.withContext(
+                            kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                val url = java.net.URL(
+                                    com.animekit.app.data.Katalog.SERVER +
+                                    "/api/sinopsis?id=" + judul.id +
+                                    "&bahasa=" + bahasaSinopsis)
+                                val sambung = url.openConnection()
+                                    as java.net.HttpURLConnection
+                                sambung.connectTimeout = 8000
+                                sambung.readTimeout = 8000
+                                if (sambung.responseCode != 200)
+                                    return@runCatching ""
+                                val teks = sambung.inputStream
+                                    .bufferedReader().readText()
+                                val o = org.json.JSONObject(teks)
+                                o.optString("sinopsis")
+                                    .ifBlank { o.optString("text") }
+                            }.getOrDefault("")
+                        }
+                        if (hasil.isNotBlank()) {
+                            val bersih = bersihkanSinopsis(hasil)
+                            Simpanan.simpanSinopsisCache(ctx,
+                                judul.id, bahasaSinopsis, bersih)
+                            sinopsis = bersih
+                        }
+                        // Endpoint belum siap/gagal: fallback
+                        // dasar tetap tampil jujur.
+                    }
+                }
                 if (sinopsis.isNotBlank()) {
                     var buka by remember { mutableStateOf(false) }
                     var terpotong by remember { mutableStateOf(false) }
