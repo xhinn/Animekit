@@ -1,5 +1,14 @@
 package com.animekit.app.ui
 
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +22,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,7 +47,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -97,6 +104,47 @@ fun Lencana(teks: String, modifier: Modifier = Modifier) {
     }
 }
 
+
+private class AngkaPeringkat(val lebar: Dp, val gambar: DrawScope.() -> Unit)
+
+/** Angka peringkat: isi hitam, garis tepi putih. Diukur dari bentuk hurufnya,
+ *  jadi dasar angka selalu tepat di dasar poster dan jaraknya seragam. */
+@Composable
+private fun rememberAngka(nomor: Int, tinggi: Dp): AngkaPeringkat {
+    val density = LocalDensity.current
+    return remember(nomor, tinggi, density) {
+        with(density) {
+            val teks = nomor.toString()
+            val garis = 2.5.dp.toPx()
+            val cat = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+                textSize = 100f
+                // Dua digit dirapatkan supaya "10" tidak terlalu lebar.
+                if (teks.length > 1) { letterSpacing = -0.08f; textScaleX = 0.85f }
+            }
+            val kotak = Rect()
+            cat.getTextBounds("0", 0, 1, kotak)
+            cat.textSize = 100f * tinggi.toPx() / kotak.height()
+            cat.getTextBounds(teks, 0, teks.length, kotak)
+            val lebar = (kotak.width() + garis * 2).toDp()
+            AngkaPeringkat(lebar) {
+                val x = garis - kotak.left
+                val y = size.height - garis - kotak.bottom
+                drawIntoCanvas { kanvas ->
+                    cat.style = Paint.Style.STROKE
+                    cat.strokeWidth = garis * 2
+                    cat.strokeJoin = Paint.Join.ROUND
+                    cat.color = android.graphics.Color.WHITE
+                    kanvas.nativeCanvas.drawText(teks, x, y, cat)
+                    cat.style = Paint.Style.FILL
+                    cat.color = android.graphics.Color.BLACK
+                    kanvas.nativeCanvas.drawText(teks, x, y, cat)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 lencana: String? = null, onKlik: () -> Unit) {
@@ -105,14 +153,17 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     val lebarLayar = LocalConfiguration.current.screenWidthDp
     val lebarSkala = if (lebar == 124) lebar * lebarLayar / 360f else lebar.toFloat()
     if (peringkat > 0) {
-        // Sedang Trending: nomor besar berongga di kiri bawah poster.
-        Row(Modifier.clickable { onKlik() }, verticalAlignment = Alignment.Bottom) {
-            Text(peringkat.toString(),
-                style = TextStyle(color = Putih, fontSize = 72.sp,
-                    fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic,
-                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f)),
-                modifier = Modifier.offset(x = 6.dp, y = 6.dp))
-            Column(Modifier.width(lebarSkala.dp)) {
+        // Sedang Tren: angka berdiri sejajar dasar poster,
+        // terpisah 6dp dari poster, tidak tumpang tindih.
+        val tinggiPoster = (lebarSkala * 176f / 124f).dp
+        val angka = rememberAngka(peringkat, 80.dp * (lebarSkala / 132f))
+        val geser = angka.lebar + 6.dp
+        Box(Modifier.clickable { onKlik() }) {
+            Canvas(Modifier.size(angka.lebar, tinggiPoster)) {
+                angka.gambar(this)
+            }
+            Column(Modifier.padding(start = geser)
+                .width(lebarSkala.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
                     .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),

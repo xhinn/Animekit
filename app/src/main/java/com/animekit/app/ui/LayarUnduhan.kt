@@ -1,0 +1,546 @@
+package com.animekit.app.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.animekit.app.data.ItemUnduhan
+import com.animekit.app.data.Judul
+import com.animekit.app.data.Katalog
+import com.animekit.app.data.MesinUnduh
+import com.animekit.app.data.PengelolaUnduhan
+import com.animekit.app.data.Simpanan
+import com.animekit.app.data.StatusUnduhan
+import com.animekit.app.data.Sumber
+import com.animekit.app.data.formatSisaWaktu
+import com.animekit.app.data.formatUkuran
+import com.animekit.app.data.namaBahasaSub
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Tab Unduhan nyata: antre, jalan, jeda, menunggu Wi-Fi, gagal,
+ * selesai. Putar offline lewat pemutar Animekit yang sama.
+ */
+@Composable
+fun LayarUnduhan(daftar: List<Judul>,
+                 onPutarOffline: (Judul, ItemUnduhan) -> Unit,
+                 onDetail: (Judul) -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { PengelolaUnduhan.siapkan(ctx) }
+    val items by PengelolaUnduhan.daftar.collectAsState()
+    var wifiSaja by remember {
+        mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
+    var hapusItem by remember { mutableStateOf<ItemUnduhan?>(null) }
+
+    hapusItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = { hapusItem = null },
+            title = { Text("Hapus unduhan?") },
+            text = { Text(
+                "${item.judul} Episode ${item.episode} ${item.kualitas}p " +
+                    "akan dihapus dari HP ini, termasuk video " +
+                    "(${formatUkuran(maxOf(item.byteSelesai, item.bytePerkiraan))}) " +
+                    "dan subtitel pendampingnya. " +
+                    "Episode tetap bisa ditonton langsung.") },
+            confirmButton = {
+                TextButton({
+                    PengelolaUnduhan.hapus(ctx, item.kunci)
+                    hapusItem = null
+                }) { Text("Hapus", color = Putih) }
+            },
+            dismissButton = {
+                TextButton({ hapusItem = null }) { Text("Batal") }
+            })
+    }
+
+    Column(Modifier.fillMaxSize().background(Hitam)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,
+            vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${items.size} episode · " +
+                    formatUkuran(PengelolaUnduhan.totalTerpakai(ctx)),
+                    color = Putih, fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp)
+                Text("Ruang kosong " +
+                    formatUkuran(PengelolaUnduhan.ruangKosong(ctx)) +
+                    " · tersimpan di HP ini",
+                    color = TintaLembut, fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Wi-Fi saja", color = Putih, fontSize = 12.sp)
+                Switch(checked = wifiSaja, onCheckedChange = { v ->
+                    wifiSaja = v
+                    Simpanan.ubahWifiSajaUnduhan(ctx, v)
+                    if (!v) items.filter {
+                        it.status == StatusUnduhan.TUNGGU_WIFI
+                    }.forEach { PengelolaUnduhan.lanjut(ctx, it.kunci) }
+                }, colors = SwitchDefaults.colors(
+                    checkedThumbColor = Hitam,
+                    checkedTrackColor = Putih,
+                    uncheckedThumbColor = TintaLembut,
+                    uncheckedTrackColor = KremGelap))
+            }
+        }
+        if (items.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Filled.Download, null, tint = TintaLembut,
+                    modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Belum ada unduhan. Ketuk ikon unduh di halaman " +
+                    "detail, episode tersimpan di HP ini dan bisa " +
+                    "ditonton tanpa jaringan.",
+                    color = TintaLembut, fontSize = 13.sp,
+                    lineHeight = 19.5.sp)
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp,
+                ruangBawah()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(items.sortedBy { it.dibuatPada },
+                key = { it.kunci }) { item ->
+                BarisUnduhan(item,
+                    judulKatalog = daftar.firstOrNull { it.id == item.id },
+                    onPutar = { j -> onPutarOffline(j, item) },
+                    onDetail = onDetail,
+                    onJeda = { PengelolaUnduhan.jeda(ctx, item.kunci) },
+                    onLanjut = { PengelolaUnduhan.lanjut(ctx, item.kunci) },
+                    onBatal = { PengelolaUnduhan.batal(ctx, item.kunci) },
+                    onHapus = { hapusItem = item })
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
+                         onPutar: (Judul) -> Unit,
+                         onDetail: (Judul) -> Unit,
+                         onJeda: () -> Unit, onLanjut: () -> Unit,
+                         onBatal: () -> Unit, onHapus: () -> Unit) {
+    val ctx = LocalContext.current
+    val posterBerkas = remember(item.kunci, item.status) {
+        PengelolaUnduhan.berkasPoster(ctx, item)
+            .takeIf { it.exists() && it.length() > 0 }
+    }
+    val judulPutar = judulKatalog ?: Judul(
+        id = item.id, judul = item.judul, poster = item.poster,
+        banner = item.banner, episode = item.episode,
+        subEpisode = listOf(item.episode),
+        durasiDetik = item.durasiDetik)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Box(Modifier.width(84.dp).height(118.dp)
+            .clip(RoundedCornerShape(4.dp)).background(KremGelap)
+            .clickable {
+                if (item.status == StatusUnduhan.SELESAI)
+                    onPutar(judulPutar)
+                else judulKatalog?.let(onDetail)
+            }) {
+            Gambar(posterBerkas?.let { "file://${it.absolutePath}" }
+                    ?: item.poster.ifBlank { item.banner },
+                item.judul, Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop, cadangan = item.banner)
+            if (item.status == StatusUnduhan.SELESAI) Box(
+                Modifier.align(Alignment.Center).size(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0x99000000)),
+                Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "Putar offline",
+                    tint = Putih, modifier = Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.judul, color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 14.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable {
+                    judulKatalog?.let(onDetail)
+                })
+            Text("Episode ${item.episode} · ${item.kualitas}p · " +
+                if (item.audio == "en") "Dub Inggris" else "Jepang",
+                color = TintaLembut, fontSize = 12.sp)
+            if (item.subBahasa.isNotEmpty())
+                Text("Subtitel " + item.subBahasa.joinToString(", ") {
+                    namaBahasaSub(it) },
+                    color = TintaLembut, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(teksStatusUnduhan(item), color = Putih, fontSize = 12.sp,
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (item.status == StatusUnduhan.JALAN ||
+                item.status == StatusUnduhan.ANTRE ||
+                item.status == StatusUnduhan.JEDA ||
+                item.status == StatusUnduhan.TUNGGU_WIFI) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { item.progres },
+                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = Putih, trackColor = KremGelap)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                when (item.status) {
+                    StatusUnduhan.SELESAI -> {
+                        AksiUnduhan(Icons.Filled.PlayArrow, "Putar") {
+                            onPutar(judulPutar)
+                        }
+                        AksiUnduhan(Icons.Filled.Delete, "Hapus", onHapus)
+                    }
+                    StatusUnduhan.JALAN, StatusUnduhan.ANTRE,
+                    StatusUnduhan.TUNGGU_WIFI -> {
+                        AksiUnduhan(Icons.Filled.Pause, "Jeda", onJeda)
+                        AksiUnduhan(Icons.Filled.Close, "Batal", onBatal)
+                    }
+                    StatusUnduhan.JEDA -> {
+                        AksiUnduhan(Icons.Filled.PlayArrow, "Lanjut",
+                            onLanjut)
+                        AksiUnduhan(Icons.Filled.Close, "Batal", onBatal)
+                    }
+                    StatusUnduhan.GAGAL -> {
+                        AksiUnduhan(Icons.Filled.Refresh, "Ulang", onLanjut)
+                        AksiUnduhan(Icons.Filled.Delete, "Hapus", onHapus)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AksiUnduhan(
+    ikon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String, onKlik: () -> Unit,
+) {
+    Row(Modifier.clickable { onKlik() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(ikon, label, tint = Putih, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = Putih, fontSize = 12.sp,
+            fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun teksStatusUnduhan(item: ItemUnduhan): String {
+    val persen = (item.progres * 100).toInt()
+    val ukuran = formatUkuran(
+        maxOf(item.byteSelesai, item.bytePerkiraan))
+    return when (item.status) {
+        StatusUnduhan.SELESAI ->
+            "Selesai · $ukuran" +
+                if (item.pesan.isNotBlank()) " · ${item.pesan}" else ""
+        StatusUnduhan.JALAN -> buildString {
+            append("Mengunduh $persen% · ")
+            append("${formatUkuran(item.byteSelesai)} dari $ukuran")
+            if (item.kecepatanBps > 0)
+                append(" · ${formatUkuran(item.kecepatanBps)}/dtk")
+            val sisa = formatSisaWaktu(item.sisaDetik)
+            if (sisa.isNotEmpty()) append(" · $sisa")
+        }
+        StatusUnduhan.ANTRE -> "Antre · perkiraan $ukuran"
+        StatusUnduhan.JEDA -> "Jeda di $persen% · " +
+            "${formatUkuran(item.byteSelesai)} dari $ukuran"
+        StatusUnduhan.TUNGGU_WIFI ->
+            item.pesan.ifBlank { "Menunggu Wi-Fi" } + " · $persen%"
+        StatusUnduhan.GAGAL ->
+            item.pesan.ifBlank { "Unduhan gagal." }
+    }
+}
+
+/**
+ * Dialog unduh satu atau banyak episode: kualitas nyata yang
+ * tersedia beserta perkiraan ukuran, audio Jepang/Inggris hanya
+ * bila dub nyata, sub yang akan ikut, dan saklar Wi-Fi saja.
+ * Kualitas tidak tersedia ditampilkan apa adanya, tidak pernah
+ * diganti turun diam-diam.
+ */
+@Composable
+fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
+                       onTutup: () -> Unit,
+                       onSelesai: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var memuat by remember { mutableStateOf(true) }
+    var galat by remember { mutableStateOf("") }
+    // kualitas tersedia per audio: "ja"/"en" -> kualitas -> byte.
+    var tersedia by remember {
+        mutableStateOf<Map<String, Map<Int, Long>>>(emptyMap()) }
+    var subTersedia by remember { mutableStateOf<List<String>>(emptyList()) }
+    var kualitas by remember {
+        mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
+    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
+    var wifiSaja by remember {
+        mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
+    val izinNotif = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()) { }
+
+    LaunchedEffect(judul.id, episodeList) {
+        memuat = true; galat = ""
+        val ep = episodeList.firstOrNull() ?: judul.episodePertama
+        val calon = withTimeoutOrNull(60_000) {
+            Sumber.calon(judul.id, ep, paksaSegar = true,
+                cadanganId = judul.cadanganId,
+                cadanganRute = judul.cadanganRute,
+                bersihTambahan = judul.bersihTambahan,
+                tolakPenyedia = judul.tolakPenyedia,
+                cadanganEpisode = judul.cadanganEpisode,
+                judulTeks = judul.judul,
+                donghua = "donghua" in judul.baris,
+                tungguSemua = true)
+        } ?: emptyList()
+        val bersih = calon.filter { it.bersih && it.selaras }
+        if (bersih.isEmpty()) {
+            galat = "Sumber video episode ini belum ditemukan. " +
+                "Coba lagi sebentar lagi."
+            memuat = false
+            return@LaunchedEffect
+        }
+        subTersedia = bersih.flatMap { it.subs }.map { it.lang }
+            .distinct()
+        val hasil = mutableMapOf<String, Map<Int, Long>>()
+        for ((kodeAudio, dub) in listOf("ja" to false, "en" to true)) {
+            val gabung = mutableMapOf<Int, Long>()
+            for (c in bersih.filter { it.dub == dub }.take(4)) {
+                val probe = withContext(Dispatchers.IO) {
+                    runCatching {
+                        MesinUnduh.probeKualitas(Katalog.http, c,
+                            judul.durasiDetik)
+                    }.getOrDefault(emptyMap())
+                }
+                probe.forEach { (k, v) ->
+                    if (k !in gabung || v < (gabung[k] ?: Long.MAX_VALUE))
+                        gabung[k] = v
+                }
+            }
+            if (gabung.isNotEmpty()) hasil[kodeAudio] = gabung
+        }
+        tersedia = hasil
+        // Audio tersimpan tidak tersedia di judul ini: tampilkan
+        // Jepang apa adanya di dialog, pilihan global tidak dihapus
+        // sampai penonton benar menekan unduh.
+        if (audio !in hasil && "ja" in hasil) audio = "ja"
+        if (kualitas !in (hasil[audio] ?: emptyMap()))
+            kualitas = listOf(720, 480, 1080)
+                .firstOrNull { it in (hasil[audio] ?: emptyMap()) }
+                ?: kualitas
+        memuat = false
+    }
+
+    val kualitasAudio = tersedia[audio] ?: emptyMap()
+    val perkiraanSatu = kualitasAudio[kualitas] ?: 0L
+    val perkiraanTotal = perkiraanSatu * episodeList.size
+    val ruang = PengelolaUnduhan.ruangKosong(ctx)
+    val ruangCukup = perkiraanTotal <= 0 ||
+        ruang > perkiraanTotal + 50L * 1024 * 1024
+    val bisaUnduh = !memuat && galat.isEmpty() &&
+        kualitas in kualitasAudio && ruangCukup
+    val subIkut = MesinUnduh.bahasaSubUnduhan(
+        Simpanan.bahasaSub(ctx), subTersedia)
+
+    AlertDialog(
+        onDismissRequest = onTutup,
+        title = {
+            Text(if (episodeList.size == 1)
+                "Unduh Episode ${episodeList.first()}"
+            else "Unduh ${episodeList.size} Episode")
+        },
+        text = {
+            Column {
+                if (memuat) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp), color = Putih)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Memeriksa kualitas yang tersedia…",
+                            color = Putih, fontSize = 13.sp)
+                    }
+                } else if (galat.isNotEmpty()) {
+                    Text(galat, color = Putih, fontSize = 13.sp)
+                } else {
+                    Text("Kualitas", color = TintaLembut, fontSize = 12.sp)
+                    listOf(1080, 720, 480).forEach { k ->
+                        val ada = k in kualitasAudio
+                        BarisPilihUnduh(
+                            label = "${k}p" + if (ada)
+                                " · perkiraan " +
+                                    formatUkuran(kualitasAudio[k] ?: 0) +
+                                    if (episodeList.size > 1)
+                                        " per episode" else ""
+                            else " · tidak tersedia",
+                            dipilih = kualitas == k,
+                            aktif = ada) { kualitas = k }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Audio", color = TintaLembut, fontSize = 12.sp)
+                    BarisPilihUnduh("Jepang", audio == "ja",
+                        aktif = "ja" in tersedia) { audio = "ja" }
+                    BarisPilihUnduh(
+                        if ("en" in tersedia) "Dub Inggris"
+                        else "Dub Inggris · tidak tersedia",
+                        audio == "en", aktif = "en" in tersedia) {
+                        audio = "en"
+                        if (kualitas !in (tersedia["en"] ?: emptyMap()))
+                            kualitas = listOf(720, 480, 1080)
+                                .firstOrNull {
+                                    it in (tersedia["en"] ?: emptyMap())
+                                } ?: kualitas
+                    }
+                    if (subIkut.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Subtitel ikut: " +
+                            subIkut.joinToString(", ") { namaBahasaSub(it) },
+                            color = TintaLembut, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wi-Fi saja", color = Putih,
+                                fontSize = 13.sp)
+                            Text(if (wifiSaja &&
+                                    !PengelolaUnduhan.adaWifi(ctx))
+                                "Sekarang bukan Wi-Fi, unduhan menunggu."
+                            else "Hemat kuota seluler.",
+                                color = TintaLembut, fontSize = 12.sp)
+                        }
+                        Switch(checked = wifiSaja, onCheckedChange = {
+                            wifiSaja = it
+                        }, colors = SwitchDefaults.colors(
+                            checkedThumbColor = Hitam,
+                            checkedTrackColor = Putih,
+                            uncheckedThumbColor = TintaLembut,
+                            uncheckedTrackColor = KremGelap))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Perkiraan total " +
+                        formatUkuran(perkiraanTotal) +
+                        " · ruang kosong " + formatUkuran(ruang),
+                        color = if (ruangCukup) TintaLembut
+                        else Color(0xFFFF8A80), fontSize = 12.sp)
+                    if (!ruangCukup) Text(
+                        "Ruang kosong tidak cukup untuk unduhan ini.",
+                        color = Color(0xFFFF8A80), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = bisaUnduh, onClick = {
+                if (Build.VERSION.SDK_INT >= 33) runCatching {
+                    izinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                Simpanan.ubahKualitasUnduhan(ctx, kualitas)
+                Simpanan.ubahBahasaAudio(ctx, audio)
+                Simpanan.ubahWifiSajaUnduhan(ctx, wifiSaja)
+                var baru = 0
+                var sudahAda = 0
+                for (ep in episodeList) {
+                    val (_, dibuat) = PengelolaUnduhan.antrekan(ctx,
+                        ItemUnduhan(
+                            id = judul.id, episode = ep,
+                            judul = judul.judul, poster = judul.poster,
+                            banner = judul.banner, kualitas = kualitas,
+                            audio = audio, subBahasa = subIkut,
+                            bytePerkiraan = perkiraanSatu,
+                            durasiDetik = judul.durasiDetik,
+                            cadanganId = judul.cadanganId,
+                            cadanganRute = judul.cadanganRute,
+                            bersihTambahan = judul.bersihTambahan,
+                            tolakPenyedia = judul.tolakPenyedia,
+                            cadanganEpisode = judul.cadanganEpisode,
+                            donghua = "donghua" in judul.baris))
+                    if (dibuat) baru++ else sudahAda++
+                }
+                onSelesai(when {
+                    baru > 0 && sudahAda > 0 ->
+                        "$baru episode masuk antrean unduhan, " +
+                            "$sudahAda sudah ada."
+                    baru > 0 -> if (baru == 1)
+                        "Episode masuk antrean unduhan. " +
+                            "Lihat di Pustaka > Unduhan."
+                    else "$baru episode masuk antrean unduhan, " +
+                        "jalan satu-satu. Lihat di Pustaka > Unduhan."
+                    else -> "Episode ini sudah ada di unduhan."
+                })
+            }) { Text("Unduh", color = if (bisaUnduh) Putih
+                else TintaLembut) }
+        },
+        dismissButton = {
+            TextButton(onTutup) { Text("Batal") }
+        })
+}
+
+@Composable
+private fun BarisPilihUnduh(label: String, dipilih: Boolean,
+                            aktif: Boolean, onKlik: () -> Unit) {
+    Row(Modifier.fillMaxWidth()
+        .clickable(enabled = aktif) { onKlik() }
+        .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(20.dp), Alignment.Center) {
+            if (dipilih) Icon(Icons.Filled.Check, null, tint = Putih,
+                modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = if (aktif) Putih else TintaLembut,
+            fontSize = 14.sp,
+            fontWeight = if (dipilih) FontWeight.Bold
+            else FontWeight.Normal)
+    }
+}

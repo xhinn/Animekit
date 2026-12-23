@@ -153,6 +153,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -164,6 +165,9 @@ import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.animekit.app.data.Calon
+import com.animekit.app.data.ItemUnduhan
+import com.animekit.app.data.PengelolaUnduhan
+import com.animekit.app.data.SubBerkas
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.Progres
@@ -265,7 +269,9 @@ private fun Context.cariActivity(): Activity? {
 }
 
 @Composable
-fun LayarPutar(judul: Judul, episode: Int, onKembali: () -> Unit, onEpisode: (Int) -> Unit) {
+fun LayarPutar(judul: Judul, episode: Int, onKembali: () -> Unit,
+               onEpisode: (Int) -> Unit,
+               unduhanLokal: ItemUnduhan? = null) {
     val ctx = LocalContext.current
     // Layar penuh bertahan antar-episode; orientasi baru direset saat keluar pemutar.
     // Mulai dari halaman potret; lanskap hanya saat penonton menekan layar penuh.
@@ -295,8 +301,9 @@ fun LayarPutar(judul: Judul, episode: Int, onKembali: () -> Unit, onEpisode: (In
     }
     // Ganti episode = pemutar dan seluruh state baru. Tanpa key, listener,
     // loop progres, dan gantiCalon tetap memegang nomor episode pertama.
-    key(judul.id, episode) {
-        IsiPutar(judul, episode, layarPenuh, onKembali, onEpisode)
+    key(judul.id, episode, unduhanLokal?.kunci) {
+        IsiPutar(judul, episode, layarPenuh, onKembali, onEpisode,
+            unduhanLokal)
     }
 }
 
@@ -304,7 +311,12 @@ fun LayarPutar(judul: Judul, episode: Int, onKembali: () -> Unit, onEpisode: (In
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<Boolean>,
-                     onKembali: () -> Unit, onEpisode: (Int) -> Unit) {
+                     onKembali: () -> Unit, onEpisode: (Int) -> Unit,
+                     unduhanLokal: ItemUnduhan? = null) {
+    // Putar offline: berkas unduhan di HP, tanpa jaringan sama
+    // sekali. Panel, sub bawah, dan posisi tontonan sama persis
+    // pemutar streaming; yang beda hanya sumber berkasnya.
+    val offline = unduhanLokal != null
     val ctx = LocalContext.current
     var calon by remember { mutableStateOf<List<Calon>>(emptyList()) }
     var indeks by remember { mutableStateOf(0) }
@@ -529,11 +541,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // mime eksplisit: tanpa ini pemutar membacanya sebagai
         // berkas biasa dan gagal total di semua judul yang calon
         // teratasnya dari jalur itu (AoT/A Silent Voice 2026-12-17).
+        val lokal = c.url.startsWith("file:")
         val mp4 = c.subMenempel || c.url.contains(".mp4") ||
             c.url.contains("pixeldrain.com/api/file/") ||
             c.url.contains("googlevideo.com/videoplayback")
         val item = MediaItem.Builder().setUri(c.url)
-            .apply { if (!mp4) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            // Berkas lokal .ts/.mp4 dibaca pengekstrak progresif
+            // Media3 dari isinya; mime HLS hanya untuk streaming.
+            .apply { if (!mp4 && !lokal)
+                setMimeType(MimeTypes.APPLICATION_M3U8) }
             .setSubtitleConfigurations(subs).build()
         // Semua header penyedia ikut (Referer + Origin); tanpa Origin
         // sebagian host segmen menjawab 403 walau master lolos.
@@ -553,6 +569,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Playlist ter-XOR sumber keenam dibuka lapisan DataSource;
         // calon lain kunci kosong = pabrik apa adanya.
         val pabrikPlaylist = Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)
+        // Berkas lokal wajib lewat DefaultDataSource (file://),
+        // OkHttp hanya bisa http. Streaming tetap OkHttp persis.
+        val pabrikSumber: androidx.media3.datasource.DataSource.Factory =
+            if (lokal) DefaultDataSource.Factory(ctx)
+            else Sumber.pabrikCache(pabrikPlaylist)
         // DefaultMediaSourceFactory menggabungkan subtitle sampingan ke HLS;
         // HlsMediaSource langsung mengabaikannya (bug sub tidak tampil 1.0.0).
         // Pilihan kualitas tampil sejak awal dari varian master calon
@@ -611,7 +632,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // segV 331KB). Snap ke awal segmen berisi posisi.
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         player.setMediaSource(DefaultMediaSourceFactory(
-            Sumber.pabrikCache(pabrikPlaylist))
+            pabrikSumber)
             .setLoadErrorHandlingPolicy(kebijakanGalatPutar())
             .createMediaSource(item), posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
@@ -739,6 +760,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     fun cobaLagi() {
         gagal = false; memuat = true; sudahCariUlang = 0; totalTanpaBingkai = 0
+        if (offline) {
+            calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
+            memuat = false
+            return
+        }
         scope.launch {
             val mulaiLangsung = java.util.concurrent.atomic.AtomicBoolean(false)
             val baru = withTimeoutOrNull(24000) { Sumber.calon(judul.id, episode,
@@ -816,6 +842,55 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         pilihanSub = Simpanan.bahasaSub(ctx)
         pilihanDub = Simpanan.bahasaAudio(ctx) == "en"
         audioManual = false
+        if (unduhanLokal != null) {
+            // Offline: tidak ada pencarian calon, tidak ada sub
+            // jaringan. Audio dan kualitas persis yang diunduh;
+            // sub dari berkas pendamping mengikuti jam video.
+            val item = unduhanLokal
+            val berkas = PengelolaUnduhan.berkasVideo(ctx, item)
+            if (!berkas.exists() || berkas.length() == 0L) {
+                gagal = true; memuat = false
+                com.animekit.app.data.LaporanGalat.kejadian(
+                    "Berkas unduhan tidak ditemukan",
+                    "id=${judul.id} ep=$episode")
+                return@LaunchedEffect
+            }
+            pilihanDub = item.audio == "en"
+            if (pilihanSub != "off" &&
+                pilihanSub !in item.subBahasa)
+                pilihanSub = item.subBahasa.firstOrNull() ?: "off"
+            val calonLokal = Calon(
+                url = "file://" + berkas.absolutePath,
+                referer = "", label = "Unduhan",
+                tinggi = item.kualitas,
+                kualitas = listOf(item.kualitas),
+                subs = item.subBahasa.map { bahasa ->
+                    SubBerkas(bahasa, "file://" +
+                        PengelolaUnduhan.berkasSub(ctx, item, bahasa)
+                            .absolutePath)
+                },
+                dub = item.audio == "en",
+                bersih = true, selaras = true)
+            calon = listOf(calonLokal)
+            indeks = 0
+            // Berkas offline satu kualitas: mode Otomatis
+            // menampilkan kualitas unduhan apa adanya, pilihan
+            // manual streaming tidak memotong berkas lokal.
+            kualitasPilih = Kualitas.OTOMATIS
+            kualitasManual = false
+            kualitasAda = listOf(item.kualitas)
+            kualitasJalan = item.kualitas
+            if (durasi <= 0 && item.durasiDetik > 0)
+                durasi = item.durasiDetik * 1000L
+            val awalLokal = Simpanan.progresJudul(ctx, judul.id)
+                ?.takeIf { it.episode == episode &&
+                    !tamat(it.posisi, it.durasi) }?.posisi
+                ?: item.posisiTontonan
+            posisi = awalLokal
+            memuat = false
+            siapkan(calonLokal, awalLokal)
+            return@LaunchedEffect
+        }
         scope.launch {
             val s = withTimeoutOrNull(6000) {
                 Katalog.subIndonesia(judul.id, episode) }
@@ -978,7 +1053,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var sudahLengkapiSumber by remember(judul.id, episode) {
         mutableStateOf(false) }
     LaunchedEffect(calon.isNotEmpty(), judul.id, episode) {
-        if (calon.isEmpty() || sudahLengkapiSumber) return@LaunchedEffect
+        if (offline || calon.isEmpty() || sudahLengkapiSumber)
+            return@LaunchedEffect
         sudahLengkapiSumber = true
         // Kerja latar berat (siapkan server lagi) HANYA bila buffer
         // depan benar sehat; batas tunggu lama membuatnya jalan
@@ -1059,7 +1135,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // calon (Inggris didahulukan) diterjemahkan server ke
         // Indonesia, cue tetap persis. Bahasa lain = trek sebahasa
         // berikutnya. Maks 3 cadangan supaya tidak menunggu lama.
-        val cadangan = if (subEfektif == "id") {
+        val cadangan = if (offline) emptyList()
+        else if (subEfektif == "id") {
             calon.flatMap { it.subs }
                 .sortedBy { if (it.lang == "en") 0 else 1 }
                 .mapNotNull { Subtitel.urlTerjemahId(it.url) }
@@ -1077,6 +1154,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         for ((url, jalur) in antrean) {
             val (kode, hasil) = withContext(Dispatchers.IO) {
                 runCatching {
+                    if (url.startsWith("file:")) {
+                        val teks = java.io.File(
+                            url.removePrefix("file://")).readText()
+                        return@runCatching 200 to Subtitel.parseSemua(teks)
+                    }
                     // Terjemahan pertama server bisa +-10 dtk;
                     // batas panggil 30 dtk, header UA persis pemutar.
                     Katalog.http.newBuilder()
@@ -1116,6 +1198,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 if (posisi > 0) Sumber.simpanBandwidth(ctx)
                 if (player.mediaItemCount > 0 && posisi > 0) Simpanan.simpanProgres(ctx,
                     Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
+                unduhanLokal?.let {
+                    PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) }
             }
         }
         siklus?.addObserver(pengamat)
@@ -1131,6 +1215,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             override fun onRenderedFirstFrame() {
                 DebugWaktu.framePertama() // DEBUG-WAKTU
                 bingkai = true; gagal = false; memuat = false
+                // Gambar sudah tampil: lompatan penonton harus
+                // presisi. CLOSEST_SYNC hanya untuk muat awal
+                // supaya resume tidak hitam menunggu keyframe.
+                player.setSeekParameters(SeekParameters.EXACT)
                 // Frame pertama = host terbukti sehat di jaringan HP
                 // ini; catat lokal sekali per calon (QoE Media3).
                 calon.getOrNull(indeks)?.let { c ->
@@ -1201,6 +1289,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 galatJaringanLokal = error.errorCode ==
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                if (offline) { gagal = true; memuat = false; return }
                 gantiCalon(indeks + 1)
                 galatJaringanLokal = false
             }
@@ -1221,8 +1310,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         player.addListener(pendengar)
         onDispose {
-            if (player.mediaItemCount > 0 && posisi > 0) Simpanan.simpanProgres(ctx,
-                Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
+            if (player.mediaItemCount > 0 && posisi > 0) {
+                Simpanan.simpanProgres(ctx,
+                    Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
+                unduhanLokal?.let {
+                    PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) }
+            }
             if (posisi > 0) Sumber.simpanBandwidth(ctx)
             player.removeListener(pendengar); player.release()
         }
@@ -1232,7 +1325,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // jadi tombol Berikutnya tidak menunggu pencarian calon lagi.
     LaunchedEffect(bingkai, episode) {
         val berikut = judul.episodeSesudah(episode)
-        if (bingkai && berikut != null) {
+        if (!offline && bingkai && berikut != null) {
             var sehat = false
             repeat(3) { if (!sehat) sehat = tungguBufferSehat(25_000, 60_000) }
             if (!sehat) return@LaunchedEffect
@@ -1249,8 +1342,18 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // bila Putar Otomatis nyala. Tutup = batal, kembali ke kontrol.
     LaunchedEffect(layarBerikut, otomatisBerikut) {
         if (layarBerikut) {
-            for (detik in 10 downTo 0) { hitungBerikut = detik; delay(1000) }
-            if (otomatisBerikut) judul.episodeSesudah(episode)?.let(onEpisode)
+            // Hitungan berhenti selama aplikasi di latar: kembali
+            // dari Home tidak langsung terlempar episode berikut.
+            var detik = 10
+            while (detik >= 0) {
+                hitungBerikut = detik
+                delay(1000)
+                if (siklus?.currentState
+                        ?.isAtLeast(Lifecycle.State.STARTED) != false)
+                    detik--
+            }
+            if (otomatisBerikut) judul.episodeSesudah(episode)
+                ?.let(onEpisode)
         }
     }
     LaunchedEffect(Unit) {
@@ -1305,7 +1408,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             tikSimpan += 500
             if (player.mediaItemCount > 0 && posisi > 3000 && tikSimpan >= 5000) { tikSimpan = 0
                 Simpanan.simpanProgres(ctx,
-                    Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster)) }
+                    Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
+                unduhanLokal?.let {
+                    PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) } }
             // 15 detik tanpa frame DAN buffer tidak maju: ganti host.
             // Batas 6 detik lama membuang calon sehat di 4G lambat
             // sebelum frame pertama sempat tiba, lalu semua calon
@@ -1315,7 +1420,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // tanpa frame pernah tampil membuat watchdog lama
             // tidak pernah jalan dan layar 0:00 sampai tenggat
             // total 45 dtk (Solo S2 ep1, pengguna 2026-12-18).
-            if (!bingkai && calon.isNotEmpty() && !gagal && !memuat) {
+            if (!offline && !bingkai && calon.isNotEmpty() &&
+                !gagal && !memuat) {
                 // Buffer masih maju = segmen 4G lambat sedang tiba,
                 // jangan dibunuh watchdog (semua calon habis
                 // bergiliran, layar gagal total 2026-12-18).
@@ -1381,6 +1487,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     var tampil by remember { mutableStateOf(true) }
     var ketukan by remember { mutableStateOf(0) }
+    // Terkunci: Kembali hanya memunculkan tombol buka kunci,
+    // tidak keluar pemutar (ketuk tidak sengaja di saku/tas).
+    BackHandler(terkunci) { tampil = true; ketukan++ }
     LaunchedEffect(tampil, ingin, ketukan, panel, terkunci) {
         if (tampil && (ingin || terkunci) && !panel) { delay(4000); tampil = false } // REA 4000
     }
@@ -1685,7 +1794,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 pilihanSub = pilihanSub, pilihanDub = pilihanDub,
                 // Indonesia tersedia bila ada trek id ATAU trek bahasa
                 // lain yang bisa diterjemahkan server cue tetap.
-                subAdaId = subId != null || calon.any { c -> c.subs.isNotEmpty() },
+                subAdaId = if (offline)
+                    calon.any { c -> c.subs.any { it.lang == "id" } }
+                else subId != null ||
+                    calon.any { c -> c.subs.isNotEmpty() },
                 layarPenuh = layarPenuh,
                 onTerapkan = { dub, sub ->
                     panelBawah = ""

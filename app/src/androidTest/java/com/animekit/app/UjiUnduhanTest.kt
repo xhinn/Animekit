@@ -1,0 +1,351 @@
+package com.animekit.app
+
+import android.util.Log
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.animekit.app.data.Calon
+import com.animekit.app.data.ItemUnduhan
+import com.animekit.app.data.JedaUnduh
+import com.animekit.app.data.Katalog
+import com.animekit.app.data.KontrolUnduh
+import com.animekit.app.data.MesinUnduh
+import com.animekit.app.data.StatusUnduhan
+import com.animekit.app.data.SubBerkas
+import com.animekit.app.data.UraiHls
+import com.animekit.app.data.tambahKeAntrean
+import com.animekit.app.pemutar.CueSub
+import com.animekit.app.pemutar.Subtitel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Uji unduhan fixture kecil: urai daftar putar, antrean
+ * anti-dobel, unduh segmen lokal, jeda/lanjut dari indeks,
+ * sub pendamping, dan putar hasil rakitan di Media3.
+ * Tidak mengunduh episode penuh.
+ */
+@UnstableApi
+@RunWith(AndroidJUnit4::class)
+class UjiUnduhanTest {
+
+    private fun catat(pesan: String) = Log.i("UjiUnduhan", pesan)
+
+    @Test
+    fun uraiMasterDanVarian() {
+        val master = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080
+            1080.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720
+            720.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=854x480
+            480.m3u8
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        assertEquals(listOf(1080, 720, 480),
+            master.varian.map { it.tinggi })
+        assertEquals("https://gudang.example/720.m3u8",
+            UraiHls.pilihVarian(master.varian, 720)?.url)
+        // Kualitas tidak tersedia tidak turun diam-diam.
+        val tanpa1080 = master.varian.filter { it.tinggi != 1080 }
+        assertNull(UraiHls.pilihVarian(tanpa1080, 1080))
+        catat("urai master lulus")
+    }
+
+    @Test
+    fun uraiSegmenRentangKunciDanPeta() {
+        val daftar = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:7
+            #EXT-X-MAP:URI="init.mp4",BYTERANGE="800@0"
+            #EXT-X-KEY:METHOD=AES-128,URI="kunci.bin",IV=0x00000000000000000000000000000007
+            #EXTINF:6.0,
+            #EXT-X-BYTERANGE:1000@0
+            film.mp4
+            #EXTINF:6.0,
+            #EXT-X-BYTERANGE:1000
+            film.mp4
+            #EXT-X-ENDLIST
+            """.trimIndent(), "https://gudang.example/720.m3u8")
+        assertEquals("https://gudang.example/init.mp4", daftar.petaInit)
+        assertEquals(0L to 800L, daftar.rentangInit)
+        assertEquals(2, daftar.segmen.size)
+        assertEquals(0L to 1000L, daftar.segmen[0].rentang)
+        // Rentang tanpa offset meneruskan akhir rentang sebelumnya.
+        assertEquals(1000L to 1000L, daftar.segmen[1].rentang)
+        assertEquals(7L, daftar.segmen[0].urutanMedia)
+        assertEquals(8L, daftar.segmen[1].urutanMedia)
+        assertEquals("https://gudang.example/kunci.bin",
+            daftar.segmen[0].kunciUrl)
+        assertEquals(12.0, daftar.durasiTotal, 0.001)
+        catat("urai segmen lulus")
+    }
+
+    @Test
+    fun antreanAntiDobelDanJson() {
+        val a = ItemUnduhan(id = 21, episode = 1, judul = "Uji",
+            kualitas = 720, audio = "ja")
+        val (satu, baru1) = tambahKeAntrean(emptyList(), a)
+        val (dua, baru2) = tambahKeAntrean(satu, a.copy(
+            status = StatusUnduhan.JALAN))
+        assertTrue(baru1)
+        assertFalse(baru2)
+        assertEquals(1, dua.size)
+        // Kualitas lain episode sama boleh antre terpisah.
+        val (tiga, baru3) = tambahKeAntrean(dua, a.copy(kualitas = 1080))
+        assertTrue(baru3)
+        assertEquals(2, tiga.size)
+        val pulih = ItemUnduhan.dariJson(a.copy(
+            indeksSegmen = 40, totalSegmen = 100,
+            subBahasa = listOf("id", "en")).keJson())
+        assertEquals(40, pulih.indeksSegmen)
+        assertEquals(listOf("id", "en"), pulih.subBahasa)
+        assertEquals(0.4f, pulih.progres, 0.001f)
+        catat("antrean anti-dobel lulus")
+    }
+
+    @Test
+    fun bahasaSubDanVtt() {
+        // Pilihan penonton dulu, lalu Indonesia dan Inggris, maks 3.
+        assertEquals(listOf("es", "id", "en"),
+            MesinUnduh.bahasaSubUnduhan("es",
+                listOf("en", "id", "es", "ja")))
+        assertEquals(listOf("id", "en"),
+            MesinUnduh.bahasaSubUnduhan("off", listOf("en", "id")))
+        assertEquals(listOf("en"),
+            MesinUnduh.bahasaSubUnduhan("id", listOf("en")))
+        val vtt = MesinUnduh.cueKeVtt(listOf(
+            CueSub(1000, 2500, "Halo dunia"),
+            CueSub(61000, 63000, "Baris kedua")))
+        val cues = Subtitel.parse(vtt)
+        assertEquals(2, cues.size)
+        assertEquals(1000L, cues[0].mulaiMs)
+        assertEquals("Baris kedua", cues[1].teks)
+        catat("bahasa sub dan vtt lulus")
+    }
+
+    @Test
+    fun dekripsiAes128() {
+        val kunci = ByteArray(16) { it.toByte() }
+        val iv = MesinUnduh.ivDariUrutan(7)
+        val asli = "segmen rahasia uji".toByteArray()
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE,
+            SecretKeySpec(kunci, "AES"), IvParameterSpec(iv))
+        val terenkripsi = cipher.doFinal(asli)
+        assertArrayEquals(asli,
+            MesinUnduh.dekripsiAes128(terenkripsi, kunci, iv))
+        catat("dekripsi aes lulus")
+    }
+
+    /** Server HTTP lokal kecil untuk fixture, tanpa jaringan luar. */
+    private class ServerUji(private val isi: Map<String, ByteArray>) {
+        private val soket = ServerSocket(0)
+        val port: Int get() = soket.localPort
+        @Volatile private var jalan = true
+        private val utas = Thread {
+            while (jalan) {
+                runCatching {
+                    soket.accept().use { klien ->
+                        val masuk = klien.getInputStream()
+                            .bufferedReader()
+                        val baris = masuk.readLine() ?: return@use
+                        val jalur = baris.split(" ")
+                            .getOrNull(1)?.substringBefore("?") ?: "/"
+                        var rentang: String? = null
+                        while (true) {
+                            val h = masuk.readLine()
+                            if (h.isNullOrEmpty()) break
+                            if (h.startsWith("Range:", true))
+                                rentang = h.substringAfter(":").trim()
+                        }
+                        val data = isi[jalur]
+                        val keluar = klien.getOutputStream()
+                        if (data == null) {
+                            keluar.write(("HTTP/1.1 404 Tidak Ada\r\n" +
+                                "Content-Length: 0\r\n\r\n").toByteArray())
+                        } else if (rentang != null) {
+                            val cocok = Regex("""bytes=(\d+)-(\d*)""")
+                                .find(rentang)
+                            val mulai = cocok?.groupValues?.get(1)
+                                ?.toInt() ?: 0
+                            val akhir = cocok?.groupValues?.get(2)
+                                ?.toIntOrNull() ?: (data.size - 1)
+                            val potong = data.copyOfRange(mulai,
+                                minOf(data.size, akhir + 1))
+                            keluar.write(("HTTP/1.1 206 Sebagian\r\n" +
+                                "Content-Length: ${potong.size}\r\n" +
+                                "Content-Range: bytes $mulai-" +
+                                "${mulai + potong.size - 1}/${data.size}\r\n" +
+                                "\r\n").toByteArray())
+                            keluar.write(potong)
+                        } else {
+                            keluar.write(("HTTP/1.1 200 OK\r\n" +
+                                "Content-Length: ${data.size}\r\n\r\n")
+                                .toByteArray())
+                            keluar.write(data)
+                        }
+                        keluar.flush()
+                    }
+                }
+            }
+        }
+
+        fun mulai(): ServerUji { utas.isDaemon = true; utas.start(); return this }
+        fun berhenti() { jalan = false; runCatching { soket.close() } }
+    }
+
+    @Test
+    fun unduhJedaLanjutDanPutarOffline() {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val ctx = instr.targetContext
+        val tsUtuh = instr.context.assets.open("uji.ts")
+            .use { it.readBytes() }
+        assertTrue("fixture ts kosong", tsUtuh.size > 10_000)
+        // Tiga segmen: potongan byte TS yang sama, rakitan harus
+        // persis berkas aslinya.
+        val batas1 = tsUtuh.size / 3
+        val batas2 = tsUtuh.size * 2 / 3
+        val segmen = listOf(
+            tsUtuh.copyOfRange(0, batas1),
+            tsUtuh.copyOfRange(batas1, batas2),
+            tsUtuh.copyOfRange(batas2, tsUtuh.size))
+        val master = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720
+            720.m3u8
+            """.trimIndent()
+        val varian = """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:2
+            #EXTINF:1.0,
+            seg0.ts
+            #EXTINF:1.0,
+            seg1.ts
+            #EXTINF:1.0,
+            seg2.ts
+            #EXT-X-ENDLIST
+            """.trimIndent()
+        val subId = "WEBVTT\n\n00:00:00.500 --> 00:00:02.000\n" +
+            "Subtitel uji offline\n"
+        val server = ServerUji(mapOf(
+            "/master.m3u8" to master.toByteArray(),
+            "/720.m3u8" to varian.toByteArray(),
+            "/seg0.ts" to segmen[0],
+            "/seg1.ts" to segmen[1],
+            "/seg2.ts" to segmen[2],
+            "/sub-id.vtt" to subId.toByteArray(),
+        )).mulai()
+        try {
+            val basis = "http://127.0.0.1:${server.port}"
+            val calon = Calon(url = "$basis/master.m3u8", referer = "",
+                label = "Sub", tinggi = 720, kualitas = listOf(720),
+                subs = listOf(SubBerkas("id", "$basis/sub-id.vtt")),
+                bersih = true, selaras = true)
+            val folder = File(ctx.cacheDir, "uji-unduhan")
+                .apply { deleteRecursively(); mkdirs() }
+            val sebagian = File(folder, "video.part")
+            // Jeda sesudah segmen pertama tertulis.
+            val indeksTerakhir = AtomicInteger(0)
+            var jeda = false
+            try {
+                runBlocking {
+                    MesinUnduh.unduh(Katalog.http, calon, 720, sebagian,
+                        mulaiIndeks = 0, totalSegmenDiketahui = 0,
+                        kontrol = {
+                            if (indeksTerakhir.get() >= 1)
+                                KontrolUnduh.JEDA
+                            else KontrolUnduh.LANJUT
+                        },
+                        onProgres = {
+                            indeksTerakhir.set(it.indeksSelesai)
+                        })
+                }
+                fail("unduhan seharusnya jeda")
+            } catch (e: JedaUnduh) {
+                jeda = true
+            }
+            assertTrue(jeda)
+            assertEquals(1, indeksTerakhir.get())
+            assertEquals(segmen[0].size.toLong(), sebagian.length())
+            catat("jeda di indeks 1 lulus")
+            // Lanjut dari indeks tersimpan memakai calon segar.
+            val hasil = runBlocking {
+                MesinUnduh.unduh(Katalog.http, calon, 720, sebagian,
+                    mulaiIndeks = indeksTerakhir.get(),
+                    totalSegmenDiketahui = 3,
+                    kontrol = { KontrolUnduh.LANJUT },
+                    onProgres = { indeksTerakhir.set(it.indeksSelesai) })
+            }
+            assertEquals("ts", hasil.ekstensi)
+            assertEquals(3, hasil.totalSegmen)
+            assertArrayEquals(tsUtuh, sebagian.readBytes())
+            catat("lanjut dan rakit segmen lulus")
+            // Sub pendamping.
+            val berkasSub = File(folder, "sub-id.vtt")
+            assertTrue(MesinUnduh.unduhSub(Katalog.http, calon, "id",
+                berkasSub))
+            val cues = Subtitel.parse(berkasSub.readText())
+            assertEquals(1, cues.size)
+            assertEquals("Subtitel uji offline", cues[0].teks)
+            catat("sub pendamping lulus")
+            // Hasil rakitan benar bisa diputar Media3.
+            val berkasVideo = File(folder, "video.ts")
+            sebagian.renameTo(berkasVideo)
+            val siap = CountDownLatch(1)
+            val galat = arrayOfNulls<String>(1)
+            var player: ExoPlayer? = null
+            instr.runOnMainSync {
+                player = ExoPlayer.Builder(ctx).build().apply {
+                    addListener(object : Player.Listener {
+                        override fun onRenderedFirstFrame() {
+                            siap.countDown()
+                        }
+                        override fun onPlayerError(
+                            error: androidx.media3.common
+                                .PlaybackException) {
+                            galat[0] = error.errorCodeName
+                            siap.countDown()
+                        }
+                    })
+                    setMediaSource(DefaultMediaSourceFactory(
+                        DefaultDataSource.Factory(ctx))
+                        .createMediaSource(MediaItem.fromUri(
+                            "file://" + berkasVideo.absolutePath)))
+                    prepare()
+                    playWhenReady = true
+                }
+            }
+            val tampil = siap.await(20, TimeUnit.SECONDS)
+            instr.runOnMainSync { player?.release() }
+            assertTrue("frame pertama tidak tampil: ${galat[0]}", tampil)
+            assertNull(galat[0])
+            catat("putar hasil rakitan lulus")
+            folder.deleteRecursively()
+        } finally {
+            server.berhenti()
+        }
+    }
+}

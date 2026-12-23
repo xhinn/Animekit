@@ -252,6 +252,12 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Judul?>(null) }
     var putar by remember { mutableStateOf<Pair<Judul, Int>?>(null) }
+    // Item unduhan yang sedang diputar offline; null = streaming.
+    var putarLokal by remember {
+        mutableStateOf<com.animekit.app.data.ItemUnduhan?>(null) }
+    LaunchedEffect(Unit) {
+        com.animekit.app.data.PengelolaUnduhan.siapkan(ctx)
+    }
     var ulang by remember { mutableIntStateOf(0) }
     var subPustaka by rememberSaveable { mutableIntStateOf(0) }
     val simpan = rememberSaveableStateHolder()
@@ -296,15 +302,22 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(durasi = 300)) { // pemutar REA fade 300
             LayarPutar(putar!!.first, putar!!.second,
-                onKembali = { putar = null },
-                onEpisode = { ep -> putar = putar!!.first to ep })
+                onKembali = { putar = null; putarLokal = null },
+                onEpisode = { ep ->
+                    // Episode berikut yang sudah diunduh tetap
+                    // offline; yang belum kembali streaming.
+                    putarLokal = com.animekit.app.data.PengelolaUnduhan
+                        .selesaiEpisode(putar!!.first.id, ep)
+                    putar = putar!!.first to ep
+                },
+                unduhanLokal = putarLokal)
         }
         detail != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(geserX = 120f)) {
             simpan.SaveableStateProvider("detail") {
                 LayarDetail(detail!!,
                     onKembali = { tutupDetail() },
-                    onPutar = { ep -> putar = detail!! to ep })
+                    onPutar = { ep -> putarLokal = null; putar = detail!! to ep })
             }
         }
         else -> Scaffold(containerColor = Hitam,
@@ -325,12 +338,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         }
                     }
                     tab == 0 -> LayarBeranda(daftar, onDetail = { detail = it },
-                        onPutar = { j, ep -> putar = j to ep })
+                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     tab == 1 -> LayarJelajah(daftar, false) { detail = it }
                     tab == 2 -> LayarIntip(daftar, onDetail = { detail = it },
-                        onPutar = { j, ep -> putar = j to ep })
+                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
-                        onDetail = { detail = it }, onPutar = { j, ep -> putar = j to ep })
+                        onDetail = { detail = it },
+                        onPutar = { j, ep -> putarLokal = null; putar = j to ep },
+                        onPutarOffline = { j, item ->
+                            putarLokal = item; putar = j to item.episode
+                        })
                     else -> LayarAkun {
                         // Buang posisi tab lama supaya tab yang diminta terbuka.
                         simpan.removeState("tab3"); subPustaka = it; tab = 3 }
@@ -681,7 +698,8 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 Spacer(Modifier.height(12.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(
+                        if (peringkat) 16.dp else 8.dp)) {
                     itemsIndexed(isi, key = { _, j -> j.id }) { i, j ->
                         KartuPoster(j, peringkat = if (peringkat) i + 1 else 0,
                             lebar = lebar,

@@ -113,6 +113,26 @@ object Simpanan {
                 if (mode in listOf(1080, 720, 480)) mode else 0)
             .putBoolean("kualitasMigrasiOtomatis", true).apply()
 
+    // Kualitas unduhan pilihan penonton, tidak dikunci 720p:
+    // 480/720/1080, pilihan terakhir diingat. Awal 720p.
+    fun kualitasUnduhan(ctx: Context): Int {
+        val v = prefs(ctx).getInt("kualitasUnduhan", 720)
+        return if (v in listOf(480, 720, 1080)) v else 720
+    }
+
+    fun ubahKualitasUnduhan(ctx: Context, kualitas: Int) =
+        prefs(ctx).edit().putInt("kualitasUnduhan",
+            if (kualitas in listOf(480, 720, 1080)) kualitas else 720)
+            .apply()
+
+    // Unduhan hanya lewat Wi-Fi, bawaan menyala supaya kuota
+    // seluler penonton global tidak habis diam-diam.
+    fun wifiSajaUnduhan(ctx: Context): Boolean =
+        prefs(ctx).getBoolean("unduhWifiSaja", true)
+
+    fun ubahWifiSajaUnduhan(ctx: Context, nilai: Boolean) =
+        prefs(ctx).edit().putBoolean("unduhWifiSaja", nilai).apply()
+
     // Kesehatan host lokal (pola QoE Media3 PlaybackStatsListener):
     // host yang terbukti gagal di jaringan HP ini dicatat di HP saja,
     // tidak dikirim ke mana pun. Skor -6..6; sukses +1, gagal -2.

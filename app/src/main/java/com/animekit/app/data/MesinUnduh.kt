@@ -1,0 +1,619 @@
+package com.animekit.app.data
+
+import com.animekit.app.pemutar.CueSub
+import com.animekit.app.pemutar.Subtitel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.URI
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Mesin unduhan HLS pola CloudStream yang disesuaikan Animekit:
+ * segmen diambil 3 sambungan paralel, ditulis urut ke satu berkas,
+ * indeks segmen terakhir yang tertulis jadi titik lanjut. Tautan
+ * stream TIDAK pernah disimpan: lanjut selalu memakai calon segar
+ * dari server penyiap, yang disimpan hanya indeks segmennya.
+ */
+
+class GalatUnduh(pesan: String) : Exception(pesan)
+
+/** Jeda diminta penonton atau Wi-Fi hilang: berkas sebagian tetap. */
+class JedaUnduh(val karenaWifi: Boolean = false) : Exception("jeda")
+
+/** Batal diminta penonton: pengelola membersihkan berkas sebagian. */
+class BatalUnduh : Exception("batal")
+
+enum class KontrolUnduh { LANJUT, JEDA, JEDA_WIFI, BATAL }
+
+data class VarianHls(
+    val url: String,
+    val tinggi: Int,
+    val bandwidth: Long,
+    val audioTerpisah: Boolean = false,
+)
+
+data class SegmenHls(
+    val url: String,
+    val durasi: Double,
+    // Rentang byte (offset, panjang); null = seluruh berkas segmen.
+    val rentang: Pair<Long, Long>? = null,
+    val kunciUrl: String? = null,
+    val iv: ByteArray? = null,
+    val urutanMedia: Long = 0,
+)
+
+data class DaftarPutarHls(
+    val varian: List<VarianHls> = emptyList(),
+    val segmen: List<SegmenHls> = emptyList(),
+    val petaInit: String? = null,
+    val rentangInit: Pair<Long, Long>? = null,
+    val durasiTotal: Double = 0.0,
+    val enkripsiTakDidukung: Boolean = false,
+)
+
+object UraiHls {
+    fun gabung(basis: String, relatif: String): String {
+        val r = relatif.trim()
+        if (r.startsWith("http://") || r.startsWith("https://")) return r
+        return runCatching { URI(basis).resolve(r).toString() }
+            .getOrDefault(basis.substringBeforeLast("/") + "/" + r)
+    }
+
+    private fun atribut(baris: String, nama: String): String? {
+        // Atribut HLS: NAMA=nilai atau NAMA="nilai, berkoma".
+        val pola = Regex("""(?:^|[:,])""" + Regex.escape(nama) +
+            """=(?:"([^"]*)"|([^,]*))""")
+        val m = pola.find(baris) ?: return null
+        return (m.groupValues[1].ifEmpty { m.groupValues[2] }).trim()
+    }
+
+    private fun rentangByte(nilai: String?, akhirSebelum: Long): Pair<Long, Long>? {
+        if (nilai.isNullOrBlank()) return null
+        val potong = nilai.split("@")
+        val panjang = potong[0].trim().toLongOrNull() ?: return null
+        val offset = potong.getOrNull(1)?.trim()?.toLongOrNull()
+            ?: akhirSebelum
+        return offset to panjang
+    }
+
+    fun urai(teks: String, basisUrl: String,
+             kunciPlaylist: String = ""): DaftarPutarHls {
+        val bersih = Sumber.bukaPlaylist(teks, kunciPlaylist)
+        if (!bersih.contains("#EXTM3U"))
+            throw GalatUnduh("Daftar putar video tidak terbaca.")
+        val varian = mutableListOf<VarianHls>()
+        val segmen = mutableListOf<SegmenHls>()
+        // Grup audio terpisah: nama grup -> URI daftar putar audionya.
+        val grupAudio = mutableMapOf<String, String>()
+        var petaInit: String? = null
+        var rentangInit: Pair<Long, Long>? = null
+        var urutanMedia = 0L
+        var durasiBerikut = 0.0
+        var rentangBerikut: String? = null
+        var kunciUrl: String? = null
+        var iv: ByteArray? = null
+        var enkripsiTakDidukung = false
+        var akhirRentang = 0L
+        var urlRentangTerakhir = ""
+        var varianMenunggu: Triple<Int, Long, String?>? = null
+        for (mentah in bersih.lines()) {
+            val baris = mentah.trim()
+            if (baris.isEmpty()) continue
+            when {
+                baris.startsWith("#EXT-X-MEDIA:") -> {
+                    if (atribut(baris, "TYPE") == "AUDIO") {
+                        val grup = atribut(baris, "GROUP-ID") ?: ""
+                        val uri = atribut(baris, "URI")
+                        if (grup.isNotEmpty() && !uri.isNullOrBlank())
+                            grupAudio[grup] = gabung(basisUrl, uri)
+                    }
+                }
+                baris.startsWith("#EXT-X-STREAM-INF:") -> {
+                    val resolusi = atribut(baris, "RESOLUTION") ?: ""
+                    val tinggi = resolusi.substringAfter("x", "")
+                        .toIntOrNull() ?: 0
+                    val bandwidth = (atribut(baris, "AVERAGE-BANDWIDTH")
+                        ?: atribut(baris, "BANDWIDTH"))
+                        ?.toLongOrNull() ?: 0L
+                    varianMenunggu = Triple(tinggi, bandwidth,
+                        atribut(baris, "AUDIO"))
+                }
+                baris.startsWith("#EXT-X-MEDIA-SEQUENCE:") ->
+                    urutanMedia = baris.substringAfter(":").trim()
+                        .toLongOrNull() ?: 0L
+                baris.startsWith("#EXT-X-MAP:") -> {
+                    atribut(baris, "URI")?.let { petaInit = gabung(basisUrl, it) }
+                    rentangInit = rentangByte(atribut(baris, "BYTERANGE"), 0L)
+                }
+                baris.startsWith("#EXT-X-KEY:") -> {
+                    when (atribut(baris, "METHOD")?.uppercase()) {
+                        "NONE", null -> { kunciUrl = null; iv = null }
+                        "AES-128" -> {
+                            kunciUrl = atribut(baris, "URI")
+                                ?.let { gabung(basisUrl, it) }
+                            iv = atribut(baris, "IV")?.let { heksKeByte(it) }
+                        }
+                        else -> enkripsiTakDidukung = true
+                    }
+                }
+                baris.startsWith("#EXT-X-BYTERANGE:") ->
+                    rentangBerikut = baris.substringAfter(":").trim()
+                baris.startsWith("#EXTINF:") ->
+                    durasiBerikut = baris.substringAfter(":")
+                        .substringBefore(",").trim().toDoubleOrNull() ?: 0.0
+                baris.startsWith("#") -> Unit
+                else -> {
+                    val url = gabung(basisUrl, baris)
+                    val v = varianMenunggu
+                    if (v != null) {
+                        varian += VarianHls(url, v.first, v.second,
+                            audioTerpisah = v.third != null &&
+                                grupAudio.containsKey(v.third))
+                        varianMenunggu = null
+                    } else {
+                        val akhir = if (url == urlRentangTerakhir)
+                            akhirRentang else 0L
+                        val rentang = rentangByte(rentangBerikut, akhir)
+                        if (rentang != null) {
+                            akhirRentang = rentang.first + rentang.second
+                            urlRentangTerakhir = url
+                        }
+                        segmen += SegmenHls(url, durasiBerikut, rentang,
+                            kunciUrl, iv, urutanMedia)
+                        urutanMedia++
+                        durasiBerikut = 0.0
+                        rentangBerikut = null
+                    }
+                }
+            }
+        }
+        return DaftarPutarHls(varian, segmen, petaInit, rentangInit,
+            segmen.sumOf { it.durasi }, enkripsiTakDidukung)
+    }
+
+    fun heksKeByte(heks: String): ByteArray? {
+        var s = heks.trim().lowercase()
+        if (s.startsWith("0x")) s = s.substring(2)
+        if (s.length % 2 == 1) s = "0$s"
+        if (s.isEmpty() || s.any { it !in '0'..'9' && it !in 'a'..'f' })
+            return null
+        val hasil = ByteArray(16)
+        val mentah = ByteArray(s.length / 2) {
+            s.substring(it * 2, it * 2 + 2).toInt(16).toByte()
+        }
+        // IV HLS selalu 128 bit; nilai pendek diisi nol di depan.
+        mentah.copyInto(hasil, 16 - minOf(16, mentah.size),
+            maxOf(0, mentah.size - 16))
+        return hasil
+    }
+
+    /**
+     * Varian persis kualitas pilihan. Tidak ada = null, pemanggil
+     * wajib memberitahu penonton; tidak pernah turun diam-diam.
+     * Varian tanpa RESOLUTION (tinggi 0) hanya cocok bila satu-
+     * satunya dan calon menyatakan tinggi itu.
+     */
+    fun pilihVarian(varian: List<VarianHls>, kualitas: Int,
+                    tinggiCalon: Int = 0): VarianHls? =
+        varian.firstOrNull { it.tinggi == kualitas }
+            ?: varian.singleOrNull()
+                ?.takeIf { it.tinggi == 0 && tinggiCalon == kualitas }
+
+    /** Perkiraan ukuran dari bandwidth varian dan durasi episode. */
+    fun perkiraanByte(bandwidth: Long, durasiDetik: Double,
+                      kualitas: Int): Long {
+        val bps = if (bandwidth > 0) bandwidth else when (kualitas) {
+            480 -> 1_000_000L
+            1080 -> 4_500_000L
+            else -> 2_000_000L
+        }
+        val durasi = if (durasiDetik > 0) durasiDetik else 24.0 * 60
+        return (bps * durasi / 8).toLong()
+    }
+}
+
+data class ProgresMesin(
+    val indeksSelesai: Int,
+    val totalSegmen: Int,
+    val byteSelesai: Long,
+    val bytePerkiraan: Long,
+    val kecepatanBps: Long,
+    val sisaDetik: Long,
+)
+
+data class HasilMesin(
+    val ekstensi: String,
+    val totalSegmen: Int,
+    val byteTotal: Long,
+    val durasiDetik: Double,
+)
+
+object MesinUnduh {
+    private const val UA = "Mozilla/5.0 (Linux; Android 14) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/149.0.0.0 Mobile Safari/537.36"
+    const val SAMBUNGAN_SEGMEN = 3
+
+    private fun permintaan(calon: Calon, url: String,
+                           rentang: Pair<Long, Long>? = null,
+                           mulaiDari: Long = -1): Request {
+        val b = Request.Builder().url(url).header("User-Agent", UA)
+        calon.headers.forEach { (k, v) -> b.header(k, v) }
+        if (calon.headers.keys.none { it.equals("Referer", true) } &&
+            calon.referer.isNotBlank())
+            b.header("Referer", calon.referer)
+        if (rentang != null) b.header("Range",
+            "bytes=${rentang.first}-${rentang.first + rentang.second - 1}")
+        else if (mulaiDari > 0) b.header("Range", "bytes=$mulaiDari-")
+        return b.build()
+    }
+
+    private fun ambilByte(http: OkHttpClient, calon: Calon, url: String,
+                          rentang: Pair<Long, Long>? = null): ByteArray {
+        var galatTerakhir: Exception? = null
+        repeat(3) { coba ->
+            try {
+                http.newCall(permintaan(calon, url, rentang))
+                    .execute().use { r ->
+                        if (r.code == 403 || r.code == 404 || r.code == 410)
+                            throw GalatUnduh(
+                                "Tautan video sudah kedaluwarsa (HTTP ${r.code}).")
+                        if (!r.isSuccessful)
+                            throw IOException("HTTP ${r.code}")
+                        val isi = r.body?.bytes()
+                            ?: throw IOException("isi kosong")
+                        if (rentang != null && r.code == 200) {
+                            // Gudang mengabaikan Range: potong sendiri
+                            // bila berkas utuhnya memang terkirim.
+                            val mulai = rentang.first.toInt()
+                            val akhir = mulai + rentang.second.toInt()
+                            if (akhir > isi.size) throw GalatUnduh(
+                                "Gudang video tidak mendukung lanjut unduhan.")
+                            return isi.copyOfRange(mulai, akhir)
+                        }
+                        return isi
+                    }
+            } catch (e: GalatUnduh) {
+                throw e
+            } catch (e: Exception) {
+                galatTerakhir = e
+                if (coba < 2) Thread.sleep(1000L * (coba + 1))
+            }
+        }
+        throw GalatUnduh("Segmen video gagal diambil: " +
+            (galatTerakhir?.message ?: "jaringan"))
+    }
+
+    private fun ambilTeks(http: OkHttpClient, calon: Calon,
+                          url: String): String =
+        String(ambilByte(http, calon, url), Charsets.UTF_8)
+
+    /** Daftar varian + perkiraan ukuran calon ini, untuk dialog. */
+    fun probeKualitas(http: OkHttpClient, calon: Calon,
+                      durasiDetik: Int): Map<Int, Long> {
+        if (calon.url.contains(".mp4")) {
+            val t = calon.tinggi.takeIf { it in listOf(480, 720, 1080) }
+                ?: return emptyMap()
+            return mapOf(t to UraiHls.perkiraanByte(0,
+                durasiDetik.toDouble(), t))
+        }
+        val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
+            calon.url, calon.kunciPlaylist)
+        if (master.varian.isEmpty()) {
+            val t = calon.tinggi.takeIf { it in listOf(480, 720, 1080) }
+                ?: return emptyMap()
+            return mapOf(t to UraiHls.perkiraanByte(0,
+                master.durasiTotal.ifZero(durasiDetik.toDouble()), t))
+        }
+        return master.varian
+            .filter { it.tinggi in listOf(480, 720, 1080) }
+            .associate { v ->
+                v.tinggi to UraiHls.perkiraanByte(v.bandwidth,
+                    durasiDetik.toDouble(), v.tinggi)
+            }
+    }
+
+    private fun Double.ifZero(cadangan: Double) =
+        if (this > 0) this else cadangan
+
+    /**
+     * Unduh satu episode dari calon segar. Berkas sebagian yang
+     * sudah ada diteruskan dari [mulaiIndeks]; jumlah segmen harus
+     * sama dengan unduhan sebelumnya, kalau tidak mulai dari nol
+     * supaya berkas tidak rusak campuran dua daftar putar.
+     */
+    suspend fun unduh(http: OkHttpClient, calon: Calon, kualitas: Int,
+                      berkasSebagian: File, mulaiIndeks: Int,
+                      totalSegmenDiketahui: Int,
+                      kontrol: () -> KontrolUnduh,
+                      onProgres: (ProgresMesin) -> Unit): HasilMesin {
+        if (calon.url.contains(".mp4"))
+            return unduhBerkasLangsung(http, calon, berkasSebagian,
+                kontrol, onProgres)
+        val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
+            calon.url, calon.kunciPlaylist)
+        val daftar: DaftarPutarHls
+        var bandwidth = 0L
+        if (master.varian.isNotEmpty()) {
+            val varian = UraiHls.pilihVarian(master.varian, kualitas,
+                calon.tinggi)
+                ?: throw GalatUnduh(
+                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
+            if (varian.audioTerpisah) throw GalatUnduh(
+                "Format audio terpisah episode ini belum didukung unduhan.")
+            bandwidth = varian.bandwidth
+            daftar = UraiHls.urai(ambilTeks(http, calon, varian.url),
+                varian.url, calon.kunciPlaylist)
+        } else {
+            if (calon.tinggi != 0 && calon.tinggi != kualitas &&
+                calon.kualitas.isNotEmpty() &&
+                kualitas !in calon.kualitas)
+                throw GalatUnduh(
+                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
+            daftar = master
+        }
+        if (daftar.enkripsiTakDidukung) throw GalatUnduh(
+            "Enkripsi video episode ini belum didukung unduhan.")
+        if (daftar.segmen.isEmpty()) throw GalatUnduh(
+            "Daftar segmen video kosong.")
+        val total = daftar.segmen.size
+        var indeks = mulaiIndeks
+        if (indeks > 0 && (totalSegmenDiketahui != total ||
+                !berkasSebagian.exists() || berkasSebagian.length() == 0L)) {
+            // Daftar putar berubah sejak jeda: mulai bersih, jangan
+            // menyambung dua susunan segmen yang berbeda.
+            berkasSebagian.delete()
+            indeks = 0
+        }
+        if (indeks >= total) {
+            return HasilMesin(ekstensiDari(berkasSebagian, daftar),
+                total, berkasSebagian.length(), daftar.durasiTotal)
+        }
+        berkasSebagian.parentFile?.mkdirs()
+        val kunciCache = mutableMapOf<String, ByteArray>()
+        fun kunci(url: String): ByteArray = kunciCache.getOrPut(url) {
+            ambilByte(http, calon, url)
+        }
+        fun bukaSegmen(seg: SegmenHls): ByteArray {
+            var isi = ambilByte(http, calon, seg.url, seg.rentang)
+            val urlKunci = seg.kunciUrl
+            if (urlKunci != null) {
+                val iv = seg.iv ?: ivDariUrutan(seg.urutanMedia)
+                isi = dekripsiAes128(isi, kunci(urlKunci), iv)
+            }
+            return isi
+        }
+        var byteSelesai = if (indeks > 0) berkasSebagian.length() else 0L
+        var perkiraan = UraiHls.perkiraanByte(bandwidth,
+            daftar.durasiTotal, kualitas)
+        val mulaiWaktu = System.currentTimeMillis()
+        var byteSesi = 0L
+        var ekstensi = if (daftar.petaInit != null) "mp4" else ""
+        FileOutputStream(berkasSebagian, indeks > 0).use { keluar ->
+            if (indeks == 0 && daftar.petaInit != null) {
+                val init = ambilByte(http, calon, daftar.petaInit,
+                    daftar.rentangInit)
+                keluar.write(init)
+                byteSelesai += init.size
+                byteSesi += init.size
+            }
+            while (indeks < total) {
+                coroutineContext.ensureActive()
+                when (kontrol()) {
+                    KontrolUnduh.JEDA -> throw JedaUnduh()
+                    KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+                    KontrolUnduh.BATAL -> throw BatalUnduh()
+                    KontrolUnduh.LANJUT -> Unit
+                }
+                // Jendela 3 segmen paralel, ditulis tetap urut.
+                val jendela = (indeks until
+                    minOf(total, indeks + SAMBUNGAN_SEGMEN)).toList()
+                val hasil = coroutineScope {
+                    jendela.map { i ->
+                        async(kotlinx.coroutines.Dispatchers.IO) {
+                            bukaSegmen(daftar.segmen[i])
+                        }
+                    }.map { it.await() }
+                }
+                for (isi in hasil) {
+                    when (kontrol()) {
+                        KontrolUnduh.JEDA -> throw JedaUnduh()
+                        KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+                        KontrolUnduh.BATAL -> throw BatalUnduh()
+                        KontrolUnduh.LANJUT -> Unit
+                    }
+                    if (ekstensi.isEmpty())
+                        ekstensi = ekstensiDariByte(isi)
+                    keluar.write(isi)
+                    indeks++
+                    byteSelesai += isi.size
+                    byteSesi += isi.size
+                    // Perkiraan diperhalus dari rata-rata segmen nyata.
+                    if (indeks > 0) {
+                        val rata = byteSelesai / indeks
+                        perkiraan = maxOf(byteSelesai, rata * total)
+                    }
+                    val detik = (System.currentTimeMillis() -
+                        mulaiWaktu).coerceAtLeast(1) / 1000.0
+                    val kecepatan = (byteSesi / detik).toLong()
+                    val sisa = if (kecepatan > 0)
+                        (perkiraan - byteSelesai).coerceAtLeast(0) /
+                            kecepatan else 0L
+                    onProgres(ProgresMesin(indeks, total, byteSelesai,
+                        perkiraan, kecepatan, sisa))
+                }
+                keluar.flush()
+            }
+        }
+        return HasilMesin(ekstensi.ifEmpty { "ts" }, total,
+            berkasSebagian.length(), daftar.durasiTotal)
+    }
+
+    private fun ekstensiDari(berkas: File, daftar: DaftarPutarHls): String {
+        if (daftar.petaInit != null) return "mp4"
+        if (!berkas.exists()) return "ts"
+        val kepala = ByteArray(12)
+        val n = berkas.inputStream().use { it.read(kepala) }
+        return ekstensiDariByte(kepala.copyOf(maxOf(0, n)))
+    }
+
+    fun ekstensiDariByte(isi: ByteArray): String {
+        // Kotak ftyp fMP4/MP4 di byte 4..8; TS mulai byte sinkron 0x47.
+        if (isi.size >= 8 && String(isi, 4, 4, Charsets.US_ASCII) == "ftyp")
+            return "mp4"
+        return "ts"
+    }
+
+    fun ivDariUrutan(urutan: Long): ByteArray {
+        val iv = ByteArray(16)
+        var nilai = urutan
+        for (i in 15 downTo 8) {
+            iv[i] = (nilai and 0xFF).toByte()
+            nilai = nilai ushr 8
+        }
+        return iv
+    }
+
+    fun dekripsiAes128(isi: ByteArray, kunci: ByteArray,
+                       iv: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.DECRYPT_MODE,
+            SecretKeySpec(kunci.copyOf(16), "AES"), IvParameterSpec(iv))
+        return cipher.doFinal(isi)
+    }
+
+    /** Berkas MP4 langsung: lanjut memakai Range dari byte terakhir. */
+    private suspend fun unduhBerkasLangsung(
+        http: OkHttpClient, calon: Calon, berkasSebagian: File,
+        kontrol: () -> KontrolUnduh,
+        onProgres: (ProgresMesin) -> Unit,
+    ): HasilMesin {
+        berkasSebagian.parentFile?.mkdirs()
+        var sudah = if (berkasSebagian.exists())
+            berkasSebagian.length() else 0L
+        val req = permintaan(calon, calon.url, mulaiDari = sudah)
+        val mulaiWaktu = System.currentTimeMillis()
+        var byteSesi = 0L
+        http.newCall(req).execute().use { r ->
+            if (r.code == 403 || r.code == 404 || r.code == 410)
+                throw GalatUnduh(
+                    "Tautan video sudah kedaluwarsa (HTTP ${r.code}).")
+            if (!r.isSuccessful) throw GalatUnduh(
+                "Video gagal diambil (HTTP ${r.code}).")
+            if (sudah > 0 && r.code == 200) {
+                // Gudang mengabaikan Range: mulai dari nol jujur.
+                sudah = 0
+            }
+            val totalByte = when {
+                r.code == 206 -> {
+                    val rentang = r.header("Content-Range") ?: ""
+                    rentang.substringAfter("/").toLongOrNull()
+                        ?: (sudah + (r.body?.contentLength() ?: 0L))
+                }
+                else -> r.body?.contentLength()?.takeIf { it > 0 } ?: 0L
+            }
+            val sumber = r.body?.byteStream()
+                ?: throw GalatUnduh("Isi video kosong.")
+            FileOutputStream(berkasSebagian, sudah > 0).use { keluar ->
+                val buf = ByteArray(128 * 1024)
+                while (true) {
+                    coroutineContext.ensureActive()
+                    when (kontrol()) {
+                        KontrolUnduh.JEDA -> throw JedaUnduh()
+                        KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+                        KontrolUnduh.BATAL -> throw BatalUnduh()
+                        KontrolUnduh.LANJUT -> Unit
+                    }
+                    val n = sumber.read(buf)
+                    if (n == -1) break
+                    keluar.write(buf, 0, n)
+                    sudah += n
+                    byteSesi += n
+                    val detik = (System.currentTimeMillis() -
+                        mulaiWaktu).coerceAtLeast(1) / 1000.0
+                    val kecepatan = (byteSesi / detik).toLong()
+                    onProgres(ProgresMesin(
+                        if (totalByte > 0)
+                            (sudah * 100 / totalByte).toInt() else 0,
+                        100, sudah, totalByte, kecepatan,
+                        if (kecepatan > 0 && totalByte > sudah)
+                            (totalByte - sudah) / kecepatan else 0L))
+                }
+            }
+            if (totalByte > 0 && sudah < totalByte) throw GalatUnduh(
+                "Unduhan terputus di tengah. Tekan ulang untuk lanjut.")
+            return HasilMesin("mp4", 100, sudah, 0.0)
+        }
+    }
+
+    /**
+     * Bahasa sub yang ikut diunduh: pilihan penonton dulu, lalu
+     * Bahasa Indonesia dan Inggris, maks 3, tanpa dobel, dan hanya
+     * yang treknya benar ada di calon ini.
+     */
+    fun bahasaSubUnduhan(pilihan: String, tersedia: List<String>): List<String> {
+        val urutan = listOf(pilihan, "id", "en")
+            .filter { it.isNotBlank() && it != "off" }
+            .distinct()
+        return urutan.filter { it in tersedia }.take(3)
+    }
+
+    /** Tulis cue jadi WebVTT pendamping; waktu cue tidak diubah. */
+    fun cueKeVtt(cues: List<CueSub>): String {
+        fun waktu(ms: Long): String {
+            val jam = ms / 3600000
+            val menit = (ms % 3600000) / 60000
+            val detik = (ms % 60000) / 1000
+            val mili = ms % 1000
+            return "%02d:%02d:%02d.%03d".format(jam, menit, detik, mili)
+        }
+        val sb = StringBuilder("WEBVTT\n\n")
+        for (cue in cues) {
+            sb.append(waktu(cue.mulaiMs)).append(" --> ")
+                .append(waktu(cue.selesaiMs)).append("\n")
+                .append(cue.teks).append("\n\n")
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Ambil satu trek sub dan simpan sebagai .vtt pendamping.
+     * Trek Indonesia server yang gagal diambil dicoba lewat
+     * terjemahan trek .vtt asli satu paket, cue tetap persis,
+     * sama seperti jalur pemutar streaming.
+     */
+    fun unduhSub(http: OkHttpClient, calon: Calon, bahasa: String,
+                 tujuan: File): Boolean {
+        val trek = calon.subs.filter { it.lang == bahasa }
+        val alamat = mutableListOf<String>()
+        trek.forEach { alamat += Subtitel.normalisasiUrl(it.url) }
+        if (bahasa == "id") {
+            calon.subs.sortedBy { if (it.lang == "en") 0 else 1 }
+                .mapNotNull { Subtitel.urlTerjemahId(it.url) }
+                .forEach { if (it !in alamat) alamat += it }
+        }
+        for (url in alamat.distinct().take(4)) {
+            val cues = runCatching {
+                val teks = String(ambilByte(http, calon, url),
+                    Charsets.UTF_8)
+                Subtitel.parseSemua(teks)
+            }.getOrDefault(emptyList())
+            if (cues.isNotEmpty()) {
+                tujuan.parentFile?.mkdirs()
+                tujuan.writeText(cueKeVtt(cues), Charsets.UTF_8)
+                return true
+            }
+        }
+        return false
+    }
+}

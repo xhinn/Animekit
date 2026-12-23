@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,16 +109,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     }
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
-    var unduhInfo by remember { mutableStateOf(false) }
+    var unduhEpisode by remember { mutableStateOf<List<Int>?>(null) }
+    var pesanUnduh by remember { mutableStateOf("") }
     var lembarNilai by remember { mutableStateOf(false) }
     val progres = remember { Simpanan.progresJudul(ctx, judul.id) }
     val epAktif = progres?.episode ?: judul.episodePertama
-    if (unduhInfo) AlertDialog(
-        onDismissRequest = { unduhInfo = false },
+    unduhEpisode?.let { daftarEp ->
+        DialogUnduhEpisode(judul, daftarEp,
+            onTutup = { unduhEpisode = null },
+            onSelesai = { pesan ->
+                unduhEpisode = null
+                pesanUnduh = pesan
+            })
+    }
+    if (pesanUnduh.isNotEmpty()) AlertDialog(
+        onDismissRequest = { pesanUnduh = "" },
         title = { Text("Unduhan") },
-        text = { Text("Unduhan offline belum tersedia di versi ini. " +
-            "Episode tetap bisa ditonton langsung.") },
-        confirmButton = { TextButton({ unduhInfo = false }) { Text("Mengerti") } })
+        text = { Text(pesanUnduh) },
+        confirmButton = { TextButton({ pesanUnduh = "" }) { Text("Mengerti") } })
     if (lembarNilai) AlertDialog(
         onDismissRequest = { lembarNilai = false },
         title = { Text("Nilai") },
@@ -230,7 +239,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 } else Spacer(Modifier.height(13.dp))
-                DaftarEpisode(judul, epAktif, { unduhInfo = true },
+                DaftarEpisode(judul, epAktif, { unduhEpisode = it },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
@@ -263,8 +272,15 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 }
 
 @Composable
-private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
+private fun DaftarEpisode(judul: Judul, aktif: Int,
+                          onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        com.animekit.app.data.PengelolaUnduhan.siapkan(ctx)
+    }
+    val unduhan by com.animekit.app.data.PengelolaUnduhan.daftar
+        .collectAsState()
     val eps = judul.episodeTampil
     val rentang = remember(eps) { eps.chunked(PER_RENTANG) }
     var pilih by rememberSaveable(judul.id) {
@@ -280,7 +296,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
             modifier = Modifier.size(14.dp).clickable { terbalik = !terbalik })
         Spacer(Modifier.width(4.dp))
         Icon(Icons.Filled.Download, "Unduh semua", tint = Putih,
-            modifier = Modifier.size(14.dp).clickable { onUnduh() })
+            modifier = Modifier.size(14.dp).clickable { onUnduh(eps) })
     }
     if (rentang.size > 1) {
         Spacer(Modifier.height(12.dp))
@@ -316,8 +332,28 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
                         "${judul.durasiDetik / 60} menit",
                         color = TintaLembut, fontSize = 12.sp)
                 }
-                Icon(Icons.Filled.Download, "Unduh episode", tint = Putih,
-                    modifier = Modifier.size(20.dp).clickable { onUnduh() })
+                val itemEp = unduhan.filter {
+                    it.id == judul.id && it.episode == ep }
+                val selesaiEp = itemEp.any {
+                    it.status ==
+                        com.animekit.app.data.StatusUnduhan.SELESAI }
+                val jalanEp = itemEp.firstOrNull {
+                    it.status == com.animekit.app.data.StatusUnduhan.JALAN ||
+                        it.status == com.animekit.app.data.StatusUnduhan.ANTRE ||
+                        it.status ==
+                            com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { onUnduh(listOf(ep)) }
+                        .padding(4.dp)) {
+                    Icon(if (selesaiEp) Icons.Filled.Check
+                        else Icons.Filled.Download,
+                        if (selesaiEp) "Sudah diunduh"
+                        else "Unduh episode",
+                        tint = Putih, modifier = Modifier.size(20.dp))
+                    if (jalanEp != null) Text(
+                        "${(jalanEp.progres * 100).toInt()}%",
+                        color = TintaLembut, fontSize = 10.sp)
+                }
             }
         }
     }

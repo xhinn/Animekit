@@ -337,7 +337,10 @@ private fun KartuCari(j: Judul, onKlik: () -> Unit) {
 @Composable
 fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     onDetail: (Judul) -> Unit,
-                    onPutar: (Judul, Int) -> Unit) {
+                    onPutar: (Judul, Int) -> Unit,
+                    onPutarOffline: (Judul,
+                        com.animekit.app.data.ItemUnduhan) -> Unit =
+                        { j, item -> onPutar(j, item.episode) }) {
     val ctx = LocalContext.current
     val favorit = remember { Simpanan.favorit(ctx) }
     val progres = remember { Simpanan.progres(ctx) }
@@ -411,7 +414,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     }
                 }
             }
-            2 -> Kosong("Belum ada unduhan. Unduhan tersimpan di HP ini.", unduhan = true)
+            2 -> LayarUnduhan(daftar, onPutarOffline, onDetail)
             else -> {
                 val isi = daftar.filter { it.id in nilai }
                 Text("${isi.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
@@ -531,6 +534,9 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
         confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
     if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
+    if (halaman == "unduhan") {
+        LayarUnduhanAkun(onKembali = { halaman = "" },
+            onBukaDaftar = { halaman = ""; onDaftar(2) }); return }
     if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
     if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
@@ -557,7 +563,10 @@ fun LayarAkun(onDaftar: (Int) -> Unit) {
         }
         item {
             BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
-            BarisAkun(Icons.Filled.Download, "Unduhan") { onDaftar(2) }
+            BarisAkun(Icons.Filled.Download, "Unduhan",
+                com.animekit.app.data.formatUkuran(
+                    com.animekit.app.data.PengelolaUnduhan
+                        .totalTerpakai(ctx))) { halaman = "unduhan" }
             BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
             BarisAkun(Icons.Filled.Language, "Bahasa",
                 namaBahasaSub(Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
@@ -651,6 +660,83 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             "pilihanmu tidak dihapus.",
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * Pengaturan unduhan: Wi-Fi saja, kualitas bawaan pilihan
+ * penonton (tidak dikunci 720p), dan pemakaian ruang.
+ */
+@Composable
+private fun LayarUnduhanAkun(onKembali: () -> Unit,
+                             onBukaDaftar: () -> Unit) {
+    val ctx = LocalContext.current
+    var wifiSaja by remember {
+        mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
+    var kualitas by remember {
+        mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali",
+                tint = Putih,
+                modifier = Modifier.align(Alignment.CenterStart)
+                    .padding(start = 16.dp).size(24.dp)
+                    .clickable { onKembali() })
+            Text("Unduhan", color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 16.sp, lineHeight = 24.sp,
+                modifier = Modifier.align(Alignment.Center))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(8.dp))
+        BarisSaklarAkun(Icons.Filled.Download,
+            "Unduh hanya lewat Wi-Fi", wifiSaja) { v ->
+            wifiSaja = v
+            Simpanan.ubahWifiSajaUnduhan(ctx, v)
+            if (!v) com.animekit.app.data.PengelolaUnduhan.daftar.value
+                .filter { it.status ==
+                    com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
+                .forEach {
+                    com.animekit.app.data.PengelolaUnduhan
+                        .lanjut(ctx, it.kunci)
+                }
+        }
+        Text("Pindah ke data seluler menjeda unduhan. " +
+            "Wi-Fi kembali, unduhan lanjut sendiri.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        TajukBahasaAkun("Kualitas Unduhan Bawaan")
+        listOf(1080, 720, 480).forEach { k ->
+            BarisPilihanBahasaAkun("${k}p", kualitas == k) {
+                kualitas = k
+                Simpanan.ubahKualitasUnduhan(ctx, k)
+            }
+        }
+        Text("Pilihan ini awal dialog unduh dan diingat. " +
+            "Tiap episode tetap bisa diganti; kualitas yang tidak " +
+            "tersedia diberitahu, tidak turun diam-diam.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        TajukBahasaAkun("Penyimpanan")
+        Text("Terpakai " + com.animekit.app.data.formatUkuran(
+                com.animekit.app.data.PengelolaUnduhan
+                    .totalTerpakai(ctx)) +
+            " · ruang kosong " + com.animekit.app.data.formatUkuran(
+                com.animekit.app.data.PengelolaUnduhan
+                    .ruangKosong(ctx)),
+            color = Putih, fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Text("Unduhan tersimpan di folder khusus aplikasi, " +
+            "tanpa izin penyimpanan luas.",
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(16.dp))
+        BarisAkun(Icons.Filled.Download, "Lihat daftar unduhan") {
+            onBukaDaftar()
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

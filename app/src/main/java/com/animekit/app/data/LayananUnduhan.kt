@@ -1,0 +1,166 @@
+package com.animekit.app.data
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.animekit.app.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Layanan latar unduhan: aplikasi ditutup, unduhan tetap jalan
+ * dan notifikasi menampilkan persen, kecepatan, sisa waktu,
+ * dengan tombol Jeda, Lanjut, Batal.
+ */
+class LayananUnduhan : Service() {
+    private val lingkup = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        PengelolaUnduhan.siapkan(this)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm?.createNotificationChannel(NotificationChannel(
+            KANAL, "Unduhan", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Kemajuan unduhan episode"
+            setShowBadge(false)
+        })
+        mulaiDepan(notifikasiAwal())
+        lingkup.launch {
+            while (true) {
+                val daftar = PengelolaUnduhan.daftar.value
+                val aktif = daftar.firstOrNull {
+                    it.status == StatusUnduhan.JALAN
+                } ?: daftar.firstOrNull {
+                    it.status == StatusUnduhan.ANTRE ||
+                        it.status == StatusUnduhan.TUNGGU_WIFI
+                } ?: daftar.firstOrNull {
+                    it.status == StatusUnduhan.JEDA
+                }
+                if (aktif == null) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    break
+                }
+                val nm2 = getSystemService(NotificationManager::class.java)
+                nm2?.notify(ID_NOTIF, notifikasi(aktif, daftar))
+                delay(1000)
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int,
+                                startId: Int): Int {
+        val aksi = intent?.getStringExtra("aksi") ?: ""
+        val kunci = intent?.getStringExtra("kunci") ?: ""
+        if (kunci.isNotBlank()) when (aksi) {
+            "jeda" -> PengelolaUnduhan.jeda(this, kunci)
+            "lanjut" -> PengelolaUnduhan.lanjut(this, kunci)
+            "batal" -> PengelolaUnduhan.batal(this, kunci)
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        lingkup.cancel()
+        super.onDestroy()
+    }
+
+    private fun mulaiDepan(notif: Notification) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(ID_NOTIF, notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(ID_NOTIF, notif)
+        }
+    }
+
+    private fun maksudAksi(aksi: String, kunci: String): PendingIntent {
+        val intent = Intent(this, LayananUnduhan::class.java)
+            .putExtra("aksi", aksi).putExtra("kunci", kunci)
+        return PendingIntent.getService(this,
+            (aksi + kunci).hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun notifikasiAwal(): Notification =
+        NotificationCompat.Builder(this, KANAL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("Menyiapkan unduhan")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+    private fun notifikasi(item: ItemUnduhan,
+                           daftar: List<ItemUnduhan>): Notification {
+        val antre = daftar.count { it.status == StatusUnduhan.ANTRE }
+        val persen = (item.progres * 100).toInt()
+        val rincian = buildString {
+            append("Episode ${item.episode} · ${item.kualitas}p")
+            if (item.status == StatusUnduhan.TUNGGU_WIFI)
+                append(" · menunggu Wi-Fi")
+            else if (item.status == StatusUnduhan.ANTRE)
+                append(" · antre")
+            else if (item.status == StatusUnduhan.JEDA)
+                append(" · jeda · $persen%")
+            else {
+                append(" · $persen%")
+                if (item.kecepatanBps > 0)
+                    append(" · ${formatUkuran(item.kecepatanBps)}/dtk")
+                val sisa = formatSisaWaktu(item.sisaDetik)
+                if (sisa.isNotEmpty()) append(" · $sisa")
+            }
+            if (antre > 0) append(" · $antre antre")
+        }
+        val buka = PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE)
+        val pembangun = NotificationCompat.Builder(this, KANAL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(item.judul)
+            .setContentText(rincian)
+            .setContentIntent(buka)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, persen,
+                item.status != StatusUnduhan.JALAN)
+        if (item.status == StatusUnduhan.JEDA) {
+            pembangun.addAction(0, "Lanjut",
+                maksudAksi("lanjut", item.kunci))
+        } else {
+            pembangun.addAction(0, "Jeda",
+                maksudAksi("jeda", item.kunci))
+        }
+        pembangun.addAction(0, "Batal", maksudAksi("batal", item.kunci))
+        return pembangun.build()
+    }
+
+    companion object {
+        private const val KANAL = "unduhan"
+        private const val ID_NOTIF = 7101
+
+        fun mulai(ctx: Context) {
+            runCatching {
+                ContextCompat.startForegroundService(ctx,
+                    Intent(ctx, LayananUnduhan::class.java))
+            }
+        }
+    }
+}
