@@ -653,7 +653,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                                 Column(Modifier.weight(1f)
                                     .clickable { onPutar(j, p.episode) }) {
                                     Text(j.judul, color = Putih, fontSize = 13.sp,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(labelEpisode(j.judul, p.episode), color = Putih,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
@@ -737,7 +737,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                         if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
                     })
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to Color(0x59000000), 0.45f to Color.Transparent,
+                    0f to Color(0x99000000), 0.2f to Color.Transparent,
+                    0.45f to Color.Transparent,
                     0.78f to Color(0xCC0A0A0A), 1f to Hitam)))
             }
         }
@@ -749,7 +750,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(sekarang.judul, color = Putih, textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Satu baris pendek di bawah judul, seperti tagline di Laftel.
             val kutip = sekarang.sinopsis.replace(Regex("<[^>]*>"), "").trim()
@@ -757,10 +758,10 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(kutip, color = Color(0xFFE2E2E2), textAlign = TextAlign.Center,
-                    fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 2,
+                    fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
             Row(Modifier.width(116.dp).height(40.dp).clip(RoundedCornerShape(4.dp)) // tombol hero REA 116x40
                 .background(Putih).clickable {
