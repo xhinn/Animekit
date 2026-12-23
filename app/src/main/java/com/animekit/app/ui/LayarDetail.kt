@@ -96,6 +96,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 donghua = "donghua" in judul.baris, ctx = ctx)
         }
     }
+    // Banner katalog 960px (kadang 960x202) buram di zona 360dp;
+    // ambil banner asli AniList, katalog tetap cadangan.
+    var bannerHD by remember(judul.id) { mutableStateOf("") }
+    LaunchedEffect(judul.id) {
+        bannerHD = com.animekit.app.data.AniList.gambarHD(listOf(judul.id))[judul.id] ?: ""
+    }
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
     var unduhInfo by remember { mutableStateOf(false) }
@@ -136,9 +142,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
             (360.dp - gulirDetail.value.toDp()).coerceIn(202.dp, 360.dp) }
         Column(Modifier.fillMaxSize().verticalScroll(gulirDetail)) {
             Box(Modifier.fillMaxWidth().height(tinggiBanner).background(KremGelap)) {
-                Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
-                    Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                    cadangan = judul.poster)
+                Gambar(bannerHD.ifBlank { judul.banner.ifBlank { judul.poster } },
+                    judul.judul, Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    cadangan = judul.banner.ifBlank { judul.poster })
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
                     .background(Brush.verticalGradient(
                         0f to Color(0x80000000), 1f to Color.Transparent)))
@@ -315,6 +322,7 @@ private fun bersihkanSinopsis(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
