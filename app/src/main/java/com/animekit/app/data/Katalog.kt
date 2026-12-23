@@ -125,8 +125,8 @@ object Katalog {
         if (!paksa && berkas.exists() &&
             System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L) {
             val teksCache = runCatching { berkas.readText() }.getOrDefault("")
-            uraiKatalog(teksCache)
-                .takeIf { it.isNotEmpty() }?.let {
+            runCatching { uraiKatalog(teksCache) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }?.let {
                     catatVersi(ctx, teksCache)
                     // Aturan SELALU disegarkan di latar walau
                     // katalog segar: alamat penyiap/sumber bisa
@@ -162,7 +162,12 @@ object Katalog {
             teks?.let { uraiKatalog(it) }?.takeIf { it.isNotEmpty() }
         }.getOrNull()
         urai(segar)?.let {
-            runCatching { berkas.writeText(segar!!) }
+            // Tulis ke berkas sementara dulu supaya cache tidak setengah jadi.
+            runCatching {
+                val sementara = File(ctx.filesDir, "katalog.tmp")
+                sementara.writeText(segar!!)
+                check(sementara.renameTo(berkas))
+            }
             catatVersi(ctx, segar!!)
             return@withContext it
         }
