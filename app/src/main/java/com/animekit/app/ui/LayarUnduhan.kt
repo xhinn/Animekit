@@ -481,7 +481,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                     Text(galat, color = Putih, fontSize = 13.sp)
                 } else {
                     Text("Kualitas", color = TintaLembut, fontSize = 12.sp)
-                    listOf(1080, 720, 480).forEach { k ->
+                    listOf(480, 720, 1080).forEach { k ->
                         val ada = k in kualitasAudio
                         BarisPilihUnduh(
                             label = "${k}p" + if (ada)
