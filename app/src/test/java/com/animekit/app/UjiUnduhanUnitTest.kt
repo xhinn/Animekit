@@ -93,6 +93,28 @@ class UjiUnduhanUnitTest {
     }
 
     @Test
+    fun audioTerpisahTeruraiDanBahasaTerpilih() {
+        // Pola BLEACH 480p: varian video menunjuk grup audio
+        // terpisah; rendisi Jepang dan Inggris satu grup.
+        val master = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",URI="audio-en.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Japanese",LANGUAGE="jpn",DEFAULT=YES,URI="audio-ja.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,AUDIO="aud"
+            480.m3u8
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        val varian = UraiHls.pilihVarian(master.varian, 480)!!
+        assertTrue(varian.audioTerpisah)
+        assertEquals(2, varian.rendisiAudio.size)
+        assertEquals("https://gudang.example/audio-ja.m3u8",
+            UraiHls.pilihRendisiAudio(varian.rendisiAudio, "ja")?.url)
+        assertEquals("https://gudang.example/audio-en.m3u8",
+            UraiHls.pilihRendisiAudio(varian.rendisiAudio, "en")?.url)
+        assertEquals("ja", UraiHls.normalisasiBahasaAudio("jpn"))
+    }
+
+    @Test
     fun perkiraanUkuranDariBandwidth() {
         // 2 Mbps selama 24 menit = 360 MB.
         assertEquals(360_000_000L,
