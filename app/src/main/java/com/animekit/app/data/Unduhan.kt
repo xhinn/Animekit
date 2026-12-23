@@ -55,6 +55,11 @@ data class ItemUnduhan(
     val uriVideo: String = "",
     val uriAudio: String = "",
     val uriSub: String = "{}", // JSON bahasa -> URI dokumen
+    // Pilihan sub dialog: id+en / id / en / off.
+    val subPilihan: String = "id+en",
+    // Hasil akhir sudah digabung satu berkas MP4 berisi
+    // video+audio+sub tertanam.
+    val satuBerkas: Boolean = false,
     val byteSelesai: Long = 0,
     val bytePerkiraan: Long = 0,
     val kecepatanBps: Long = 0,
@@ -99,6 +104,8 @@ data class ItemUnduhan(
         .put("uriVideo", uriVideo)
         .put("uriAudio", uriAudio)
         .put("uriSub", uriSub)
+        .put("subPilihan", subPilihan)
+        .put("satuBerkas", satuBerkas)
         .put("byteSelesai", byteSelesai)
         .put("bytePerkiraan", bytePerkiraan)
         .put("ekstensi", ekstensi)
@@ -144,6 +151,8 @@ data class ItemUnduhan(
                 uriVideo = o.optString("uriVideo"),
                 uriAudio = o.optString("uriAudio"),
                 uriSub = o.optString("uriSub", "{}"),
+                subPilihan = o.optString("subPilihan", "id+en"),
+                satuBerkas = o.optBoolean("satuBerkas"),
                 byteSelesai = o.optLong("byteSelesai"),
                 bytePerkiraan = o.optLong("bytePerkiraan"),
                 ekstensi = o.optString("ekstensi"),
@@ -282,6 +291,32 @@ object PengelolaUnduhan {
     fun salinKeFolderPilihan(ctx: Context, item: ItemUnduhan): String? {
         val pohon = folderPilihan(ctx) ?: return null
         val video = berkasVideo(ctx, item)
+        if (item.satuBerkas && video.exists() && video.length() > 0) {
+            // Satu berkas MP4 langsung di folder pilihan, nama
+            // rapi judul episode kualitas.
+            return runCatching {
+                val resolver = ctx.contentResolver
+                val akarDokumen = DocumentsContract
+                    .buildDocumentUriUsingTree(pohon,
+                        DocumentsContract.getTreeDocumentId(pohon))
+                val nama = (item.judul + " Episode " + item.episode +
+                    " " + item.kualitas + "p.mp4")
+                    .replace(Regex("[\\\\/:*?\"<>|]"), " ")
+                    .trim().take(100)
+                hapusDokumenSaf(ctx, item.uriVideo)
+                val uri = salinSatuKeSaf(ctx, akarDokumen, video, nama)
+                ubah(ctx, item.kunci) {
+                    it.copy(uriVideo = uri.toString())
+                }
+                video.delete()
+                null
+            }.getOrElse { e ->
+                "Folder pilihan tidak bisa ditulis (" +
+                    (e.message ?: "izin folder hilang") +
+                    "). Berkas MP4 tetap di folder aplikasi; " +
+                    "pilih ulang folder di Akun > Unduhan."
+            }
+        }
         val audio = berkasAudio(ctx, item)
         val adaLokal = video.exists() || audio.exists() ||
             item.subBahasa.any { berkasSub(ctx, item, it).exists() }
@@ -847,8 +882,8 @@ object PengelolaUnduhan {
         // Sub 2-3 bahasa: pilihan penonton dulu, lalu Bahasa
         // Indonesia dan Inggris, hanya trek yang benar ada.
         val tersedia = calon.subs.map { it.lang }.distinct()
-        val bahasa = MesinUnduh.bahasaSubUnduhan(
-            Simpanan.bahasaSub(ctx), tersedia)
+        val bahasa = MesinUnduh.bahasaSubUnduhanPilihan(
+            item.subPilihan, tersedia)
         val berhasil = mutableListOf<String>()
         for (b in bahasa) {
             when (kontrol(ctx, kunci)) {
@@ -868,9 +903,66 @@ object PengelolaUnduhan {
             throw GalatUnduh(
                 "Video selesai, subtitel gagal diunduh. " +
                     "Tekan ulang untuk mengambil subtitelnya.")
-        val subAkhir = (berhasil + item.subBahasa).distinct()
+        val subAkhir = (berhasil + item.subBahasa)
+            .filter { it in bahasa }.distinct()
         ubah(ctx, kunci) {
             it.copy(subBahasa = subAkhir)
+        }
+        // Gabung jadi SATU berkas MP4: video+audio+sub tertanam
+        // trek teks (bukan dibakar). Tanpa sub = video+audio
+        // saja. Codec tidak bisa MP4 tanpa encode ulang =
+        // pendamping dipertahankan, pesannya jujur.
+        var pesanMux: String? = null
+        val itemMux = item(kunci) ?: item
+        if (!itemMux.satuBerkas && itemMux.uriVideo.isBlank()) {
+            val berkasV = berkasVideo(ctx, itemMux)
+            val berkasA = berkasAudio(ctx, itemMux)
+                .takeIf { itemMux.adaAudioTerpisah && it.exists() }
+            val subTanam = subAkhir.mapNotNull { b ->
+                berkasSub(ctx, itemMux, b)
+                    .takeIf { it.exists() && it.length() > 0 }
+                    ?.let { MuxMp4.SubTanam(b, it) }
+            }
+            val ruangMux = berkasV.length() +
+                (berkasA?.length() ?: 0L) + 50L * 1024 * 1024
+            pesanMux = when {
+                !berkasV.exists() -> "Berkas video tidak ditemukan " +
+                    "untuk digabung."
+                ruangKosong(ctx) < ruangMux ->
+                    "Ruang kosong tidak cukup untuk menggabung " +
+                        "satu berkas; tersimpan sebagai pendamping."
+                else -> withContext(Dispatchers.IO) {
+                    val hasilMux = File(folderItem(ctx, itemMux),
+                        "hasil.mp4")
+                    val galat = MuxMp4.gabung(berkasV, berkasA,
+                        subTanam, hasilMux)
+                    if (galat == null) {
+                        val tujuan = File(folderItem(ctx, itemMux),
+                            "video.mp4")
+                        if (berkasV != tujuan) berkasV.delete()
+                        berkasA?.delete()
+                        subTanam.forEach { it.berkasVtt.delete() }
+                        if (tujuan.exists()) tujuan.delete()
+                        if (!hasilMux.renameTo(tujuan)) {
+                            hasilMux.copyTo(tujuan, overwrite = true)
+                            hasilMux.delete()
+                        }
+                        ubah(ctx, kunci) {
+                            it.copy(ekstensi = "mp4",
+                                adaAudioTerpisah = false,
+                                satuBerkas = true,
+                                byteSelesai = tujuan.length(),
+                                bytePerkiraan = tujuan.length())
+                        }
+                        null
+                    } else {
+                        hasilMux.delete()
+                        "Belum bisa digabung satu berkas: $galat " +
+                            "Tersimpan video, audio, dan subtitel " +
+                            "pendamping."
+                    }
+                }
+            }
         }
         // Hasil akhir disalin ke folder pilihan SAF bila ada;
         // gagal salin tidak menggagalkan unduhan, berkas lokal
@@ -882,13 +974,21 @@ object PengelolaUnduhan {
             it.copy(status = StatusUnduhan.SELESAI,
                 subBahasa = subAkhir, kecepatanBps = 0, sisaDetik = 0,
                 pesan = listOfNotNull(
+                    pesanMux,
                     pesanFolder,
                     if (bahasa.size > berhasil.size &&
                         subAkhir.size < bahasa.size)
                         "Sebagian subtitel tidak tersedia." else null,
                     if (pesanFolder == null &&
                         it.uriVideo.isNotBlank())
-                        "Tersimpan di folder pilihan." else null,
+                        if (it.satuBerkas)
+                            "Satu berkas MP4 di folder pilihan, " +
+                                "audio dan subtitel tertanam."
+                        else "Tersimpan di folder pilihan."
+                    else if (it.satuBerkas)
+                        "Satu berkas MP4, audio dan subtitel " +
+                            "tertanam."
+                    else null,
                 ).joinToString(" "))
         }
     }
