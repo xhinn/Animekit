@@ -218,7 +218,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(android.content.Intent.EXTRA_TEXT,
-                                stringResource(R.string.bagikan_di_animekit, judul.judul))
+                                ctx.getString(R.string.bagikan_di_animekit, judul.judul))
                         }
                         ctx.startActivity(android.content.Intent.createChooser(
                             kirim, ctx.getString(R.string.bagikan)))

@@ -62,7 +62,7 @@ fun seedBaru(daftar: List<Judul>, maks: Int = 36): List<EntriBaru> {
 
 /** Versi dari kepala teks katalog; 0 bila tidak terbaca. */
 fun versiDariTeks(teks: String): Int =
-    Regex("\\"versi\\"\\s*:\\s*(\\d+)").find(teks.take(200))
+    Regex("\"versi\"\\s*:\\s*(\\d+)").find(teks.take(200))
         ?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
 /** Anti-turun versi: katalog segar hanya boleh menimpa cache bila
@@ -142,7 +142,7 @@ object Katalog {
     /** Catat versi katalog; versi naik = cache sub lama dibuang. */
     private fun catatVersi(ctx: Context, teks: String) {
         // Versi di kepala katalog; jangan urai JSON multi-MB lagi.
-        val versi = Regex("\"versi\"\\s*:\\s*(\\d+)")
+    Regex("\"versi\"\\s*:\\s*(\\d+)").find(teks.take(200))
             .find(teks.take(200))?.groupValues?.get(1)?.toIntOrNull() ?: 0
         if (versi <= 0) return
         val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)

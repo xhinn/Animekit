@@ -123,7 +123,7 @@ class LayananUnduhan : Service() {
                 append(" · $persen%")
                 if (item.kecepatanBps > 0)
                     append(" · ${formatUkuran(item.kecepatanBps)}/s")
-                val sisa = formatSisaWaktu(this, item.sisaDetik)
+                val sisa = formatSisaWaktu(this@LayananUnduhan, item.sisaDetik)
                 if (sisa.isNotEmpty()) append(" · $sisa")
             }
             if (antre > 0) append(" · " + getString(R.string.notif_antre_jumlah, antre))
