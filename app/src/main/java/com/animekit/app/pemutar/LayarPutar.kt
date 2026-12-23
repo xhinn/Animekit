@@ -119,8 +119,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -309,7 +307,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                      onKembali: () -> Unit, onEpisode: (Int) -> Unit) {
     val ctx = LocalContext.current
     var calon by remember { mutableStateOf<List<Calon>>(emptyList()) }
-    var indeks by remember { mutableIntStateOf(0) }
+    var indeks by remember { mutableStateOf(0) }
     var memuat by remember { mutableStateOf(true) }
     var gagal by remember { mutableStateOf(false) }
     // Galat tak terduga di korutin (jaringan, sumber berubah) tidak boleh
@@ -338,8 +336,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Niat putar (bukan hasil buffering): ikon play/pause dan auto-sembunyi
     // tidak berkedip saat video tersendat.
     var ingin by remember { mutableStateOf(true) }
-    var posisi by remember { mutableLongStateOf(0L) }
-    var durasi by remember { mutableLongStateOf(0L) }
+    var posisi by remember { mutableStateOf(0L) }
+    var durasi by remember { mutableStateOf(0L) }
     var layarPenuh by layarPenuhState
     var pembuka by remember(judul.id, episode) { mutableStateOf<LongRange?>(null) }
     var penutup by remember(judul.id, episode) { mutableStateOf<LongRange?>(null) }
@@ -355,15 +353,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Bukan zoom bebas. Reset tiap episode (key episode di LayarPutar).
     var videoPenuh by remember { mutableStateOf(false) }
     // Animasi seek ketuk ganda pola REA: arah + akumulasi detik.
-    var seekArah by remember { mutableIntStateOf(0) }
-    var seekTotal by remember { mutableIntStateOf(0) }
-    var seekKunci by remember { mutableIntStateOf(0) }
+    var seekArah by remember { mutableStateOf(0) }
+    var seekTotal by remember { mutableStateOf(0) }
+    var seekKunci by remember { mutableStateOf(0) }
     // Posisi terbuffer untuk bilah terbuffer seek bar pola REA.
-    var terbuffer by remember { mutableLongStateOf(0L) }
+    var terbuffer by remember { mutableStateOf(0L) }
     // Layar hitung mundur episode berikut pola REA (10 detik).
     var layarBerikut by remember { mutableStateOf(false) }
     var batalBerikut by remember { mutableStateOf(false) }
-    var hitungBerikut by remember { mutableIntStateOf(10) }
+    var hitungBerikut by remember { mutableStateOf(10) }
     // Kembali saat menu pengaturan terbuka: tutup menu dulu, bukan keluar pemutar.
     BackHandler(panel || panelBawah.isNotEmpty()) { panel = false; panelBawah = "" }
     // Saat layar penuh, Kembali hanya keluar dari layar penuh.
@@ -375,29 +373,31 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // tidak boleh membatalkan/mengulang muat sub yang sudah jadi.
     val cacheCues = remember { mutableMapOf<String, List<CueSub>>() }
     var kunciCues by remember { mutableStateOf("") }
-    var macetSejak by remember { mutableLongStateOf(0L) }
+    var macetSejak by remember { mutableStateOf(0L) }
     // Posisi halus khusus subtitle (100 ms), terpisah dari loop 500 ms.
-    var posisiSub by remember { mutableLongStateOf(0L) }
-    var tanpaBingkai by remember { mutableLongStateOf(0L) }
+    // State biasa, bukan primitif Long: crash AK-1223-133450 delegate
+    // MutableLongState null di loop ini saat pemutar mulai.
+    var posisiSub by remember { mutableStateOf(0L) }
+    var tanpaBingkai by remember { mutableStateOf(0L) }
     // Total tanpa frame per episode: TIDAK di-reset saat ganti calon/cari ulang,
     // supaya tenggat benar-benar berlaku walau calon bergilir tiap 10 dtk.
-    var totalTanpaBingkai by remember { mutableLongStateOf(0L) }
+    var totalTanpaBingkai by remember { mutableStateOf(0L) }
     var hostMati by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var sudahCariUlang by remember { mutableIntStateOf(0) }
+    var sudahCariUlang by remember { mutableStateOf(0) }
     var hostSuksesTercatat by remember { mutableStateOf<String?>(null) }
     // Panel kualitas LEBUR semua sumber: ember 1080/720/480
     // nyata dari semua calon, tanpa Otomatis. Pilih ember di luar
     // jalur kini = pindah calon sumber yang punya ember itu.
     var kualitasAda by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var kualitasJalan by remember { mutableIntStateOf(0) }
+    var kualitasJalan by remember { mutableStateOf(0) }
     // Bawaan selalu 720p TETAP sejak prepare (tanpa Otomatis,
     // tanpa naik/turun sendiri). Hanya pilihan manual penonton
     // di panel yang mengganti ember ini.
-    var kualitasPilih by remember { mutableIntStateOf(Kualitas.BAWAAN) }
+    var kualitasPilih by remember { mutableStateOf(Kualitas.BAWAAN) }
     // Pilihan manual penonton episode ini: pindah otomatis demi
     // bawaan 720p tidak boleh mengganggunya. Reset tiap episode.
     var kualitasManual by remember { mutableStateOf(false) }
-    var masukMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var masukMs by remember { mutableStateOf(System.currentTimeMillis()) }
     // Pindah calon demi ember terpilih cukup sekali per episode
     // (cegah bolak-balik bila trek nyata tidak sesuai data probe).
     var sudahPindahKualitas by remember { mutableStateOf(false) }
@@ -1282,7 +1282,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
 
     var tampil by remember { mutableStateOf(true) }
-    var ketukan by remember { mutableIntStateOf(0) }
+    var ketukan by remember { mutableStateOf(0) }
     LaunchedEffect(tampil, ingin, ketukan, panel, terkunci) {
         if (tampil && (ingin || terkunci) && !panel) { delay(4000); tampil = false } // REA 4000
     }
@@ -2258,6 +2258,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
