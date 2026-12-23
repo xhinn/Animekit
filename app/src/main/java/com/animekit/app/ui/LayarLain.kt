@@ -1,5 +1,10 @@
 package com.animekit.app.ui
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
@@ -201,16 +206,41 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp)
                 .background(Color(0xFF1F1F1F)))
         }
-        LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Ikut tergulung, hilang tepat di garis bawah tab genre.
-            item(key = "kepala", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        // Baris hasil sembunyi saat daftar digulir turun, dan langsung
+        // muncul lagi begitu digulir balik (quick return).
+        var tinggiKepala by remember { mutableIntStateOf(0) }
+        var geser by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(genre, urut, cari) { geser = 0f }
+        val gulir = remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: androidx.compose.ui.geometry.Offset,
+                    available: androidx.compose.ui.geometry.Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                ): androidx.compose.ui.geometry.Offset {
+                    geser = (geser + consumed.y).coerceIn(-tinggiKepala.toFloat(), 0f)
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
+        val tinggiDp = with(androidx.compose.ui.platform.LocalDensity.current) { tinggiKepala.toDp() }
+        // clipToBounds: baris hilang tepat di garis bawah tab genre.
+        Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(gulir)) {
+            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp, tinggiDp, 16.dp, 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Kosong("Tidak ada judul yang cocok. Coba kata lain.")
+                }
+                items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
+            }
+            Box(Modifier.fillMaxWidth().onSizeChanged { tinggiKepala = it.height }
+                .graphicsLayer { translationY = geser }.background(Hitam)) {
             // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
             // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
             Row(Modifier.fillMaxWidth()
-                .padding(top = 16.dp),
+                .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("${hasil.size} hasil", color = Color(0xFFABABAB), fontSize = 13.sp,
                     maxLines = 1, softWrap = false)
@@ -229,10 +259,6 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
                     { labelUrut[it] ?: it }) { urut = it }
             }
             }
-            if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Kosong("Tidak ada judul yang cocok. Coba kata lain.")
-            }
-            items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
         }
     }
 }
