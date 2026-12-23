@@ -142,8 +142,7 @@ object Katalog {
     /** Catat versi katalog; versi naik = cache sub lama dibuang. */
     private fun catatVersi(ctx: Context, teks: String) {
         // Versi di kepala katalog; jangan urai JSON multi-MB lagi.
-    Regex("\"versi\"\\s*:\\s*(\\d+)").find(teks.take(200))
-            .find(teks.take(200))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val versi = versiDariTeks(teks)
         if (versi <= 0) return
         val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
         val lama = prefs.getInt("versiSub", 0)
