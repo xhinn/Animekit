@@ -229,11 +229,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 // remember tanpa kunci): ganti bahasa aplikasi
                 // langsung mengganti sinopsis tanpa restart,
                 // UI dan sinopsis satu bahasa. English dari
-                // sinopsisEn katalog atau endpoint server;
-                // bahasa lain endpoint + cache per judul+bahasa.
-                // Fallback Indonesia/English hanya selama
-                // memuat/gagal, ada jalur Coba Lagi, tidak
-                // terkunci dan tidak dicache sebagai terjemahan.
+                // diterjemahkan di HP dari sinopsis Indonesia,
+                // cache per judul+bahasa+hash. Fallback asli
+                // hanya selama menyiapkan/gagal, ada Coba Lagi,
+                // tidak terkunci/dicache sebagai terjemahan.
                 val konfigurasi =
                     androidx.compose.ui.platform.LocalConfiguration.current
                 val bahasaSinopsis = remember(konfigurasi) {
@@ -251,10 +250,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                                     .bahasaAplikasi(ctx), dasar)
                     }
                 }
-                val sinopsisDasar = remember(judul.id, bahasaSinopsis) {
-                    com.animekit.app.data.sinopsisDasarUntuk(
-                        bahasaSinopsis, judul.sinopsis,
-                        judul.sinopsisEn) }
+                // Dasar tampil seketika selalu sinopsis asli
+                // Indonesia; bahasa lain menggantinya sesudah
+                // terjemahan HP/cache siap.
+                val sinopsisDasar = remember(judul.id) {
+                    com.animekit.app.data
+                        .bersihkanTeksSinopsis(judul.sinopsis) }
                 var percobaanSinopsis by remember(
                     judul.id, bahasaSinopsis) { mutableIntStateOf(0) }
                 var gagalSinopsis by remember(
@@ -285,84 +286,29 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 LaunchedEffect(judul.id, bahasaSinopsis,
                     percobaanSinopsis) {
                     val perlu = bahasaSinopsis != "id" &&
-                        cacheSinopsisLayak() == null &&
-                        !(bahasaSinopsis == "en" &&
-                            judul.sinopsisEn.isNotBlank())
+                        cacheSinopsisLayak() == null
                     if (!perlu) {
                         gagalSinopsis = false
                         menyiapkanSinopsis = false
                         return@LaunchedEffect
                     }
-                    // Balapan dua jalur sinkron: endpoint server
-                    // (kualitas, bila siap) dan terjemahan ML Kit
-                    // di HP (mandiri, offline sesudah model ada).
-                    // Yang layak tiba dulu menang dan dicache
-                    // per judul+bahasa+hash; sinopsis asli tetap
-                    // tampil selama menyiapkan, Detail tidak
-                    // dikosongkan. Gagal dua-duanya = fallback
-                    // jujur + Coba Lagi, tidak terkunci.
+                    // SATU-SATUNYA jalur terjemahan sinopsis:
+                    // ML Kit on-device di HP dari sinopsis
+                    // Indonesia katalog (perintah pengguna
+                    // 2026-12-24: cara Altare dibuang). Tidak
+                    // ada endpoint server, tidak ada sinopsisEn
+                    // katalog. Model hanya bahasa yang dipilih,
+                    // hasil dicache per judul+bahasa+hash,
+                    // sinopsis asli tampil selama menyiapkan
+                    // lalu berganti otomatis. Gagal = fallback
+                    // asli jujur + Coba Lagi, tidak terkunci.
                     menyiapkanSinopsis = true
-                    val hasil = kotlinx.coroutines.coroutineScope {
-                        val server = kotlinx.coroutines.async(
-                            kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching {
-                                val url = java.net.URL(
-                                    com.animekit.app.data.Katalog
-                                        .SERVER +
-                                    "/api/sinopsis?id=" + judul.id +
-                                    "&bahasa=" + bahasaSinopsis)
-                                val sambung = url.openConnection()
-                                    as java.net.HttpURLConnection
-                                sambung.connectTimeout = 6000
-                                sambung.readTimeout = 6000
-                                sambung.setRequestProperty(
-                                    "User-Agent", "animekit/1.0")
-                                if (sambung.responseCode != 200)
-                                    return@runCatching ""
-                                com.animekit.app.data
-                                    .uraiSinopsisServer(
-                                        sambung.inputStream
-                                            .bufferedReader()
-                                            .readText())
-                            }.getOrDefault("")
-                        }
-                        // Sumber terjemahan: English katalog bila
-                        // ada (kualitas), selain itu Indonesia.
-                        val dariEn = bahasaSinopsis != "en" &&
-                            judul.sinopsisEn.isNotBlank()
-                        val aplikasi = kotlinx.coroutines.async {
+                    val hasil = com.animekit.app.data
+                        .terjemahkanSinopsis(
                             com.animekit.app.data
-                                .terjemahkanSinopsis(
-                                    com.animekit.app.data
-                                        .bersihkanTeksSinopsis(
-                                            if (dariEn)
-                                                judul.sinopsisEn
-                                            else judul.sinopsis),
-                                    if (dariEn) "en" else "id",
-                                    bahasaSinopsis) ?: ""
-                        }
-                        var menang = ""
-                        val sisa = mutableListOf(server, aplikasi)
-                        while (sisa.isNotEmpty() &&
-                            menang.isBlank()) {
-                            val (tugas, teks) =
-                                kotlinx.coroutines.selects.select<
-                                    Pair<kotlinx.coroutines
-                                        .Deferred<String>, String>> {
-                                    sisa.forEach { d ->
-                                        d.onAwait { d to it }
-                                    }
-                                }
-                            sisa.remove(tugas)
-                            if (com.animekit.app.data
-                                    .sinopsisLayakCache(
-                                        bahasaSinopsis, teks,
-                                        judul.sinopsis))
-                                menang = teks
-                        }
-                        sisa.forEach { it.cancel() }
-                        menang
-                    }
+                                .bersihkanTeksSinopsis(
+                                    judul.sinopsis),
+                            "id", bahasaSinopsis) ?: ""
                     menyiapkanSinopsis = false
                     if (hasil.isNotBlank()) {
                         val bersih = com.animekit.app.data

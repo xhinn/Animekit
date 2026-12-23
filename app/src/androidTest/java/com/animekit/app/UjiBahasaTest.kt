@@ -25,7 +25,6 @@ import com.animekit.app.ui.susunBeranda
 import com.animekit.app.data.perluSinopsisServer
 import com.animekit.app.data.sinopsisDasarUntuk
 import com.animekit.app.data.sinopsisLayakCache
-import com.animekit.app.data.uraiSinopsisServer
 import com.animekit.app.data.bahasaMlKit
 import com.animekit.app.data.terjemahkanSinopsis
 import org.junit.Assert.assertFalse
@@ -323,12 +322,6 @@ class UjiBahasaTest {
         assertFalse(sinopsisLayakCache("ar", id, id))
         assertFalse(perluSinopsisServer(
             "ar", "يقاتل غينتاما في إيدو.", id, en))
-        // Bentuk jawaban endpoint datar dan terbungkus.
-        assertEquals(en, uraiSinopsisServer(
-            "{\"sinopsis\":\"$en\"}"))
-        assertEquals(en, uraiSinopsisServer(
-            "{\"data\":{\"sinopsis\":\"$en\"}}"))
-        assertEquals("", uraiSinopsisServer("{\"data\":{}}"))
         // String Coba Lagi sinopsis ikut bahasa UI.
         assertTrue(konteks("id").getString(
             R.string.sinopsis_coba_lagi).contains("Coba lagi"))
@@ -336,38 +329,62 @@ class UjiBahasaTest {
             R.string.sinopsis_coba_lagi).contains("Try again"))
     }
 
-    // Terjemahan sinopsis DI HP (ML Kit): sinopsis Indonesia
-    // Gintama menjadi English nyata, Arab RTL didukung model,
-    // Indonesia tetap asli tanpa model. Model diunduh saat
-    // uji ini membutuhkannya (sekali per bahasa).
-    @Test fun terjemahSinopsisDiHpEnglishDanArab() {
-        // Set global 11 semua didukung model ML Kit.
-        listOf("id", "en", "es", "pt", "fr", "de", "ja", "ko",
-            "zh-Hans", "hi", "ar").forEach {
+    // Terjemahan sinopsis DI HP (ML Kit), satu-satunya jalur:
+    // sinopsis Indonesia Gintama ke SEMUA 10 bahasa target
+    // aplikasi, hasil tidak kosong dan tidak sama persis
+    // Indonesia, Arab aksara RTL, Indonesia asli tanpa model,
+    // cache kedua terbaca tanpa terjemahan ulang, bahasa tak
+    // didukung gagal jujur (null -> UI Coba Lagi).
+    @Test fun terjemahSinopsisDiHpSemuaBahasa() {
+        val target = listOf("en", "es", "pt", "fr", "de", "ja",
+            "ko", "zh-Hans", "hi", "ar")
+        (listOf("id") + target).forEach {
             assertTrue("$it tidak didukung ML Kit",
                 bahasaMlKit(it) != null)
         }
+        assertEquals(null, bahasaMlKit("xx"))
+        assertEquals(android.view.View.LAYOUT_DIRECTION_RTL,
+            konteks("ar").resources.configuration
+                .layoutDirection)
         val id = "Di Edo yang dikuasai alien Amanto, samurai " +
             "Gintoki Sakata menjalankan Yorozuya bersama " +
             "Shinpachi dan Kagura, menerima pekerjaan apa pun " +
             "demi bertahan hidup."
         kotlinx.coroutines.runBlocking {
-            // Indonesia: asli, tanpa unduh model.
             assertEquals(id, terjemahkanSinopsis(id, "id", "id"))
-            val en = kotlinx.coroutines.withTimeout(240_000) {
-                terjemahkanSinopsis(id, "id", "en") }
-            assertTrue("English kosong", !en.isNullOrBlank())
-            assertTrue("English masih Indonesia: $en", en != id)
-            assertTrue("English tanpa Edo: $en",
-                en!!.contains("Edo"))
-            assertTrue("English bukan Inggris: $en",
-                Regex("(?i)\\b(the|with|and|in)\\b")
-                    .containsMatchIn(en))
-            val ar = kotlinx.coroutines.withTimeout(240_000) {
-                terjemahkanSinopsis(id, "id", "ar") }
-            assertTrue("Arab kosong", !ar.isNullOrBlank())
-            assertTrue("Arab bukan aksara Arab: $ar",
-                Regex("[\\u0600-\\u06FF]").containsMatchIn(ar!!))
+            assertEquals(null,
+                terjemahkanSinopsis(id, "id", "xx"))
+            for (bahasa in target) {
+                val hasil = kotlinx.coroutines
+                    .withTimeout(300_000) {
+                        terjemahkanSinopsis(id, "id", bahasa) }
+                assertTrue("$bahasa kosong",
+                    !hasil.isNullOrBlank())
+                assertTrue("$bahasa masih Indonesia: $hasil",
+                    hasil != id)
+                if (bahasa in listOf("en", "es", "pt", "fr",
+                        "de"))
+                    assertTrue("$bahasa tanpa Edo: $hasil",
+                        hasil!!.contains("Edo"))
+                if (bahasa == "en") assertTrue(
+                    "English bukan Inggris: $hasil",
+                    Regex("(?i)\\b(the|with|and|in)\\b")
+                        .containsMatchIn(hasil!!))
+                if (bahasa == "ar") assertTrue(
+                    "Arab bukan aksara Arab: $hasil",
+                    Regex("[\\u0600-\\u06FF]")
+                        .containsMatchIn(hasil!!))
+                val ctx = InstrumentationRegistry
+                    .getInstrumentation().targetContext
+                val hash = Simpanan.hashSinopsis(id)
+                Simpanan.simpanSinopsisCacheHash(
+                    ctx, 999001, bahasa, hash, hasil!!)
+                assertEquals(hasil, Simpanan.sinopsisCacheHash(
+                    ctx, 999001, bahasa, hash))
+                assertFalse(perluSinopsisServer(
+                    bahasa, hasil, id, ""))
+            }
         }
     }
+
 }

@@ -1,7 +1,5 @@
 package com.animekit.app.data
 
-import org.json.JSONObject
-
 /** Sinopsis mengikuti Bahasa Aplikasi persis.
  *  Dasar katalog: Indonesia selalu ada, English bila katalog
  *  membawa sinopsisEn. Bahasa lain (dan English tanpa
@@ -50,14 +48,3 @@ fun sinopsisLayakCache(bahasa: String, teks: String,
     if (bahasa == "id") return true
     return bersih != bersihkanTeksSinopsis(sinopsisId)
 }
-
-/** Urai jawaban endpoint /api/sinopsis: bentuk datar
- *  {sinopsis|text} maupun terbungkus {data:{sinopsis|text}}.
- *  Bentuk lain/kosong = "" (gagal jujur, fallback + coba lagi). */
-fun uraiSinopsisServer(teks: String): String = runCatching {
-    val o = JSONObject(teks)
-    val data = o.optJSONObject("data") ?: o
-    data.optString("sinopsis").ifBlank { data.optString("text") }
-        .ifBlank { o.optString("sinopsis") }
-        .ifBlank { o.optString("text") }
-}.getOrDefault("")
