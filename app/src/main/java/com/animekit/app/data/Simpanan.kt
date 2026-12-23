@@ -82,6 +82,37 @@ object Simpanan {
             if (kode == "off") "off" else normalisasiKodeBahasa(kode) ?: "id")
             .apply()
 
+    // Mode kualitas pemutar, persisten lintas episode/judul:
+    // 0 = Otomatis adaptif (bawaan, mengikuti jaringan),
+    // 1080/720/480 = manual terkunci sampai penonton kembali
+    // memilih Otomatis. Simpanan lama 720p manual dari zaman
+    // kunci-720 dimigrasikan SEKALI ke Otomatis (perintah
+    // pengguna 2026-12-23); pilihan manual sesudah migrasi
+    // dihormati, termasuk 720p lagi.
+    fun modeKualitas(ctx: Context): Int {
+        val p = prefs(ctx)
+        val sudahMigrasi = p.getBoolean("kualitasMigrasiOtomatis", false)
+        val tersimpan = when {
+            p.contains("modeKualitas") -> p.getInt("modeKualitas", 0)
+            // Kunci lama bila pernah ada dari versi percobaan.
+            p.contains("kualitasPilih") -> p.getInt("kualitasPilih", 0)
+            p.contains("kualitas") -> p.getInt("kualitas", 0)
+            else -> null
+        }
+        val mode = com.animekit.app.pemutar.Kualitas
+            .migrasiMode(tersimpan, sudahMigrasi)
+        if (!sudahMigrasi || tersimpan != mode) p.edit()
+            .putInt("modeKualitas", mode)
+            .putBoolean("kualitasMigrasiOtomatis", true).apply()
+        return mode
+    }
+
+    fun ubahModeKualitas(ctx: Context, mode: Int) =
+        prefs(ctx).edit()
+            .putInt("modeKualitas",
+                if (mode in listOf(1080, 720, 480)) mode else 0)
+            .putBoolean("kualitasMigrasiOtomatis", true).apply()
+
     // Kesehatan host lokal (pola QoE Media3 PlaybackStatsListener):
     // host yang terbukti gagal di jaringan HP ini dicatat di HP saja,
     // tidak dikirim ke mana pun. Skor -6..6; sukses +1, gagal -2.
