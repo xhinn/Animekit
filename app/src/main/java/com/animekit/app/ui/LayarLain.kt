@@ -347,7 +347,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val pagerPustaka = rememberPagerState(initialPage = tab) { tabNama.size }
     val lingkupPustaka = rememberCoroutineScope()
     LaunchedEffect(pagerPustaka) {
-        snapshotFlow { pagerPustaka.currentPage }.collect { if (it != tab) onTab(it) }
+        snapshotFlow { pagerPustaka.currentPage }.collect { onTab(it) }
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Pola REA Laftel Library: judul 16 bold tengah, padding 12.
