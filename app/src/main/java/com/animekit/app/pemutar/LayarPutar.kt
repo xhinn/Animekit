@@ -170,6 +170,7 @@ import com.animekit.app.data.Progres
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.labelGenre
+import com.animekit.app.data.namaBahasaSub
 import com.animekit.app.data.labelFormat
 import com.animekit.app.data.labelStatus
 import com.animekit.app.ui.ChipApp
@@ -320,7 +321,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
     }
     var subId by remember { mutableStateOf<String?>(null) }
-    var pilihanSub by remember { mutableStateOf("id") }
+    // Pilihan bahasa persisten: sub bawaan Bahasa Indonesia,
+    // audio bawaan Jepang. Diingat lintas episode dan judul.
+    var pilihanSub by remember { mutableStateOf(Simpanan.bahasaSub(ctx)) }
+    var pilihanDub by remember {
+        mutableStateOf(Simpanan.bahasaAudio(ctx) == "en") }
+    // Penonton mengganti audio manual di episode ini: pindah
+    // otomatis ke dub tersimpan tidak boleh mengganggunya.
+    var audioManual by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var panelBawah by remember { mutableStateOf("") }
     var terkunci by remember { mutableStateOf(false) }
@@ -501,7 +509,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 siapkan(berikut.value, posisiAwal)
             } else {
                 gagal = true; memuat = false
-                com.animekit.app.data.LaporanGalat.kejadian("Tidak ada sumber dengan subtitle selaras", "id=${judul.id} ep=$episode")
+                com.animekit.app.data.LaporanGalat.kejadian("Tidak ada sumber dengan subtitel selaras", "id=${judul.id} ep=$episode")
             }
             return
         }
@@ -679,8 +687,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 val pertama = Simpanan.urutSehat(ctx, daftar)
                                 calon = pertama + calon.filter { c ->
                                     pertama.none { it.url == c.url } }
-                                indeks = 0; memuat = false; gagal = false
-                                siapkan(calon[0], posisi)
+                                indeks = indeksMulai(calon)
+                                memuat = false; gagal = false
+                                siapkan(calon[indeks], posisi)
                             }
                     }) } ?: emptyList()
                 if (mulaiLangsung.get()) {
@@ -692,10 +701,32 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         gagal = true
                         com.animekit.app.data.LaporanGalat.kejadian("Semua sumber video habis", "id=${judul.id} ep=$episode")
                     }
-                    else { calon = Simpanan.urutSehat(ctx, baru); indeks = 0; siapkan(calon[0], posisi) }
+                    else { calon = Simpanan.urutSehat(ctx, baru)
+                        indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
                 }
             }
         } else { gagal = true; memuat = false }
+    }
+
+    // Calon audio terpilih = yang terbaik, bukan yang pertama:
+    // bersih + selaras + sub tidak menempel + sub Indonesia.
+    fun indeksAudioTerbaik(daftar: List<Calon>, dub: Boolean): Int =
+        daftar.withIndex().filter { it.value.dub == dub }
+            .maxWithOrNull(compareBy(
+                { it.value.bersih }, { it.value.selaras },
+                { !it.value.subMenempel },
+                { it.value.subs.any { s -> s.lang == "id" } },
+                { it.value.kualitas.isNotEmpty() }))?.index ?: -1
+
+    // Indeks mulai: pilihan audio tersimpan bila calonnya nyata
+    // ada; tidak ada = calon pertama (Jepang) tanpa menghapus
+    // pilihan tersimpan.
+    fun indeksMulai(daftar: List<Calon>): Int {
+        // Bawaan Jepang: calon pertama seperti sebelumnya
+        // (urutSehat sudah menaruh dub paling belakang).
+        if (daftar.isEmpty() || !pilihanDub) return 0
+        val i = indeksAudioTerbaik(daftar, true)
+        return if (i >= 0) i else 0
     }
 
     fun cobaLagi() {
@@ -716,8 +747,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 val pertama = Simpanan.urutSehat(ctx, daftar)
                                 calon = pertama + calon.filter { c ->
                                     pertama.none { it.url == c.url } }
-                                indeks = 0; memuat = false; gagal = false
-                                siapkan(calon[0], posisi)
+                                indeks = indeksMulai(calon)
+                                memuat = false; gagal = false
+                                siapkan(calon[indeks], posisi)
                             }
                     }) } ?: emptyList()
             // Semua host sudah dikecualikan tapi tetap kosong: coba sekali
@@ -732,12 +764,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     judulTeks = judul.judul, donghua = "donghua" in judul.baris) } ?: emptyList()
             } else baru
             if (mulaiLangsung.get()) {
-                if (akhir.isNotEmpty())
+                if (akhir.isNotEmpty()) {
                     calon = calon + akhir.filter { c -> calon.none { it.url == c.url } }
+                    // Dub pilihan tersimpan baru tiba di daftar
+                    // penuh: pindah sekali, posisi dipertahankan.
+                    if (pilihanDub && !audioManual &&
+                        calon.getOrNull(indeks)?.dub != true)
+                        indeksAudioTerbaik(calon, true)
+                            .takeIf { it >= 0 }
+                            ?.let { gantiCalon(it, blacklist = false) }
+                }
             } else {
                 memuat = false
                 if (akhir.isEmpty()) gagal = true
-                else { calon = Simpanan.urutSehat(ctx, akhir); indeks = 0; siapkan(calon[0], posisi) }
+                else { calon = Simpanan.urutSehat(ctx, akhir)
+                    indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
             }
         }
     }
@@ -757,8 +798,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         sudahPindahKualitas = false
         // Sub dan calon dicari paralel: sub ditunggu dulu membuat
         // layar stuck Memuat walau calon sudah siap (Black Clover
-        // ep1 2026-12-17). Pilihan awal Indonesia; overlay menyusul.
-        pilihanSub = "id"
+        // ep1 2026-12-17). Pilihan bahasa dari simpanan penonton
+        // (bawaan sub Bahasa Indonesia, audio Jepang).
+        pilihanSub = Simpanan.bahasaSub(ctx)
+        pilihanDub = Simpanan.bahasaAudio(ctx) == "en"
+        audioManual = false
         scope.launch {
             val s = withTimeoutOrNull(6000) {
                 Katalog.subIndonesia(judul.id, episode) }
@@ -773,7 +817,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 val s = Katalog.subIndonesia(judul.id, episode)
                 if (s != null && subId == null) {
                     subId = s
-                    if (pilihanSub == "en") pilihanSub = "id"
                     return@launch
                 }
             }
@@ -800,26 +843,36 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 val pertama = Simpanan.urutSehat(ctx, daftar)
                                 calon = pertama + calon.filter { c ->
                                     pertama.none { it.url == c.url } }
-                                indeks = 0; memuat = false
-                                DebugWaktu.calonTiba(calon[0].penyedia, calon[0].selaras) // DEBUG-WAKTU
+                                indeks = indeksMulai(calon); memuat = false
+                                DebugWaktu.calonTiba(calon[indeks].penyedia, calon[indeks].selaras) // DEBUG-WAKTU
                                 android.util.Log.i("AnimekitPutar",
-                                    "calonPertama langsung penyedia=${calon[0].penyedia} " +
-                                    "bersih=${calon[0].bersih} selaras=${calon[0].selaras}")
-                                siapkan(calon[0], awal)
+                                    "calonPertama langsung penyedia=${calon[indeks].penyedia} " +
+                                    "bersih=${calon[indeks].bersih} selaras=${calon[indeks].selaras}")
+                                siapkan(calon[indeks], awal)
                             }
                     }) } ?: emptyList())
         if (mulaiLangsung.get()) {
             // Jalur kini tidak diganggu; cadangan penuh antre di belakang.
-            if (daftarPenuh.isNotEmpty())
+            if (daftarPenuh.isNotEmpty()) {
                 calon = calon + daftarPenuh.filter { c -> calon.none { it.url == c.url } }
+                // Pengecualian satu: dub adalah pilihan tersimpan
+                // penonton dan baru tiba sekarang, pindah sekali
+                // dengan posisi dipertahankan.
+                if (pilihanDub && !audioManual &&
+                    calon.getOrNull(indeks)?.dub != true)
+                    indeksAudioTerbaik(calon, true)
+                        .takeIf { it >= 0 }
+                        ?.let { gantiCalon(it, blacklist = false) }
+            }
         } else if (daftarPenuh.isEmpty()) {
             gagal = true; memuat = false
             com.animekit.app.data.LaporanGalat.kejadian("Sumber video tidak ditemukan", "id=${judul.id} ep=$episode")
         }
         else {
             calon = daftarPenuh
-            DebugWaktu.calonTiba(calon[0].penyedia, calon[0].selaras) // DEBUG-WAKTU
-            siapkan(calon[0], awal)
+            indeks = indeksMulai(calon)
+            DebugWaktu.calonTiba(calon[indeks].penyedia, calon[indeks].selaras) // DEBUG-WAKTU
+            siapkan(calon[indeks], awal)
             memuat = false
         }
       } catch (e: Exception) {
@@ -962,14 +1015,20 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             DebugWaktu.sub(pilihanSub, 0, 0, "mati") // DEBUG-WAKTU
             return@LaunchedEffect
         }
-        val utama = (when (pilihanSub) {
+        // Pilihan sub tersimpan tidak punya trek di episode ini:
+        // tampilkan Bahasa Indonesia untuk episode ini saja,
+        // pilihan tersimpan tidak dihapus.
+        val subEfektif = if (pilihanSub != "id" && calon.isNotEmpty() &&
+            calon.none { c -> c.subs.any { it.lang == pilihanSub } })
+            "id" else pilihanSub
+        val utama = (when (subEfektif) {
             // Pola Only!: sub Indonesia satu paket calon, cue
             // ikut jam video. Bukan sub katalog lama, bukan
             // Inggris cadangan.
             "id" -> calon.getOrNull(indeks)?.subs
                 ?.firstOrNull { it.lang == "id" }?.url ?: subId
             else -> calon.getOrNull(indeks)?.subs
-                ?.firstOrNull { it.lang == pilihanSub }?.url
+                ?.firstOrNull { it.lang == subEfektif }?.url
         })?.let { Subtitel.normalisasiUrl(it) }
         if (utama == null) {
             if (calon.isNotEmpty()) {
@@ -988,14 +1047,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // calon (Inggris didahulukan) diterjemahkan server ke
         // Indonesia, cue tetap persis. Bahasa lain = trek sebahasa
         // berikutnya. Maks 3 cadangan supaya tidak menunggu lama.
-        val cadangan = if (pilihanSub == "id") {
+        val cadangan = if (subEfektif == "id") {
             calon.flatMap { it.subs }
                 .sortedBy { if (it.lang == "en") 0 else 1 }
                 .mapNotNull { Subtitel.urlTerjemahId(it.url) }
                 .distinct().filter { it != utama }.take(3)
         } else {
             calon.flatMap { it.subs }
-                .filter { it.lang == pilihanSub }
+                .filter { it.lang == subEfektif }
                 .map { Subtitel.normalisasiUrl(it.url) }
                 .distinct().filter { it != utama }.take(3)
         }
@@ -1597,22 +1656,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (panelBawah == "audio") PanelAudioSub(
                 calon = calon, indeks = indeks,
                 subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
-                pilihanSub = pilihanSub,
+                pilihanSub = pilihanSub, pilihanDub = pilihanDub,
                 // Indonesia tersedia bila ada trek id ATAU trek bahasa
                 // lain yang bisa diterjemahkan server cue tetap.
                 subAdaId = subId != null || calon.any { c -> c.subs.isNotEmpty() },
                 layarPenuh = layarPenuh,
                 onTerapkan = { dub, sub ->
                     panelBawah = ""
+                    // Pilihan manual disimpan persisten: episode dan
+                    // judul berikutnya memakai pilihan yang sama.
+                    audioManual = true
+                    pilihanDub = dub
+                    Simpanan.ubahBahasaAudio(ctx, if (dub) "en" else "ja")
+                    Simpanan.ubahBahasaSub(ctx, sub)
                     val dubAktif = calon.getOrNull(indeks)?.dub == true
-                    // Calon audio terpilih = yang terbaik, bukan yang
-                    // pertama: bersih + selaras + sub tidak menempel dulu.
-                    val i = calon.withIndex().filter { it.value.dub == dub }
-                        .maxWithOrNull(compareBy(
-                            { it.value.bersih }, { it.value.selaras },
-                            { !it.value.subMenempel },
-                            { it.value.subs.any { s -> s.lang == "id" } },
-                            { it.value.kualitas.isNotEmpty() }))?.index ?: -1
+                    val i = indeksAudioTerbaik(calon, dub)
                     if (dub != dubAktif && i >= 0) {
                         pilihanSub = sub; gantiCalon(i, blacklist = false)
                     } else if (sub != pilihanSub) {
@@ -2219,11 +2277,11 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                         // Jenis laporan sub pola REA; dicatat ke laporan
                         // masalah aplikasi (tidak terkirim otomatis).
                         listOf("Terjemahan salah", "Salah ketik",
-                            "Sub tidak sinkron", "Minta subtitle").forEach { jenis ->
+                            "Sub tidak sinkron", "Minta subtitel").forEach { jenis ->
                             BarisPilihan(jenis, masukanTerkirim == jenis, uk) {
                                 masukanTerkirim = jenis
                                 com.animekit.app.data.LaporanGalat.kejadian(
-                                    "Masukan subtitle: $jenis", "dari panel pemutar")
+                                    "Masukan subtitel: $jenis", "dari panel pemutar")
                             } }
                         if (masukanTerkirim.isNotEmpty()) Text(
                             "Terima kasih, masukan dicatat di laporan masalah.",
@@ -2248,16 +2306,6 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
     }
 }
 
-/** Nama bahasa subtitle untuk panel; kode mentah ("en") tidak tampil. */
-private fun namaBahasaSub(lang: String): String = when (lang.lowercase()) {
-    "en" -> "Inggris"; "ja" -> "Jepang"; "id" -> "Indonesia"
-    "ms" -> "Melayu"; "th" -> "Thai"; "vi" -> "Vietnam"
-    "zh", "zh-cn", "zh-tw" -> "Mandarin"; "ko" -> "Korea"
-    "es" -> "Spanyol"; "pt", "pt-br" -> "Portugis"; "fr" -> "Prancis"
-    "de" -> "Jerman"; "ru" -> "Rusia"; "ar" -> "Arab"; "hi" -> "Hindi"
-    else -> lang.replaceFirstChar { it.uppercase() }
-}
-
 @Composable
 private fun TajukKolom(teks: String, uk: UkPanel) {
     Text(teks, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = Putih,
@@ -2269,11 +2317,16 @@ private fun TajukKolom(teks: String, uk: UkPanel) {
  *  sesudah Terapkan). */
 @Composable
 private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
-                          pilihanSub: String, subAdaId: Boolean, layarPenuh: Boolean,
+                          pilihanSub: String, pilihanDub: Boolean,
+                          subAdaId: Boolean, layarPenuh: Boolean,
                           onTerapkan: (Boolean, String) -> Unit, onBatal: () -> Unit,
                           modifier: Modifier = Modifier) {
-    var dub by remember { mutableStateOf(calon.getOrNull(indeks)?.dub == true) }
-    var sub by remember { mutableStateOf(if (subMenempel) "id" else pilihanSub) }
+    // Awal panel = pilihan tersimpan penonton, bukan sekadar
+    // calon yang sedang jalan. Pilihan yang episode ini tidak
+    // punya tetap tampil sebagai "belum tersedia" dan tidak
+    // terhapus hanya karena panel dibuka lalu diterapkan.
+    var dub by remember { mutableStateOf(pilihanDub) }
+    var sub by remember { mutableStateOf(pilihanSub) }
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
     WadahPanel(layarPenuh, onBatal, modifier) {
         Column(Modifier.align(Alignment.Center)
@@ -2295,8 +2348,12 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                     // judul sub-saja tidak menampilkan Inggris palsu.
                     if (calon.any { !it.dub })
                         BarisPilihan("Jepang", !dub, uk, track = true) { dub = false }
+                    else if (!dub)
+                        BarisPilihan("Jepang belum tersedia", true, uk, track = true) { }
                     if (calon.any { it.dub })
                         BarisPilihan("Inggris", dub, uk, track = true) { dub = true }
+                    else if (dub)
+                        BarisPilihan("Inggris belum tersedia", true, uk, track = true) { }
                     if (calon.isEmpty()) Text("Sumber belum siap",
                         Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp),
                         color = AbuPutar, fontSize = 12.sp)
@@ -2307,18 +2364,24 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                             bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         textAlign = TextAlign.Center)
-                    if (subMenempel) BarisPilihan("Indonesia", true, uk, track = true) { }
+                    if (subMenempel)
+                        BarisPilihan("Bahasa Indonesia", true, uk, track = true) { }
                     else {
                         BarisPilihan("Mati", sub == "off", uk, track = true) { sub = "off" }
                         if (subAdaId)
-                            BarisPilihan("Indonesia", sub == "id", uk, track = true) { sub = "id" }
-                        calon.flatMap { it.subs }.map { it.lang }
+                            BarisPilihan("Bahasa Indonesia", sub == "id", uk, track = true) { sub = "id" }
+                        val bahasaAda = calon.flatMap { it.subs }.map { it.lang }
                             .distinct().filter { it != "id" }
-                            .forEach { lang ->
-                                BarisPilihan(namaBahasaSub(lang),
-                                    sub == lang, uk, track = true) { sub = lang }
-                            }
-                        if (!subAdaId) Text("Indonesia belum tersedia untuk episode ini",
+                        bahasaAda.forEach { lang ->
+                            BarisPilihan(namaBahasaSub(lang),
+                                sub == lang, uk, track = true) { sub = lang }
+                        }
+                        // Pilihan tersimpan tanpa trek episode ini:
+                        // tampil jujur, tidak terhapus diam-diam.
+                        if (sub != "off" && sub != "id" && sub !in bahasaAda)
+                            BarisPilihan(namaBahasaSub(sub) + " belum tersedia",
+                                true, uk, track = true) { }
+                        if (!subAdaId) Text("Bahasa Indonesia belum tersedia untuk episode ini",
                             Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp),
                             color = AbuPutar, fontSize = 12.sp)
                     }
