@@ -107,7 +107,10 @@ import com.animekit.app.pemutar.LayarPutar
 import com.animekit.app.pemutar.PenambahResolusi
 import com.animekit.app.pemutar.PlaylistLangsung
 import com.animekit.app.pemutar.Subtitel
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -126,8 +129,13 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 // Ikon Intip: kotak tegak membulat + segitiga putar + garis tegak
 // kiri-kanan, tanpa titik (pola final pengguna).
@@ -358,8 +366,115 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
 
 private class DataBeranda(
     val unggulan: List<Judul>, val tren: List<Judul>, val rilisan: List<Judul>,
+    val episodeTerbaru: List<Judul>, val nomorEpisodeTerbaru: Map<Int, Int>,
     val donghua: List<Judul>, val tema: List<Pair<String, List<Judul>>>,
 )
+
+/** Baris Beranda yang datanya tidak ada di katalog: Episode Terbaru
+ *  (urutan episode paling baru diperbarui di sumber, sama dengan
+ *  yang dipakai katalog otomatis Altare) dan Donghua (animasi
+ *  asal Tiongkok menurut AniList, negara asal CN). Katalog sendiri
+ *  hanya punya tren/populer/terbaru(=rilisan tahun ini), tanpa
+ *  tanggal episode dan tanpa negara asal, jadi dua baris ini
+ *  TIDAK boleh dikarang dari genre/skor. Hasilnya hanya daftar id
+ *  (+ nomor episode terbaru); kartunya tetap dari katalog, jadi
+ *  judul tanpa sumber terbukti tidak pernah tampil. Disimpan di
+ *  disk HP 6 jam supaya Beranda tidak memanggil jaringan tiap
+ *  dibuka; gagal jaringan = pakai simpanan lama, belum pernah
+ *  berhasil = barisnya sembunyi, bukan diisi judul lain. */
+private suspend fun ambilBarisBeranda(
+    ctx: Context, daftar: List<Judul>,
+): Pair<List<Pair<Int, Int>>, List<Int>> = withContext(Dispatchers.IO) {
+    val berkas = File(ctx.filesDir, "baris-beranda.json")
+    var episodeLama: List<Pair<Int, Int>> = emptyList()
+    var donghuaLama: List<Int> = emptyList()
+    var waktuLama = 0L
+    runCatching {
+        val o = JSONObject(berkas.readText())
+        waktuLama = o.optLong("waktu")
+        val e = o.optJSONArray("episode") ?: JSONArray()
+        episodeLama = List(e.length()) {
+            val a = e.getJSONArray(it); a.getInt(0) to a.getInt(1)
+        }
+        val d = o.optJSONArray("donghua") ?: JSONArray()
+        donghuaLama = List(d.length()) { d.getInt(it) }
+    }
+    if (episodeLama.isNotEmpty() && donghuaLama.isNotEmpty() &&
+        System.currentTimeMillis() - waktuLama < 6 * 60 * 60 * 1000L) {
+        return@withContext episodeLama to donghuaLama
+    }
+    val idKatalog = daftar.map { it.id }.toSet()
+    val http = Katalog.http.newBuilder()
+        .callTimeout(15, TimeUnit.SECONDS).build()
+    fun ambilTeks(req: Request): String? = runCatching {
+        http.newCall(req).execute().use { r ->
+            if (r.isSuccessful) r.body?.string() else null
+        }
+    }.getOrNull()
+    val (episodeBaru, donghuaBaru) = coroutineScope {
+        val tugasEpisode = async {
+            // Urutan jawaban = episode paling baru diperbarui dulu.
+            val teks = ambilTeks(Request.Builder()
+                .url("https://anikotoapi.site/recent-anime?page=1&per_page=100")
+                .header("User-Agent", "animekit/1.0").build())
+                ?: return@async emptyList<Pair<Int, Int>>()
+            runCatching {
+                val data = JSONObject(teks).optJSONArray("data") ?: JSONArray()
+                val hasil = mutableListOf<Pair<Int, Int>>()
+                for (i in 0 until data.length()) {
+                    val o = data.getJSONObject(i)
+                    val id = o.optString("ani_id").toIntOrNull() ?: o.optInt("ani_id")
+                    val ep = maxOf(o.optInt("is_sub"), o.optInt("is_dub"))
+                    if (id in idKatalog && ep >= 1 && hasil.none { it.first == id }) {
+                        hasil += id to ep
+                    }
+                }
+                hasil
+            }.getOrDefault(emptyList())
+        }
+        val tugasDonghua = async {
+            // Donghua = negara asal CN di AniList, populer dulu;
+            // halaman diambil sampai cukup yang ada di katalog.
+            val hasil = mutableListOf<Int>()
+            var halaman = 1
+            while (hasil.size < 36 && halaman <= 6) {
+                val q = "query(\$p:Int){Page(page:\$p,perPage:50){" +
+                    "pageInfo{hasNextPage} media(type:ANIME," +
+                    "countryOfOrigin:\"CN\",isAdult:false," +
+                    "sort:POPULARITY_DESC){id}}}"
+                val badan = JSONObject().put("query", q)
+                    .put("variables", JSONObject().put("p", halaman)).toString()
+                    .toRequestBody("application/json".toMediaType())
+                val teks = ambilTeks(Request.Builder()
+                    .url("https://graphql.anilist.co").post(badan).build())
+                    ?: break
+                val page = runCatching {
+                    JSONObject(teks).getJSONObject("data").getJSONObject("Page")
+                }.getOrNull() ?: break
+                val media = page.optJSONArray("media") ?: JSONArray()
+                for (i in 0 until media.length()) {
+                    val id = media.getJSONObject(i).optInt("id")
+                    if (id in idKatalog && id !in hasil) hasil += id
+                }
+                val lagi = page.optJSONObject("pageInfo")
+                    ?.optBoolean("hasNextPage", false) ?: false
+                if (!lagi) break
+                halaman++
+            }
+            hasil
+        }
+        tugasEpisode.await() to tugasDonghua.await()
+    }
+    val episode = episodeBaru.ifEmpty { episodeLama }
+    val donghua = donghuaBaru.ifEmpty { donghuaLama }
+    if (episode.isNotEmpty() && donghua.isNotEmpty()) runCatching {
+        berkas.writeText(JSONObject()
+            .put("waktu", System.currentTimeMillis())
+            .put("episode", JSONArray(episode.map { JSONArray(listOf(it.first, it.second)) }))
+            .put("donghua", JSONArray(donghua)).toString())
+    }
+    episode to donghua
+}
 
 /** URL gambar unggulan resolusi tinggi.
  *  Hero potret memotong gambar lanskap: yang menentukan tajam adalah
@@ -384,10 +499,14 @@ private fun gambarUnggulan(url: String): String = when {
  *  judulnya lalu menandainya terpakai, urutan ambil sama dengan
  *  urutan tampil. Isi tiap bagian wajib sesuai judul bagiannya:
  *  Trending dari baris "tren" katalog, Rilisan hanya tahun berjalan,
- *  Donghua hanya baris "donghua", tema hanya genre temanya.
- *  Tidak ada Film/Semua Judul/Episode Terbaru di Beranda.
- *  Semua judul ada di Cari. Judul Lanjut Menonton tidak diulang. */
-private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
+ *  Episode Terbaru urutan episode paling baru diperbarui di sumber,
+ *  Donghua hanya animasi asal Tiongkok (CN), tema hanya genre
+ *  temanya. Tidak ada Film/Semua Judul di Beranda; film tetap bisa
+ *  disaring di Cari. Judul Lanjut Menonton tidak diulang. */
+private fun susunBeranda(
+    daftar: List<Judul>, lanjutId: Set<Int>,
+    episodeIds: List<Pair<Int, Int>>, donghuaIds: List<Int>,
+): DataBeranda {
     val tren = daftar.filter { "tren" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
     val dipakai = lanjutId.toMutableSet()
@@ -406,7 +525,17 @@ private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
     val rilisan = ambil(daftar.filter { it.tahun == tahunIni }
         .sortedByDescending { it.skor }, 12)
-    val barisDonghua = ambil(daftar.filter { "donghua" in it.baris }, 12)
+    val perId = daftar.associateBy { it.id }
+    // Episode Terbaru: urutan sumber dipertahankan (paling baru
+    // dulu), hanya format berepisode; film/musik bukan episode.
+    val episodeTerbaru = ambil(episodeIds.mapNotNull { perId[it.first] }
+        .filter { it.episode >= 1 && it.format != "MOVIE" && it.format != "MUSIC" }, 12)
+    val nomorEpisodeTerbaru = episodeIds.toMap()
+    // Donghua: daftar CN AniList; penanda "donghua" katalog (bila
+    // suatu saat katalog memilikinya) ikut sebagai cadangan.
+    val barisDonghua = ambil(
+        (donghuaIds.mapNotNull { perId[it] } +
+            daftar.filter { "donghua" in it.baris }).distinctBy { it.id }, 12)
     fun genre(vararg g: String) = daftar.filter { j -> j.genre.any { it in g } }
         .sortedByDescending { it.skor }
     val daftarTema = listOf(
@@ -420,7 +549,8 @@ private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
         "Masa Sekolah, Kenangan Berharga" to ambil(genre("Slice of Life"), 12),
         "Persaingan Sengit dalam Pertandingan" to ambil(genre("Sports"), 12),
     ).filter { it.second.size >= 4 }
-    return DataBeranda(unggulan, barisTren, rilisan, barisDonghua, daftarTema)
+    return DataBeranda(unggulan, barisTren, rilisan, episodeTerbaru,
+        nomorEpisodeTerbaru, barisDonghua, daftarTema)
 }
 
 @Composable
@@ -428,7 +558,17 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit) {
     val ctx = LocalContext.current
     val lanjut = remember { Simpanan.progres(ctx) }
-    val data = remember(daftar, lanjut) { susunBeranda(daftar, lanjut.map { it.id }.toSet()) }
+    // Episode Terbaru + Donghua diambil sekali (simpanan 6 jam);
+    // Beranda tampil dulu tanpa dua baris itu, lalu barisnya masuk
+    // begitu datanya tiba dan tema tersusun ulang tanpa ganda.
+    var barisTambahan by remember {
+        mutableStateOf<Pair<List<Pair<Int, Int>>, List<Int>>>(emptyList<Pair<Int, Int>>() to emptyList<Int>())
+    }
+    LaunchedEffect(daftar) { barisTambahan = ambilBarisBeranda(ctx, daftar) }
+    val data = remember(daftar, lanjut, barisTambahan) {
+        susunBeranda(daftar, lanjut.map { it.id }.toSet(),
+            barisTambahan.first, barisTambahan.second)
+    }
     val unggulan = data.unggulan
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
@@ -436,7 +576,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     LaunchedEffect(Unit) {
         // Pra-ambil poster rail yang akan terlihat (pola REA:
         // tetangga siap sebelum digeser/digulir).
-        (data.tren + data.rilisan + data.donghua)
+        (data.tren + data.rilisan + data.episodeTerbaru + data.donghua)
             .distinctBy { it.id }.take(24).forEach { j ->
                 if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
                     ImageRequest.Builder(ctx).data(j.poster).size(372, 528).build())
@@ -520,7 +660,8 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
             }
         }
         fun baris(judul: String, isi: List<Judul>, peringkat: Boolean = false,
-                  lencana: String? = null, lebar: Int = 124) {
+                  lencana: String? = null, lebar: Int = 124,
+                  lencanaPer: ((Judul) -> String?)? = null) {
             if (isi.isEmpty()) return
             item { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
                 Spacer(Modifier.height(12.dp)) }
@@ -529,13 +670,16 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(isi, key = { _, j -> j.id }) { i, j ->
                         KartuPoster(j, peringkat = if (peringkat) i + 1 else 0,
-                            lebar = lebar, lencana = lencana) { onDetail(j) }
+                            lebar = lebar,
+                            lencana = lencanaPer?.invoke(j) ?: lencana) { onDetail(j) }
                     }
                 }
             }
         }
         baris("Sedang Trending", data.tren, peringkat = true)
         baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
+        baris("Episode Terbaru", data.episodeTerbaru,
+            lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]?.let { "EP $it" } })
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
     }
@@ -1159,6 +1303,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
