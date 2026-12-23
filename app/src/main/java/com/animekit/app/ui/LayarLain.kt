@@ -615,50 +615,88 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
 @Composable
 private fun LayarBahasaAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
-    var sub by remember { mutableStateOf(Simpanan.bahasaSub(ctx)) }
+    var aplikasi by remember {
+        mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
+    var sub by remember {
+        mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
     var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                androidx.compose.ui.res.stringResource(R.string.kembali),
+                tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
                     .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
-            Text("Bahasa", color = Putih, fontWeight = FontWeight.Bold,
+            Text(androidx.compose.ui.res.stringResource(R.string.bahasa),
+                color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Spacer(Modifier.height(16.dp))
-        TajukBahasaAkun("Bahasa Aplikasi")
-        BarisPilihanBahasaAkun("Bahasa Indonesia", true) { }
-        Text("Animekit saat ini hanya tersedia dalam Bahasa Indonesia.",
+        TajukBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.bahasa_aplikasi))
+        listOf(
+            "sistem" to R.string.ikuti_sistem,
+            "id" to R.string.bahasa_indonesia,
+            "en" to R.string.inggris,
+        ).forEach { (kode, labelRes) ->
+            BarisPilihanBahasaAkun(
+                if (kode == "en") "English"
+                else androidx.compose.ui.res.stringResource(labelRes),
+                aplikasi == kode) {
+                if (aplikasi != kode) {
+                    aplikasi = kode
+                    Simpanan.ubahBahasaAplikasi(ctx, kode)
+                    // Muat ulang layar dengan bahasa baru.
+                    (ctx as? android.app.Activity)?.recreate()
+                }
+            }
+        }
+        Text(androidx.compose.ui.res
+            .stringResource(R.string.bahasa_aplikasi_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun("Subtitel Bawaan")
-        // Hanya pilihan yang benar didukung panel pemutar.
+        TajukBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.subtitel_bawaan))
+        BarisPilihanBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.ikuti_sistem), sub == "sistem") {
+            sub = "sistem"; Simpanan.ubahBahasaSub(ctx, "sistem")
+        }
         listOf("id", "en", "off").forEach { kode ->
-            BarisPilihanBahasaAkun(namaBahasaSub(kode), sub == kode) {
+            BarisPilihanBahasaAkun(
+                when (kode) {
+                    "id" -> androidx.compose.ui.res
+                        .stringResource(R.string.bahasa_indonesia)
+                    "en" -> androidx.compose.ui.res
+                        .stringResource(R.string.inggris)
+                    else -> androidx.compose.ui.res
+                        .stringResource(R.string.mati)
+                }, sub == kode) {
                 sub = kode; Simpanan.ubahBahasaSub(ctx, kode)
             }
         }
-        // Pilihan lain dari panel pemutar tetap tampil jujur.
-        if (sub !in listOf("id", "en", "off"))
+        if (sub !in listOf("sistem", "id", "en", "off"))
             BarisPilihanBahasaAkun(namaBahasaSub(sub), true) { }
-        Text("Episode tanpa trek pilihan ini menampilkan Bahasa Indonesia, " +
-            "pilihanmu tidak dihapus.",
+        Text(androidx.compose.ui.res
+            .stringResource(R.string.subtitel_bawaan_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun("Audio Bawaan")
-        BarisPilihanBahasaAkun("Jepang", audio == "ja") {
+        TajukBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.audio_bawaan))
+        BarisPilihanBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.jepang), audio == "ja") {
             audio = "ja"; Simpanan.ubahBahasaAudio(ctx, "ja")
         }
-        BarisPilihanBahasaAkun("Inggris", audio == "en") {
+        BarisPilihanBahasaAkun(androidx.compose.ui.res
+            .stringResource(R.string.inggris), audio == "en") {
             audio = "en"; Simpanan.ubahBahasaAudio(ctx, "en")
         }
-        Text("Judul tanpa dub Inggris tetap memakai audio Jepang, " +
-            "pilihanmu tidak dihapus.",
+        Text(androidx.compose.ui.res
+            .stringResource(R.string.audio_bawaan_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(24.dp))
