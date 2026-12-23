@@ -10,6 +10,13 @@ import com.animekit.app.ui.Aplikasi
 import com.animekit.app.ui.TemaAnimekit
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(baru: android.content.Context) {
+        // Bahasa aplikasi pilihan penonton / ikuti sistem,
+        // fallback Bahasa Indonesia.
+        super.attachBaseContext(
+            com.animekit.app.data.Simpanan.konteksBahasa(baru))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Aplikasi selalu gelap; tema HP tidak diikuti.
