@@ -2,6 +2,7 @@ package com.animekit.app
 
 import com.animekit.app.data.ItemUnduhan
 import com.animekit.app.data.MesinUnduh
+import com.animekit.app.data.Simpanan
 import com.animekit.app.data.StatusUnduhan
 import com.animekit.app.data.UraiHls
 import com.animekit.app.data.tambahKeAntrean
@@ -119,5 +120,24 @@ class UjiUnduhanUnitTest {
         // 2 Mbps selama 24 menit = 360 MB.
         assertEquals(360_000_000L,
             UraiHls.perkiraanByte(2_000_000, 24.0 * 60, 720))
+    }
+
+    @Test fun bahasaAplikasiIkutiSistemDanFallback() {
+        // Ikuti Sistem: en/id diikuti, bahasa lain Indonesia.
+        assertEquals("en", Simpanan.kodeLocaleAplikasi("sistem", "en"))
+        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "id"))
+        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "ja"))
+        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "ms"))
+        // Pilihan eksplisit menang atas sistem.
+        assertEquals("id", Simpanan.kodeLocaleAplikasi("id", "en"))
+        assertEquals("en", Simpanan.kodeLocaleAplikasi("en", "id"))
+    }
+
+    @Test fun subBawaanIkutiSistemPilihanLamaDihormati() {
+        assertEquals("en", Simpanan.bahasaSubEfektif("sistem", "en"))
+        assertEquals("id", Simpanan.bahasaSubEfektif("sistem", "id"))
+        assertEquals("id", Simpanan.bahasaSubEfektif("sistem", "ko"))
+        assertEquals("id", Simpanan.bahasaSubEfektif("id", "en"))
+        assertEquals("off", Simpanan.bahasaSubEfektif("off", "en"))
     }
 }
