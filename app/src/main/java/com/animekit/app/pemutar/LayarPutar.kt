@@ -102,7 +102,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as itemsRow
-import com.animekit.app.ui.Kuning
+import com.animekit.app.ui.LencanaDetail
 import com.animekit.app.ui.Hitam
 import com.animekit.app.ui.labelEpisode
 import androidx.compose.ui.draw.rotate
@@ -1311,13 +1311,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // hanya skala (UkPotret / UkLanskap) yang berbeda.
     val uk = if (layarPenuh) UkLanskap else UkPotret
     val judulBar = "${judul.judul}  ·  Episode $episode"
-    val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci && !layarBerikut
+    val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci && !layarBerikut &&
+        !panel && panelBawah.isEmpty()
     val aKontrol by animateFloatAsState(if (kontrolTampil) 1f else 0f,
         tween(100), label = "kontrol") // REA animasi kontrol 100
     Column(Modifier.fillMaxSize().background(if (layarPenuh) Color.Black else Krem)
         .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())) {
         Box(Modifier.fillMaxWidth()
             .then(if (layarPenuh) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
+            .clipToBounds()
             .background(Color.Black)) {
             // Gambar langsung tampil: banner/poster dari cache selagi video
             // disiapkan, hilang begitu frame pertama ter-render.
@@ -1569,60 +1571,54 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         if (!layarPenuh) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
-            Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text("Episode $episode", color = TintaLembut, fontSize = 15.sp)
-            Spacer(Modifier.height(12.dp))
-            val meta = remember(judul) {
-                buildList {
-                    if (judul.skor > 0) add("★ %.1f".format(judul.skor))
-                    if (judul.tahun > 0) add(judul.tahun.toString())
-                    if (judul.format.isNotBlank()) add(labelFormat(judul.format))
-                    if (judul.status.isNotBlank()) add(labelStatus(judul.status))
-                }
+            // Ukuran dan gaya sama dengan halaman detail (LayarDetail).
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(bottom = 4.dp)) {
+                if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
+                if (judul.format.isNotBlank()) LencanaDetail(labelFormat(judul.format))
+                if (judul.status.isNotBlank()) LencanaDetail(labelStatus(judul.status))
             }
-            val genre = remember(judul) { judul.genre.take(3).map { labelGenre(it) } }
-            if (meta.isNotEmpty() || genre.isNotEmpty())
-                Row(Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    meta.forEachIndexed { i, t -> ChipInfo(t, sorot = i == 0 && judul.skor > 0) }
-                    genre.forEach { ChipInfo(it, sorot = false) }
+            Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(max = 76.dp).padding(bottom = 8.dp))
+            Text(listOfNotNull("Episode $episode",
+                judul.tahun.takeIf { it > 0 }?.toString()).joinToString(" · "),
+                color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp)
+            if (judul.genre.isNotEmpty())
+                Text(judul.genre.take(2).joinToString(" · ") { labelGenre(it) },
+                    color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(20.dp))
+            judul.episodeSesudah(episode)?.let { berikut ->
+                Row(Modifier.fillMaxWidth().height(52.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(Putih)
+                    .clickable { onEpisode(berikut) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.SkipNext, null, tint = Hitam,
+                        modifier = Modifier.size(28.dp))
+                    Text(" Episode Berikutnya", color = Hitam,
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-            Spacer(Modifier.height(16.dp))
-            // Aksi cepat: episode berikutnya (layar penuh cukup lewat ikon di bar video).
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                judul.episodeSesudah(episode)?.let { berikut ->
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(Putih).clickable { onEpisode(berikut) }
-                        .padding(vertical = 13.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.SkipNext, null, tint = Hitam,
-                            modifier = Modifier.size(20.dp))
-                        Text(" Episode Berikutnya", color = Hitam,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                }
+                Spacer(Modifier.height(16.dp))
             }
             val sinopsis = remember(judul.sinopsis) { bersihSinopsisPutar(judul.sinopsis) }
             if (sinopsis.isNotBlank()) {
                 var buka by remember { mutableStateOf(false) }
-                val panjang = sinopsis.length > 90
-                Spacer(Modifier.height(18.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .animateContentSize()
-                    .clickable(enabled = panjang) { buka = !buka }) {
-                    Text("Sinopsis", color = Putih, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(sinopsis, fontSize = 14.sp, lineHeight = 22.sp, color = Color(0xFFC9C9CE),
-                        maxLines = if (buka || !panjang) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis)
-                    if (panjang) Text(if (buka) "Sembunyikan" else "Selengkapnya",
-                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 8.dp))
-                }
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    append(sinopsis)
+                    if (sinopsis.length > 220) {
+                        append("  ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(
+                            color = Putih, fontWeight = FontWeight.Bold))
+                        append(if (buka) "Sembunyikan" else "Selengkapnya")
+                        pop()
+                    }
+                }, color = Color(0xFFE2E2E2), fontSize = 12.sp, lineHeight = 18.sp,
+                    maxLines = if (buka) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { buka = !buka })
             }
             Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp)
                 .background(Color(0x1FFFFFFF)))
@@ -2408,12 +2404,6 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
             }
         }
     }
-}
-
-@Composable
-private fun ChipInfo(teks: String, sorot: Boolean) {
-    ChipApp(if (sorot) teks.removePrefix("★ ") else teks, ukuran = 14, sudut = 12,
-        padH = 14, padV = 8, bintang = sorot)
 }
 
 private fun bersihSinopsisPutar(s: String): String =
