@@ -344,7 +344,6 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
 private class DataBeranda(
     val unggulan: List<Judul>, val tren: List<Judul>, val rilisan: List<Judul>,
     val donghua: List<Judul>, val tema: List<Pair<String, List<Judul>>>,
-    val film: List<Judul>,
 )
 
 /** URL gambar unggulan resolusi tinggi.
@@ -370,11 +369,9 @@ private fun gambarUnggulan(url: String): String = when {
  *  judulnya lalu menandainya terpakai, urutan ambil sama dengan
  *  urutan tampil. Isi tiap bagian wajib sesuai judul bagiannya:
  *  Trending dari baris "tren" katalog, Rilisan hanya tahun berjalan,
- *  Donghua hanya baris "donghua", tema hanya genre temanya, Film
- *  hanya format MOVIE. Tidak ada "Episode Terbaru": katalog tidak
- *  punya tanggal episode, isinya kemarin sama persis dengan Rilisan.
- *  Tidak ada "Semua Judul": itu mengulang semua kartu; semua judul
- *  ada di Cari. Judul Lanjut Menonton juga tidak diulang di rail. */
+ *  Donghua hanya baris "donghua", tema hanya genre temanya.
+ *  Tidak ada Film/Semua Judul/Episode Terbaru di Beranda.
+ *  Semua judul ada di Cari. Judul Lanjut Menonton tidak diulang. */
 private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
     val tren = daftar.filter { "tren" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
@@ -408,9 +405,7 @@ private fun susunBeranda(daftar: List<Judul>, lanjutId: Set<Int>): DataBeranda {
         "Masa Sekolah, Kenangan Berharga" to ambil(genre("Slice of Life"), 12),
         "Persaingan Sengit dalam Pertandingan" to ambil(genre("Sports"), 12),
     ).filter { it.second.size >= 4 }
-    val film = ambil(daftar.filter { it.format == "MOVIE" }
-        .sortedByDescending { it.skor }, 12)
-    return DataBeranda(unggulan, barisTren, rilisan, barisDonghua, daftarTema, film)
+    return DataBeranda(unggulan, barisTren, rilisan, barisDonghua, daftarTema)
 }
 
 @Composable
@@ -426,7 +421,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     LaunchedEffect(Unit) {
         // Pra-ambil poster rail yang akan terlihat (pola REA:
         // tetangga siap sebelum digeser/digulir).
-        (data.tren + data.rilisan + data.donghua + data.film)
+        (data.tren + data.rilisan + data.donghua)
             .distinctBy { it.id }.take(24).forEach { j ->
                 if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
                     ImageRequest.Builder(ctx).data(j.poster).size(372, 528).build())
@@ -528,7 +523,6 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
         baris("Donghua", data.donghua)
         data.tema.forEach { (nama, isi) -> baris(nama, isi) }
-        baris("Film", data.film)
     }
 }
 
@@ -965,6 +959,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
