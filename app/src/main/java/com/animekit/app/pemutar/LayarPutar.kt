@@ -2104,7 +2104,8 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
                          onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
         .padding(start = if (track) 32.dp else uk.padSisi,
-            end = if (track) 12.dp else uk.padSisi, vertical = uk.padBaris),
+            end = if (track) 12.dp else uk.padSisi,
+            top = uk.padBaris, bottom = uk.padBaris),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (track) 0.dp else 16.dp)) {
         if (!track) {
