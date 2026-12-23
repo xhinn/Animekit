@@ -1568,6 +1568,64 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     }
                 }
             }
+            // Panel pengaturan, audio & subtitel, dan episode pas di
+            // dalam layar media (potret maupun lanskap).
+            if (panel) PanelPengaturan(
+                kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
+                kualitasPilih = kualitasPilih,
+                onKualitas = { h ->
+                    // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
+                    // kunci trek, tidak ada = pindah calon yang punya ember itu.
+                    kualitasPilih = h; kualitasManual = true; panel = false
+                    sudahPindahKualitas = false; sudahKunciAwal = false
+                    val tujuan = Kualitas.calonUntuk(calon, h, indeks)
+                    if (tujuan == null || tujuan == indeks)
+                        Kualitas.pilih(player, pemilih, h)
+                    else gantiCalon(tujuan, blacklist = false)
+                },
+                kecepatan = kecepatan,
+                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
+                otomatis = otomatisBerikut,
+                onOtomatis = { v -> otomatisBerikut = v
+                    Simpanan.ubahPengaturan(ctx, "otomatis", v) },
+                lewati = lewatiOtomatis,
+                onLewati = { v -> lewatiOtomatis = v
+                    Simpanan.ubahPengaturan(ctx, "lewati", v) },
+                layarPenuh = layarPenuh,
+                onTutup = { panel = false },
+                modifier = Modifier.matchParentSize())
+            if (panelBawah == "audio") PanelAudioSub(
+                calon = calon, indeks = indeks,
+                subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
+                pilihanSub = pilihanSub,
+                // Indonesia tersedia bila ada trek id ATAU trek bahasa
+                // lain yang bisa diterjemahkan server cue tetap.
+                subAdaId = subId != null || calon.any { c -> c.subs.isNotEmpty() },
+                layarPenuh = layarPenuh,
+                onTerapkan = { dub, sub ->
+                    panelBawah = ""
+                    val dubAktif = calon.getOrNull(indeks)?.dub == true
+                    // Calon audio terpilih = yang terbaik, bukan yang
+                    // pertama: bersih + selaras + sub tidak menempel dulu.
+                    val i = calon.withIndex().filter { it.value.dub == dub }
+                        .maxWithOrNull(compareBy(
+                            { it.value.bersih }, { it.value.selaras },
+                            { !it.value.subMenempel },
+                            { it.value.subs.any { s -> s.lang == "id" } },
+                            { it.value.kualitas.isNotEmpty() }))?.index ?: -1
+                    if (dub != dubAktif && i >= 0) {
+                        pilihanSub = sub; gantiCalon(i, blacklist = false)
+                    } else if (sub != pilihanSub) {
+                        pilihanSub = sub
+                        calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
+                    }
+                },
+                onBatal = { panelBawah = "" },
+                modifier = Modifier.matchParentSize())
+            if (panelBawah == "episode") PanelEpisode(judul, episode, layarPenuh,
+                onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
+                onTutup = { panelBawah = "" },
+                modifier = Modifier.matchParentSize())
         }
         if (!layarPenuh) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
@@ -1632,69 +1690,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
-        // Semua panel (pengaturan, audio & subtitel, episode) tampil di
-        // lapisan LAYAR PENUH, bukan di dalam kotak video potret 16:9
-        // (+-202dp): di dalam kotak, baris terakhir pengaturan terpotong
-        // di lipatan dan kontrol tembus di belakangnya (tangkapan
-        // pengguna 2026-12-23 14.25). Lanskap sama saja, kotaknya
-        // memang selayar penuh. Susunan sama pola REA, ukuran isi
-        // menyesuaikan (PanelPotret / PanelLanskap).
-        if (panel) PanelPengaturan(
-            kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
-            kualitasPilih = kualitasPilih,
-            onKualitas = { h ->
-                // Pilihan manual penonton: ember dikunci tetap; ada di jalur kini =
-                // kunci trek, tidak ada = pindah calon yang punya ember itu.
-                kualitasPilih = h; kualitasManual = true; panel = false
-                sudahPindahKualitas = false; sudahKunciAwal = false
-                val tujuan = Kualitas.calonUntuk(calon, h, indeks)
-                if (tujuan == null || tujuan == indeks)
-                    Kualitas.pilih(player, pemilih, h)
-                else gantiCalon(tujuan, blacklist = false)
-            },
-            kecepatan = kecepatan,
-            onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
-            otomatis = otomatisBerikut,
-            onOtomatis = { v -> otomatisBerikut = v
-                Simpanan.ubahPengaturan(ctx, "otomatis", v) },
-            lewati = lewatiOtomatis,
-            onLewati = { v -> lewatiOtomatis = v
-                Simpanan.ubahPengaturan(ctx, "lewati", v) },
-            layarPenuh = layarPenuh,
-            onTutup = { panel = false },
-            modifier = Modifier.fillMaxSize())
-        if (panelBawah == "audio") PanelAudioSub(
-            calon = calon, indeks = indeks,
-            subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
-            pilihanSub = pilihanSub,
-            // Indonesia tersedia bila ada trek id ATAU trek bahasa
-            // lain yang bisa diterjemahkan server cue tetap.
-            subAdaId = subId != null || calon.any { c -> c.subs.isNotEmpty() },
-            layarPenuh = layarPenuh,
-            onTerapkan = { dub, sub ->
-                panelBawah = ""
-                val dubAktif = calon.getOrNull(indeks)?.dub == true
-                // Calon audio terpilih = yang terbaik, bukan yang
-                // pertama: bersih + selaras + sub tidak menempel dulu.
-                val i = calon.withIndex().filter { it.value.dub == dub }
-                    .maxWithOrNull(compareBy(
-                        { it.value.bersih }, { it.value.selaras },
-                        { !it.value.subMenempel },
-                        { it.value.subs.any { s -> s.lang == "id" } },
-                        { it.value.kualitas.isNotEmpty() }))?.index ?: -1
-                if (dub != dubAktif && i >= 0) {
-                    pilihanSub = sub; gantiCalon(i, blacklist = false)
-                } else if (sub != pilihanSub) {
-                    pilihanSub = sub
-                    calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
-                }
-            },
-            onBatal = { panelBawah = "" },
-            modifier = Modifier.fillMaxSize())
-        if (panelBawah == "episode") PanelEpisode(judul, episode, layarPenuh,
-            onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
-            onTutup = { panelBawah = "" },
-            modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -1830,13 +1825,11 @@ private class UkPanel(
     val padAtasIsi: Dp, val padBawahIsi: Dp,
 )
 
-// Panel potret kini selayar penuh (bukan kotak video), jadi ukuran
-// barisnya sama pola REA dengan lanskap; kartu episode saja lebih
-// kecil menyesuaikan lebar layar potret.
+// Panel potret mengisi kotak video 16:9 (+-360x203dp): baris rapat.
 private val PanelPotret = UkPanel(
-    judul = 16.sp, baris = 14.sp, nilai = 14.sp,
-    padBaris = 12.dp, padSisi = 24.dp, lebarKartu = 140.dp, teksKartu = 13.sp,
-    kotakTutup = 48.dp, ikonTutup = 24.dp, padTutup = 12.dp,
+    judul = 14.sp, baris = 13.sp, nilai = 13.sp,
+    padBaris = 6.dp, padSisi = 16.dp, lebarKartu = 128.dp, teksKartu = 12.sp,
+    kotakTutup = 36.dp, ikonTutup = 22.dp, padTutup = 6.dp,
     padAtasIsi = 0.dp, padBawahIsi = 0.dp)
 // Panel pengaturan REA: lebar 296, baris padV12 padH24 teks14,
 // kartu episode 188x106 judul14.
@@ -2191,10 +2184,10 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
             .width(296.dp) // REA panel kanan 296, potret maupun lanskap
             .background(Color(0xCC000000)) // REA hitam 80%, belakang samar
-            .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())
             .telanKetuk()) {
             Row(Modifier.fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+                .padding(horizontal = if (layarPenuh) 16.dp else 8.dp,
+                    vertical = if (layarPenuh) 12.dp else 2.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
                 if (halaman.isNotEmpty()) {
@@ -2291,15 +2284,16 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
     WadahPanel(layarPenuh, onBatal, modifier) {
         Column(Modifier.align(Alignment.Center)
             .then(if (layarPenuh) Modifier.widthIn(max = 608.dp).fillMaxWidth(0.85f)
-                else Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                else Modifier.fillMaxSize())
             .heightIn(max = 328.dp) // REA maks 608x328
             .clip(RoundedCornerShape(4.dp)).background(Color.Black)
             .telanKetuk()) {
-            Row(Modifier.fillMaxWidth().weight(1f, fill = false)
+            Row(Modifier.fillMaxWidth().weight(1f, fill = !layarPenuh)
                 .verticalScroll(rememberScrollState())) {
                 Column(Modifier.weight(1f)) {
                     Text("Audio", Modifier.fillMaxWidth()
-                        .padding(top = 24.dp, bottom = 16.dp), color = Putih,
+                        .padding(top = if (layarPenuh) 24.dp else 8.dp,
+                            bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         textAlign = TextAlign.Center)
                     // Hanya audio yang benar-benar ada yang tampil:
@@ -2315,7 +2309,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Subtitel", Modifier.fillMaxWidth()
-                        .padding(top = 24.dp, bottom = 16.dp), color = Putih,
+                        .padding(top = if (layarPenuh) 24.dp else 8.dp,
+                            bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         textAlign = TextAlign.Center)
                     if (subMenempel) BarisPilihan("Indonesia", true, uk, track = true) { }
@@ -2339,10 +2334,12 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("Batal", Modifier.clickable { onBatal() }
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp,
+                        vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("Terapkan", Modifier.clickable { onTerapkan(dub, sub) }
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp,
+                        vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         }
