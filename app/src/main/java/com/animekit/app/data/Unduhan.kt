@@ -419,7 +419,7 @@ object PengelolaUnduhan {
                 val namaLama = (item.judul + " Episode " +
                     item.episode + " " + item.kualitas + "p.mp4")
                     .map { c ->
-                        if (c in "\/:*?<>|") ' ' else c
+                        if (c in "\\/:*?<>|") ' ' else c
                     }.joinToString("").trim().take(100)
                 hapusDokumenSaf(ctx, item.uriVideo)
                 hapusNamaSamaSaf(ctx, pohon, nama)
