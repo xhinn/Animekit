@@ -297,6 +297,48 @@ class UjiBahasaTest {
         assertEquals(semua.size, semua.distinctBy { it.id }.size)
     }
 
+    // Sembunyi server tidak tampil barisan mana pun; diff
+    // Episode Terbaru urutan resmi urutanMasuk terbesar dulu,
+    // tanpa rail Baru Masuk dan tanpa kartu ganda.
+    @Test fun sembunyiTidakTampilUrutanResmi() {
+        val tahunIni = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.YEAR)
+        fun j(id: Int, ep: Int, sembunyi: Boolean = false,
+              urutan: Long = 0, tahun: Int = tahunIni,
+              baris: List<String> = emptyList()) = Judul(
+            id = id, judul = "Judul $id", poster = "p$id",
+            banner = "https://x/img/banner/$id.webp",
+            tahun = tahun, episode = ep, baris = baris,
+            genre = listOf("Romance"), format = "TV",
+            subEpisode = (1..ep).toList(), sembunyi = sembunyi,
+            urutanMasuk = urutan)
+        val daftar = listOf(
+            j(1, 12, baris = listOf("tren")),
+            j(2, 12, sembunyi = true, urutan = 999,
+                baris = listOf("tren", "donghua")),
+            j(3, 1, urutan = 10, tahun = 2019),
+            j(4, 1, urutan = 30, tahun = 2019),
+            j(5, 1, urutan = 20, tahun = 2019),
+            j(6, 12, urutan = 5))
+        val data = susunBeranda(daftar, emptySet(),
+            listOf(2 to 12, 6 to 12, 3 to 1), listOf(2),
+            listOf(EntriBaru(3, 0), EntriBaru(2, 0, 999),
+                EntriBaru(4, 0), EntriBaru(5, 0)))
+        val semua = data.unggulan + data.tren + data.rilisan +
+            data.episodeTerbaru + data.donghua +
+            data.tema.flatMap { it.second }
+        assertTrue(semua.none { it.id == 2 })
+        assertEquals(listOf(4, 5, 3),
+            data.episodeTerbaru.take(3).map { it.id })
+        assertEquals(semua.size, semua.distinctBy { it.id }.size)
+        // Diff: jadi sembunyi keluar, tampil lagi masuk baru.
+        val lama = listOf(j(1, 1), j(2, 1, sembunyi = true))
+        val baru = listOf(j(1, 1, sembunyi = true, urutan = 99),
+            j(2, 1, urutan = 7))
+        assertEquals(listOf(EntriBaru(2, 0, 7)),
+            diffBaru(lama, baru))
+    }
+
     // Sinopsis mengikuti Bahasa Aplikasi, total di HP dari
     // bahasaDasar katalog (tidak selalu Indonesia):
     // dasar English -> Indonesia wajib terjemah, -> English
