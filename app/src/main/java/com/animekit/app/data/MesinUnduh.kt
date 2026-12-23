@@ -723,6 +723,26 @@ object MesinUnduh {
         return urutan.filter { it in tersedia }.take(3)
     }
 
+    /**
+     * Bahasa sub sesuai pilihan dialog unduh: "id+en" dua trek,
+     * "id"/"en" satu trek, "off" tanpa sub sama sekali.
+     * Hanya bahasa yang treknya benar tersedia (Indonesia
+     * tersedia bila ada trek apa pun untuk diterjemahkan).
+     */
+    fun bahasaSubUnduhanPilihan(pilihan: String,
+                                tersedia: List<String>): List<String> {
+        val mau = when (pilihan) {
+            "id" -> listOf("id")
+            "en" -> listOf("en")
+            "off" -> emptyList()
+            else -> listOf("id", "en")
+        }
+        return mau.filter { bahasa ->
+            bahasa in tersedia ||
+                (bahasa == "id" && tersedia.isNotEmpty())
+        }
+    }
+
     /** Tulis cue jadi WebVTT pendamping; waktu cue tidak diubah. */
     fun cueKeVtt(cues: List<CueSub>): String {
         fun waktu(ms: Long): String {
