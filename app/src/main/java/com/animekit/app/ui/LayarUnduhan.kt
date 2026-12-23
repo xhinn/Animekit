@@ -1,7 +1,11 @@
 package com.animekit.app.ui
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -92,8 +96,9 @@ fun LayarUnduhan(daftar: List<Judul>,
             text = { Text(
                 "${item.judul} Episode ${item.episode} ${item.kualitas}p " +
                     "akan dihapus dari HP ini, termasuk video " +
-                    "(${formatUkuran(maxOf(item.byteSelesai, item.bytePerkiraan))}) " +
-                    "dan subtitel pendampingnya. " +
+                    "(${formatUkuran(maxOf(item.byteSelesai, item.bytePerkiraan))}), " +
+                    "audio pendamping, subtitel, dan salinan di " +
+                    "folder pilihan bila ada. " +
                     "Episode tetap bisa ditonton langsung.") },
             confirmButton = {
                 TextButton({
@@ -306,6 +311,63 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
 }
 
 /**
+ * Baris folder tujuan unduhan: tampil di dialog unduh dan
+ * Akun > Unduhan. Pilih folder memakai Storage Access
+ * Framework (pemilih folder Android), izin URI diingat
+ * persisten, tanpa izin penyimpanan luas. Batal memilih
+ * tidak mengubah apa pun; unduhan tetap bisa jalan ke folder
+ * lama/default. Segmen diunduh di folder aplikasi supaya
+ * jeda/lanjut aman, hasil akhir disalin ke folder pilihan.
+ */
+@Composable
+fun BarisFolderUnduhan() {
+    val ctx = LocalContext.current
+    var nama by remember {
+        mutableStateOf(PengelolaUnduhan.namaFolderTujuan(ctx)) }
+    val pemilih = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val namaBaru = runCatching {
+                val dokumen = DocumentsContract
+                    .buildDocumentUriUsingTree(uri,
+                        DocumentsContract.getTreeDocumentId(uri))
+                ctx.contentResolver.query(dokumen,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null, null, null)?.use { kursor ->
+                    if (kursor.moveToFirst()) kursor.getString(0)
+                    else null
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast(":")
+                ?: "Folder pilihan"
+            Simpanan.ubahFolderUnduhan(ctx, uri.toString(), namaBaru)
+            nama = PengelolaUnduhan.namaFolderTujuan(ctx)
+        }
+        // Batal memilih: folder lama/default tetap berlaku.
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Folder tujuan", color = Putih, fontSize = 13.sp)
+            Text(nama, color = TintaLembut, fontSize = 12.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Hasil akhir disalin ke folder ini. " +
+                "Unduhan berjalan di folder aplikasi supaya " +
+                "jeda dan lanjut aman.",
+                color = TintaLembut, fontSize = 12.sp)
+        }
+        TextButton(onClick = { pemilih.launch(null) }) {
+            Text(if (Simpanan.folderUnduhanUri(ctx).isBlank())
+                "Pilih Folder" else "Ganti", color = Putih)
+        }
+    }
+}
+
+/**
  * Dialog unduh satu atau banyak episode: kualitas nyata yang
  * tersedia beserta perkiraan ukuran, audio Jepang/Inggris hanya
  * bila dub nyata, sub yang akan ikut, dan saklar Wi-Fi saja.
@@ -468,6 +530,8 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                             uncheckedThumbColor = TintaLembut,
                             uncheckedTrackColor = KremGelap))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    BarisFolderUnduhan()
                     Spacer(Modifier.height(8.dp))
                     Text("Perkiraan total " +
                         formatUkuran(perkiraanTotal) +
