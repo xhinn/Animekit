@@ -261,18 +261,29 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var ulang by remember { mutableIntStateOf(0) }
     var subPustaka by rememberSaveable { mutableIntStateOf(0) }
     val simpan = rememberSaveableStateHolder()
+    val halamanAkun = rememberSaveable { mutableStateOf("") }
     fun tutupDetail() { detail = null; simpan.removeState("detail") }
+    // Permintaan dari notifikasi dipakai sekali, dan tidak menyela
+    // penonton yang sudah pindah ke layar lain.
+    var sudahBuka by rememberSaveable { mutableStateOf(false) }
+    fun bukaNotifikasi() {
+        if (sudahBuka || bukaIdAwal <= 0) return
+        val j = katalog?.firstOrNull { it.id == bukaIdAwal } ?: return
+        sudahBuka = true
+        if (putar == null && putarLokal == null && detail == null && tab == 0) {
+            putar = j to episodeAwal
+        }
+    }
     LaunchedEffect(ulang) {
         // Data lama tetap tampil selagi data baru dimuat
         // (keepPreviousData pola REA Laftel); skeleton hanya
         // bila belum ada data sama sekali.
         launch { Sumber.hangatkan(ctx) }
         if (katalog == null) Katalog.dariCache(ctx)?.let { katalog = it }
+        bukaNotifikasi()
         val segar = Katalog.muat(ctx, paksa = ulang > 0)
         if (segar.isNotEmpty() || katalog == null) katalog = segar
-        if (bukaIdAwal > 0) katalog?.firstOrNull { it.id == bukaIdAwal }?.let {
-            putar = it to episodeAwal
-        }
+        bukaNotifikasi()
     }
     BackHandler(putar != null || detail != null || tab != 0) {
         when {
@@ -321,7 +332,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             }
         }
         else -> Scaffold(containerColor = Hitam,
-            bottomBar = { NavigasiBawah(tab) { tab = it } }) { pad ->
+            bottomBar = { NavigasiBawah(tab) {
+                if (it == 4 && tab == 4) halamanAkun.value = ""
+                tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
                 key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
                 simpan.SaveableStateProvider("tab$tab") { when {
@@ -348,7 +361,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         onPutarOffline = { j, item ->
                             putarLokal = item; putar = j to item.episode
                         })
-                    else -> LayarAkun {
+                    else -> LayarAkun(halamanAkun) {
                         // Buang posisi tab lama supaya tab yang diminta terbuka.
                         simpan.removeState("tab3"); subPustaka = it; tab = 3 }
                 } } } }
@@ -588,7 +601,7 @@ private var gambarTersimpan: Map<Int, com.animekit.app.data.AniList.GambarHD> = 
 private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit) {
     val ctx = LocalContext.current
-    val lanjut = remember { Simpanan.progres(ctx) }
+    val lanjut = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     // Episode Terbaru + Donghua diambil sekali (simpanan 6 jam);
     // Beranda tampil dulu tanpa dua baris itu, lalu barisnya masuk
     // begitu datanya tiba dan tema tersusun ulang tanpa ganda.
@@ -810,6 +823,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
 }
 
+private fun episodeLanjut(ctx: Context, j: Judul): Int =
+    Simpanan.progresJudul(ctx, j.id)?.episode ?: j.episodePertama
+
 // Cuplikan ukuran REA Laftel 1.30.0 (bedah-laftel/cuplikan-CATATAN.md):
 // latar poster buram 10, judul 20 di atas video kotak 1:1 di tengah,
 // area bawah maks 432 gradasi hitam, lencana 10, sinopsis 11,
@@ -890,7 +906,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 cadangan = j.poster)
             // Video kotak 100% lebar, tepat di tengah tegak.
             Box(Modifier.align(Alignment.Center).fillMaxWidth()) {
-                VideoIntip(j, aktif, siap) { onPutar(j, j.episodePertama) }
+                VideoIntip(j, aktif, siap) { onPutar(j, episodeLanjut(ctx, j)) }
             }
             // Judul 20 tebal rata tengah, margin 24, wadah min 60,
             // dasar judul 16 di atas tepi atas video:
@@ -968,7 +984,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                     Row(Modifier.weight(1f).height(40.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(warnaTonton)
-                        .clickable { onPutar(j, j.episodePertama) }
+                        .clickable { onPutar(j, episodeLanjut(ctx, j)) }
                         .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {

@@ -343,7 +343,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                         { j, item -> onPutar(j, item.episode) }) {
     val ctx = LocalContext.current
     val favorit = remember { Simpanan.favorit(ctx) }
-    val progres = remember { Simpanan.progres(ctx) }
+    val progres = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     val nilai = remember { Simpanan.semuaNilai(ctx) }
     val tabNama = listOf("Terakhir Ditonton", "Daftar Saya", "Unduhan", "Dinilai")
     // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
@@ -516,9 +516,10 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
 
 // ---------- Akun ----------
 @Composable
-fun LayarAkun(onDaftar: (Int) -> Unit) {
+fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
+              onDaftar: (Int) -> Unit) {
     val ctx = LocalContext.current
-    var halaman by rememberSaveable { mutableStateOf("") }
+    var halaman by halamanState
     var tentang by remember { mutableStateOf(false) }
     var segera by remember { mutableStateOf(false) }
     BackHandler(halaman.isNotEmpty()) { halaman = "" }

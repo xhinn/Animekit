@@ -112,7 +112,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     var unduhEpisode by remember { mutableStateOf<List<Int>?>(null) }
     var pesanUnduh by remember { mutableStateOf("") }
     var lembarNilai by remember { mutableStateOf(false) }
-    val progres = remember { Simpanan.progresJudul(ctx, judul.id) }
+    val progres = remember(Simpanan.versiProgres) {
+        Simpanan.progresJudul(ctx, judul.id) }
     val epAktif = progres?.episode ?: judul.episodePertama
     unduhEpisode?.let { daftarEp ->
         DialogUnduhEpisode(judul, daftarEp,

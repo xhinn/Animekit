@@ -15,7 +15,11 @@ class MainActivity : ComponentActivity() {
         // Aplikasi selalu gelap; tema HP tidak diikuti.
         val gaya = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = gaya, navigationBarStyle = gaya)
-        val bukaId = intent?.getIntExtra("bukaId", 0) ?: 0
+        // Abaikan data notifikasi lama saat aktivitas dipulihkan atau
+        // dibuka lagi dari daftar aplikasi terbaru.
+        val baru = savedInstanceState == null &&
+            (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+        val bukaId = if (baru) intent.getIntExtra("bukaId", 0) else 0
         val episode = intent?.getIntExtra("episode", 1) ?: 1
         setContent {
             TemaAnimekit {

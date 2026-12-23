@@ -1,5 +1,7 @@
 package com.animekit.app.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import org.json.JSONObject
 
@@ -18,6 +20,11 @@ object Simpanan {
         return masuk
     }
 
+    // Naik tiap progres disimpan, supaya layar tujuan membaca ulang
+    // walau pemutar baru menyimpan sesudah layar itu tersusun.
+    var versiProgres by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
     fun simpanProgres(ctx: Context, p: Progres) {
         val o = JSONObject().put("id", p.id).put("ep", p.episode).put("pos", p.posisi)
             .put("dur", p.durasi).put("judul", p.judul).put("poster", p.poster)
@@ -26,6 +33,7 @@ object Simpanan {
         semua.put(p.id.toString(), o)
         prefs(ctx).edit().putString("progres", semua.toString())
             .putInt("terakhir", p.id).apply()
+        versiProgres++
     }
 
     fun progres(ctx: Context): List<Progres> {
