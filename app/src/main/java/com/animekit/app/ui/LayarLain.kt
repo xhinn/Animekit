@@ -127,7 +127,9 @@ import androidx.compose.ui.res.stringResource
 
 // ---------- Cari ----------
 @Composable
-fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
+fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
+    // Cari tidak pernah menampilkan judul sembunyi server.
+    val daftar = daftarMentah.filter { !it.sembunyi }
     val ctx = LocalContext.current
     var cari by rememberSaveable { mutableStateOf("") }
     // State filter = kode stabil, bukan teks bahasa: ganti Bahasa

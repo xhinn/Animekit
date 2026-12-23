@@ -5,6 +5,7 @@ import com.animekit.app.data.GalatUnduh
 import com.animekit.app.data.Judul
 import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.diffBaru
+import com.animekit.app.data.uraiMasukPadaMs
 import com.animekit.app.ui.susunBeranda
 import com.animekit.app.data.versiDariTeks
 import org.junit.Assert.assertEquals
@@ -17,10 +18,15 @@ import org.junit.Test
 class UjiBaruMasukTest {
 
     private fun judul(id: Int, episode: Int,
-                      baris: List<String> = emptyList()) = Judul(
+                      baris: List<String> = emptyList(),
+                      sembunyi: Boolean = false,
+                      urutanMasuk: Long = 0,
+                      masukPadaMs: Long = 0) = Judul(
         id = id, judul = "Judul $id", poster = "p$id",
         episode = episode, baris = baris,
-        subEpisode = (1..episode).toList())
+        subEpisode = (1..episode).toList(),
+        sembunyi = sembunyi, urutanMasuk = urutanMasuk,
+        masukPadaMs = masukPadaMs)
 
     @Test
     fun diffJudulBaruDanEpisodeBaruTidakGanda() {
@@ -106,5 +112,71 @@ class UjiBaruMasukTest {
             data.episodeTerbaru + data.donghua +
             data.tema.flatMap { it.second }
         assertEquals(semua.size, semua.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun sembunyiTidakTampilDanUrutanResmiMenang() {
+        val tahunIni = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.YEAR)
+        fun j(id: Int, ep: Int, sembunyi: Boolean = false,
+              urutan: Long = 0, masuk: Long = 0,
+              baris: List<String> = emptyList(),
+              tahun: Int = tahunIni) = Judul(
+            id = id, judul = "Judul $id", poster = "p$id",
+            banner = "https://x/img/banner/$id.webp",
+            tahun = tahun, episode = ep, baris = baris,
+            genre = listOf("Romance"), format = "TV",
+            subEpisode = (1..ep).toList(), sembunyi = sembunyi,
+            urutanMasuk = urutan, masukPadaMs = masuk)
+        val daftar = listOf(
+            j(1, 12, baris = listOf("tren")),
+            j(2, 12, sembunyi = true, urutan = 999,
+                baris = listOf("tren", "donghua")),
+            j(3, 1, urutan = 10, masuk = 1_000, tahun = 2019),
+            j(4, 1, urutan = 30, masuk = 500, tahun = 2019),
+            j(5, 1, urutan = 20, masuk = 2_000, tahun = 2019),
+            j(6, 12, urutan = 5))
+        val entri = listOf(
+            EntriBaru(3, 0), EntriBaru(2, 0, 999),
+            EntriBaru(4, 0), EntriBaru(5, 0))
+        val data = susunBeranda(daftar, emptySet(),
+            listOf(2 to 12, 6 to 12, 3 to 1), listOf(2), entri)
+        val semua = data.unggulan + data.tren + data.rilisan +
+            data.episodeTerbaru + data.donghua +
+            data.tema.flatMap { it.second }
+        // Sembunyi tidak tampil di barisan mana pun.
+        assertTrue(semua.none { it.id == 2 })
+        // Diff diurutkan urutanMasuk resmi terbesar dulu:
+        // 4 (30), 5 (20), 3 (10); tanpa rail Baru Masuk,
+        // masuk Episode Terbaru yang sudah ada.
+        assertEquals(listOf(4, 5, 3),
+            data.episodeTerbaru.take(3).map { it.id })
+        assertEquals(semua.size, semua.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun diffSembunyiDanMasukPada() {
+        val lama = listOf(
+            judul(1, 1), judul(2, 1, sembunyi = true),
+            judul(3, 1))
+        val baru = listOf(
+            judul(1, 1, sembunyi = true, urutanMasuk = 99),
+            judul(2, 1, urutanMasuk = 7),
+            judul(3, 2, urutanMasuk = 9),
+            judul(4, 1, sembunyi = true, urutanMasuk = 100))
+        // 1 jadi sembunyi dan 4 sembunyi: tidak tampil.
+        // 2 tampil lagi = baru, 3 episode naik; urutan resmi
+        // 3 (9) sebelum 2 (7).
+        assertEquals(
+            listOf(EntriBaru(3, 2, 9), EntriBaru(2, 0, 7)),
+            diffBaru(lama, baru))
+        assertEquals(1_700_000_000_000L,
+            uraiMasukPadaMs(1_700_000_000L))
+        assertEquals(1_700_000_000_000L,
+            uraiMasukPadaMs("1700000000000"))
+        assertEquals(1_700_000_000_000L,
+            uraiMasukPadaMs("2023-11-14T22:13:20Z"))
+        assertEquals(0L, uraiMasukPadaMs("bukan waktu"))
+        assertEquals(0L, uraiMasukPadaMs(null))
     }
 }

@@ -30,7 +30,8 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun LayarJadwal(daftar: List<Judul>, onDetail: (Judul) -> Unit) {
+fun LayarJadwal(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit) {
+    val daftar = daftarMentah.filter { !it.sembunyi }
     // Tujuh hari mulai hari ini, mengikuti zona waktu HP.
     val batas = remember {
         val c = Calendar.getInstance()

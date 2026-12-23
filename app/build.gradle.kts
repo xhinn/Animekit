@@ -20,8 +20,21 @@ android {
             "id", "en", "es", "pt", "fr", "de",
             "ja", "ko", "b+zh+Hans", "hi", "ar")
         ndk {
-            // HP pengguna arm64; x86_64 untuk emulator uji CI.
+            // Split per ABI: APK kiriman pengguna arm64 saja
+            // (HP A15), x86_64 hanya untuk emulator uji CI.
+            // Tanpa split, libtranslate_jni dua ABI membuat
+            // APK universal ~60 MB.
             abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            // Tanpa universal: tidak ada APK dua ABI lagi.
+            isUniversalApk = false
         }
     }
 
@@ -287,4 +300,21 @@ val auditBahasa = tasks.register("auditBahasa") {
 }
 tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn(auditBahasa)
+}
+
+// APK kiriman = split arm64 saja. Workflow CI lama menyalin
+// app/build/outputs/apk/debug/app-debug.apk; tugas ini
+// menaruh split arm64 di nama itu sesudah assembleDebug,
+// tanpa mengubah workflow. Split x86_64 tetap ada untuk
+// connectedDebugAndroidTest emulator (AGP memilih split
+// sesuai ABI perangkat dari metadata keluaran).
+val siapkanApkArm64 = tasks.register<Copy>("siapkanApkArm64") {
+    description = "APK kiriman arm64 saja sebagai app-debug.apk"
+    from(layout.buildDirectory.file(
+        "outputs/apk/debug/app-arm64-v8a-debug.apk"))
+    into(layout.buildDirectory.dir("outputs/apk/debug"))
+    rename { "app-debug.apk" }
+}
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    finalizedBy(siapkanApkArm64)
 }

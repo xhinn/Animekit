@@ -274,7 +274,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var sudahBuka by rememberSaveable { mutableStateOf(false) }
     fun bukaNotifikasi() {
         if (sudahBuka || bukaIdAwal <= 0) return
-        val j = katalog?.firstOrNull { it.id == bukaIdAwal } ?: return
+        val j = katalog?.firstOrNull { it.id == bukaIdAwal && !it.sembunyi } ?: return
         sudahBuka = true
         if (putar == null && putarLokal == null && detail == null && tab == 0) {
             putar = j to episodeAwal
@@ -331,7 +331,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var sambutan by rememberSaveable {
         mutableStateOf(!Simpanan.pengaturan(ctx, "sambut_awal", false)) }
     if (sambutan) {
-        LayarSambutan(katalog) {
+        LayarSambutan(katalog?.filter { !it.sembunyi }) {
             Simpanan.ubahPengaturan(ctx, "sambut_awal", true)
             sambutan = false
         }
@@ -380,10 +380,11 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                             }
                         }
                     }
-                    tab == 0 -> LayarBeranda(daftar, baruMasuk, onDetail = { detail = it },
+                    tab == 0 -> LayarBeranda(
+                        daftar.filter { !it.sembunyi }, baruMasuk, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
-                    tab == 1 -> LayarJelajah(daftar, false) { detail = it }
-                    tab == 2 -> LayarIntip(daftar, onDetail = { detail = it },
+                    tab == 1 -> LayarJelajah(daftar.filter { !it.sembunyi }, false) { detail = it }
+                    tab == 2 -> LayarIntip(daftar.filter { !it.sembunyi }, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                         onDetail = { detail = it },
@@ -470,7 +471,7 @@ private suspend fun ambilBarisBeranda(
         System.currentTimeMillis() - waktuLama < 6 * 60 * 60 * 1000L) {
         return@withContext episodeLama to donghuaLama
     }
-    val idKatalog = daftar.map { it.id }.toSet()
+    val idKatalog = daftar.filter { !it.sembunyi }.map { it.id }.toSet()
     val http = Katalog.http.newBuilder()
         .callTimeout(15, TimeUnit.SECONDS).build()
     fun ambilTeks(req: Request): String? = runCatching {
@@ -575,6 +576,9 @@ internal fun susunBeranda(
     episodeIds: List<Pair<Int, Int>>, donghuaIds: List<Int>,
     entriBaru: List<EntriBaru> = emptyList(),
 ): DataBeranda {
+    // Gerbang tampil terakhir: sembunyi=true server tidak masuk
+    // barisan Beranda mana pun, termasuk hero/tema/donghua.
+    val daftar = daftar.filter { !it.sembunyi }
     val tren = daftar.filter { "tren" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
     val dipakai = lanjutId.toMutableSet()
@@ -598,7 +602,9 @@ internal fun susunBeranda(
     // terpakai barisan di atasnya masuk Episode Terbaru di urutan
     // depan (di bawah), lencana BARU/EP n ikut di barisan mana pun
     // judul itu tampil. Satu judul satu kartu tetap.
-    val lencanaBaru = entriBaru.associate { it.id to it.episodeBaru }
+    val lencanaBaru = entriBaru.filter { e ->
+        daftar.any { it.id == e.id } }
+        .associate { it.id to it.episodeBaru }
     val barisTren = ambil(tren, 10)
     // Rilisan tahun berjalan saja, skor tertinggi dulu.
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
@@ -614,13 +620,33 @@ internal fun susunBeranda(
     // tempatnya di sini dengan lencana BARU.
     fun berepisode(j: Judul) =
         j.episode >= 1 && j.format != "MOVIE" && j.format != "MUSIC"
-    val diffDepan = entriBaru.mapNotNull { perId[it.id] }
+    // Urutan diff memakai metadata resmi server dari katalog
+    // segar bila ada (urutanMasuk terbesar / masukPada terbaru
+    // dulu); tanpa metadata urutan entri asal dipertahankan.
+    val entriUrut = com.animekit.app.data.urutResmiMasuk(
+        entriBaru.map { e ->
+            val j = perId[e.id]
+            if (j == null) e else e.copy(
+                urutanMasuk = maxOf(e.urutanMasuk, j.urutanMasuk),
+                masukPadaMs = maxOf(e.masukPadaMs, j.masukPadaMs))
+        })
+    val diffDepan = entriUrut.mapNotNull { perId[it.id] }
         .filter { berepisode(it) }
     val maksEpisode = if (diffDepan.isEmpty()) 12
         else minOf(36, maxOf(12, diffDepan.size + 12))
+    val episodeSumber = episodeIds.mapNotNull { perId[it.first] }
+        .filter { berepisode(it) }
+    // Calon Episode Terbaru yang membawa metadata masuk resmi
+    // diurutkan resmi terbaru dulu; yang tanpa metadata tetap
+    // urutan sumber sesudahnya (sort stabil).
+    val episodeSumberUrut =
+        if (episodeSumber.any { it.urutanMasuk > 0 || it.masukPadaMs > 0 })
+            episodeSumber.sortedWith(
+                compareByDescending<Judul> { it.urutanMasuk }
+                    .thenByDescending { it.masukPadaMs })
+        else episodeSumber
     val episodeTerbaru = ambil(
-        (diffDepan + episodeIds.mapNotNull { perId[it.first] })
-            .filter { berepisode(it) }, maksEpisode)
+        diffDepan + episodeSumberUrut, maksEpisode)
     // Nomor lencana: episode naik dari diff menang atas nomor
     // sumber; judul baru (episodeBaru=0) lencananya BARU.
     val nomorEpisodeTerbaru = episodeIds.toMap() +
@@ -915,8 +941,9 @@ private fun episodeLanjut(ctx: Context, j: Judul): Int =
 // Warna aktif tetap kuning Animekit, tanpa titik navbar.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
+private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
+    val daftar = daftarMentah.filter { !it.sembunyi }
     val ctx = LocalContext.current
     val isi = remember(daftar) {
         (daftar.filter { "tren" in it.baris } + daftar.filter { "donghua" in it.baris } +

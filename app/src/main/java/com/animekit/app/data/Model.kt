@@ -40,6 +40,16 @@ data class Judul(
     // Episode yang boleh memakai sumber cadangan; kosong = semua episode
     // (perilaku lama). Di luar daftar, cadangan tidak dicoba sama sekali.
     val cadanganEpisode: List<Int> = emptyList(),
+    // Server menandai judul tanpa sumber terbukti / ditarik:
+    // sembunyi=true tidak tampil di Beranda/Cari/Cuplikan/
+    // daftar terkait Detail. Riwayat/unduhan Pustaka tidak
+    // dihapus, jadi data pengguna tetap aman.
+    val sembunyi: Boolean = false,
+    // Urutan masuk resmi server (makin besar makin baru);
+    // 0 = katalog lama belum membawa metadata ini.
+    val urutanMasuk: Long = 0,
+    // Waktu masuk resmi server epoch ms; 0 = tidak ada.
+    val masukPadaMs: Long = 0,
 ) {
     /** Alias lama: teks sinopsis dasar apa adanya. */
     val sinopsis: String get() = sinopsisDasar

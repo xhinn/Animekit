@@ -25,7 +25,38 @@ import java.util.concurrent.TimeUnit
  *  (episodeBaru=nomor episode baru tertinggi). Bukan barisan
  *  Beranda sendiri: entri ini diintegrasikan ke barisan yang
  *  sudah ada (Episode Terbaru di depan, lencana BARU/EP n). */
-data class EntriBaru(val id: Int, val episodeBaru: Int)
+data class EntriBaru(
+    val id: Int, val episodeBaru: Int,
+    val urutanMasuk: Long = 0, val masukPadaMs: Long = 0,
+)
+
+/** Urutan resmi server: urutanMasuk terbesar dulu, lalu
+ *  masukPada terbaru. Tanpa metadata resmi urutan asal
+ *  dipertahankan (sort stabil), tidak dikarang. */
+fun urutResmiMasuk(entri: List<EntriBaru>): List<EntriBaru> =
+    entri.sortedWith(
+        compareByDescending<EntriBaru> { it.urutanMasuk }
+            .thenByDescending { it.masukPadaMs })
+
+/** masukPada server bisa epoch detik/ms (angka/teks angka)
+ *  atau ISO-8601. Gagal urai = 0, bukan waktu karangan. */
+fun uraiMasukPadaMs(nilai: Any?): Long {
+    val angka = when (nilai) {
+        is Number -> nilai.toLong()
+        is String -> nilai.trim().toLongOrNull()
+        else -> null
+    }
+    if (angka != null && angka > 0) {
+        // Epoch detik 10 digit -> ms; ms 13 digit apa adanya.
+        return if (angka < 100_000_000_000L) angka * 1000 else angka
+    }
+    val teks = (nilai as? String)?.trim().orEmpty()
+    if (teks.isBlank()) return 0
+    return runCatching { java.time.Instant.parse(teks).toEpochMilli() }
+        .recoverCatching {
+            java.time.OffsetDateTime.parse(teks).toInstant().toEpochMilli()
+        }.getOrDefault(0)
+}
 
 /** Diff murni katalog lama -> baru. Katalog tidak membawa tanggal
  *  masuk per judul, jadi jalur paling benar di HP adalah membanding
@@ -39,11 +70,17 @@ fun diffBaru(lama: List<Judul>, baru: List<Judul>): List<EntriBaru> {
     fun tertinggi(j: Judul) = maxOf(j.episode, j.subEpisode.maxOrNull() ?: 0)
     val hasil = mutableListOf<EntriBaru>()
     for (j in baru) {
+        // Judul sembunyi tidak pernah jadi entri tampil.
+        if (j.sembunyi) continue
         val l = lamaPerId[j.id]
-        if (l == null) hasil += EntriBaru(j.id, 0)
-        else if (tertinggi(j) > tertinggi(l)) hasil += EntriBaru(j.id, tertinggi(j))
+        // Belum ada, atau dulu sembunyi lalu tampil lagi:
+        // sama-sama baru masuk katalog tampil.
+        if (l == null || l.sembunyi) hasil += EntriBaru(
+            j.id, 0, j.urutanMasuk, j.masukPadaMs)
+        else if (tertinggi(j) > tertinggi(l)) hasil += EntriBaru(
+            j.id, tertinggi(j), j.urutanMasuk, j.masukPadaMs)
     }
-    return hasil.distinctBy { it.id }
+    return urutResmiMasuk(hasil.distinctBy { it.id })
 }
 
 /** Versi dari kepala teks katalog; 0 bila tidak terbaca. */
@@ -161,7 +198,9 @@ object Katalog {
         baruMasuk = entri
         runCatching {
             val arr = org.json.JSONArray()
-            entri.forEach { arr.put(org.json.JSONArray().put(it.id).put(it.episodeBaru)) }
+            entri.forEach { arr.put(org.json.JSONArray().put(it.id)
+                .put(it.episodeBaru).put(it.urutanMasuk)
+                .put(it.masukPadaMs)) }
             val o = JSONObject().put("versi", versi)
                 .put("waktu", System.currentTimeMillis())
                 .put("sumber", "diff").put("entri", arr)
@@ -188,10 +227,17 @@ object Katalog {
                 baruMasuk = emptyList(); berkas.delete(); return
             }
             val arr = o.optJSONArray("entri") ?: org.json.JSONArray()
-            val idAda = daftar.map { it.id }.toSet()
-            baruMasuk = List(arr.length()) {
-                val a = arr.getJSONArray(it); EntriBaru(a.getInt(0), a.getInt(1))
-            }.filter { daftar.isEmpty() || it.id in idAda }
+            val tampilPerId = daftar.filter { !it.sembunyi }
+                .associateBy { it.id }
+            baruMasuk = urutResmiMasuk(List(arr.length()) {
+                val a = arr.getJSONArray(it)
+                val j = tampilPerId[a.optInt(0)]
+                EntriBaru(a.getInt(0), a.getInt(1),
+                    // Metadata resmi katalog segar menang atas
+                    // simpanan lama; format lama 2 kolom tetap bisa.
+                    j?.urutanMasuk ?: a.optLong(2),
+                    j?.masukPadaMs ?: a.optLong(3))
+            }.filter { daftar.isEmpty() || it.id in tampilPerId })
         }
     }
 
@@ -345,6 +391,9 @@ object Katalog {
                 bersihTambahan = o.optJSONArray("bersihTambahan")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 tolakPenyedia = o.optJSONArray("tolakPenyedia")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 cadanganEpisode = o.optJSONArray("cadanganEpisode")?.let { g -> List(g.length()) { g.optInt(it) } } ?: emptyList(),
+                sembunyi = o.optBoolean("sembunyi", false),
+                urutanMasuk = o.optLong("urutanMasuk", 0),
+                masukPadaMs = uraiMasukPadaMs(o.opt("masukPada")),
             )
         }
         return hasil.filter { it.id > 0 && it.judul.isNotBlank() && it.poster.isNotBlank() && it.subEpisode.isNotEmpty() }
