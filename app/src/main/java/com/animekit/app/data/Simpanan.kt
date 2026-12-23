@@ -58,6 +58,30 @@ object Simpanan {
     fun ubahPengaturan(ctx: Context, kunci: String, nilai: Boolean) =
         prefs(ctx).edit().putBoolean(kunci, nilai).apply()
 
+    // Pilihan bahasa penonton, persisten lintas episode dan judul.
+    // Audio: "ja" (Jepang, bawaan) atau "en" (dub Inggris).
+    // Sub: kode bahasa ternormalisasi, bawaan "id"
+    // (Bahasa Indonesia), atau "off" (mati).
+    // Episode yang tidak punya pilihan tersimpan jatuh aman ke
+    // Jepang + sub Bahasa Indonesia TANPA menghapus pilihan ini.
+    fun bahasaAudio(ctx: Context): String =
+        if (prefs(ctx).getString("bahasaAudio", "ja") == "en") "en" else "ja"
+
+    fun ubahBahasaAudio(ctx: Context, kode: String) =
+        prefs(ctx).edit()
+            .putString("bahasaAudio", if (kode == "en") "en" else "ja").apply()
+
+    fun bahasaSub(ctx: Context): String {
+        val tersimpan = prefs(ctx).getString("bahasaSub", "id") ?: "id"
+        return if (tersimpan == "off") "off"
+            else normalisasiKodeBahasa(tersimpan) ?: "id"
+    }
+
+    fun ubahBahasaSub(ctx: Context, kode: String) =
+        prefs(ctx).edit().putString("bahasaSub",
+            if (kode == "off") "off" else normalisasiKodeBahasa(kode) ?: "id")
+            .apply()
+
     // Kesehatan host lokal (pola QoE Media3 PlaybackStatsListener):
     // host yang terbukti gagal di jaringan HP ini dicatat di HP saja,
     // tidak dikirim ke mana pun. Skor -6..6; sukses +1, gagal -2.
