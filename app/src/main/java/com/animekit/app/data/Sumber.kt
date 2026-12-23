@@ -193,7 +193,7 @@ object Sumber {
                 else List(kual.length()) { kual.optInt(it) },
             subs = if (subs == null) emptyList() else List(subs.length()) {
                 val s = subs.getJSONObject(it)
-                SubBerkas(s.optString("lang"),
+                SubBerkas(normalisasiBahasaSub("", s.optString("lang")),
                     com.animekit.app.pemutar.Subtitel
                         .normalisasiUrl(s.optString("url"))) },
             dub = o.optBoolean("dub"), headers = hdr,
@@ -917,11 +917,10 @@ object Sumber {
                 // Sprite/thumbnail bukan sub dialog.
                 if (label.contains("thumbnail", true) ||
                     berkasSub.contains("sprite", true)) continue
-                val lang = when {
-                    label.equals("Indonesia", true) || bahasa == "id" -> "id"
-                    label.startsWith("English", true) -> "en"
-                    else -> label.lowercase()
-                }
+                // id/in/ind/Indonesia/Bahasa Indonesia/Indonesian
+                // semua jadi "id"; en/eng/English/Inggris jadi
+                // "en". Calon sehat tidak terbuang nama trek.
+                val lang = normalisasiBahasaSub(label, bahasa)
                 // Jangan dedupe per bahasa: trek bahasa sama bisa
                 // satu .jpeg samaran (502) dan satu .vtt asli;
                 // membuang .vtt-nya membuang jalan cadangan sub
