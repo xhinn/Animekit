@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Koordinat jalur dalam kanvas 1024, diskalakan 0,8 ke area aman 108dp -->
-    <group android:pivotX="0" android:pivotY="0" android:scaleX="0.084375" android:scaleY="0.084375" android:translateX="10.8" android:translateY="10.8">
-        <group android:translateX="-9.5" android:translateY="14.5">
-            <path android:fillColor="#000000" android:pathData="M291.0,769.0 A22.0,22.0 0 0 1 272.2,735.6 L558.5,261.6 A70.0,70.0 0 0 1 687.0,283.3 L773.0,691.8 A64.0,64.0 0 0 1 710.4,769.0 L621.9,769.0 A8.0,8.0 0 0 1 614.1,762.6 L570.1,553.9 A6.0,6.0 0 0 0 559.1,552.0 L430.4,765.1 A8.0,8.0 0 0 1 423.5,769.0 Z"/>
-        </group>
-        <path android:fillColor="#000000" android:pathData="M524.4,709.5a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:scaleX="0.66" android:scaleY="0.66" android:translateX="173.9" android:translateY="188.6">
+        <path android:fillColor="#000000" android:pathData="M268.2,654.2 L432,250 C446,215.5 477,198 512,198 C547,198 578,215.5 592,250 L755.8,654.2 A92.6,92.6 0 0 1 584.2,723.8 L512,546 L439.8,723.8 A92.6,92.6 0 0 1 268.2,654.2 Z"/>
     </group>
 </vector>
