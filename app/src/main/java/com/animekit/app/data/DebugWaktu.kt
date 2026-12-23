@@ -53,6 +53,7 @@ object DebugWaktu {
     @Volatile private var rebufferMulai = 0L
     @Volatile private var bufferDepanMs = 0L
     @Volatile private var kualitas = 0
+    @Volatile private var modeKualitas = 0
     @Volatile private var penyedia = ""
     @Volatile private var selaras = false
     @Volatile private var playlistPada = 0L
@@ -169,6 +170,12 @@ object DebugWaktu {
         sentuh()
     }
 
+    /** Mode terpilih: 0 = Otomatis adaptif, lain = manual. */
+    fun modeKualitas(mode: Int) {
+        if (!AKTIF || mode == modeKualitas) return
+        modeKualitas = mode; sentuh()
+    }
+
     fun kualitasJalan(tinggi: Int) {
         if (!AKTIF || tinggi <= 0 || tinggi == kualitas) return
         kualitas = tinggi; sentuh()
@@ -197,7 +204,8 @@ object DebugWaktu {
                 " ${segVideoByte / 1024}KB segA ${rel(segAudioPada)}" +
                 " ${segAudioByte / 1024}KB",
             "frame1 ${rel(framePada)} siap ${rel(siapPada)}",
-            "kualitas ${if (kualitas > 0) "${kualitas}p" else "-"} ep$episode",
+            "kualitas " + (if (modeKualitas == 0) "Otomatis" else "manual") +
+                " ${if (kualitas > 0) "${kualitas}p" else "-"} ep$episode",
             "sub $subInfo",
         )
     }
