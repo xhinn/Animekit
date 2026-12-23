@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -266,10 +267,10 @@ private fun DaftarEpisode(judul: Judul, aktif: Int, onUnduh: () -> Unit,
                           onPutar: (Int) -> Unit) {
     val eps = judul.episodeTampil
     val rentang = remember(eps) { eps.chunked(PER_RENTANG) }
-    var pilih by remember(eps) {
+    var pilih by rememberSaveable(judul.id) {
         mutableIntStateOf(rentang.indexOfFirst { aktif in it }.coerceAtLeast(0))
     }
-    var terbalik by remember { mutableStateOf(false) }
+    var terbalik by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
         Text("${eps.size} Episode", color = Putih, fontSize = 13.sp,
