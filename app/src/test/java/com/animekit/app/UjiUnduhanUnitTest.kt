@@ -123,14 +123,20 @@ class UjiUnduhanUnitTest {
     }
 
     @Test fun bahasaAplikasiIkutiSistemDanFallback() {
-        // Ikuti Sistem: en/id diikuti, bahasa lain Indonesia.
+        // Ikuti Sistem: bahasa dalam set global 11 diikuti.
         assertEquals("en", Simpanan.kodeLocaleAplikasi("sistem", "en"))
         assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "id"))
-        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "ja"))
-        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "ms"))
+        assertEquals("id", Simpanan.kodeLocaleAplikasi("sistem", "in"))
+        assertEquals("ja", Simpanan.kodeLocaleAplikasi("sistem", "ja"))
+        assertEquals("ar", Simpanan.kodeLocaleAplikasi("sistem", "ar"))
+        assertEquals("zh-Hans",
+            Simpanan.kodeLocaleAplikasi("sistem", "zh"))
+        // Di luar set jatuh konsisten ke English.
+        assertEquals("en", Simpanan.kodeLocaleAplikasi("sistem", "ms"))
+        assertEquals("en", Simpanan.kodeLocaleAplikasi("sistem", "th"))
         // Pilihan eksplisit menang atas sistem.
         assertEquals("id", Simpanan.kodeLocaleAplikasi("id", "en"))
-        assertEquals("en", Simpanan.kodeLocaleAplikasi("en", "id"))
+        assertEquals("ar", Simpanan.kodeLocaleAplikasi("ar", "id"))
     }
 
     @Test fun subBawaanIkutiSistemPilihanLamaDihormati() {
