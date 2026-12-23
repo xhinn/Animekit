@@ -620,6 +620,27 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // lompatKeluarga: macet/error wajib lompat ke keluarga gudang
     // lain (vidtube+megaplay satu keluarga), bukan tetangga
     // antrean berikutnya. Pilihan manual penonton tidak dilompatkan.
+    // Calon audio terpilih = yang terbaik, bukan yang pertama:
+    // bersih + selaras + sub tidak menempel + sub Indonesia.
+    fun indeksAudioTerbaik(daftar: List<Calon>, dub: Boolean): Int =
+        daftar.withIndex().filter { it.value.dub == dub }
+            .maxWithOrNull(compareBy(
+                { it.value.bersih }, { it.value.selaras },
+                { !it.value.subMenempel },
+                { it.value.subs.any { s -> s.lang == "id" } },
+                { it.value.kualitas.isNotEmpty() }))?.index ?: -1
+
+    // Indeks mulai: pilihan audio tersimpan bila calonnya nyata
+    // ada; tidak ada = calon pertama (Jepang) tanpa menghapus
+    // pilihan tersimpan.
+    fun indeksMulai(daftar: List<Calon>): Int {
+        // Bawaan Jepang: calon pertama seperti sebelumnya
+        // (urutSehat sudah menaruh dub paling belakang).
+        if (daftar.isEmpty() || !pilihanDub) return 0
+        val i = indeksAudioTerbaik(daftar, true)
+        return if (i >= 0) i else 0
+    }
+
     var galatJaringanLokal = false
     fun gantiCalon(berikutnya: Int, blacklist: Boolean = true,
                    lompatKeluarga: Boolean = blacklist) {
@@ -706,27 +727,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
             }
         } else { gagal = true; memuat = false }
-    }
-
-    // Calon audio terpilih = yang terbaik, bukan yang pertama:
-    // bersih + selaras + sub tidak menempel + sub Indonesia.
-    fun indeksAudioTerbaik(daftar: List<Calon>, dub: Boolean): Int =
-        daftar.withIndex().filter { it.value.dub == dub }
-            .maxWithOrNull(compareBy(
-                { it.value.bersih }, { it.value.selaras },
-                { !it.value.subMenempel },
-                { it.value.subs.any { s -> s.lang == "id" } },
-                { it.value.kualitas.isNotEmpty() }))?.index ?: -1
-
-    // Indeks mulai: pilihan audio tersimpan bila calonnya nyata
-    // ada; tidak ada = calon pertama (Jepang) tanpa menghapus
-    // pilihan tersimpan.
-    fun indeksMulai(daftar: List<Calon>): Int {
-        // Bawaan Jepang: calon pertama seperti sebelumnya
-        // (urutSehat sudah menaruh dub paling belakang).
-        if (daftar.isEmpty() || !pilihanDub) return 0
-        val i = indeksAudioTerbaik(daftar, true)
-        return if (i >= 0) i else 0
     }
 
     fun cobaLagi() {
