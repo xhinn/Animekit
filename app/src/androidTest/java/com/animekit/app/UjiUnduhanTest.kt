@@ -553,21 +553,25 @@ class UjiUnduhanTest {
         assertNull("mux ID+EN gagal: $galatDua", galatDua)
         val trekDua = trek(hasilDua)
         catat("trek hasil ID+EN: $trekDua")
-        assertTrue(trekDua.any { it.first.startsWith("video/") })
-        assertTrue(trekDua.any { it.first.startsWith("audio/") })
+        assertTrue("trek video hilang: $trekDua",
+            trekDua.any { it.first.startsWith("video/") })
+        assertTrue("trek audio hilang: $trekDua",
+            trekDua.any { it.first.startsWith("audio/") })
         val trekSub = trekDua.filter {
             it.first.contains("tx3g") || it.first.contains("text") }
-        assertEquals(2, trekSub.size)
-        assertTrue(trekSub.any { it.second == "ind" })
-        assertTrue(trekSub.any { it.second == "eng" })
+        assertEquals("trek sub ID+EN: $trekDua", 2, trekSub.size)
+        assertTrue("sub ind hilang: $trekSub",
+            trekSub.any { it.second == "ind" })
+        assertTrue("sub eng hilang: $trekSub",
+            trekSub.any { it.second == "eng" })
         val cuesId = MuxMp4.bacaSubTertanam(ctx,
             "file://" + hasilDua.absolutePath, "id")
-        assertEquals(2, cuesId.size)
+        assertEquals("cue ID tertanam: $cuesId", 2, cuesId.size)
         assertEquals("Halo dunia", cuesId[0].teks)
         assertEquals(500L, cuesId[0].mulaiMs)
         val cuesEn = MuxMp4.bacaSubTertanam(ctx,
             "file://" + hasilDua.absolutePath, "en")
-        assertEquals(1, cuesEn.size)
+        assertEquals("cue EN tertanam: $cuesEn", 1, cuesEn.size)
         assertEquals("Hello world", cuesEn[0].teks)
         catat("mux satu berkas ID+EN lulus")
         // Satu sub saja.
