@@ -11,7 +11,11 @@ import com.animekit.app.data.Calon
  * Kualitas dilebur dari SEMUA sumber (perintah pengguna
  * 2026-12-17: "Tidak bisa dilebur supaya ada 4 kualitas?").
  * Panel menampilkan ember 1080p/720p/480p yang NYATA ada
- * di salah satu calon bersih/selaras episode ini + Otomatis.
+ * di salah satu calon bersih/selaras episode ini, sesudah
+ * baris Otomatis. Otomatis adalah bawaan: ABR bebas naik/turun
+ * mengikuti bandwidth dan kesehatan buffer (maks 1080p,
+ * lantai 480p bila varian itu ada). Ember manual mengunci
+ * kualitas itu sampai penonton kembali memilih Otomatis.
  * Ember yang tidak disediakan sumber mana pun tidak ditampilkan
  * (tidak mengarang kualitas). Memilih ember yang tidak ada di
  * jalur kini memindahkan pemutar ke calon sumber yang punya
@@ -24,13 +28,35 @@ import com.animekit.app.data.Calon
 object Kualitas {
     val EMBER = listOf(1080, 720, 480) // 360p dibuang pengguna 2026-12-18: hanya 3 kualitas
 
+    /** Mode Otomatis adaptif; ember manual adalah 1080/720/480. */
+    const val OTOMATIS = 0
+
     /**
-     * Kualitas bawaan SELALU 720p (perintah pengguna 2026-12-17:
-     * tanpa Otomatis, pilihan = kualitas yang tersedia, bawaan 720p).
-     * Tiap episode/judul baru mulai dari sini; pilihan penonton
-     * dipertahankan hanya selama episode yang sama.
+     * Bawaan Otomatis (perintah pengguna 2026-12-23: pemutar
+     * jangan dikunci 720p, mengikuti kekuatan jaringan).
+     * Mode/pilihan manual tersimpan persisten di Simpanan;
+     * mulai aman dari tebakan bandwidth meter (sekitar 720p
+     * di jaringan biasa, lebih rendah di jaringan lambat).
      */
-    const val BAWAAN = 720
+    const val BAWAAN = OTOMATIS
+
+    /**
+     * Migrasi sekali aturan lama: simpanan 720p manual dari
+     * zaman kunci-720 menjadi Otomatis. Sesudah migrasi
+     * tercatat, pilihan manual baru (termasuk 720p) dihormati.
+     * Nilai rusak/tidak dikenal jatuh ke Otomatis.
+     */
+    fun migrasiMode(tersimpan: Int?, sudahMigrasi: Boolean): Int =
+        if (sudahMigrasi && (tersimpan == OTOMATIS || tersimpan in EMBER))
+            tersimpan ?: OTOMATIS
+        else OTOMATIS
+
+    /** Label baris panel: mode + kualitas efektif yang jalan. */
+    fun labelMode(pilih: Int, jalan: Int): String = when {
+        pilih == OTOMATIS && jalan > 0 -> "Otomatis • ${jalan}p"
+        pilih == OTOMATIS -> "Otomatis"
+        else -> "${pilih}p"
+    }
 
     /**
      * Ember tersedia terdekat dari [diminta]: sama persis dulu,
@@ -90,7 +116,7 @@ object Kualitas {
     }
 
     /**
-     * Tujuan pindah demi ember bawaan (Bleach TYBW ep13 HP
+     * Tujuan pindah demi ember MANUAL tersimpan (Bleach TYBW ep13 HP
      * 2026-12-20: calon megaplay hanya-1080p tiba duluan dan
      * diputar 1080p, padahal bawaan 720p dan calon vidtube
      * ber-720p tiba belakangan di daftar penuh). Jalur kini
@@ -108,7 +134,10 @@ object Kualitas {
         // bisa perlu dua percobaan di jaringan lambat; pindah
         // telat di awal episode tetap lebih benar daripada
         // 1080p terus padahal 720p nyata ada.
-        if (manual || sudahPindah || sejakMasukMs > 120_000) return null
+        // Otomatis tidak pernah pindah calon demi kualitas:
+        // ABR menyesuaikan di jalur kini mengikuti jaringan.
+        if (pilih !in EMBER || manual || sudahPindah ||
+            sejakMasukMs > 120_000) return null
         val kini = calon.getOrNull(indeks) ?: return null
         if (kini.dub || !kini.bersih || !kini.selaras) return null
         val emberKini = emberCalon(kini)
@@ -133,14 +162,35 @@ object Kualitas {
     }
 
     /**
-     * Kunci ember manual [tinggi] (0 = Otomatis) di jalur kini
-     * tanpa mengulang putar: posisi dan sub tidak berubah.
-     * Trek crop dalam ember yang sama ikut dipilih (816 = 1080p).
+     * Terapkan mode [tinggi] di jalur kini tanpa mengulang
+     * putar: posisi dan sub tidak berubah.
+     * Manual (1080/720/480): override satu ember, terkunci.
+     * Otomatis (0): override berisi SEMUA ember nyata
+     * 480..1080 di jalur ini, ABR bebas berpindah di dalam
+     * kolam itu mengikuti bandwidth/buffer; 360p dan di atas
+     * 1080p tidak ikut. Trek crop se-ember ikut (816 = 1080p).
+     * Jalur tanpa ember dikenal: tanpa override, batas
+     * 1920x1080 saja yang menjaga maks.
      */
     fun pilih(player: Player, pemilih: DefaultTrackSelector, tinggi: Int) {
         val b = pemilih.buildUponParameters()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-        if (tinggi in EMBER) {
+        if (tinggi == OTOMATIS) {
+            b.setMaxVideoSize(1920, 1080)
+                .setMaxVideoBitrate(4_500_000)
+                .setExceedVideoConstraintsIfNecessary(true)
+            for (grup in player.currentTracks.groups) {
+                if (grup.type != C.TRACK_TYPE_VIDEO) continue
+                val indeks = (0 until grup.length).filter {
+                    grup.getTrackFormat(it).let { f ->
+                        ember(f.height, f.width) } in EMBER }
+                if (indeks.isNotEmpty()) {
+                    b.addOverride(TrackSelectionOverride(
+                        grup.mediaTrackGroup, indeks))
+                    break
+                }
+            }
+        } else if (tinggi in EMBER) {
             // Jalur ini tidak punya ember yang diminta (mis. tanpa 720p):
             // pakai ember terdekat, jangan biarkan ABR bebas naik ke 1080p.
             val sasaran = terdekat(tinggi, tersedia(player)) ?: tinggi
