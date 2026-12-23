@@ -38,11 +38,14 @@ android {
 
     buildTypes {
         // APK yang dikirim dibangun CI sebagai debug (tanda tangan keystore
-        // tetap); R8 + shrink resource dinyalakan di kedua tipe supaya
-        // ukuran kecil tanpa mengubah jalur build/uji yang terbukti.
+        // tetap). R8 DIMATIKAN di debug sejak 2026-12-23: tiga crash
+        // beruntun AK-1223-133450/134605/135241 (state null di loop sub
+        // pemutar, metode IsiPutar 301 register) bertahan sesudah holder
+        // eksplisit + -dontoptimize. APK kiriman tidak lagi lewat R8 sama
+        // sekali; ukuran naik, kebenaran menang. Release tetap R8.
         debug {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -110,3 +113,4 @@ dependencies {
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }
+
