@@ -151,6 +151,19 @@ object Simpanan {
     fun namaFolderUnduhan(ctx: Context): String =
         prefs(ctx).getString("folderUnduhanNama", "") ?: ""
 
+    // Pilihan subtitel unduhan: "id+en" bawaan, "id", "en",
+    // atau "off" tanpa sub. Terakhir dipilih diingat.
+    fun pilihanSubUnduhan(ctx: Context): String {
+        val v = prefs(ctx).getString("pilihanSubUnduhan", "") ?: ""
+        return if (v in listOf("id+en", "id", "en", "off")) v
+        else if (bahasaSub(ctx) == "off") "off" else "id+en"
+    }
+
+    fun ubahPilihanSubUnduhan(ctx: Context, nilai: String) =
+        prefs(ctx).edit().putString("pilihanSubUnduhan",
+            if (nilai in listOf("id+en", "id", "en", "off")) nilai
+            else "id+en").apply()
+
     fun ubahFolderUnduhan(ctx: Context, uri: String, nama: String) =
         prefs(ctx).edit().putString("folderUnduhanUri", uri)
             .putString("folderUnduhanNama", nama).apply()
