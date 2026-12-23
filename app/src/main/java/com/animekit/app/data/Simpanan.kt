@@ -3,7 +3,11 @@ package com.animekit.app.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
 import org.json.JSONObject
+import java.util.Locale
 
 data class Progres(val id: Int, val episode: Int, val posisi: Long, val durasi: Long, val judul: String, val poster: String)
 
@@ -79,16 +83,94 @@ object Simpanan {
         prefs(ctx).edit()
             .putString("bahasaAudio", if (kode == "en") "en" else "ja").apply()
 
-    fun bahasaSub(ctx: Context): String {
+    /**
+     * Bahasa aplikasi: "sistem" bawaan, "id", atau "en".
+     * Ikuti Sistem memakai bahasa HP; bahasa yang belum ada
+     * terjemahannya jatuh ke Bahasa Indonesia. Baru Indonesia
+     * dan English yang tersedia, bukan puluhan bahasa.
+     */
+    fun bahasaAplikasi(ctx: Context): String {
+        val v = prefs(ctx).getString("bahasaAplikasi", "sistem")
+        return if (v in listOf("sistem", "id", "en")) v!! else "sistem"
+    }
+
+    fun ubahBahasaAplikasi(ctx: Context, kode: String) {
+        val nilai = if (kode in listOf("sistem", "id", "en")) kode
+            else "sistem"
+        prefs(ctx).edit().putString("bahasaAplikasi", nilai).apply()
+        // Bahasa per-aplikasi Android 13+: sinkron ke pengaturan
+        // sistem; kosong berarti ikuti bahasa HP.
+        if (Build.VERSION.SDK_INT >= 33) runCatching {
+            val manajer = ctx.getSystemService(
+                android.app.LocaleManager::class.java)
+            manajer?.applicationLocales = if (nilai == "sistem")
+                LocaleList.getEmptyLocaleList()
+            else LocaleList.forLanguageTags(nilai)
+        }
+    }
+
+    /** Kode locale efektif: pilihan eksplisit menang, sistem
+     *  en/id diikuti, bahasa lain jatuh ke Indonesia. */
+    fun kodeLocaleAplikasi(pilihan: String,
+                           bahasaSistem: String): String =
+        when (pilihan) {
+            "id" -> "id"
+            "en" -> "en"
+            else -> if (bahasaSistem == "en") "en" else "id"
+        }
+
+    /** Locale efektif aplikasi sesudah fallback Indonesia. */
+    fun localeAplikasi(ctx: Context): Locale =
+        if (kodeLocaleAplikasi(bahasaAplikasi(ctx),
+                Locale.getDefault().language) == "en")
+            Locale.ENGLISH
+        else Locale.forLanguageTag("id")
+
+    /** Bungkus konteks dengan locale pilihan (Android lama). */
+    fun konteksBahasa(ctx: Context): Context {
+        val locale = localeAplikasi(ctx)
+        Locale.setDefault(locale)
+        val konfigurasi = Configuration(ctx.resources.configuration)
+        konfigurasi.setLocale(locale)
+        konfigurasi.setLocales(LocaleList(locale))
+        return ctx.createConfigurationContext(konfigurasi)
+    }
+
+    /**
+     * Pilihan sub bawaan apa adanya: "sistem" bila penonton
+     * belum pernah memilih eksplisit, selain itu pilihan lama
+     * dihormati persis ("id"/"en"/"off"/kode lain).
+     */
+    fun pilihanBahasaSub(ctx: Context): String {
+        if (!prefs(ctx).contains("bahasaSub")) return "sistem"
         val tersimpan = prefs(ctx).getString("bahasaSub", "id") ?: "id"
         return if (tersimpan == "off") "off"
             else normalisasiKodeBahasa(tersimpan) ?: "id"
     }
 
+    /**
+     * Sub efektif: Ikuti Sistem memakai bahasa HP bila id/en,
+     * selain itu Bahasa Indonesia. Ketersediaan trek tetap
+     * diperiksa pemutar; tanpa trek pilihan jatuh ke Indonesia
+     * tanpa menghapus pilihan.
+     */
+    fun bahasaSub(ctx: Context): String =
+        bahasaSubEfektif(pilihanBahasaSub(ctx),
+            Locale.getDefault().language)
+
+    /** Sub efektif dari pilihan + bahasa sistem. */
+    fun bahasaSubEfektif(pilihan: String,
+                         bahasaSistem: String): String =
+        if (pilihan != "sistem") pilihan
+        else if (bahasaSistem == "en") "en" else "id"
+
     fun ubahBahasaSub(ctx: Context, kode: String) =
         prefs(ctx).edit().putString("bahasaSub",
-            if (kode == "off") "off" else normalisasiKodeBahasa(kode) ?: "id")
-            .apply()
+            when (kode) {
+                "sistem" -> "sistem"
+                "off" -> "off"
+                else -> normalisasiKodeBahasa(kode) ?: "id"
+            }).apply()
 
     // Mode kualitas pemutar, persisten lintas episode/judul:
     // 0 = Otomatis adaptif (bawaan, mengikuti jaringan),
