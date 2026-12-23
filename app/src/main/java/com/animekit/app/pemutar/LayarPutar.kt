@@ -374,12 +374,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val cacheCues = remember { mutableMapOf<String, List<CueSub>>() }
     var kunciCues by remember { mutableStateOf("") }
     var macetSejak by remember { mutableStateOf(0L) }
-    // Posisi halus khusus subtitle (100 ms), terpisah dari loop 500 ms.
-    // TANPA delegate `by`: crash AK-1223-133450 + AK-1223-134605
-    // delegate state null saat loop ini menulis di awal pemutar
-    // (ganti primitif Long -> state biasa tidak menyembuhkan).
-    // Holder eksplisit: loop menulis .value, overlay membaca .value.
-    val posisiSub = remember { mutableStateOf(0L) }
+    // Posisi halus subtitle TIDAK lagi di fungsi raksasa ini:
+    // crash AK-1223-133450/134605/135241 (state null saat loop
+    // 100 ms menulis) bertahan sesudah ganti delegate -> holder
+    // eksplisit + -dontoptimize. Dex membuktikan IsiPutar =
+    // 301 register / 19.453 instruksi; tangkapan lambda loop di
+    // metode sebesar itu yang null. State+loop+overlay sub kini
+    // di OverlaySubJalan (composable kecil terpisah di bawah).
     var tanpaBingkai by remember { mutableStateOf(0L) }
     // Total tanpa frame per episode: TIDAK di-reset saat ganti calon/cari ulang,
     // supaya tenggat benar-benar berlaku walau calon bergilir tiap 10 dtk.
@@ -1161,9 +1162,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (true) { posisiSub.value = player.currentPosition.coerceAtLeast(0); delay(100) }
-    }
     // Hitung mundur episode berikut pola REA: 10 detik, lalu pindah
     // bila Putar Otomatis nyala. Tutup = batal, kembali ke kontrol.
     LaunchedEffect(layarBerikut, otomatisBerikut) {
@@ -1372,14 +1370,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (calon.getOrNull(indeks)?.let { !it.subMenempel } == true)
                 // Cue Indonesia digeser mengikuti timeline calon terpilih;
                 // cue Inggris milik calon itu sendiri tidak digeser.
-                Subtitel.cuePada(cues, posisiSub.value -
-                    if (pilihanSub == "id")
-                        (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L)
-                    ?.let { cue ->
-                    SubOverlay(cue.teks, layarPenuh, Modifier.align(Alignment.BottomCenter),
-                        kontrol = kontrolTampil,
-                        latarPekat = calon.getOrNull(indeks)?.bersih == false)
-                }
+                OverlaySubJalan(
+                    player = player, cues = cues,
+                    geserMs = if (pilihanSub == "id")
+                        (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L,
+                    layarPenuh = layarPenuh, kontrol = kontrolTampil,
+                    latarPekat = calon.getOrNull(indeks)?.bersih == false,
+                    modifier = Modifier.align(Alignment.BottomCenter))
             // Kontrol: muncul saat ketuk, hilang sendiri 3,5 dtk saat video
             // main; selalu tampil saat jeda/memuat.
             // Animasi seek ketuk ganda pola REA: kotak 60 (potret 44),
@@ -1667,6 +1664,32 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
+    }
+}
+
+/**
+ * Overlay sub yang jalan sendiri: state posisi + loop 100 ms +
+ * gambar cue, SEMUA di composable kecil ini. Sengaja dipisah dari
+ * IsiPutar (301 register di dex): tiga crash beruntun
+ * AK-1223-133450/134605/135241 membuktikan tangkapan state loop
+ * sub di metode raksasa itu null saat pemutar mulai, walau sudah
+ * holder eksplisit dan R8 -dontoptimize. Di sini tangkapannya
+ * dibuat metode kecil, bukan register ke-146 metode raksasa.
+ */
+@Composable
+private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long,
+                            layarPenuh: Boolean, kontrol: Boolean,
+                            latarPekat: Boolean, modifier: Modifier = Modifier) {
+    val posisiSub = remember { mutableStateOf(0L) }
+    LaunchedEffect(player) {
+        while (true) {
+            posisiSub.value = player.currentPosition.coerceAtLeast(0)
+            delay(100)
+        }
+    }
+    Subtitel.cuePada(cues, posisiSub.value - geserMs)?.let { cue ->
+        SubOverlay(cue.teks, layarPenuh, modifier,
+            kontrol = kontrol, latarPekat = latarPekat)
     }
 }
 
@@ -2260,6 +2283,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 
