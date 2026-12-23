@@ -217,6 +217,7 @@
     <string name="bagikan_di_animekit">Animekit 上的 %1$s</string>
     <string name="sembunyikan">收起</string>
     <string name="selengkapnya">展开</string>
+    <string name="sinopsis_coba_lagi">此语言的简介尚不可用。请重试</string>
     <string name="urut_episode">剧集排序</string>
     <string name="unduh_semua">全部下载</string>
     <string name="menit_jumlah">%1$d 分钟</string>

@@ -217,6 +217,7 @@
     <string name="bagikan_di_animekit">%1$s sur Animekit</string>
     <string name="sembunyikan">Masquer</string>
     <string name="selengkapnya">Lire la suite</string>
+    <string name="sinopsis_coba_lagi">Le synopsis dans cette langue n’est pas encore disponible. Réessaie</string>
     <string name="urut_episode">Trier les épisodes</string>
     <string name="unduh_semua">Tout télécharger</string>
     <string name="menit_jumlah">%1$d minutes</string>

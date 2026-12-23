@@ -22,6 +22,10 @@ import com.animekit.app.data.Calon
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.versiDariTeks
 import com.animekit.app.ui.susunBeranda
+import com.animekit.app.data.perluSinopsisServer
+import com.animekit.app.data.sinopsisDasarUntuk
+import com.animekit.app.data.sinopsisLayakCache
+import com.animekit.app.data.uraiSinopsisServer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -290,5 +294,43 @@ class UjiBahasaTest {
             data.episodeTerbaru + data.donghua +
             data.tema.flatMap { it.second }
         assertEquals(semua.size, semua.distinctBy { it.id }.size)
+    }
+
+    // Sinopsis mengikuti Bahasa Aplikasi: Indonesia -> English
+    // -> Indonesia berubah persis, Arab lewat endpoint/cache,
+    // fallback Indonesia tidak pernah dicache sebagai English.
+    @Test fun sinopsisIkutiBahasaAplikasi() {
+        val id = "Gintama berjuang di Edo."
+        val en = "Gintama fights in Edo."
+        assertEquals(id, sinopsisDasarUntuk("id", id, en))
+        assertEquals(en, sinopsisDasarUntuk("en", id, en))
+        // Kembali Indonesia: berubah lagi, tidak terkunci English.
+        assertEquals(id, sinopsisDasarUntuk("id", id, en))
+        // English tanpa sinopsisEn katalog: dasar fallback id
+        // selama memuat, tetapi WAJIB minta server.
+        assertEquals(id, sinopsisDasarUntuk("en", id, ""))
+        assertTrue(perluSinopsisServer("en", "", id, ""))
+        assertFalse(perluSinopsisServer("en", "", id, en))
+        assertFalse(perluSinopsisServer("id", "", id, ""))
+        // Arab: dasar English dulu, server diminta, hasil Arab
+        // layak cache; jawaban salinan Indonesia ditolak.
+        assertEquals(en, sinopsisDasarUntuk("ar", id, en))
+        assertTrue(perluSinopsisServer("ar", "", id, en))
+        assertTrue(sinopsisLayakCache("ar", "يقاتل غينتاما في إيدو.", id))
+        assertFalse(sinopsisLayakCache("en", id, id))
+        assertFalse(sinopsisLayakCache("ar", id, id))
+        assertFalse(perluSinopsisServer(
+            "ar", "يقاتل غينتاما في إيدو.", id, en))
+        // Bentuk jawaban endpoint datar dan terbungkus.
+        assertEquals(en, uraiSinopsisServer(
+            "{\"sinopsis\":\"$en\"}"))
+        assertEquals(en, uraiSinopsisServer(
+            "{\"data\":{\"sinopsis\":\"$en\"}}"))
+        assertEquals("", uraiSinopsisServer("{\"data\":{}}"))
+        // String Coba Lagi sinopsis ikut bahasa UI.
+        assertTrue(konteks("id").getString(
+            R.string.sinopsis_coba_lagi).contains("Coba lagi"))
+        assertTrue(konteks("en").getString(
+            R.string.sinopsis_coba_lagi).contains("Try again"))
     }
 }

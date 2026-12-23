@@ -217,6 +217,7 @@
     <string name="bagikan_di_animekit">Animekit의 %1$s</string>
     <string name="sembunyikan">접기</string>
     <string name="selengkapnya">더 보기</string>
+    <string name="sinopsis_coba_lagi">이 언어의 줄거리는 아직 없습니다. 다시 시도하세요</string>
     <string name="urut_episode">에피소드 정렬</string>
     <string name="unduh_semua">모두 다운로드</string>
     <string name="menit_jumlah">%1$d분</string>
