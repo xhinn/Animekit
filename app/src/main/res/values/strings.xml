@@ -13,7 +13,7 @@
     <string name="bahasa_aplikasi">Bahasa Aplikasi</string>
     <string name="ikuti_sistem">Ikuti Sistem</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
-    <string name="bahasa_aplikasi_ket">Ikuti Sistem memakai bahasa HP. Bahasa yang belum ada terjemahannya memakai Bahasa Indonesia. Animekit tersedia dalam Bahasa Indonesia dan English.</string>
+    <string name="bahasa_aplikasi_ket">Ikuti Sistem memakai bahasa HP bila termasuk 11 bahasa global Animekit. Bahasa sistem di luar set itu memakai English.</string>
     <string name="subtitel_bawaan">Subtitel Bawaan</string>
     <string name="subtitel">Subtitel</string>
     <string name="mati">Mati</string>
