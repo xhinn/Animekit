@@ -17,12 +17,12 @@ import java.util.concurrent.TimeUnit
 
 /** Katalog Animekit di Pages sendiri; sumber pola Only!:
  *  Miruro (provider MegaPlay, VidTube, STRM.CX) disiapkan server
- *  streaming-only, video langsung gudang ke HP, sub satu paket
+ *  Animekit di Altare, video langsung gudang ke HP, sub satu paket
  *  dengan video sehingga cue ikut jam video (sinkron).
  *  Sumber lama dibuang 2026-12-22 atas perintah pengguna. */
 object Katalog {
     const val PAGES = "https://animekit-3jw.pages.dev"
-    const val SERVER = "https://streamingonly-3e14-3000.prg1.zerops.app"
+    const val SERVER = "https://animekit.go.altare.global"
     val penyiapBawaan = listOf(SERVER)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
     val http: OkHttpClient = OkHttpClient.Builder()
