@@ -308,7 +308,7 @@ object MuxMp4 {
         // tkhd versi 0, bendera enabled|in_movie, bawaan Indonesia
         // ditandai enabled; trek lain tetap enabled supaya bisa
         // dipilih pemutar, preferensi bahasa memilihnya.
-        val tkhdIsi = ByteBuffer.allocate(84).order(ByteOrder.BIG_ENDIAN)
+        val tkhdIsi = ByteBuffer.allocate(80).order(ByteOrder.BIG_ENDIAN)
         tkhdIsi.putInt(0)              // creation
         tkhdIsi.putInt(0)              // modification
         tkhdIsi.putInt(idTrek)
@@ -326,7 +326,7 @@ object MuxMp4 {
         tkhdIsi.putInt(0)              // height
         val tkhd = kotakPenuh("tkhd", 0, 0x3, tkhdIsi.array())
 
-        val mdhdIsi = ByteBuffer.allocate(24).order(ByteOrder.BIG_ENDIAN)
+        val mdhdIsi = ByteBuffer.allocate(20).order(ByteOrder.BIG_ENDIAN)
         mdhdIsi.putInt(0); mdhdIsi.putInt(0)
         mdhdIsi.putInt(1000)           // timescale ms
         mdhdIsi.putInt(durasi.toInt())
@@ -336,7 +336,7 @@ object MuxMp4 {
 
         val namaHandler = "SubtitleHandler\u0000"
             .toByteArray(Charsets.US_ASCII)
-        val hdlrIsi = ByteBuffer.allocate(24 + namaHandler.size)
+        val hdlrIsi = ByteBuffer.allocate(20 + namaHandler.size)
             .order(ByteOrder.BIG_ENDIAN)
         hdlrIsi.putInt(0)              // pre_defined
         hdlrIsi.put("sbtl".toByteArray(Charsets.US_ASCII))
