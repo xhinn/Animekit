@@ -16,7 +16,9 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Bahasa aplikasi Indonesia; buang string pustaka bahasa lain.
-        resourceConfigurations += listOf("id", "en")
+        resourceConfigurations += listOf(
+            "id", "en", "es", "pt", "fr", "de",
+            "ja", "ko", "b+zh+Hans", "hi", "ar")
         ndk {
             // HP pengguna arm64; x86_64 untuk emulator uji CI.
             abiFilters += listOf("arm64-v8a", "x86_64")
