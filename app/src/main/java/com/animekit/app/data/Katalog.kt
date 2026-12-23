@@ -189,6 +189,8 @@ object Katalog {
                 genre = o.optJSONArray("genre")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 status = o.optString("status"), format = o.optString("format"),
                 sinopsis = o.optString("sinopsis"),
+                sinopsisEn = o.optString("sinopsisEn")
+                    .ifBlank { o.optString("sinopsis_en") },
                 baris = o.optJSONArray("baris")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
                 subEpisode = o.optJSONArray("subEpisode")?.let { g -> List(g.length()) { g.optInt(it) } } ?: emptyList(),
                 durasiDetik = o.optInt("durasi"),
