@@ -1291,11 +1291,18 @@ object Sumber {
                             .setDefaultRequestProperties(
                                 teratas.headers.ifEmpty {
                                     mapOf("Referer" to teratas.referer) })
-                            .createDataSource()
-                        CacheWriter(cache,
+                        // CacheWriter Media3 1.5 menerima
+                        // CacheDataSource (bukan Cache mentah).
+                        val sumberCache = CacheDataSource.Factory()
+                            .setCache(cache)
+                            .setUpstreamDataSourceFactory(upstream)
+                            .setFlags(
+                                CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                            .createDataSource() as CacheDataSource
+                        CacheWriter(sumberCache,
                             DataSpec.Builder().setUri(Uri.parse(urlSeg))
                                 .setLength(2_000_000).build(),
-                            upstream, null, null).cache()
+                            null, null).cache()
                     }
                 }
             }
