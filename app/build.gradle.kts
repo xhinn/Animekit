@@ -19,13 +19,10 @@ android {
         resourceConfigurations += listOf(
             "id", "en", "es", "pt", "fr", "de",
             "ja", "ko", "b+zh+Hans", "hi", "ar")
-        ndk {
-            // Split per ABI: APK kiriman pengguna arm64 saja
-            // (HP A15), x86_64 hanya untuk emulator uji CI.
-            // Tanpa split, libtranslate_jni dua ABI membuat
-            // APK universal ~60 MB.
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
+        // ABI ditentukan splits di bawah saja: abiFilters ndk
+        // bersama splits = konfigurasi konflik (gagal CI
+        // 51456874866). Split arm64 kiriman pengguna, x86_64
+        // emulator uji; tanpa split APK universal ~60 MB.
     }
 
     splits {
