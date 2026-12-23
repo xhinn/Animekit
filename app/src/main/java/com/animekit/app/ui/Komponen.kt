@@ -155,7 +155,8 @@ fun ruangBawah(): Dp = 24.dp
 @Composable
 fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            contentScale: ContentScale = ContentScale.Fit,
-           cadangan: String = "") {
+           cadangan: String = "",
+           onUkuran: ((Int, Int) -> Unit)? = null) {
     val ctx = LocalContext.current
     var pakaiCadangan by remember(url, cadangan) { mutableStateOf(false) }
     val aktif = if (pakaiCadangan && cadangan.isNotBlank()) cadangan else url
@@ -165,6 +166,13 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
     val dasar = ColorPainter(KremGelap)
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,
         fallback = dasar, contentScale = contentScale,
+        onSuccess = { hasil ->
+            // Ukuran asli gambar: hero/detail memakainya untuk
+            // menolak banner ultra-lebar yang pasti buram di-crop.
+            val d = hasil.result.drawable
+            if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0)
+                onUkuran?.invoke(d.intrinsicWidth, d.intrinsicHeight)
+        },
         onError = {
             if (!pakaiCadangan && cadangan.isNotBlank() && cadangan != url) {
                 pakaiCadangan = true
@@ -245,5 +253,6 @@ fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
         }
     }
 }
+
 
 
