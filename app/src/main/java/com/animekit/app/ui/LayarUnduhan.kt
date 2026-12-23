@@ -390,6 +390,8 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
     var wifiSaja by remember {
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
+    var pilihanSub by remember {
+        mutableStateOf(Simpanan.pilihanSubUnduhan(ctx)) }
     val izinNotif = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { }
 
@@ -453,8 +455,10 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         ruang > perkiraanTotal + 50L * 1024 * 1024
     val bisaUnduh = !memuat && galat.isEmpty() &&
         kualitas in kualitasAudio && ruangCukup
-    val subIkut = MesinUnduh.bahasaSubUnduhan(
-        Simpanan.bahasaSub(ctx), subTersedia)
+    val subIkut = MesinUnduh.bahasaSubUnduhanPilihan(
+        pilihanSub, subTersedia)
+    val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
+    val subEnAda = "en" in subTersedia
 
     AlertDialog(
         onDismissRequest = onTutup,
@@ -504,12 +508,34 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                                     it in (tersedia["en"] ?: emptyMap())
                                 } ?: kualitas
                     }
-                    if (subIkut.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Subtitel ikut: " +
-                            subIkut.joinToString(", ") { namaBahasaSub(it) },
-                            color = TintaLembut, fontSize = 12.sp)
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Subtitel tertanam di berkas", color = TintaLembut,
+                        fontSize = 12.sp)
+                    BarisPilihUnduh(
+                        "Bahasa Indonesia + Inggris" +
+                            if (subIdAda && subEnAda) ""
+                            else " · tidak lengkap tersedia",
+                        pilihanSub == "id+en",
+                        aktif = subIdAda && subEnAda) {
+                        pilihanSub = "id+en" }
+                    BarisPilihUnduh(
+                        "Bahasa Indonesia saja" +
+                            if (subIdAda) "" else " · tidak tersedia",
+                        pilihanSub == "id", aktif = subIdAda) {
+                        pilihanSub = "id" }
+                    BarisPilihUnduh(
+                        "Inggris saja" +
+                            if (subEnAda) "" else " · tidak tersedia",
+                        pilihanSub == "en", aktif = subEnAda) {
+                        pilihanSub = "en" }
+                    BarisPilihUnduh("Tanpa sub",
+                        pilihanSub == "off", aktif = true) {
+                        pilihanSub = "off" }
+                    Text(if (pilihanSub == "off")
+                        "Hasil satu berkas MP4 hanya video dan audio."
+                    else "Hasil satu berkas MP4, subtitel trek " +
+                        "tertanam bisa dipilih atau dimatikan.",
+                        color = TintaLembut, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -552,6 +578,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                 Simpanan.ubahKualitasUnduhan(ctx, kualitas)
                 Simpanan.ubahBahasaAudio(ctx, audio)
                 Simpanan.ubahWifiSajaUnduhan(ctx, wifiSaja)
+                Simpanan.ubahPilihanSubUnduhan(ctx, pilihanSub)
                 var baru = 0
                 var sudahAda = 0
                 for (ep in episodeList) {
@@ -561,6 +588,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                             judul = judul.judul, poster = judul.poster,
                             banner = judul.banner, kualitas = kualitas,
                             audio = audio, subBahasa = subIkut,
+                            subPilihan = pilihanSub,
                             bytePerkiraan = perkiraanSatu,
                             durasiDetik = judul.durasiDetik,
                             cadanganId = judul.cadanganId,
