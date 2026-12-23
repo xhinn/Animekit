@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.content.Intent
@@ -654,14 +655,8 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TulisanLogo(40.sp)
-            Spacer(Modifier.height(14.dp))
-            Text("Temukan anime favoritmu dan atur pustakamu",
-                color = Color(0xFFB4B4B9), fontSize = 16.sp, lineHeight = 23.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
-            Spacer(Modifier.height(30.dp))
             TombolMasuk("Lanjut dengan Email", Kuning, Hitam, onPilih,
-                ikon = { Icon(Icons.Filled.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
+                ikon = { Icon(Icons.Outlined.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -680,9 +675,9 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
             val garis = androidx.compose.ui.text.SpanStyle(
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
             Text(androidx.compose.ui.text.buildAnnotatedString {
-                append("Dengan membuat akun, kamu menyetujui ")
-                withStyle(garis) { append("Ketentuan Penggunaan") }
-                append(" dan ")
+                append("Dengan melanjutkan, kamu menyetujui\n")
+                withStyle(garis) { append("Ketentuan") }
+                append(" & ")
                 withStyle(garis) { append("Kebijakan Privasi") }
             }, color = TintaLembut, fontSize = 13.sp, lineHeight = 19.sp,
                 textAlign = TextAlign.Center)
