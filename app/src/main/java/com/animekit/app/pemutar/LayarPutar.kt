@@ -905,9 +905,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 subs = item.subBahasa.map { bahasa ->
                     val subLokal = PengelolaUnduhan
                         .berkasSub(ctx, item, bahasa)
-                    SubBerkas(bahasa, if (subLokal.exists())
-                        "file://" + subLokal.absolutePath
-                    else petaUriSub.optString(bahasa))
+                    SubBerkas(bahasa, when {
+                        subLokal.exists() ->
+                            "file://" + subLokal.absolutePath
+                        petaUriSub.optString(bahasa).isNotBlank() ->
+                            petaUriSub.optString(bahasa)
+                        // Satu berkas MP4: sub tertanam trek tx3g
+                        // dibaca dari berkas videonya sendiri.
+                        item.satuBerkas -> "tanam://$bahasa"
+                        else -> ""
+                    })
                 },
                 dub = item.audio == "en",
                 bersih = true, selaras = true)
@@ -1198,6 +1205,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         val teks = java.io.File(
                             url.removePrefix("file://")).readText()
                         return@runCatching 200 to Subtitel.parseSemua(teks)
+                    }
+                    if (url.startsWith("tanam:")) {
+                        val bahasa = url.removePrefix("tanam://")
+                        val alamatVideo = calon.getOrNull(indeks)
+                            ?.url ?: ""
+                        val hasil = com.animekit.app.data.MuxMp4
+                            .bacaSubTertanam(ctx, alamatVideo, bahasa)
+                        return@runCatching 200 to hasil
                     }
                     if (url.startsWith("content:")) {
                         // Sub di folder pilihan SAF dibaca lewat
