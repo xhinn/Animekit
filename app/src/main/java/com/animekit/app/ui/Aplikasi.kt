@@ -683,7 +683,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 }
             }
         }
-        baris("Sedang Trending", data.tren, peringkat = true)
+        baris("Sedang Tren", data.tren, peringkat = true)
         baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
         baris("Episode Terbaru", data.episodeTerbaru,
             lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]?.let { "EP $it" } })
