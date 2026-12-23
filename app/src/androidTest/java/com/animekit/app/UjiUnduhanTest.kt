@@ -679,6 +679,29 @@ class UjiUnduhanTest {
             master.varian[0].rendisiAudio, "ja"))
         assertEquals("en", UraiHls.pilihRendisiAudio(
             master.varian[0].rendisiAudio, "en")?.bahasa)
+        // Regresi Black Clover 480p: master hanya 360p/240p
+        // tidak boleh dipilih untuk pilihan 480p.
+        val rendah = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=640x360
+            360.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=426x240
+            240.m3u8
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        assertNull("480p tidak boleh jatuh ke 360p/240p",
+            UraiHls.pilihVarian(rendah.varian, 480))
+        assertEquals(0, rendah.varian[0].kelasKualitas)
+        assertEquals(0, rendah.varian[1].kelasKualitas)
+        // Varian berlabel NAME 480p tetapi RESOLUTION 640x360
+        // juga ditolak: resolusi nyata menang atas label.
+        val labelBohong = UraiHls.urai(
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=640x360,NAME="480p"
+            bohong.m3u8
+            """.trimIndent(), "https://gudang.example/master.m3u8")
+        assertNull(UraiHls.pilihVarian(labelBohong.varian, 480))
         catat("rendisi sesudah varian + crop + bahasa salah lulus")
     }
 

@@ -258,6 +258,10 @@ object UraiHls {
             if (efektif in (standar * 92 / 100)..(standar * 108 / 100))
                 return standar
         }
+        // NAME hanya dipakai bila RESOLUTION benar tidak ada.
+        // Label "480p" pada resolusi nyata 640x360 adalah label
+        // bohong dan tidak boleh mengalahkan resolusi nyata.
+        if (lebar > 0 || tinggi > 0) return 0
         val dariNama = Regex("(480|720|1080)p")
             .find(nama.lowercase())?.groupValues?.get(1)?.toIntOrNull()
         return dariNama ?: 0
