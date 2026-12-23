@@ -259,80 +259,120 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     judul.id, bahasaSinopsis) { mutableIntStateOf(0) }
                 var gagalSinopsis by remember(
                     judul.id, bahasaSinopsis) { mutableStateOf(false) }
-                var sinopsis by remember(judul.id, bahasaSinopsis) {
-                    mutableStateOf(
+                var menyiapkanSinopsis by remember(
+                    judul.id, bahasaSinopsis) { mutableStateOf(false) }
+                val hashSinopsis = remember(judul.id) {
+                    com.animekit.app.data.Simpanan
+                        .hashSinopsis(judul.sinopsis) }
+                fun cacheSinopsisLayak(): String? =
+                    listOf(
+                        com.animekit.app.data.Simpanan
+                            .sinopsisCacheHash(ctx, judul.id,
+                                bahasaSinopsis, hashSinopsis),
                         com.animekit.app.data.Simpanan
                             .sinopsisCache(ctx, judul.id,
-                                bahasaSinopsis)
-                            .takeIf {
-                                com.animekit.app.data
-                                    .sinopsisLayakCache(
-                                        bahasaSinopsis, it,
-                                        judul.sinopsis) }
-                            ?.let {
-                                com.animekit.app.data
-                                    .bersihkanTeksSinopsis(it) }
-                            ?: sinopsisDasar) }
+                                bahasaSinopsis))
+                        .firstOrNull {
+                            com.animekit.app.data
+                                .sinopsisLayakCache(
+                                    bahasaSinopsis, it,
+                                    judul.sinopsis) }
+                        ?.let { com.animekit.app.data
+                            .bersihkanTeksSinopsis(it) }
+                var sinopsis by remember(judul.id, bahasaSinopsis) {
+                    mutableStateOf(cacheSinopsisLayak()
+                        ?: sinopsisDasar) }
                 LaunchedEffect(judul.id, bahasaSinopsis,
                     percobaanSinopsis) {
-                    val perluServer =
-                        com.animekit.app.data.perluSinopsisServer(
-                            bahasaSinopsis,
-                            com.animekit.app.data.Simpanan
-                                .sinopsisCache(ctx, judul.id,
-                                    bahasaSinopsis),
-                            judul.sinopsis, judul.sinopsisEn)
-                    if (!perluServer) {
+                    val perlu = bahasaSinopsis != "id" &&
+                        cacheSinopsisLayak() == null &&
+                        !(bahasaSinopsis == "en" &&
+                            judul.sinopsisEn.isNotBlank())
+                    if (!perlu) {
                         gagalSinopsis = false
+                        menyiapkanSinopsis = false
                         return@LaunchedEffect
                     }
-                    // Dua percobaan per ketuk Coba Lagi; gagal
-                    // tetap fallback + tombol, bukan terkunci.
-                    var hasil = ""
-                    repeat(2) { putaran ->
-                        if (hasil.isBlank()) {
-                            hasil = kotlinx.coroutines.withContext(
-                                kotlinx.coroutines.Dispatchers.IO) {
-                                runCatching {
-                                    val url = java.net.URL(
-                                        com.animekit.app.data.Katalog
-                                            .SERVER +
-                                        "/api/sinopsis?id=" + judul.id +
-                                        "&bahasa=" + bahasaSinopsis)
-                                    val sambung = url.openConnection()
-                                        as java.net.HttpURLConnection
-                                    sambung.connectTimeout = 8000
-                                    sambung.readTimeout = 8000
-                                    sambung.setRequestProperty(
-                                        "User-Agent", "animekit/1.0")
-                                    if (sambung.responseCode != 200)
-                                        return@runCatching ""
-                                    com.animekit.app.data
-                                        .uraiSinopsisServer(
-                                            sambung.inputStream
-                                                .bufferedReader()
-                                                .readText())
-                                }.getOrDefault("")
-                            }
-                            if (hasil.isBlank() && putaran == 0)
-                                kotlinx.coroutines.delay(2000)
+                    // Balapan dua jalur sinkron: endpoint server
+                    // (kualitas, bila siap) dan terjemahan ML Kit
+                    // di HP (mandiri, offline sesudah model ada).
+                    // Yang layak tiba dulu menang dan dicache
+                    // per judul+bahasa+hash; sinopsis asli tetap
+                    // tampil selama menyiapkan, Detail tidak
+                    // dikosongkan. Gagal dua-duanya = fallback
+                    // jujur + Coba Lagi, tidak terkunci.
+                    menyiapkanSinopsis = true
+                    val hasil = kotlinx.coroutines.coroutineScope {
+                        val server = kotlinx.coroutines.async(
+                            kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                val url = java.net.URL(
+                                    com.animekit.app.data.Katalog
+                                        .SERVER +
+                                    "/api/sinopsis?id=" + judul.id +
+                                    "&bahasa=" + bahasaSinopsis)
+                                val sambung = url.openConnection()
+                                    as java.net.HttpURLConnection
+                                sambung.connectTimeout = 6000
+                                sambung.readTimeout = 6000
+                                sambung.setRequestProperty(
+                                    "User-Agent", "animekit/1.0")
+                                if (sambung.responseCode != 200)
+                                    return@runCatching ""
+                                com.animekit.app.data
+                                    .uraiSinopsisServer(
+                                        sambung.inputStream
+                                            .bufferedReader()
+                                            .readText())
+                            }.getOrDefault("")
                         }
+                        // Sumber terjemahan: English katalog bila
+                        // ada (kualitas), selain itu Indonesia.
+                        val dariEn = bahasaSinopsis != "en" &&
+                            judul.sinopsisEn.isNotBlank()
+                        val aplikasi = kotlinx.coroutines.async {
+                            com.animekit.app.data
+                                .terjemahkanSinopsis(
+                                    com.animekit.app.data
+                                        .bersihkanTeksSinopsis(
+                                            if (dariEn)
+                                                judul.sinopsisEn
+                                            else judul.sinopsis),
+                                    if (dariEn) "en" else "id",
+                                    bahasaSinopsis) ?: ""
+                        }
+                        var menang = ""
+                        val sisa = mutableListOf(server, aplikasi)
+                        while (sisa.isNotEmpty() &&
+                            menang.isBlank()) {
+                            val (tugas, teks) =
+                                kotlinx.coroutines.selects.select<
+                                    Pair<kotlinx.coroutines
+                                        .Deferred<String>, String>> {
+                                    sisa.forEach { d ->
+                                        d.onAwait { d to it }
+                                    }
+                                }
+                            sisa.remove(tugas)
+                            if (com.animekit.app.data
+                                    .sinopsisLayakCache(
+                                        bahasaSinopsis, teks,
+                                        judul.sinopsis))
+                                menang = teks
+                        }
+                        sisa.forEach { it.cancel() }
+                        menang
                     }
-                    if (com.animekit.app.data.sinopsisLayakCache(
-                            bahasaSinopsis, hasil, judul.sinopsis)) {
+                    menyiapkanSinopsis = false
+                    if (hasil.isNotBlank()) {
                         val bersih = com.animekit.app.data
                             .bersihkanTeksSinopsis(hasil)
                         com.animekit.app.data.Simpanan
-                            .simpanSinopsisCache(ctx, judul.id,
-                                bahasaSinopsis, bersih)
+                            .simpanSinopsisCacheHash(ctx, judul.id,
+                                bahasaSinopsis, hashSinopsis, bersih)
                         sinopsis = bersih
                         gagalSinopsis = false
-                    } else {
-                        // Endpoint belum siap (404) / menjawab
-                        // fallback Indonesia: tampil dasar jujur
-                        // + Coba Lagi, jangan klaim sinkron.
-                        gagalSinopsis = true
-                    }
+                    } else gagalSinopsis = true
                 }
                 if (sinopsis.isNotBlank()) {
                     var buka by remember(sinopsis) {
@@ -359,6 +399,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp, lineHeight = 18.sp)
                         }
+                        if (menyiapkanSinopsis) Text(
+                            stringResource(
+                                R.string.sinopsis_menyiapkan),
+                            color = Color(0xFFABABAB),
+                            fontSize = 12.sp, lineHeight = 18.sp,
+                            modifier = Modifier.padding(top = 6.dp))
                         if (gagalSinopsis) Text(
                             stringResource(
                                 R.string.sinopsis_coba_lagi),

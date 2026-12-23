@@ -146,6 +146,23 @@ object Simpanan {
             .putString("sinopsis-$id-$bahasa", teks).apply()
     }
 
+    // Cache terjemahan aplikasi per judul+bahasa+hash sinopsis
+    // asal: sinopsis katalog berubah = hash berubah = terjemah
+    // ulang, hasil lama tidak tampil basi.
+    fun hashSinopsis(teks: String): String =
+        Integer.toHexString(teks.hashCode())
+
+    fun sinopsisCacheHash(ctx: Context, id: Int, bahasa: String,
+                          hash: String): String =
+        prefs(ctx).getString("sinopsis-$id-$bahasa-$hash", "") ?: ""
+
+    fun simpanSinopsisCacheHash(ctx: Context, id: Int,
+                                bahasa: String, hash: String,
+                                teks: String) {
+        if (teks.isNotBlank()) prefs(ctx).edit()
+            .putString("sinopsis-$id-$bahasa-$hash", teks).apply()
+    }
+
     /** Bungkus konteks dengan locale pilihan (Android lama). */
     fun konteksBahasa(ctx: Context): Context {
         val locale = localeAplikasi(ctx)

@@ -26,6 +26,8 @@ import com.animekit.app.data.perluSinopsisServer
 import com.animekit.app.data.sinopsisDasarUntuk
 import com.animekit.app.data.sinopsisLayakCache
 import com.animekit.app.data.uraiSinopsisServer
+import com.animekit.app.data.bahasaMlKit
+import com.animekit.app.data.terjemahkanSinopsis
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -332,5 +334,40 @@ class UjiBahasaTest {
             R.string.sinopsis_coba_lagi).contains("Coba lagi"))
         assertTrue(konteks("en").getString(
             R.string.sinopsis_coba_lagi).contains("Try again"))
+    }
+
+    // Terjemahan sinopsis DI HP (ML Kit): sinopsis Indonesia
+    // Gintama menjadi English nyata, Arab RTL didukung model,
+    // Indonesia tetap asli tanpa model. Model diunduh saat
+    // uji ini membutuhkannya (sekali per bahasa).
+    @Test fun terjemahSinopsisDiHpEnglishDanArab() {
+        // Set global 11 semua didukung model ML Kit.
+        listOf("id", "en", "es", "pt", "fr", "de", "ja", "ko",
+            "zh-Hans", "hi", "ar").forEach {
+            assertTrue("$it tidak didukung ML Kit",
+                bahasaMlKit(it) != null)
+        }
+        val id = "Di Edo yang dikuasai alien Amanto, samurai " +
+            "Gintoki Sakata menjalankan Yorozuya bersama " +
+            "Shinpachi dan Kagura, menerima pekerjaan apa pun " +
+            "demi bertahan hidup."
+        kotlinx.coroutines.runBlocking {
+            // Indonesia: asli, tanpa unduh model.
+            assertEquals(id, terjemahkanSinopsis(id, "id", "id"))
+            val en = kotlinx.coroutines.withTimeout(240_000) {
+                terjemahkanSinopsis(id, "id", "en") }
+            assertTrue("English kosong", !en.isNullOrBlank())
+            assertTrue("English masih Indonesia: $en", en != id)
+            assertTrue("English tanpa Edo: $en",
+                en!!.contains("Edo"))
+            assertTrue("English bukan Inggris: $en",
+                Regex("(?i)\\b(the|with|and|in)\\b")
+                    .containsMatchIn(en))
+            val ar = kotlinx.coroutines.withTimeout(240_000) {
+                terjemahkanSinopsis(id, "id", "ar") }
+            assertTrue("Arab kosong", !ar.isNullOrBlank())
+            assertTrue("Arab bukan aksara Arab: $ar",
+                Regex("[\\u0600-\\u06FF]").containsMatchIn(ar!!))
+        }
     }
 }

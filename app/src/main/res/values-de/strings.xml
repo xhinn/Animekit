@@ -218,6 +218,7 @@
     <string name="sembunyikan">Ausblenden</string>
     <string name="selengkapnya">Mehr lesen</string>
     <string name="sinopsis_coba_lagi">Die Inhaltsangabe in dieser Sprache ist noch nicht verfügbar. Erneut versuchen</string>
+    <string name="sinopsis_menyiapkan">Übersetzung auf dem Gerät wird vorbereitet… einmaliger Sprachmodell-Download von etwa 30 MB, danach offline nutzbar.</string>
     <string name="urut_episode">Episoden sortieren</string>
     <string name="unduh_semua">Alle herunterladen</string>
     <string name="menit_jumlah">%1$d Minuten</string>

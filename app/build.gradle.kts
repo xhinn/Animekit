@@ -100,6 +100,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Terjemahan sinopsis on-device mengikuti Bahasa Aplikasi;
+    // model bahasa diunduh saat dibutuhkan, bukan di APK.
+    implementation("com.google.mlkit:translate:17.0.3")
 
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
