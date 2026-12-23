@@ -123,24 +123,36 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.animekit.app.R
+import androidx.compose.ui.res.stringResource
 
 // ---------- Cari ----------
 @Composable
 fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
+    val ctx = LocalContext.current
     var cari by rememberSaveable { mutableStateOf("") }
-    var genre by rememberSaveable { mutableStateOf("Semua") }
-    var urut by rememberSaveable { mutableStateOf("Popularitas") }
-    var format by rememberSaveable { mutableStateOf("Semua format") }
-    val pilihFormat = listOf("Semua format" to "", "Serial TV" to "TV", "Film" to "MOVIE",
-        "ONA" to "ONA", "OVA" to "OVA", "Spesial" to "SPECIAL")
-    val kodeFormat = pilihFormat.firstOrNull { it.first == format }?.second ?: ""
-    val tabGenre = listOf("Semua", "Action", "Romance", "Comedy", "Fantasy",
-        "Adventure", "Isekai", "Drama", "Slice of Life", "BL/GL")
-    val namaGenre = mapOf("Action" to "Aksi", "Romance" to "Romantis",
-        "Comedy" to "Komedi", "Fantasy" to "Fantasi", "Adventure" to "Petualangan",
-        "Drama" to "Drama", "Slice of Life" to "Kehidupan", "BL/GL" to "BL/GL")
+    // State filter = kode stabil, bukan teks bahasa: ganti Bahasa
+    // Aplikasi tidak mengacaukan filter yang sedang aktif.
+    var genre by rememberSaveable { mutableStateOf("") }
+    var urut by rememberSaveable { mutableStateOf("populer") }
+    var format by rememberSaveable { mutableStateOf("") }
+    // Nilai lama berbahasa Indonesia dari versi sebelumnya dinormalkan.
+    LaunchedEffect(Unit) {
+        if (genre == "Semua") genre = ""
+        if (format == "Semua format") format = ""
+        urut = when (urut) {
+            "Popularitas" -> "populer"; "Skor Tertinggi" -> "skor"
+            "Terbaru" -> "terbaru"; "Judul A-Z" -> "az"; else -> urut
+        }
+    }
+    val kodeFormat = format
+    val tabGenre = listOf("" to R.string.semua, "Action" to R.string.genre_aksi,
+        "Romance" to R.string.genre_romantis, "Comedy" to R.string.genre_komedi,
+        "Fantasy" to R.string.genre_fantasi,
+        "Adventure" to R.string.genre_petualangan,
+        "Isekai" to R.string.genre_isekai, "Drama" to R.string.genre_drama,
+        "Slice of Life" to R.string.genre_kehidupan, "BL/GL" to 0)
     fun cocokGenre(j: Judul): Boolean = when (genre) {
-        "Semua" -> true
+        "" -> true
         "Isekai" -> j.genre.any { it.contains("Isekai", true) } ||
             j.judul.contains("Reincarnat", true) || j.judul.contains("Another World", true)
         "BL/GL" -> j.genre.any { it in listOf("Boys Love", "Girls Love", "BL", "GL") }
@@ -150,20 +162,22 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
         cocokGenre(it) && (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
             (cari.isBlank() || it.judul.contains(cari, true) ||
             it.romaji.contains(cari, true) ||
-            it.genre.any { g -> labelGenre(g).contains(cari, true) })
+            it.genre.any { g -> g.contains(cari, true) ||
+                labelGenre(ctx, g).contains(cari, true) })
     }.let { l ->
         when (urut) {
-            "Skor Tertinggi" -> l.sortedByDescending { it.skor }
-            "Terbaru" -> l.sortedByDescending { it.tahun }
-            "Judul A-Z" -> l.sortedBy { it.judul.lowercase() }
+            "skor" -> l.sortedByDescending { it.skor }
+            "terbaru" -> l.sortedByDescending { it.tahun }
+            "az" -> l.sortedBy { it.judul.lowercase() }
             // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
             else -> l.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
                 .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
         }
     }
-    val filterAktif = genre != "Semua" || format != "Semua format" || urut != "Popularitas"
-    val labelUrut = mapOf("Popularitas" to "Populer", "Skor Tertinggi" to "Skor",
-        "Terbaru" to "Terbaru", "Judul A-Z" to "A-Z")
+    val filterAktif = genre.isNotEmpty() || format.isNotEmpty() || urut != "populer"
+    val labelUrut = mapOf("populer" to R.string.label_populer,
+        "skor" to R.string.label_skor, "terbaru" to R.string.urut_terbaru,
+        "az" to 0)
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Kolom cari: sudut lembut, garis tipis, tombol hapus berupa ikon.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
@@ -174,7 +188,7 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
                 modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(3.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (cari.isEmpty()) Text("Cari judul, tag", color = Color(0xFFABABAB),
+                if (cari.isEmpty()) Text(stringResource(R.string.cari_placeholder), color = Color(0xFFABABAB),
                     fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.foundation.text.BasicTextField(
                     cari, { cari = it }, singleLine = true,
@@ -186,7 +200,7 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             }
             if (cari.isNotEmpty()) Box(Modifier.padding(end = 8.dp)
                 .clickable { cari = "" }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, "Hapus", tint = Color(0xFFF7F7F7),
+                Icon(Icons.Filled.Close, stringResource(R.string.hapus), tint = Color(0xFFF7F7F7),
                     modifier = Modifier.size(16.dp))
             }
         }
@@ -195,10 +209,10 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             LazyRow(Modifier.fillMaxWidth().height(44.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                items(tabGenre) { g ->
+                items(tabGenre) { (g, labelRes) ->
                     val aktif = g == genre
                     Column(Modifier.fillMaxHeight().clickable { genre = g }) {
-                        Text(namaGenre[g] ?: g,
+                        Text(if (labelRes != 0) stringResource(labelRes) else g,
                             color = if (aktif) Color(0xFFF7F7F7) else Color(0xFFABABAB),
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             modifier = Modifier.padding(bottom = 6.dp))
@@ -236,7 +250,7 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    Kosong("Tidak ada judul yang cocok. Coba kata lain.")
+                    Kosong(stringResource(R.string.tidak_ada_judul_cocok))
                 }
                 items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
             }
@@ -247,21 +261,25 @@ fun LayarJelajah(daftar: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> U
             Row(Modifier.fillMaxWidth()
                 .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("${hasil.size} hasil", color = Color(0xFFABABAB), fontSize = 13.sp,
+                Text(stringResource(R.string.hasil_jumlah, hasil.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     maxLines = 1, softWrap = false)
                 Spacer(Modifier.weight(1f))
                 if (filterAktif) {
                     Box(Modifier.clickable {
-                        genre = "Semua"; format = "Semua format"; urut = "Popularitas" },
+                        genre = ""; format = ""; urut = "populer" },
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Close, "Reset", tint = Color(0xFFABABAB),
+                        Icon(Icons.Filled.Close, stringResource(R.string.reset_filter), tint = Color(0xFFABABAB),
                             modifier = Modifier.size(16.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                 }
-                PilMenu(labelUrut[urut] ?: urut, urut != "Popularitas",
-                    listOf("Popularitas", "Skor Tertinggi", "Terbaru", "Judul A-Z"), urut,
-                    { labelUrut[it] ?: it }) { urut = it }
+                PilMenu(
+                    labelUrut[urut]?.takeIf { it != 0 }
+                        ?.let { stringResource(it) } ?: "A-Z",
+                    urut != "populer",
+                    listOf("populer", "skor", "terbaru", "az"), urut,
+                    { kode -> labelUrut[kode]?.takeIf { it != 0 }
+                        ?.let { ctx.getString(it) } ?: "A-Z" }) { urut = it }
             }
             }
         }
@@ -345,7 +363,8 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val favorit = remember { Simpanan.favorit(ctx) }
     val progres = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     val nilai = remember { Simpanan.semuaNilai(ctx) }
-    val tabNama = listOf("Terakhir Ditonton", "Daftar Saya", "Unduhan", "Dinilai")
+    val tabNama = listOf(R.string.terakhir_ditonton, R.string.daftar_saya,
+        R.string.unduhan, R.string.dinilai)
     // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
     val pagerPustaka = rememberPagerState(initialPage = tab) { tabNama.size }
     val lingkupPustaka = rememberCoroutineScope()
@@ -354,7 +373,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Pola REA Laftel Library: judul 16 bold tengah, padding 12.
-        Text("Pustaka", color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+        Text(stringResource(R.string.nav_pustaka), color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
             textAlign = TextAlign.Center, maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
@@ -368,7 +387,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     .clickable { lingkupPustaka.launch { pagerPustaka.animateScrollToPage(i) } }
                     .padding(top = 9.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {
-                    Text(tabNama[i], color = if (aktif) Putih else Color(0xFFABABAB),
+                    Text(stringResource(tabNama[i]), color = if (aktif) Putih else Color(0xFFABABAB),
                         fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
                         modifier = Modifier.padding(bottom = 6.dp))
                     Box(Modifier.fillMaxWidth().height(2.dp)
@@ -381,10 +400,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         Column(Modifier.fillMaxSize()) {
         when (halamanTab) {
             0 -> {
-                Text("${progres.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                Text(stringResource(R.string.seri_jumlah, progres.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (progres.isEmpty())
-                    Kosong("Belum ada tontonan. Putar satu episode, lanjutannya muncul di sini.")
+                    Kosong(stringResource(R.string.belum_ada_tontonan))
                 LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -401,10 +420,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
             }
             1 -> {
                 val isi = daftar.filter { it.id in favorit }
-                Text("${isi.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                Text(stringResource(R.string.seri_jumlah, isi.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (isi.isEmpty())
-                    Kosong("Daftar Saya kosong. Ketuk + Daftar Saya di detail judul.")
+                    Kosong(stringResource(R.string.daftar_saya_kosong))
                 LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -417,10 +436,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
             2 -> LayarUnduhan(daftar, onPutarOffline, onDetail)
             else -> {
                 val isi = daftar.filter { it.id in nilai }
-                Text("${isi.size} Seri", color = Color(0xFFABABAB), fontSize = 13.sp,
+                Text(stringResource(R.string.seri_jumlah, isi.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (isi.isEmpty())
-                    Kosong("Belum ada yang dinilai. Beri bintang di halaman detail.")
+                    Kosong(stringResource(R.string.belum_ada_dinilai))
                 // Dinilai REA: kisi 3 sama Daftar Saya + bintang 12 + angka 12 bold.
                 LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
@@ -449,7 +468,7 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                 cadangan = j.poster)
             Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape)
                 .background(Color(0x99000000)), Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
+                Icon(Icons.Filled.PlayArrow, stringResource(R.string.putar), tint = Putih,
                     modifier = Modifier.size(24.dp))
             }
             // Kemajuan REA: inset 8 semua sisi bawah, tinggi 4, radius 16.
@@ -467,10 +486,10 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                 Text(j.judul, color = Putih, fontSize = 13.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 2.dp))
-                Text(labelEpisode(j.judul, episode), color = Putih,
+                Text(labelEpisode(LocalContext.current, j.judul, episode), color = Putih,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            Icon(Icons.Filled.Info, "Detail", tint = Putih,
+            Icon(Icons.Filled.Info, stringResource(R.string.detail), tint = Putih,
                 modifier = Modifier.padding(start = 8.dp).size(24.dp)
                     .clickable { onDetail() })
         }
@@ -526,13 +545,13 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (tentang) AlertDialog(
         onDismissRequest = { tentang = false },
         title = { Text("Animekit 1.0.0") },
-        text = { Text("Anime dan donghua sub Indonesia, satu kartu untuk satu judul.") },
-        confirmButton = { TextButton({ tentang = false }) { Text("Tutup") } })
+        text = { Text(stringResource(R.string.tentang_isi)) },
+        confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
     if (segera) AlertDialog(
         onDismissRequest = { segera = false },
-        title = { Text("Segera hadir") },
-        text = { Text("Fitur ini sedang disiapkan.") },
-        confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
+        title = { Text(stringResource(R.string.segera_hadir)) },
+        text = { Text(stringResource(R.string.fitur_disiapkan)) },
+        confirmButton = { TextButton({ segera = false }) { Text(stringResource(R.string.tutup)) } })
     if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
     if (halaman == "unduhan") {
@@ -552,33 +571,33 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                         modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.width(10.dp))
-                Text("Masuk", color = Putih, fontWeight = FontWeight.Bold,
+                Text(stringResource(R.string.masuk), color = Putih, fontWeight = FontWeight.Bold,
                     fontSize = 18.sp, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
                     modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Text("Pengaturan", color = Color(0xFF8A8A8A), fontSize = 12.sp,
+            Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
         }
         item {
-            BarisAkun(Icons.Filled.Notifications, "Notifikasi") { halaman = "notifikasi" }
-            BarisAkun(Icons.Filled.Download, "Unduhan",
+            BarisAkun(Icons.Filled.Notifications, stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
+            BarisAkun(Icons.Filled.Download, stringResource(R.string.unduhan),
                 com.animekit.app.data.formatUkuran(
                     com.animekit.app.data.PengelolaUnduhan
                         .totalTerpakai(ctx))) { halaman = "unduhan" }
-            BarisAkun(Icons.Outlined.PlayCircleOutline, "Putar") { halaman = "putar" }
-            BarisAkun(Icons.Filled.Language, "Bahasa",
-                namaBahasaSub(Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
+            BarisAkun(Icons.Outlined.PlayCircleOutline, stringResource(R.string.putar)) { halaman = "putar" }
+            BarisAkun(Icons.Filled.Language, stringResource(R.string.bahasa),
+                namaBahasaSub(ctx, Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
             Spacer(Modifier.height(12.dp))
-            BarisAkun(Icons.Outlined.HelpOutline, "Pusat Bantuan") { tentang = true }
-            BarisAkun(Icons.Outlined.HeadsetMic, "Hubungi Kami") { tentang = true }
-            BarisAkun(Icons.Outlined.Description, "Lisensi") { tentang = true }
-            BarisAkun(Icons.Outlined.PhoneAndroid, "Versi", "1.0.0") { tentang = true }
+            BarisAkun(Icons.Outlined.HelpOutline, stringResource(R.string.pusat_bantuan)) { tentang = true }
+            BarisAkun(Icons.Outlined.HeadsetMic, stringResource(R.string.hubungi_kami)) { tentang = true }
+            BarisAkun(Icons.Outlined.Description, stringResource(R.string.lisensi)) { tentang = true }
+            BarisAkun(Icons.Outlined.PhoneAndroid, stringResource(R.string.versi), "1.0.0") { tentang = true }
         }
     }
 }
@@ -590,18 +609,18 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
                     .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
-            Text("Putar", color = Putih, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.putar), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Spacer(Modifier.height(8.dp))
-        BarisSaklarAkun(Icons.Filled.PlayArrow, "Putar otomatis episode berikutnya",
+        BarisSaklarAkun(Icons.Filled.PlayArrow, stringResource(R.string.putar_otomatis_berikut),
             otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
-        BarisSaklarAkun(Icons.Filled.PlayArrow, "Lewati pembuka otomatis", lewati) {
+        BarisSaklarAkun(Icons.Filled.PlayArrow, stringResource(R.string.lewati_pembuka_otomatis), lewati) {
             lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
     }
 }
@@ -690,7 +709,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             }
         }
         if (sub !in listOf("sistem", "id", "en", "off"))
-            BarisPilihanBahasaAkun(namaBahasaSub(sub), true) { }
+            BarisPilihanBahasaAkun(namaBahasaSub(ctx, sub), true) { }
         Text(androidx.compose.ui.res
             .stringResource(R.string.subtitel_bawaan_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
@@ -729,19 +748,19 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali",
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali),
                 tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
                     .padding(start = 16.dp).size(24.dp)
                     .clickable { onKembali() })
-            Text("Unduhan", color = Putih, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.unduhan), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Spacer(Modifier.height(8.dp))
         BarisSaklarAkun(Icons.Filled.Download,
-            "Unduh hanya lewat Wi-Fi", wifiSaja) { v ->
+            stringResource(R.string.unduh_wifi_saja_judul), wifiSaja) { v ->
             wifiSaja = v
             Simpanan.ubahWifiSajaUnduhan(ctx, v)
             if (!v) com.animekit.app.data.PengelolaUnduhan.daftar.value
@@ -752,35 +771,30 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                         .lanjut(ctx, it.kunci)
                 }
         }
-        Text("Pindah ke data seluler menjeda unduhan. " +
-            "Wi-Fi kembali, unduhan lanjut sendiri.",
+        Text(stringResource(R.string.wifi_jeda_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun("Kualitas Unduhan Bawaan")
+        TajukBahasaAkun(stringResource(R.string.kualitas_unduhan_bawaan))
         listOf(1080, 720, 480).forEach { k ->
             BarisPilihanBahasaAkun("${k}p", kualitas == k) {
                 kualitas = k
                 Simpanan.ubahKualitasUnduhan(ctx, k)
             }
         }
-        Text("Pilihan ini awal dialog unduh dan diingat. " +
-            "Tiap episode tetap bisa diganti; kualitas yang tidak " +
-            "tersedia diberitahu, tidak turun diam-diam.",
+        Text(stringResource(R.string.kualitas_unduhan_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun("Penyimpanan")
-        Text("Terpakai " + com.animekit.app.data.formatUkuran(
-                com.animekit.app.data.PengelolaUnduhan
-                    .totalTerpakai(ctx)) +
-            " · ruang kosong " + com.animekit.app.data.formatUkuran(
-                com.animekit.app.data.PengelolaUnduhan
-                    .ruangKosong(ctx)),
+        TajukBahasaAkun(stringResource(R.string.penyimpanan))
+        Text(stringResource(R.string.terpakai_ruang,
+                com.animekit.app.data.formatUkuran(
+                    com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)),
+                com.animekit.app.data.formatUkuran(
+                    com.animekit.app.data.PengelolaUnduhan.ruangKosong(ctx))),
             color = Putih, fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Text("Tanpa folder pilihan, unduhan tersimpan di " +
-            "folder khusus aplikasi, tanpa izin penyimpanan luas.",
+        Text(stringResource(R.string.tanpa_folder_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(8.dp))
@@ -788,7 +802,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
             BarisFolderUnduhan()
         }
         Spacer(Modifier.height(16.dp))
-        BarisAkun(Icons.Filled.Download, "Lihat daftar unduhan") {
+        BarisAkun(Icons.Filled.Download, stringResource(R.string.lihat_daftar_unduhan)) {
             onBukaDaftar()
         }
         Spacer(Modifier.height(24.dp))
@@ -810,7 +824,7 @@ private fun BarisPilihanBahasaAkun(teks: String, terpilih: Boolean,
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold,
             fontSize = 15.sp, modifier = Modifier.weight(1f))
-        if (terpilih) Icon(Icons.Filled.Check, "Terpilih", tint = Putih,
+        if (terpilih) Icon(Icons.Filled.Check, stringResource(R.string.terpilih), tint = Putih,
             modifier = Modifier.size(20.dp))
     }
 }
@@ -906,36 +920,39 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
                 0.58f to Color(0xB3000000), 0.72f to Hitam, 1f to Hitam)))
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
             .size(48.dp).clip(CircleShape).clickable { onTutup() }, Alignment.Center) {
-            Icon(Icons.Filled.Close, "Tutup", tint = Putih, modifier = Modifier.size(26.dp))
+            Icon(Icons.Filled.Close, stringResource(R.string.tutup), tint = Putih, modifier = Modifier.size(26.dp))
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TombolMasuk("Lanjut dengan Email", Kuning, Hitam, onPilih,
+            TombolMasuk(stringResource(R.string.lanjut_email), Kuning, Hitam, onPilih,
                 ikon = { Icon(Icons.Outlined.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
-                Text("atau", color = Color(0xFFB4B4B9), fontSize = 15.sp,
+                Text(stringResource(R.string.atau), color = Color(0xFFB4B4B9), fontSize = 15.sp,
                     modifier = Modifier.padding(horizontal = 14.dp))
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
             }
             Spacer(Modifier.height(15.dp))
-            TombolMasuk("Lanjut dengan Google", Color(0xFF2E2E2E), Putih, onPilih,
+            TombolMasuk(stringResource(R.string.lanjut_google), Color(0xFF2E2E2E), Putih, onPilih,
                 ikon = { androidx.compose.foundation.Image(IkonGoogle, null, Modifier.size(22.dp)) })
             Spacer(Modifier.height(15.dp))
-            TombolMasuk("Lanjut dengan Apple", Color(0xFF2E2E2E), Putih, onPilih,
+            TombolMasuk(stringResource(R.string.lanjut_apple), Color(0xFF2E2E2E), Putih, onPilih,
                 ikon = { androidx.compose.foundation.Image(IkonApple, null, Modifier.size(24.dp)) })
             Spacer(Modifier.height(20.dp))
             val garis = androidx.compose.ui.text.SpanStyle(
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+            val tSyaratAwal = stringResource(R.string.syarat_awal)
+            val tKetentuan = stringResource(R.string.ketentuan)
+            val tKebijakan = stringResource(R.string.kebijakan_privasi)
             Text(androidx.compose.ui.text.buildAnnotatedString {
-                append("Dengan melanjutkan, kamu menyetujui\n")
-                withStyle(garis) { append("Ketentuan") }
+                append(tSyaratAwal + "\n")
+                withStyle(garis) { append(tKetentuan) }
                 append(" & ")
-                withStyle(garis) { append("Kebijakan Privasi") }
+                withStyle(garis) { append(tKebijakan) }
             }, color = TintaLembut, fontSize = 13.sp, lineHeight = 19.sp,
                 textAlign = TextAlign.Center)
         }
@@ -948,9 +965,9 @@ fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
     var segera by remember { mutableStateOf(false) }
     if (segera) AlertDialog(
         onDismissRequest = { segera = false },
-        title = { Text("Segera hadir") },
-        text = { Text("Fitur ini sedang disiapkan.") },
-        confirmButton = { TextButton({ segera = false }) { Text("Tutup") } })
+        title = { Text(stringResource(R.string.segera_hadir)) },
+        text = { Text(stringResource(R.string.fitur_disiapkan)) },
+        confirmButton = { TextButton({ segera = false }) { Text(stringResource(R.string.tutup)) } })
     LayarMasuk(onTutup = onTutup, onPilih = { segera = true }, penuh = true, latar = katalog)
 }
 
@@ -1018,20 +1035,20 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
         ActivityResultContracts.RequestPermission()) { aturNotif(it); if (!it) bukaPengaturan() }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
                     .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
-            Text("Pengaturan Notifikasi", color = Putih, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.pengaturan_notifikasi), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(26.dp))
-            Text("Izinkan notifikasi perangkat!",
+            Text(stringResource(R.string.izinkan_notifikasi_judul),
                 color = Putih, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Izinkan notifikasi supaya tidak ketinggalan episode baru",
+            Text(stringResource(R.string.izinkan_notifikasi_ket),
                 color = Color(0xFFC9C9CE), fontSize = 15.sp)
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(8.dp))
@@ -1040,19 +1057,19 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
                         izin.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else bukaPengaturan()
                 }, Alignment.Center) {
-                Text("Ke Pengaturan", color = Hitam, fontWeight = FontWeight.Bold,
+                Text(stringResource(R.string.ke_pengaturan), color = Hitam, fontWeight = FontWeight.Bold,
                     fontSize = 17.sp)
             }
             Spacer(Modifier.height(30.dp))
-            BarisNotif("Pembaruan Konten",
-                "Pembaruan baru di daftarmu dan rekomendasi untukmu", notif) {
+            BarisNotif(stringResource(R.string.pembaruan_konten),
+                stringResource(R.string.pembaruan_konten_ket), notif) {
                 if (it && Build.VERSION.SDK_INT >= 33)
                     izin.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else aturNotif(it)
             }
             Spacer(Modifier.height(26.dp))
-            BarisNotif("Acara dan manfaat",
-                "Info kupon dan berbagai manfaat", acara) {
+            BarisNotif(stringResource(R.string.acara_manfaat),
+                stringResource(R.string.acara_manfaat_ket), acara) {
                 acara = it; Simpanan.ubahPengaturan(ctx, "notifAcara", it)
             }
         }

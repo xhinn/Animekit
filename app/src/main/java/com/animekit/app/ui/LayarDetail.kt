@@ -1,6 +1,7 @@
 package com.animekit.app.ui
 
 import com.animekit.app.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
@@ -127,18 +128,18 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     }
     if (pesanUnduh.isNotEmpty()) AlertDialog(
         onDismissRequest = { pesanUnduh = "" },
-        title = { Text("Unduhan") },
+        title = { Text(stringResource(R.string.unduhan)) },
         text = { Text(pesanUnduh) },
-        confirmButton = { TextButton({ pesanUnduh = "" }) { Text("Mengerti") } })
+        confirmButton = { TextButton({ pesanUnduh = "" }) { Text(stringResource(R.string.mengerti)) } })
     if (lembarNilai) AlertDialog(
         onDismissRequest = { lembarNilai = false },
-        title = { Text("Nilai") },
+        title = { Text(stringResource(R.string.nilai)) },
         text = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..5).forEach { b ->
                     Icon(if (b <= nilai) Icons.Filled.Star
                         else Icons.Outlined.StarBorder,
-                        "Nilai $b", tint = if (b <= nilai) Kuning else Putih,
+                        stringResource(R.string.nilai_nomor, b), tint = if (b <= nilai) Kuning else Putih,
                         modifier = Modifier.size(32.dp).clickable {
                             nilai = if (nilai == b) 0 else b
                             Simpanan.ubahNilai(ctx, judul.id, nilai)
@@ -147,7 +148,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ lembarNilai = false }) { Text("Tutup") } })
+        confirmButton = { TextButton({ lembarNilai = false }) { Text(stringResource(R.string.tutup)) } })
 
     Box(Modifier.fillMaxSize().background(Hitam)) {
         val gulirDetail = rememberScrollState()
@@ -177,9 +178,9 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     modifier = Modifier.padding(bottom = 4.dp)) {
                     if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
                     if (judul.format.isNotBlank())
-                        LencanaDetail(labelFormat(judul.format))
+                        LencanaDetail(labelFormat(ctx, judul.format))
                     if (judul.status.isNotBlank())
-                        LencanaDetail(labelStatus(judul.status))
+                        LencanaDetail(labelStatus(ctx, judul.status))
                 }
                 Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
                     fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
@@ -188,7 +189,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 if (judul.tahun > 0) Text(judul.tahun.toString(),
                     color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp)
                 if (judul.genre.isNotEmpty()) {
-                    Text(judul.genre.take(2).joinToString(" · ") { labelGenre(it) },
+                    Text(judul.genre.take(2).joinToString(" · ") { labelGenre(ctx, it) },
                         color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(bottom = 20.dp))
@@ -217,10 +218,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(android.content.Intent.EXTRA_TEXT,
-                                judul.judul + " di Animekit")
+                                stringResource(R.string.bagikan_di_animekit, judul.judul))
                         }
                         ctx.startActivity(android.content.Intent.createChooser(
-                            kirim, "Bagikan"))
+                            kirim, ctx.getString(R.string.bagikan)))
                     }
                 }
                 // Sinopsis mengikuti Bahasa Aplikasi/Ikuti
@@ -295,7 +296,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             onTextLayout = { if (!buka) terpotong = it.hasVisualOverflow })
                         if (terpotong) Text(
-                            if (buka) "Sembunyikan" else "Selengkapnya",
+                            stringResource(if (buka) R.string.sembunyikan else R.string.selengkapnya),
                             color = Putih, fontWeight = FontWeight.Bold,
                             fontSize = 12.sp, lineHeight = 18.sp)
                     }
@@ -307,7 +308,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         }
         Box(Modifier.statusBarsPadding().padding(14.dp).size(42.dp)
             .clickable { onKembali() }, Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Putih,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
                 modifier = Modifier.size(24.dp))
         }
     }
@@ -350,13 +351,13 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
     var terbalik by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("${eps.size} Episode", color = Putih, fontSize = 13.sp,
+        Text(stringResource(R.string.episode_jumlah, eps.size), color = Putih, fontSize = 13.sp,
             lineHeight = 19.5.sp, modifier = Modifier.weight(1f))
         // Ikon urut + unduh REA 14 jarak 4 di kepala episode.
-        Icon(Icons.AutoMirrored.Filled.Sort, "Urut episode", tint = Putih,
+        Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
             modifier = Modifier.size(14.dp).clickable { terbalik = !terbalik })
         Spacer(Modifier.width(4.dp))
-        Icon(Icons.Filled.Download, "Unduh semua", tint = Putih,
+        Icon(Icons.Filled.Download, stringResource(R.string.unduh_semua), tint = Putih,
             modifier = Modifier.size(14.dp).clickable { onUnduh(eps) })
     }
     if (rentang.size > 1) {
@@ -381,16 +382,16 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                         Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                         cadangan = judul.poster)
-                    if (ep == aktif) Lencana("TERAKHIR",
+                    if (ep == aktif) Lencana(stringResource(R.string.terakhir),
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(labelEpisode(judul.judul, ep), color = Putih,
+                    Text(labelEpisode(ctx, judul.judul, ep), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 14.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (judul.durasiDetik > 0) Text(
-                        "${judul.durasiDetik / 60} menit",
+                        stringResource(R.string.menit_jumlah, judul.durasiDetik / 60),
                         color = TintaLembut, fontSize = 12.sp)
                 }
                 val itemEp = unduhan.filter {
@@ -408,8 +409,8 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                         .padding(4.dp)) {
                     Icon(if (selesaiEp) Icons.Filled.Check
                         else Icons.Filled.Download,
-                        if (selesaiEp) "Sudah diunduh"
-                        else "Unduh episode",
+                        stringResource(if (selesaiEp) R.string.sudah_diunduh
+                        else R.string.unduh_episode_label),
                         tint = Putih, modifier = Modifier.size(20.dp))
                     if (jalanEp != null) Text(
                         "${(jalanEp.progres * 100).toInt()}%",

@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.animekit.app.data.AniList
 import com.animekit.app.data.Judul
+import com.animekit.app.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.animekit.app.data.Tayang
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -44,24 +47,28 @@ fun LayarJadwal(daftar: List<Judul>, onDetail: (Judul) -> Unit) {
         semua = AniList.jadwal(daftar.map { it.id }, batas.first() - 1, batas.last())
         memuat = false
     }
-    val hari = SimpleDateFormat("EEE d", Locale("id"))
-    val jam = SimpleDateFormat("HH.mm", Locale("id"))
+    // Nama hari/jam mengikuti locale Bahasa Aplikasi, bukan
+    // dipaksa Indonesia.
+    val lokal = LocalContext.current.resources.configuration.locales[0]
+        ?: Locale.getDefault()
+    val hari = SimpleDateFormat("EEE d", lokal)
+    val jam = SimpleDateFormat("HH.mm", lokal)
     Column(Modifier.fillMaxSize()) {
-        Text("Jadwal", Modifier.statusBarsPadding().padding(20.dp, 14.dp),
+        Text(stringResource(R.string.jadwal), Modifier.statusBarsPadding().padding(20.dp, 14.dp),
             style = MaterialTheme.typography.displaySmall)
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items((0..6).toList()) { i ->
                 val aktif = i == dipilih
-                ChipApp(if (i == 0) "Hari ini" else hari.format(Date(batas[i] * 1000)),
+                ChipApp(if (i == 0) stringResource(R.string.hari_ini) else hari.format(Date(batas[i] * 1000)),
                     aktif = aktif, ukuran = 14, sudut = 20, padH = 16, padV = 9) { dipilih = i }
             }
         }
         val isi = semua?.filter { it.waktu >= batas[dipilih] && it.waktu < batas[dipilih + 1] }
         val pesan = when {
             memuat -> null
-            isi == null -> "Jadwal gagal dimuat. Ketuk untuk coba lagi."
-            isi.isEmpty() -> "Tidak ada judul katalog yang tayang di hari ini."
+            isi == null -> stringResource(R.string.jadwal_gagal)
+            isi.isEmpty() -> stringResource(R.string.jadwal_kosong)
             else -> null
         }
         if (memuat) KerangkaJadwal()
@@ -79,7 +86,7 @@ fun LayarJadwal(daftar: List<Judul>, onDetail: (Judul) -> Unit) {
                         .clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         Text(j.judul, style = MaterialTheme.typography.titleMedium)
-                        Text("Episode ${t.episode}", color = TintaLembut)
+                        Text(stringResource(R.string.episode_nomor, t.episode), color = TintaLembut)
                     }
                     Text(jam.format(Date(t.waktu * 1000)), color = Vermillion)
                 }

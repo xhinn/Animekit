@@ -22,7 +22,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         val favorit = Simpanan.favorit(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         nm.createNotificationChannel(
-            NotificationChannel("episode", "Episode baru", NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
         katalog.filter { it.id in favorit }.forEach { j ->
             val kini = j.subEpisode.maxOrNull() ?: return@forEach
             val lama = catatan.getInt(j.id.toString(), 0)
@@ -35,7 +35,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
                 try {
                     nm.notify(j.id, NotificationCompat.Builder(ctx, "episode")
                         .setSmallIcon(android.R.drawable.ic_media_play)
-                        .setContentTitle(j.judul).setContentText("Episode $kini sudah tersedia")
+                        .setContentTitle(j.judul).setContentText(ctx.getString(R.string.episode_sudah_tersedia, kini))
                         .setContentIntent(pi).setAutoCancel(true).build())
                 } catch (_: SecurityException) { }
             }

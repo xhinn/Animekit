@@ -102,6 +102,8 @@ import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.Sumber
+import com.animekit.app.R
+import com.animekit.app.data.EntriBaru
 import com.animekit.app.data.labelGenre
 import com.animekit.app.pemutar.CueSub
 import com.animekit.app.pemutar.LayarPutar
@@ -117,6 +119,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
@@ -249,6 +253,8 @@ private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
 fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val ctx = LocalContext.current
     var katalog by remember { mutableStateOf<List<Judul>?>(null) }
+    var baruMasuk by remember { mutableStateOf(Katalog.baruMasuk) }
+    val lingkup = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Judul?>(null) }
     var putar by remember { mutableStateOf<Pair<Judul, Int>?>(null) }
@@ -280,10 +286,34 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         // bila belum ada data sama sekali.
         launch { Sumber.hangatkan(ctx) }
         if (katalog == null) Katalog.dariCache(ctx)?.let { katalog = it }
+        baruMasuk = Katalog.baruMasuk
         bukaNotifikasi()
         val segar = Katalog.muat(ctx, paksa = ulang > 0)
         if (segar.isNotEmpty() || katalog == null) katalog = segar
+        baruMasuk = Katalog.baruMasuk
         bukaNotifikasi()
+    }
+    // Kembali dari latar: cek versi katalog di server (throttle 60
+    // dtk). Server lebih baru = katalog+Baru Masuk diperbarui tanpa
+    // restart dan tanpa mengosongkan layar; data lama tetap tampil
+    // selagi segar dimuat. Detail/pemutar yang terbuka tidak diganggu
+    // karena objek judulnya tidak diganti.
+    var cekTerakhir by remember { mutableStateOf(System.currentTimeMillis()) }
+    DisposableEffect(ctx) {
+        val pemilik = ctx as? androidx.activity.ComponentActivity
+        val pengamat = androidx.lifecycle.LifecycleEventObserver { _, peristiwa ->
+            if (peristiwa == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                System.currentTimeMillis() - cekTerakhir > 60_000L) {
+                cekTerakhir = System.currentTimeMillis()
+                lingkup.launch {
+                    val segar = Katalog.muat(ctx)
+                    if (segar.isNotEmpty()) katalog = segar
+                    baruMasuk = Katalog.baruMasuk
+                }
+            }
+        }
+        pemilik?.lifecycle?.addObserver(pengamat)
+        onDispose { pemilik?.lifecycle?.removeObserver(pengamat) }
     }
     BackHandler(putar != null || detail != null || tab != 0) {
         when {
@@ -341,16 +371,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     daftar == null -> KerangkaBeranda()
                     daftar.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Katalog belum bisa dimuat. Periksa sambunganmu.",
+                            Text(stringResource(R.string.katalog_gagal),
                                 style = MaterialTheme.typography.bodyMedium, color = Putih)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { ulang++ },
                                 colors = ButtonDefaults.buttonColors(containerColor = Kuning)) {
-                                Text("Coba Lagi", color = Hitam, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.coba_lagi), color = Hitam, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                    tab == 0 -> LayarBeranda(daftar, onDetail = { detail = it },
+                    tab == 0 -> LayarBeranda(daftar, baruMasuk, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     tab == 1 -> LayarJelajah(daftar, false) { detail = it }
                     tab == 2 -> LayarIntip(daftar, onDetail = { detail = it },
@@ -400,9 +430,11 @@ private fun NavigasiBawah(aktif: Int, onPilih: (Int) -> Unit) {
 }
 
 private class DataBeranda(
-    val unggulan: List<Judul>, val tren: List<Judul>, val rilisan: List<Judul>,
+    val unggulan: List<Judul>, val baruMasuk: List<Judul>,
+    val lencanaBaru: Map<Int, Int>, val tren: List<Judul>,
+    val rilisan: List<Judul>,
     val episodeTerbaru: List<Judul>, val nomorEpisodeTerbaru: Map<Int, Int>,
-    val donghua: List<Judul>, val tema: List<Pair<String, List<Judul>>>,
+    val donghua: List<Judul>, val tema: List<Pair<Int, List<Judul>>>,
 )
 
 /** Baris Beranda yang datanya tidak ada di katalog: Episode Terbaru
@@ -541,6 +573,7 @@ private fun gambarUnggulan(url: String): String = when {
 private fun susunBeranda(
     daftar: List<Judul>, lanjutId: Set<Int>,
     episodeIds: List<Pair<Int, Int>>, donghuaIds: List<Int>,
+    entriBaru: List<EntriBaru> = emptyList(),
 ): DataBeranda {
     val tren = daftar.filter { "tren" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
@@ -559,6 +592,14 @@ private fun susunBeranda(
     val unggulan = ambil(calonUnggulan.filter { "/img/banner/" in it.banner }
         .ifEmpty { calonUnggulan.filter { it.banner.isNotBlank() } }
         .ifEmpty { calonUnggulan.filter { it.poster.isNotBlank() } }, 10)
+    // Baru Masuk diambil sesudah Unggulan/Lanjut dan sebelum bagian
+    // lain supaya batch judul/episode baru benar-benar terlihat dan
+    // tidak ganda; rail sampai 36 supaya satu batch penuh terlihat
+    // dengan geser samping. Kartu tetap dari katalog (poster/Detail
+    // benar, judul tanpa sumber tidak tampil).
+    val perIdAwal = daftar.associateBy { it.id }
+    val barisBaru = ambil(entriBaru.mapNotNull { perIdAwal[it.id] }, 36)
+    val lencanaBaru = entriBaru.associate { it.id to it.episodeBaru }
     val barisTren = ambil(tren, 10)
     // Rilisan tahun berjalan saja, skor tertinggi dulu.
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
@@ -578,18 +619,19 @@ private fun susunBeranda(
     fun genre(vararg g: String) = daftar.filter { j -> j.genre.any { it in g } }
         .sortedByDescending { it.skor }
     val daftarTema = listOf(
-        "Melampaui Imajinasi" to ambil(genre("Sci-Fi", "Supernatural"), 12),
-        "Dunia Sihir yang Tak Tertahankan" to ambil(
+        R.string.tema_imajinasi to ambil(genre("Sci-Fi", "Supernatural"), 12),
+        R.string.tema_sihir to ambil(
             genre("Fantasy").filter { "Sci-Fi" !in it.genre && "Sports" !in it.genre }, 12),
         // Maraton = episode terbanyak, bukan skor tertinggi.
-        "Saatnya Maraton" to ambil(daftar.filter { it.episode >= 24 }
+        R.string.tema_maraton to ambil(daftar.filter { it.episode >= 24 }
             .sortedByDescending { it.episode }, 12),
-        "Tak Bisa Menyembunyikan Perasaanku Padamu!" to ambil(genre("Romance"), 12),
-        "Masa Sekolah, Kenangan Berharga" to ambil(genre("Slice of Life"), 12),
-        "Persaingan Sengit dalam Pertandingan" to ambil(genre("Sports"), 12),
+        R.string.tema_romantis to ambil(genre("Romance"), 12),
+        R.string.tema_sekolah to ambil(genre("Slice of Life"), 12),
+        R.string.tema_olahraga to ambil(genre("Sports"), 12),
     ).filter { it.second.size >= 4 }
-    return DataBeranda(unggulan, barisTren, rilisan, episodeTerbaru,
-        nomorEpisodeTerbaru, barisDonghua, daftarTema)
+    return DataBeranda(unggulan, barisBaru, lencanaBaru, barisTren,
+        rilisan, episodeTerbaru, nomorEpisodeTerbaru, barisDonghua,
+        daftarTema)
 }
 
 // Disimpan di luar layar: Beranda dibongkar saat pindah halaman. Tanpa
@@ -600,7 +642,8 @@ private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
 private var gambarTersimpan: Map<Int, com.animekit.app.data.AniList.GambarHD> = emptyMap()
 
 @Composable
-private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
+private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
+                         onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit) {
     val ctx = LocalContext.current
     val lanjut = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
@@ -611,10 +654,22 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     LaunchedEffect(daftar) {
         barisTambahan = ambilBarisBeranda(ctx, daftar).also { barisTersimpan = it }
     }
-    val data = remember(daftar, lanjut, barisTambahan) {
+    val data = remember(daftar, lanjut, barisTambahan, entriBaru) {
         susunBeranda(daftar, lanjut.map { it.id }.toSet(),
-            barisTambahan.first, barisTambahan.second)
+            barisTambahan.first, barisTambahan.second, entriBaru)
     }
+    // Judul bagian diselesaikan di konteks composable; lambda
+    // LazyColumn bukan composable.
+    val tLanjut = stringResource(R.string.lanjut_menonton)
+    val tBaruMasuk = stringResource(R.string.baru_masuk)
+    val tTren = stringResource(R.string.sedang_tren)
+    val tRilisan = stringResource(R.string.rilisan_terbaru_tahun_ini)
+    val tEpisodeTerbaru = stringResource(R.string.episode_terbaru)
+    val tDonghua = stringResource(R.string.donghua)
+    val tLencanaBaru = stringResource(R.string.lencana_baru)
+    val tPutar = stringResource(R.string.putar)
+    val tDetail = stringResource(R.string.detail)
+    val tTema = data.tema.map { stringResource(it.first) }
     val unggulan = data.unggulan
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
@@ -655,7 +710,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
         contentPadding = PaddingValues(bottom = ruangBawah())) {
         item { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
         if (lanjut.isNotEmpty()) {
-            item { Spacer(Modifier.height(12.dp)); JudulBagian("Lanjut Menonton")
+            item { Spacer(Modifier.height(12.dp)); JudulBagian(tLanjut)
                 Spacer(Modifier.height(12.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
@@ -672,7 +727,7 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                                 Box(Modifier.align(Alignment.Center).size(40.dp)
                                     .clip(CircleShape).background(Color(0x99000000)),
                                     Alignment.Center) {
-                                    Icon(Icons.Filled.PlayArrow, "Putar", tint = Putih,
+                                    Icon(Icons.Filled.PlayArrow, tPutar, tint = Putih,
                                         modifier = Modifier.size(24.dp))
                                 }
                                 val fraksi = if (p.durasi > 0)
@@ -693,10 +748,10 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                                     .clickable { onPutar(j, p.episode) }) {
                                     Text(j.judul, color = Putih, fontSize = 13.sp,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(labelEpisode(j.judul, p.episode), color = Putih,
+                                    Text(labelEpisode(ctx, j.judul, p.episode), color = Putih,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                Icon(Icons.Filled.Info, "Detail", tint = Putih,
+                                Icon(Icons.Filled.Info, tDetail, tint = Putih,
                                     modifier = Modifier.size(24.dp)
                                         .clickable { onDetail(j) })
                             }
@@ -723,12 +778,19 @@ private fun LayarBeranda(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                 }
             }
         }
-        baris("Sedang Tren", data.tren, peringkat = true)
-        baris("Rilisan Terbaru Tahun Ini", data.rilisan, lencana = "BARU")
-        baris("Episode Terbaru", data.episodeTerbaru,
-            lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]?.let { "EP $it" } })
-        baris("Donghua", data.donghua)
-        data.tema.forEach { (nama, isi) -> baris(nama, isi) }
+        baris(tBaruMasuk, data.baruMasuk,
+            lencanaPer = { j ->
+                val ep = data.lencanaBaru[j.id] ?: 0
+                if (ep > 0) ctx.getString(R.string.ep_nomor, ep)
+                else tLencanaBaru
+            })
+        baris(tTren, data.tren, peringkat = true)
+        baris(tRilisan, data.rilisan, lencana = tLencanaBaru)
+        baris(tEpisodeTerbaru, data.episodeTerbaru,
+            lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]
+                ?.let { ctx.getString(R.string.ep_nomor, it) } })
+        baris(tDonghua, data.donghua)
+        data.tema.forEachIndexed { i, (_, isi) -> baris(tTema[i], isi) }
     }
 }
 
@@ -810,7 +872,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
                     modifier = Modifier.size(24.dp))
-                Text(" Putar", color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(" " + stringResource(R.string.putar), color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -941,9 +1003,9 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                             if (j.skor > 0) LencanaCuplikan(
                                 "%.1f".format(j.skor), bintang = true)
                             j.genre.take(2).forEach { g ->
-                                LencanaCuplikan(labelGenre(g))
+                                LencanaCuplikan(labelGenre(ctx, g))
                             }
-                            Text("Ep${j.episodePertama}", color = Putih,
+                            Text(stringResource(R.string.ep_nomor, j.episodePertama), color = Putih,
                                 fontSize = 10.sp, lineHeight = 15.sp)
                         }
                         val sinopsis = j.sinopsis
@@ -973,9 +1035,9 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                         favoritSet = Simpanan.favorit(ctx)
                     }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(if (disimpan) Icons.Filled.Check else Icons.Filled.Add,
-                            "Daftar Saya", tint = Putih,
+                            stringResource(R.string.daftar_saya), tint = Putih,
                             modifier = Modifier.size(24.dp))
-                        Text("Daftar Saya", color = Putih, fontSize = 10.sp,
+                        Text(stringResource(R.string.daftar_saya), color = Putih, fontSize = 10.sp,
                             lineHeight = 15.sp)
                     }
                 }
@@ -994,7 +1056,7 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
                             tint = warnaTulisanTonton,
                             modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Tonton Sekarang", color = warnaTulisanTonton,
+                        Text(stringResource(R.string.tonton_sekarang), color = warnaTulisanTonton,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp,
                             lineHeight = 21.sp, maxLines = 1)
                     }
@@ -1408,7 +1470,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 color = Putih, strokeWidth = 2.dp)
         }
         if (!bingkai && gagal) {
-            Text("Cuplikan belum bisa diputar", color = Putih, fontSize = 13.sp,
+            Text(stringResource(R.string.cuplikan_gagal), color = Putih, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.Center))
         }
         if (tampilTombol > 0) {
@@ -1417,7 +1479,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0x4D000000)), Alignment.Center) {
                 Icon(if (jedaManual) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    if (jedaManual) "Putar" else "Jeda", tint = Putih,
+                    stringResource(if (jedaManual) R.string.putar
+                        else R.string.jeda), tint = Putih,
                     modifier = Modifier.size(29.65.dp))
             }
         }

@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import com.animekit.app.R
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -237,9 +238,11 @@ val POLA_MUSIM = listOf(
 )
 
 /** "Musim N Episode M" bila musim terbaca dari judul; selain itu "Episode M". */
-fun labelEpisode(judul: String, ep: Int): String {
+fun labelEpisode(ctx: android.content.Context, judul: String, ep: Int): String {
     val musim = POLA_MUSIM.firstNotNullOfOrNull { it.find(judul)?.groupValues?.get(1) }
-    return if (musim != null) "Musim $musim Episode $ep" else "Episode $ep"
+        ?.toIntOrNull()
+    return if (musim != null) ctx.getString(R.string.musim_episode, musim, ep)
+    else ctx.getString(R.string.episode_nomor, ep)
 }
 
 

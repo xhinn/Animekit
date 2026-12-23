@@ -82,11 +82,11 @@ fun ingatKomentar(judulId: Int, episode: Int): StatusKomentar {
 @Composable
 fun BagianKomentar(status: StatusKomentar) {
     Column(Modifier.fillMaxWidth()) {
-        Text("Komentar (${status.daftar.size})", color = Tinta, fontSize = 14.sp,
+        Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_jumlah, status.daftar.size), color = Tinta, fontSize = 14.sp,
             lineHeight = 21.sp, fontWeight = FontWeight.Bold)
-        Text("Hanya tersimpan di perangkat ini.", color = TintaLembut,
+        Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_perangkat), color = TintaLembut,
             fontSize = 12.sp, lineHeight = 18.sp)
-        if (status.daftar.isEmpty()) Text("Belum ada komentar.", color = TintaLembut,
+        if (status.daftar.isEmpty()) Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.belum_ada_komentar), color = TintaLembut,
             fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 16.dp))
         status.daftar.forEach { k ->
             Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
@@ -96,7 +96,7 @@ fun BagianKomentar(status: StatusKomentar) {
                     Text(DateUtils.getRelativeTimeSpanString(k.waktu).toString(),
                         Modifier.weight(1f), color = TintaLembut, fontSize = 10.sp,
                         lineHeight = 15.sp)
-                    Text("Hapus", color = TintaLembut, fontSize = 10.sp,
+                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.hapus), color = TintaLembut, fontSize = 10.sp,
                         lineHeight = 15.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { status.hapus(k) }
                             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp))
@@ -121,13 +121,13 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
             cursorBrush = SolidColor(Tinta), maxLines = 4,
             decorationBox = { isian ->
                 if (draf.value.isEmpty())
-                    Text("Tulis komentar", color = TintaLembut, fontSize = 13.sp)
+                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.tulis_komentar), color = TintaLembut, fontSize = 13.sp)
                 isian()
             })
         IconButton(enabled = bisaKirim, onClick = {
             onKirim(draf.value.trim()); draf.value = ""
         }) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Kirim",
+            Icon(Icons.AutoMirrored.Filled.Send, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kirim),
                 tint = if (bisaKirim) Tinta else TintaLembut,
                 modifier = Modifier.size(24.dp))
         }

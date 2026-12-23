@@ -118,48 +118,167 @@ dependencies {
 }
 
 
-// Penjaga audit bahasa: tulisan UI Inggris baru di layar/pemutar
-// menggagalkan build. Istilah wajar yang sudah ada (DEBUG, Email,
-// Google, Apple, ONA, OVA, HDR, Intro, Outro, Audio, Episode,
-// Detail, genre kunci katalog) tidak dilarang; yang dijaga adalah
-// kata UI Inggris yang seharusnya Bahasa Indonesia.
+// Penjaga sinkron bahasa total (2026-12-24): Beranda Indonesia
+// dengan navigasi English tidak boleh terulang. Tiga gerbang:
+// 1) kelengkapan resource 11 bahasa standar global + placeholder
+//    format sama di semua locale;
+// 2) kunci GalatUnduh/Pesan.encode yang dipakai kode benar ada di
+//    resource (typo kunci = galat tampil mentah);
+// 3) literal UI hardcoded baru (Indonesia ATAU Inggris) di
+//    ui/pemutar/CekEpisode/jalur pesan tampil data menggagalkan
+//    build. Pengecualian eksplisit hanya: nama judul katalog,
+//    nama bahasa dalam bahasanya sendiri, merek Email/Google/
+//    Apple/Animekit, DEBUG/DebugWaktu, ONA/OVA/HDR/Full HD/HD/EP,
+//    kunci data katalog (genre/format/status/baris), URL/header/
+//    JSON/preference/route key, regex, nama berkas hasil unduhan,
+//    isi laporan teknis/log, string uji.
 val auditBahasa = tasks.register("auditBahasa") {
-    description = "Menolak tulisan UI Inggris baru di ui dan pemutar"
+    description = "Sinkron bahasa total: resource 11 bahasa, " +
+        "kunci galat, dan literal UI hardcoded"
     doLast {
-        val terlarang = listOf(
-            "Settings", "Search", "Home", "Library", "Downloads",
-            "Subtitle", "Subtitles", "Quality", "Speed", "Cancel",
-            "Apply", "Loading", "Retry", "Trending", "Popular",
-            "Latest", "Watch Now", "Play Now", "Pause", "Back",
-            "Close", "Next Episode", "Previous", "Account",
-            "Notifications", "Language", "History", "Favorites",
-            "Bookmark", "Share", "Report", "Feedback", "Comment",
-            "Comments", "Send", "Delete", "Edit", "Save", "Done",
-            "Skip Intro", "Skip Outro", "Fullscreen", "Cast")
-        val akar = file("src/main/java/com/animekit/app")
-        val berkas = listOf("ui", "pemutar").flatMap { dir ->
-            file("$akar/$dir").walkTopDown()
-                .filter { it.isFile && it.extension == "kt" }.toList()
-        }
         val temuan = mutableListOf<String>()
-        val polaTeks = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+        // --- 1) Kelengkapan resource ---
+        val folderLocale = listOf("values", "values-en", "values-es",
+            "values-pt", "values-fr", "values-de", "values-ja",
+            "values-ko", "values-b+zh+Hans", "values-hi", "values-ar")
+        val polaString = Regex(
+            "<string name=\"([^\"]+)\">([^<]*)</string>")
+        val polaPlaceholder = Regex("%(\\d+)\\$([ds])")
+        val perLocale = folderLocale.associateWith { folder ->
+            val teks = file("src/main/res/$folder/strings.xml")
+                .readText()
+            polaString.findAll(teks).associate {
+                it.groupValues[1] to polaPlaceholder
+                    .findAll(it.groupValues[2])
+                    .map { p -> p.value }.toSet()
+            }
+        }
+        val kunciDasar = perLocale.getValue("values").keys
+        perLocale.forEach { (folder, isi) ->
+            (kunciDasar - isi.keys).forEach {
+                temuan += "$folder kekurangan kunci $it"
+            }
+            (isi.keys - kunciDasar).forEach {
+                temuan += "$folder kunci ekstra $it"
+            }
+            isi.forEach { (kunci, placeholder) ->
+                val dasar = perLocale.getValue("values")[kunci]
+                if (dasar != null && dasar != placeholder)
+                    temuan += "$folder placeholder $kunci " +
+                        "$placeholder != values $dasar"
+            }
+        }
+        // --- Berkas kode yang diaudit ---
+        val akar = file("src/main/java/com/animekit/app")
+        val berkas = (listOf("ui", "pemutar").flatMap { dir ->
+            file("$akar/$dir").walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .toList()
+        } + listOf(
+            file("$akar/CekEpisode.kt"),
+            file("$akar/data/LayananUnduhan.kt"),
+            file("$akar/data/Unduhan.kt"),
+            file("$akar/data/MesinUnduh.kt"),
+            file("$akar/data/MuxMp4.kt"),
+            file("$akar/data/Model.kt"),
+            file("$akar/data/Bahasa.kt"),
+        )).filter { !it.name.contains("DebugWaktu") }
+        val polaLiteral = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+        // --- 2) Kunci galat ada di resource ---
+        val polaKunciGalat = Regex(
+            "(?:GalatUnduh|Pesan\\.encode)\\(\\s*\"([a-z_]+)\"")
+        berkas.forEach { f ->
+            polaKunciGalat.findAll(f.readText()).forEach { m ->
+                if (m.groupValues[1] !in kunciDasar)
+                    temuan += "${f.name} kunci galat tidak ada " +
+                        "di resource: ${m.groupValues[1]}"
+            }
+        }
+        // --- 3) Literal UI hardcoded ---
+        val kataUi = setOf(
+            "Putar", "Jeda", "Kembali", "Tutup", "Hapus", "Simpan",
+            "Batal", "Lanjut", "Masuk", "Keluar", "Cari", "Unduh",
+            "Bagikan", "Nilai", "Detail", "Episode", "Sinopsis",
+            "Jadwal", "Pustaka", "Akun", "Beranda", "Cuplikan",
+            "Pengaturan", "Notifikasi", "Bahasa", "Versi",
+            "Lisensi", "Salin", "Kirim", "Normal", "Mati", "Nyala",
+            "Jepang", "Inggris", "Donghua", "Terakhir", "Semua",
+            "Reset", "Play", "Pause", "Back", "Close", "Search",
+            "Home", "Library", "Settings", "Cancel", "Delete",
+            "Save", "Share", "Download", "Downloads", "Subtitle",
+            "Quality", "Speed", "Loading", "Retry", "Trending",
+            "Popular", "Latest", "Account", "Language", "History",
+            "Favorites", "Comment", "Comments", "Send", "Edit",
+            "Done", "Fullscreen", "Cast", "Apply", "Notifications",
+            "Bookmark", "Report", "Feedback", "Previous")
+        val izinPersis = setOf(
+            // Nama berkas hasil unduhan (konvensi + pola hapus lama)
+            "Dub Inggris", "Tanpa Sub", "Sub EN", "Sub ID",
+            "Sub ID+EN", " Episode ",
+            // Kunci genre katalog + heuristik cari genre
+            "Slice of Life", "Award Winning", "Martial Arts",
+            "Mahou Shoujo", "Boys Love", "Girls Love",
+            "Another World",
+            // Istilah tetap + merek + nama bahasa sendiri
+            "Full HD", "Animekit 1.0.0", "Bahasa Indonesia",
+            "English", "Español", "Português", "Français",
+            "Deutsch", "日本語", "한국어", "中文（简体）",
+            "हिन्दी", "العربية", "Google", "Apple", "A-Z",
+            "BL/GL", "UTF-8", "Mozilla/5.0",
+            // Nilai filter lama yang dinormalkan saat dibaca
+            "Semua format", "Skor Tertinggi", "Judul A-Z",
+            "Popularitas",
+            // Label bahasa trek yang dinormalkan (data server)
+            "bahasa indonesia", "bahasa indonesia ",
+            "indonesian", "english", "inggris", "japanese",
+            "jepang", "indonesia")
+        // Pengecualian sah hanya di berkas itu: nama berkas hasil
+        // unduhan, nilai filter lama, isi laporan teknis.
+        val izinPerBerkas = mapOf(
+            "Unduhan.kt" to setOf("Jepang"),
+            "LayarLain.kt" to setOf("Semua"),
+            "LayarPutar.kt" to setOf(
+                "Berkas unduhan tidak ditemukan",
+                "dari panel pemutar"))
+        val teknis = listOf("://", "Mozilla", "animekit/", "{",
+            "}", "\\", "/", ".json", ".mp4", ".ts", ".vtt", ".img",
+            "_", "=", ":", "@", "#", "%", "[", "]", "(", ")", "|",
+            "^", "$", "*", "+", "<", ">", ";", ".")
+        val polaKata = Regex("[A-Za-zÀ-ÿ]{2,}")
+        val polaKunciTeknis = Regex("^[A-Za-z0-9][A-Za-z0-9-]*$")
         berkas.forEach { f ->
             f.readLines().forEachIndexed { i, baris ->
-                val kode = baris.substringBefore("//")
-                polaTeks.findAll(kode).forEach { m ->
+                val t = baris.trim()
+                if (t.startsWith("//") || t.startsWith("*") ||
+                    t.startsWith("/**")) return@forEachIndexed
+                // Isi laporan teknis/log bukan teks layar.
+                if ("LaporanGalat." in baris || "Log." in baris)
+                    return@forEachIndexed
+                if ("ikonGaris(" in baris || "ikonMerek(" in baris)
+                    return@forEachIndexed
+                if ("label =" in baris && "Text(" !in baris)
+                    return@forEachIndexed
+                polaLiteral.findAll(baris).forEach { m ->
                     val teks = m.groupValues[1]
-                    terlarang.forEach { kata ->
-                        if (Regex("(?i)(?<![A-Za-z])" +
-                                Regex.escape(kata) +
-                                "(?![A-Za-z])").containsMatchIn(teks))
-                            temuan += "${f.name}:${i + 1} \"$teks\" ($kata)"
-                    }
+                    if (teks in izinPersis) return@forEach
+                    if (teks in (izinPerBerkas[f.name]
+                            ?: emptySet())) return@forEach
+                    if (teknis.any { it in teks }) return@forEach
+                    if (polaKunciTeknis.matches(teks) &&
+                        teks !in kataUi) return@forEach
+                    val kata = polaKata.findAll(teks)
+                        .map { it.value }.toList()
+                    if (kata.size >= 2 ||
+                        (kata.size == 1 && kata[0] in kataUi &&
+                            teks.trim() == kata[0]))
+                        temuan += "${f.name}:${i + 1} \"$teks\" " +
+                            "literal UI hardcoded; pindah ke " +
+                            "resource 11 bahasa"
                 }
             }
         }
         if (temuan.isNotEmpty()) throw GradleException(
-            "Audit bahasa: tulisan UI Inggris ditemukan, " +
-                "terjemahkan ke Bahasa Indonesia:\n" +
+            "Audit sinkron bahasa gagal:\n" +
                 temuan.joinToString("\n"))
     }
 }

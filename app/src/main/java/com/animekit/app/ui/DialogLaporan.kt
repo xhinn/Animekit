@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.animekit.app.R
+import androidx.compose.ui.res.stringResource
 import com.animekit.app.data.LaporanGalat
 
 private fun warnaTingkat(tingkat: String): Color = when (tingkat) {
@@ -57,31 +59,31 @@ fun DialogLaporan() {
         containerColor = Color(0xFF1C1C1F), titleContentColor = Putih, textContentColor = Putih,
         title = {
             Column {
-                Text("Laporan masalah", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("${daftar.size} masalah", fontSize = 12.sp, color = TintaLembut)
+                Text(stringResource(R.string.laporan_masalah), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.masalah_jumlah, daftar.size), fontSize = 12.sp, color = TintaLembut)
             }
         },
         text = {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                Text("Salin laporan ini dan kirim ke pengembang. Tidak ada data terkirim otomatis.",
+                Text(stringResource(R.string.laporan_ket),
                     fontSize = 12.sp, lineHeight = 17.sp, color = TintaLembut)
                 Spacer(Modifier.height(12.dp))
                 daftar.take(5).forEach { KartuLaporan(it); Spacer(Modifier.height(8.dp)) }
-                if (daftar.size > 5) Text("+ ${daftar.size - 5} lainnya (ikut tersalin)",
+                if (daftar.size > 5) Text(stringResource(R.string.laporan_lainnya, daftar.size - 5),
                     fontSize = 11.sp, color = TintaLembut)
             }
         },
         confirmButton = {
             Row {
                 TextButton(onClick = { salin(ctx, teksPenuh) }) {
-                    Text("Salin", color = Kuning, fontWeight = FontWeight.SemiBold) }
+                    Text(stringResource(R.string.salin), color = Kuning, fontWeight = FontWeight.SemiBold) }
                 TextButton(onClick = { bagikan(ctx, teksPenuh) }) {
-                    Text("Bagikan", color = Kuning, fontWeight = FontWeight.SemiBold) }
+                    Text(stringResource(R.string.bagikan), color = Kuning, fontWeight = FontWeight.SemiBold) }
             }
         },
         dismissButton = {
             TextButton(onClick = { LaporanGalat.hapus(ctx); tampil = false }) {
-                Text("Tutup", color = Putih) }
+                Text(stringResource(R.string.tutup), color = Putih) }
         })
 }
 
@@ -95,7 +97,14 @@ private fun KartuLaporan(e: LaporanGalat.Entri) {
             horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.clip(RoundedCornerShape(6.dp)).background(warna.copy(alpha = 0.18f))
                 .padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Text(e.tingkat, color = warna, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                // Tingkat tersimpan kode Indonesia lama; label
+                // tampil mengikuti Bahasa Aplikasi.
+                Text(stringResource(when (e.tingkat) {
+                    "KRITIS" -> R.string.tingkat_kritis
+                    "TINGGI" -> R.string.tingkat_tinggi
+                    "SEDANG" -> R.string.tingkat_sedang
+                    else -> R.string.tingkat_sedang
+                }), color = warna, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Text(e.waktu, fontSize = 11.sp, color = TintaLembut)
         }
@@ -107,7 +116,7 @@ private fun KartuLaporan(e: LaporanGalat.Entri) {
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("ID ${e.id}", fontSize = 10.sp, color = TintaLembut, fontFamily = FontFamily.Monospace)
             TextButton(onClick = { terbuka = !terbuka }) {
-                Text(if (terbuka) "Tutup detail" else "Detail", color = Kuning, fontSize = 12.sp)
+                Text(stringResource(if (terbuka) R.string.tutup_detail else R.string.detail), color = Kuning, fontSize = 12.sp)
             }
         }
         if (terbuka) {
@@ -122,14 +131,14 @@ private fun KartuLaporan(e: LaporanGalat.Entri) {
 
 private fun salin(ctx: Context, teks: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("Laporan masalah Animekit", teks.take(12000)))
-    Toast.makeText(ctx, "Laporan disalin", Toast.LENGTH_SHORT).show()
+    cm.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.laporan_masalah) + " Animekit", teks.take(12000)))
+    Toast.makeText(ctx, R.string.laporan_disalin, Toast.LENGTH_SHORT).show()
 }
 
 private fun bagikan(ctx: Context, teks: String) {
     val kirim = Intent(Intent.ACTION_SEND).setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, "Laporan masalah Animekit")
+        .putExtra(Intent.EXTRA_SUBJECT, ctx.getString(R.string.laporan_masalah) + " Animekit")
         .putExtra(Intent.EXTRA_TEXT, teks.take(12000))
-    ctx.startActivity(Intent.createChooser(kirim, "Bagikan laporan")
+    ctx.startActivity(Intent.createChooser(kirim, ctx.getString(R.string.bagikan_laporan))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

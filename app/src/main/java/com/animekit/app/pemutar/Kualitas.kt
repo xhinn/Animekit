@@ -51,10 +51,11 @@ object Kualitas {
             tersimpan ?: OTOMATIS
         else OTOMATIS
 
-    /** Label baris panel: mode + kualitas efektif yang jalan. */
-    fun labelMode(pilih: Int, jalan: Int): String = when {
-        pilih == OTOMATIS && jalan > 0 -> "Otomatis • ${jalan}p"
-        pilih == OTOMATIS -> "Otomatis"
+    /** Label baris panel: mode + kualitas efektif yang jalan.
+     *  Label "Otomatis" datang dari resource Bahasa Aplikasi. */
+    fun labelMode(labelOtomatis: String, pilih: Int, jalan: Int): String = when {
+        pilih == OTOMATIS && jalan > 0 -> "$labelOtomatis • ${jalan}p"
+        pilih == OTOMATIS -> labelOtomatis
         else -> "${pilih}p"
     }
 

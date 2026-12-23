@@ -1,5 +1,7 @@
 package com.animekit.app.data
 
+import android.content.Context
+import com.animekit.app.R
 import java.util.Locale
 
 /**
@@ -59,36 +61,36 @@ fun normalisasiBahasaSub(label: String, bahasa: String): String =
         ?: normalisasiKodeBahasa(label)
         ?: label.trim().lowercase().ifBlank { bahasa.trim().lowercase() }
 
-/** Nama bahasa untuk panel; kode mentah tidak tampil ke penonton. */
-fun namaBahasaSub(lang: String): String {
+/** Nama bahasa untuk panel mengikuti Bahasa Aplikasi; kode mentah
+ *  tidak tampil ke penonton. Bahasa lain diterjemahkan sistem ke
+ *  locale aplikasi; kode tak dikenal = "Bahasa Lain" terjemahan. */
+fun namaBahasaSub(ctx: Context, lang: String): String {
     val kode = normalisasiKodeBahasa(lang) ?: lang.lowercase()
-    return when (kode) {
-        "id" -> "Bahasa Indonesia"
-        "en" -> "Inggris"
-        "ja" -> "Jepang"
-        "ms" -> "Melayu"
-        "th" -> "Thai"
-        "vi" -> "Vietnam"
-        "zh" -> "Mandarin"
-        "ko" -> "Korea"
-        "es" -> "Spanyol"
-        "pt" -> "Portugis"
-        "fr" -> "Prancis"
-        "de" -> "Jerman"
-        "ru" -> "Rusia"
-        "ar" -> "Arab"
-        "hi" -> "Hindi"
-        "off" -> "Mati"
-        else -> {
-            // Nama bahasa lain diterjemahkan sistem ke Indonesia
-            // (mis. "tl" -> "Tagalog", "my" -> "Burma"). Kode yang
-            // tidak dikenal sistem tidak ditampilkan mentah.
-            val nama = runCatching {
-                Locale(kode).getDisplayLanguage(Locale("id"))
-            }.getOrNull()?.trim().orEmpty()
-            if (nama.isNotBlank() && !nama.equals(kode, true))
-                nama.replaceFirstChar { it.uppercase() }
-            else "Bahasa Lain"
-        }
+    val res = when (kode) {
+        "id" -> R.string.bahasa_indonesia
+        "en" -> R.string.inggris
+        "ja" -> R.string.jepang
+        "ms" -> R.string.bahasa_melayu
+        "th" -> R.string.bahasa_thai
+        "vi" -> R.string.bahasa_vietnam
+        "zh" -> R.string.bahasa_mandarin
+        "ko" -> R.string.bahasa_korea
+        "es" -> R.string.bahasa_spanyol
+        "pt" -> R.string.bahasa_portugis
+        "fr" -> R.string.bahasa_prancis
+        "de" -> R.string.bahasa_jerman
+        "ru" -> R.string.bahasa_rusia
+        "ar" -> R.string.bahasa_arab
+        "hi" -> R.string.bahasa_hindi
+        "off" -> R.string.mati
+        else -> 0
     }
+    if (res != 0) return ctx.getString(res)
+    val lokal = ctx.resources.configuration.locales[0] ?: Locale.getDefault()
+    val nama = runCatching {
+        Locale(kode).getDisplayLanguage(lokal)
+    }.getOrNull()?.trim().orEmpty()
+    return if (nama.isNotBlank() && !nama.equals(kode, true))
+        nama.replaceFirstChar { it.uppercase(lokal) }
+    else ctx.getString(R.string.bahasa_lain)
 }

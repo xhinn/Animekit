@@ -20,6 +20,57 @@ import java.util.concurrent.TimeUnit
  *  Animekit di Altare, video langsung gudang ke HP, sub satu paket
  *  dengan video sehingga cue ikut jam video (sinkron).
  *  Sumber lama dibuang 2026-12-22 atas perintah pengguna. */
+/** Satu entri "Baru Masuk": judul yang baru ada di katalog
+ *  (episodeBaru=0) atau judul lama yang episode tertingginya naik
+ *  (episodeBaru=nomor episode baru tertinggi). */
+data class EntriBaru(val id: Int, val episodeBaru: Int)
+
+/** Diff murni katalog lama -> baru. Katalog tidak membawa tanggal
+ *  masuk per judul, jadi jalur paling benar di HP adalah membanding
+ *  cache lama dengan katalog segar: id yang belum ada = judul baru,
+ *  id lama yang episode/subEpisode tertingginya naik = episode baru.
+ *  Judul baru didahulukan sesuai urutan katalog baru, lalu episode
+ *  baru; tidak ada id ganda. */
+fun diffBaru(lama: List<Judul>, baru: List<Judul>): List<EntriBaru> {
+    if (lama.isEmpty() || baru.isEmpty()) return emptyList()
+    val lamaPerId = lama.associateBy { it.id }
+    fun tertinggi(j: Judul) = maxOf(j.episode, j.subEpisode.maxOrNull() ?: 0)
+    val hasil = mutableListOf<EntriBaru>()
+    for (j in baru) {
+        val l = lamaPerId[j.id]
+        if (l == null) hasil += EntriBaru(j.id, 0)
+        else if (tertinggi(j) > tertinggi(l)) hasil += EntriBaru(j.id, tertinggi(j))
+    }
+    return hasil.distinctBy { it.id }
+}
+
+/** Seed pertama (belum ada cache lama untuk di-diff, mis. cache
+ *  sudah versi terbaru sebelum fitur ini ada, atau instalasi baru):
+ *  batch judul baru server ditambahkan berurutan di ekor katalog
+ *  dengan penanda baris "terbaru", jadi ekor kontigu "terbaru" di
+ *  akhir katalog adalah batch masuk terakhir yang terbaca dari
+ *  data yang ada — bukan metadata tanggal masuk resmi. Dibatasi
+ *  36 dan dibalik (paling akhir = paling baru dulu). */
+fun seedBaru(daftar: List<Judul>, maks: Int = 36): List<EntriBaru> {
+    val ekor = mutableListOf<Judul>()
+    for (j in daftar.asReversed()) {
+        if ("terbaru" in j.baris) ekor += j else break
+        if (ekor.size >= maks) break
+    }
+    return ekor.map { EntriBaru(it.id, 0) }
+}
+
+/** Versi dari kepala teks katalog; 0 bila tidak terbaca. */
+fun versiDariTeks(teks: String): Int =
+    Regex("\\"versi\\"\\s*:\\s*(\\d+)").find(teks.take(200))
+        ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+/** Anti-turun versi: katalog segar hanya boleh menimpa cache bila
+ *  versinya tidak lebih lama. Versi tak terbaca (0) tidak menimpa
+ *  cache berversi; tanpa cache apa pun boleh dipakai. */
+fun bolehTimpa(versiCache: Int, versiSegar: Int): Boolean =
+    versiCache <= 0 || versiSegar >= versiCache
+
 object Katalog {
     const val PAGES = "https://animekit-3jw.pages.dev"
     const val SERVER = "https://animekit.go.altare.global"
@@ -46,6 +97,9 @@ object Katalog {
     // katalog segar 10 menit dulu kembali tanpa mengambil aturan).
     @Volatile private var konteks: Context? = null
     @Volatile var versiKatalog: Int = 0
+        private set
+    /** Batch "Baru Masuk" terakhir (diff katalog), tampil di Beranda. */
+    @Volatile var baruMasuk: List<EntriBaru> = emptyList()
         private set
     private val lingkupLatar =
         CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -104,6 +158,56 @@ object Katalog {
         if (lama != versi) prefs.edit().putInt("versiSub", versi).apply()
     }
 
+    private fun simpanBaruMasuk(ctx: Context, entri: List<EntriBaru>, versi: Int) {
+        baruMasuk = entri
+        runCatching {
+            val arr = org.json.JSONArray()
+            entri.forEach { arr.put(org.json.JSONArray().put(it.id).put(it.episodeBaru)) }
+            val o = JSONObject().put("versi", versi)
+                .put("waktu", System.currentTimeMillis()).put("entri", arr)
+            File(ctx.filesDir, "baru-masuk.json").writeText(o.toString())
+        }
+    }
+
+    /** Baca batch Baru Masuk tersimpan; batch lebih tua dari 14 hari
+     *  dibuang supaya bagian Beranda tidak menua selamanya. Bila belum
+     *  pernah ada berkasnya, seed dari ekor katalog yang ada. */
+    private fun muatBaruMasuk(ctx: Context, daftar: List<Judul>) {
+        val berkas = File(ctx.filesDir, "baru-masuk.json")
+        if (!berkas.exists()) {
+            if (daftar.isNotEmpty()) simpanBaruMasuk(ctx, seedBaru(daftar), versiKatalog)
+            return
+        }
+        runCatching {
+            val o = JSONObject(berkas.readText())
+            val umur = System.currentTimeMillis() - o.optLong("waktu")
+            if (umur > 14L * 24 * 60 * 60 * 1000) {
+                baruMasuk = emptyList(); berkas.delete(); return
+            }
+            val arr = o.optJSONArray("entri") ?: org.json.JSONArray()
+            val idAda = daftar.map { it.id }.toSet()
+            baruMasuk = List(arr.length()) {
+                val a = arr.getJSONArray(it); EntriBaru(a.getInt(0), a.getInt(1))
+            }.filter { daftar.isEmpty() || it.id in idAda }
+        }
+    }
+
+    /** Versi katalog di server (cek ringan); null bila gagal.
+     *  Dipakai supaya cache 10 menit tidak menahan judul baru:
+     *  server lebih baru = ambil katalog segar sekarang. */
+    suspend fun versiServer(): Int? = withContext(Dispatchers.IO) {
+        runCatching {
+            val cepat = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+            cepat.newCall(Request.Builder().url("$SERVER/api/katalog-status").build())
+                .execute().use { r ->
+                    if (!r.isSuccessful) return@use null
+                    val o = JSONObject(r.body?.string() ?: "")
+                    val d = o.optJSONObject("data") ?: o
+                    d.optInt("versi").takeIf { it > 0 }
+                }
+        }.getOrNull()
+    }
+
     /** Katalog dari cache disk (tanpa jaringan); null bila belum ada/rusak. */
     suspend fun dariCache(ctx: Context): List<Judul>? = withContext(Dispatchers.IO) {
         konteks = ctx.applicationContext
@@ -112,6 +216,7 @@ object Katalog {
             val teks = File(ctx.filesDir, "katalog.json").readText()
             catatVersi(ctx, teks)
             uraiKatalog(teks).takeIf { it.isNotEmpty() }
+                ?.also { muatBaruMasuk(ctx, it) }
         }.getOrNull()
     }
 
@@ -125,15 +230,23 @@ object Katalog {
         if (!paksa && berkas.exists() &&
             System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L) {
             val teksCache = runCatching { berkas.readText() }.getOrDefault("")
-            runCatching { uraiKatalog(teksCache) }.getOrNull()
-                ?.takeIf { it.isNotEmpty() }?.let {
-                    catatVersi(ctx, teksCache)
+            val daftarCache = runCatching { uraiKatalog(teksCache) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+            if (daftarCache != null) {
+                catatVersi(ctx, teksCache)
+                muatBaruMasuk(ctx, daftarCache)
+                val vServer = versiServer()
+                if (vServer == null || vServer <= versiKatalog) {
                     // Aturan SELALU disegarkan di latar walau
                     // katalog segar: alamat penyiap/sumber bisa
                     // berubah tanpa katalog berubah.
                     lingkupLatar.launch { segarkanAturan(ctx) }
-                    return@withContext it
+                    return@withContext daftarCache
                 }
+                // Server lebih baru: jatuh ke pengambilan segar di bawah
+                // walau cache belum 10 menit, supaya judul/episode baru
+                // langsung terlihat tanpa menunggu cache kedaluwarsa.
+            }
         }
         // Batas total 15 dtk per permintaan: tanpa ini respons yang menetes
         // pelan menahan skeleton Beranda sangat lama.
@@ -161,15 +274,38 @@ object Katalog {
         fun urai(teks: String?): List<Judul>? = runCatching {
             teks?.let { uraiKatalog(it) }?.takeIf { it.isNotEmpty() }
         }.getOrNull()
-        urai(segar)?.let {
+        val teksSegar = segar
+        urai(teksSegar)?.let { daftarSegar ->
+            val teksCacheLama = runCatching { berkas.readText() }.getOrNull()
+            val versiCache = teksCacheLama?.let { versiDariTeks(it) } ?: 0
+            val versiSegar = versiDariTeks(teksSegar!!)
+            if (!bolehTimpa(versiCache, versiSegar)) {
+                // Cadangan Pages lebih lama dari cache: jangan timpa,
+                // jangan tampilkan katalog mundur.
+                val lama = urai(teksCacheLama)
+                if (lama != null) {
+                    catatVersi(ctx, teksCacheLama!!)
+                    muatBaruMasuk(ctx, lama)
+                    return@withContext lama
+                }
+            }
+            // Diff SEBELUM cache ditimpa: inilah sumber "Baru Masuk".
+            val daftarLama = urai(teksCacheLama)
+            val diff = if (daftarLama != null) diffBaru(daftarLama, daftarSegar)
+                else emptyList()
             // Tulis ke berkas sementara dulu supaya cache tidak setengah jadi.
             runCatching {
                 val sementara = File(ctx.filesDir, "katalog.tmp")
-                sementara.writeText(segar!!)
+                sementara.writeText(teksSegar)
                 check(sementara.renameTo(berkas))
             }
-            catatVersi(ctx, segar!!)
-            return@withContext it
+            catatVersi(ctx, teksSegar)
+            when {
+                diff.isNotEmpty() -> simpanBaruMasuk(ctx, diff, versiSegar)
+                daftarLama == null -> simpanBaruMasuk(ctx, seedBaru(daftarSegar), versiSegar)
+                else -> muatBaruMasuk(ctx, daftarSegar)
+            }
+            return@withContext daftarSegar
         }
         val teksCache = runCatching { berkas.readText() }.getOrNull()
         teksCache?.let { catatVersi(ctx, it) }

@@ -1,6 +1,7 @@
 package com.animekit.app.data
 
 import android.content.Context
+import com.animekit.app.R
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -197,11 +198,12 @@ fun formatUkuran(byte: Long): String = when {
     else -> "%.0f KB".format(byte / 1024.0)
 }
 
-fun formatSisaWaktu(detik: Long): String = when {
+fun formatSisaWaktu(ctx: Context, detik: Long): String = when {
     detik <= 0 -> ""
-    detik < 60 -> "sisa $detik dtk"
-    detik < 3600 -> "sisa ${detik / 60} mnt"
-    else -> "sisa ${detik / 3600} jam ${(detik % 3600) / 60} mnt"
+    detik < 60 -> ctx.getString(R.string.sisa_detik, detik)
+    detik < 3600 -> ctx.getString(R.string.sisa_menit, detik / 60)
+    else -> ctx.getString(R.string.sisa_jam_menit,
+        detik / 3600, (detik % 3600) / 60)
 }
 
 object PengelolaUnduhan {
@@ -254,11 +256,12 @@ object PengelolaUnduhan {
     /** Nama folder tujuan untuk ditampilkan di dialog/Akun. */
     fun namaFolderTujuan(ctx: Context): String {
         val uriTeks = Simpanan.folderUnduhanUri(ctx)
-        if (uriTeks.isBlank()) return "Folder khusus aplikasi"
+        if (uriTeks.isBlank())
+            return ctx.getString(R.string.folder_khusus_aplikasi)
         val nama = Simpanan.namaFolderUnduhan(ctx)
-        val dasar = nama.ifBlank { "Folder pilihan" }
+        val dasar = nama.ifBlank { ctx.getString(R.string.folder_pilihan) }
         return if (folderPilihan(ctx) != null) dasar
-        else "$dasar (izin hilang, pilih ulang)"
+        else ctx.getString(R.string.folder_izin_hilang, dasar)
     }
 
     private fun mimeBerkas(nama: String): String = when {
@@ -309,7 +312,7 @@ object PengelolaUnduhan {
                 if (n == -1) break
                 md.update(buf, 0, n)
             }
-        } ?: throw java.io.IOException("salinan tidak bisa dibaca ulang")
+        } ?: throw GalatUnduh("galat_salinan_tidak_terbaca")
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -358,24 +361,22 @@ object PengelolaUnduhan {
         val resolver = ctx.contentResolver
         val dokumen = DocumentsContract.createDocument(resolver,
             folderDokumen, mimeBerkas(nama), nama)
-            ?: throw java.io.IOException("dokumen tidak tercipta")
+            ?: throw GalatUnduh("galat_dokumen_tidak_tercipta")
         try {
             resolver.openOutputStream(dokumen, "wt")?.use { keluar ->
                 berkas.inputStream().use { masuk ->
                     masuk.copyTo(keluar) }
-            } ?: throw java.io.IOException("folder tidak bisa ditulis")
+            } ?: throw GalatUnduh("galat_folder_tidak_bisa_ditulis")
             val ukuran = runCatching {
                 resolver.openFileDescriptor(dokumen, "r")?.use {
                     it.statSize
                 } ?: -1L
             }.getOrDefault(-1L)
             if (ukuran != berkas.length())
-                throw java.io.IOException(
-                    "salinan tidak utuh (ukuran $ukuran dari " +
-                        "${berkas.length()})")
+                throw GalatUnduh("galat_salinan_tidak_utuh_ukuran",
+                    ukuran, berkas.length())
             if (hashDokumenSaf(ctx, dokumen) != hashBerkas(berkas))
-                throw java.io.IOException(
-                    "salinan tidak utuh (hash tidak cocok)")
+                throw GalatUnduh("galat_salinan_hash")
         } catch (e: Exception) {
             // Salinan gagal tidak ditinggalkan sebagai berkas
             // setengah jadi yang bisa dibuka penonton.
@@ -404,7 +405,7 @@ object PengelolaUnduhan {
      * pesan jelas dikembalikan, unduhan tidak dianggap gagal.
      * Mengembalikan null bila sukses/tidak ada folder pilihan.
      */
-    fun salinKeFolderPilihan(ctx: Context, item: ItemUnduhan): String? {
+    fun salinKeFolderPilihan(ctx: Context, item: ItemUnduhan): GalatUnduh? {
         val pohon = folderPilihan(ctx) ?: return null
         val video = berkasVideo(ctx, item)
         if (item.satuBerkas && video.exists() && video.length() > 0) {
@@ -435,10 +436,8 @@ object PengelolaUnduhan {
                 video.delete()
                 null
             }.getOrElse { e ->
-                "Folder pilihan tidak bisa ditulis (" +
-                    (e.message ?: "izin folder hilang") +
-                    "). Berkas MP4 tetap di folder aplikasi; " +
-                    "pilih ulang folder di Akun > Unduhan."
+                e as? GalatUnduh
+                    ?: GalatUnduh("galat_folder_tidak_bisa_ditulis")
             }
         }
         val audio = berkasAudio(ctx, item)
@@ -457,7 +456,7 @@ object PengelolaUnduhan {
             val folderItemSaf = DocumentsContract.createDocument(
                 resolver, akarDokumen,
                 DocumentsContract.Document.MIME_TYPE_DIR, namaFolder)
-                ?: throw java.io.IOException("folder episode gagal dibuat")
+                ?: throw GalatUnduh("galat_folder_episode")
             var uriVideoBaru = item.uriVideo
             var uriAudioBaru = item.uriAudio
             val petaSub = runCatching { JSONObject(item.uriSub) }
@@ -499,10 +498,8 @@ object PengelolaUnduhan {
             }
             null
         }.getOrElse { e ->
-            "Folder pilihan tidak bisa ditulis (" +
-                (e.message ?: "izin folder hilang") +
-                "). Hasil tetap tersimpan di folder aplikasi; " +
-                "pilih ulang folder di Akun > Unduhan."
+            e as? GalatUnduh
+                ?: GalatUnduh("galat_folder_tidak_bisa_ditulis")
         }
     }
 
@@ -611,8 +608,7 @@ object PengelolaUnduhan {
                         kualitasAktual = 0, lebarAktual = 0,
                         tinggiAktual = 0, audioAktual = "",
                         byteSelesai = 0,
-                        pesan = "Hasil lama belum terverifikasi " +
-                            "resolusi dan audionya, diunduh ulang.")
+                        pesan = Pesan.encode("galat_hasil_lama"))
                     else it.copy(status = StatusUnduhan.ANTRE,
                         subPilihan = baru.subPilihan,
                         subBahasa = baru.subBahasa, pesan = "")
@@ -665,8 +661,7 @@ object PengelolaUnduhan {
                         kualitasAktual = 0, lebarAktual = 0,
                         tinggiAktual = 0, audioAktual = "",
                         byteSelesai = 0,
-                        pesan = "Hasil lama belum terverifikasi " +
-                            "resolusi dan audionya, diunduh ulang.")
+                        pesan = Pesan.encode("galat_hasil_lama"))
                 else -> it
             }
         }
@@ -816,8 +811,7 @@ object PengelolaUnduhan {
                 ubah(ctx, kunci) {
                     it.copy(status = StatusUnduhan.TUNGGU_WIFI,
                         kecepatanBps = 0,
-                        pesan = "Menunggu Wi-Fi. Unduhan lanjut sendiri " +
-                            "saat Wi-Fi tersambung.")
+                        pesan = Pesan.encode("galat_menunggu_wifi"))
                 }
                 // Tunggu di antrean pekerja sampai Wi-Fi kembali
                 // atau penonton membatalkan/menjeda.
@@ -838,9 +832,9 @@ object PengelolaUnduhan {
                 ruangKosong(ctx) < sisaPerkiraan + 50L * 1024 * 1024) {
                 ubah(ctx, kunci) {
                     it.copy(status = StatusUnduhan.GAGAL, kecepatanBps = 0,
-                        pesan = "Ruang kosong tidak cukup. Perkiraan " +
-                            "butuh ${formatUkuran(sisaPerkiraan)}, " +
-                            "tersisa ${formatUkuran(ruangKosong(ctx))}.")
+                        pesan = Pesan.encode("galat_ruang_kurang",
+                            formatUkuran(sisaPerkiraan),
+                            formatUkuran(ruangKosong(ctx))))
                 }
                 return
             }
@@ -856,19 +850,21 @@ object PengelolaUnduhan {
                 val calon = ambilCalonSegar(ctx, itemSegar)
                 if (calon.isEmpty()) throw GalatUnduh(
                     if (itemSegar.audio == "en")
-                        "Dub Inggris tidak tersedia untuk episode ini."
-                    else "Sumber video tidak ditemukan untuk episode ini.")
+                        "galat_dub_inggris_tidak_tersedia"
+                    else "galat_sumber_tidak_ditemukan")
                 // Calon yang benar punya kualitas pilihan; tidak
                 // ada = gagal jujur, tidak turun diam-diam.
                 var terpilih: Calon? = null
-                var galatKualitas = ""
+                var galatKualitas: GalatUnduh? = null
                 for (c in calon) {
                     val cocok = withContext(Dispatchers.IO) {
                         runCatching {
                             MesinUnduh.probeKualitas(Katalog.http, c,
                                 itemSegar.durasiDetik)
                         }.getOrElse { e ->
-                            galatKualitas = e.message ?: ""
+                            galatKualitas = e as? GalatUnduh
+                                ?: GalatUnduh("galat_unduh_umum",
+                                    e.message ?: e.javaClass.simpleName)
                             emptyMap()
                         }
                     }
@@ -881,11 +877,12 @@ object PengelolaUnduhan {
                         break
                     }
                 }
-                val calonPilih = terpilih ?: throw GalatUnduh(
-                    "Kualitas ${itemSegar.kualitas}p tidak tersedia " +
-                        "untuk episode ini. Hapus lalu pilih kualitas lain." +
-                        if (galatKualitas.isNotBlank())
-                            " ($galatKualitas)" else "")
+                val calonPilih = terpilih ?: throw (
+                    galatKualitas?.let {
+                        GalatUnduh("galat_kualitas_pilih_lain_detail",
+                            itemSegar.kualitas, it)
+                    } ?: GalatUnduh("galat_kualitas_pilih_lain",
+                        itemSegar.kualitas))
                 try {
                     unduhSatu(ctx, item(kunci) ?: return, calonPilih)
                     break
@@ -893,7 +890,7 @@ object PengelolaUnduhan {
                     // Tautan basi di tengah jalan: ambil calon segar
                     // sekali lagi dan lanjut dari indeks segmen.
                     if (percobaanSegar >= 2 ||
-                        !(e.message ?: "").contains("kedaluwarsa"))
+                        e.kunci != "galat_tautan_kedaluwarsa")
                         throw e
                 }
             }
@@ -904,8 +901,7 @@ object PengelolaUnduhan {
                         StatusUnduhan.TUNGGU_WIFI else StatusUnduhan.JEDA,
                     kecepatanBps = 0,
                     pesan = if (e.karenaWifi)
-                        "Menunggu Wi-Fi. Unduhan lanjut sendiri " +
-                            "saat Wi-Fi tersambung." else "")
+                        Pesan.encode("galat_menunggu_wifi") else "")
             }
             if (e.karenaWifi) {
                 // Antre ulang di belakang supaya pekerja menunggu
@@ -934,7 +930,9 @@ object PengelolaUnduhan {
             if (e is kotlinx.coroutines.CancellationException) throw e
             ubah(ctx, kunci) {
                 it.copy(status = StatusUnduhan.GAGAL, kecepatanBps = 0,
-                    pesan = e.message ?: "Unduhan gagal.")
+                    pesan = (e as? GalatUnduh)?.tersimpan()
+                        ?: Pesan.encode("galat_unduh_umum",
+                            e.message ?: e.javaClass.simpleName))
             }
         } finally {
             if (kunciJalan == kunci) kunciJalan = null
@@ -964,12 +962,12 @@ object PengelolaUnduhan {
         val resolusi = if (item.lebarAktual > 0)
             "${item.lebarAktual}x${item.tinggiAktual}" else
             "${item.kualitasAktual}p"
-        val tempat = if (item.uriVideo.isNotBlank())
-            "di folder pilihan" else "di folder aplikasi"
         val nama = item.namaBerkasAkhir.ifBlank {
             namaHasilUnduhan(item) }
-        return "Selesai terverifikasi $resolusi, audio " +
-            "${item.audioAktual.ifBlank { "AAC" }} $tempat: $nama"
+        return Pesan.encode(
+            if (item.uriVideo.isNotBlank()) "selesai_folder_pilihan"
+            else "selesai_folder_aplikasi",
+            resolusi, item.audioAktual.ifBlank { "AAC" }, nama)
     }
 
     /**
@@ -990,11 +988,9 @@ object PengelolaUnduhan {
         if (adaFolderPilihan &&
                 (item(kunci)?.uriVideo.isNullOrBlank() ||
                     pesanFolder != null)) {
-            throw GalatUnduh(
-                (pesanFolder ?: "Folder pilihan tidak bisa ditulis. ") +
-                    "Hasil terverifikasi tetap di folder aplikasi; " +
-                    "pilih ulang folder lalu tekan ulang untuk " +
-                    "menyalinnya.")
+            throw GalatUnduh("galat_folder_hasil_tetap",
+                pesanFolder
+                    ?: GalatUnduh("galat_folder_tidak_bisa_ditulis"))
         }
         val akhir = item(kunci) ?: item
         ubah(ctx, kunci) {
@@ -1203,10 +1199,8 @@ object PengelolaUnduhan {
         val subAkhir = (berhasil + item.subBahasa)
             .filter { it in bahasa }.distinct()
         if (subAkhir.toSet() != bahasa.toSet())
-            throw GalatUnduh(
-                "Subtitel pilihan belum lengkap terunduh " +
-                    "(${subAkhir} dari $bahasa). Tekan ulang " +
-                    "untuk mengambil subtitelnya.")
+            throw GalatUnduh("galat_sub_belum_lengkap",
+                subAkhir.toString(), bahasa.toString())
         ubah(ctx, kunci) {
             it.copy(subBahasa = subAkhir)
         }
@@ -1225,19 +1219,13 @@ object PengelolaUnduhan {
             }
             if (subTanam.map { it.bahasa }.toSet() !=
                     subAkhir.toSet())
-                throw GalatUnduh(
-                    "Berkas subtitel pilihan tidak lengkap untuk " +
-                        "ditanam. Tekan ulang.")
+                throw GalatUnduh("galat_berkas_sub_tidak_lengkap")
             val ruangMux = berkasV.length() +
                 (berkasA?.length() ?: 0L) + 50L * 1024 * 1024
             if (!berkasV.exists() || berkasV.length() == 0L)
-                throw GalatUnduh(
-                    "Berkas video tidak ditemukan untuk digabung. " +
-                        "Tekan ulang.")
+                throw GalatUnduh("galat_berkas_video_hilang")
             if (ruangKosong(ctx) < ruangMux)
-                throw GalatUnduh(
-                    "Ruang kosong tidak cukup untuk menggabung " +
-                        "satu berkas. Kosongkan ruang lalu tekan ulang.")
+                throw GalatUnduh("galat_ruang_gabung")
             val hasilMux = File(folderItem(ctx, itemMux), "hasil.mp4")
             val galat = withContext(Dispatchers.IO) {
                 MuxMp4.gabung(berkasV, berkasA, subTanam, hasilMux,
@@ -1250,9 +1238,11 @@ object PengelolaUnduhan {
                 // dan nolkan indeks supaya Ulang benar mengambil
                 // calon segar lain, bukan mengulang berkas buruk
                 // yang sama dari shortcut indeks lengkap.
-                val sumberBuruk = galat.contains("Resolusi") ||
-                    galat.contains("Trek audio tidak ditemukan") ||
-                    galat.contains("Tidak ada sampel audio")
+                val sumberBuruk = galat.kunci in setOf(
+                    "galat_resolusi_hasil", "galat_resolusi_sumber",
+                    "galat_trek_audio_hilang",
+                    "galat_sampel_audio_kosong",
+                    "galat_hasil_tanpa_audio")
                 if (sumberBuruk) {
                     berkasV.delete(); berkasA?.delete()
                     berkasSebagian(ctx, itemMux).delete()
@@ -1268,9 +1258,7 @@ object PengelolaUnduhan {
                             byteSelesai = 0)
                     }
                 }
-                throw GalatUnduh(
-                    "Hasil unduhan belum lulus verifikasi: $galat " +
-                        "Tidak disimpan sebagai sukses. Tekan ulang.")
+                throw GalatUnduh("galat_verifikasi", galat)
             }
             val tujuan = File(folderItem(ctx, itemMux), "video.mp4")
             if (berkasV != tujuan) berkasV.delete()

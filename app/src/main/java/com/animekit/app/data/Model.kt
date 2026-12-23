@@ -1,5 +1,8 @@
 package com.animekit.app.data
 
+import android.content.Context
+import com.animekit.app.R
+
 data class Judul(
     val id: Int,
     val judul: String,
@@ -98,40 +101,71 @@ data class Calon(
     val urlAudioLokal: String = "",
 )
 
-fun labelGenre(g: String): String = when (g.trim()) {
-    "Action" -> "Aksi"; "Adventure" -> "Petualangan"; "Comedy" -> "Komedi"
-    "Drama" -> "Drama"; "Fantasy" -> "Fantasi"; "Horror" -> "Horor"
-    "Mystery" -> "Misteri"; "Romance" -> "Romantis"; "Sci-Fi" -> "Fiksi Ilmiah"
-    "Slice of Life" -> "Kehidupan"; "Sports" -> "Olahraga"
-    "Supernatural" -> "Supernatural"; "Thriller" -> "Thriller"
-    "Award Winning" -> "Pemenang Penghargaan"; "Suspense" -> "Tegang"
-    "Ecchi" -> "Ecchi"; "Mahou Shoujo" -> "Gadis Penyihir"
-    "Mecha" -> "Mecha"; "Music" -> "Musik"
-    "Psychological" -> "Psikologis"; "Isekai" -> "Isekai"
-    "Shounen" -> "Shounen"; "Shoujo" -> "Shoujo"
-    "Seinen" -> "Seinen"; "Josei" -> "Josei"
-    "Martial Arts" -> "Bela Diri"; "School" -> "Sekolah"
-    "Historical" -> "Sejarah"; "Military" -> "Militer"
-    "Space" -> "Luar Angkasa"; "Vampire" -> "Vampir"
-    "Demons" -> "Iblis"; "Magic" -> "Sihir"; "Game" -> "Permainan"
-    "Parody" -> "Parodi"; "Samurai" -> "Samurai"; "Police" -> "Polisi"
-    "Cars" -> "Mobil"; "Kids" -> "Anak"; "Dementia" -> "Psikologis"
-    // Genre tak dikenal tidak tampil Inggris mentah ke penonton.
-    // Audit bahasa di build menjaga daftar ini tetap lengkap.
-    else -> "Lainnya"
-}
+/** Label genre mengikuti Bahasa Aplikasi; kunci genre katalog
+ *  (Inggris) adalah data pembanding, bukan teks tampil. Genre tak
+ *  dikenal tampil "Lainnya" dalam bahasa aplikasi, tidak mentah. */
+fun labelGenre(ctx: Context, g: String): String = ctx.getString(when (g.trim()) {
+    "Action" -> R.string.genre_aksi
+    "Adventure" -> R.string.genre_petualangan
+    "Comedy" -> R.string.genre_komedi
+    "Drama" -> R.string.genre_drama
+    "Fantasy" -> R.string.genre_fantasi
+    "Horror" -> R.string.genre_horor
+    "Mystery" -> R.string.genre_misteri
+    "Romance" -> R.string.genre_romantis
+    "Sci-Fi" -> R.string.genre_fiksi_ilmiah
+    "Slice of Life" -> R.string.genre_kehidupan
+    "Sports" -> R.string.genre_olahraga
+    "Supernatural" -> R.string.genre_supernatural
+    "Thriller" -> R.string.genre_thriller
+    "Award Winning" -> R.string.genre_pemenang_penghargaan
+    "Suspense" -> R.string.genre_tegang
+    "Ecchi" -> R.string.genre_ecchi
+    "Mahou Shoujo" -> R.string.genre_gadis_penyihir
+    "Mecha" -> R.string.genre_mecha
+    "Music" -> R.string.genre_musik
+    "Psychological" -> R.string.genre_psikologis
+    "Isekai" -> R.string.genre_isekai
+    "Shounen" -> R.string.genre_shounen
+    "Shoujo" -> R.string.genre_shoujo
+    "Seinen" -> R.string.genre_seinen
+    "Josei" -> R.string.genre_josei
+    "Martial Arts" -> R.string.genre_bela_diri
+    "School" -> R.string.genre_sekolah
+    "Historical" -> R.string.genre_sejarah
+    "Military" -> R.string.genre_militer
+    "Space" -> R.string.genre_luar_angkasa
+    "Vampire" -> R.string.genre_vampir
+    "Demons" -> R.string.genre_iblis
+    "Magic" -> R.string.genre_sihir
+    "Game" -> R.string.genre_permainan
+    "Parody" -> R.string.genre_parodi
+    "Samurai" -> R.string.genre_samurai
+    "Police" -> R.string.genre_polisi
+    "Cars" -> R.string.genre_mobil
+    "Kids" -> R.string.genre_anak
+    "Dementia" -> R.string.genre_psikologis
+    else -> R.string.genre_lainnya
+})
 
-fun labelFormat(f: String): String = when (f.uppercase()) {
-    "TV" -> "Serial TV"; "TV_SHORT" -> "TV Pendek"; "MOVIE" -> "Film"
-    "ONA" -> "ONA"; "OVA" -> "OVA"; "SPECIAL" -> "Spesial"; "MUSIC" -> "Musik"
+fun labelFormat(ctx: Context, f: String): String = when (f.uppercase()) {
+    "TV" -> ctx.getString(R.string.format_serial_tv)
+    "TV_SHORT" -> ctx.getString(R.string.format_tv_pendek)
+    "MOVIE" -> ctx.getString(R.string.format_film)
+    "ONA" -> "ONA"; "OVA" -> "OVA"
+    "SPECIAL" -> ctx.getString(R.string.format_spesial)
+    "MUSIC" -> ctx.getString(R.string.format_musik)
     else -> f.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
 }
 
-fun labelStatus(s: String): String = when (s.uppercase()) {
-    "FINISHED" -> "Selesai"; "RELEASING" -> "Sedang Tayang"
-    "NOT_YET_RELEASED" -> "Belum Tayang"; "CANCELLED" -> "Dibatalkan"
+fun labelStatus(ctx: Context, s: String): String = when (s.uppercase()) {
+    "FINISHED" -> ctx.getString(R.string.status_selesai)
+    "RELEASING" -> ctx.getString(R.string.status_tayang)
+    "NOT_YET_RELEASED" -> ctx.getString(R.string.status_belum_tayang)
+    "CANCELLED" -> ctx.getString(R.string.status_dibatalkan)
     else -> s.lowercase().replaceFirstChar { it.uppercase() }
 }
+
 
 
 

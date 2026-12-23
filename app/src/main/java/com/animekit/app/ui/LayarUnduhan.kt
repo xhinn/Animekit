@@ -241,7 +241,7 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                 Text(androidx.compose.ui.res.stringResource(
                     R.string.subtitel_daftar,
                     item.subBahasa.joinToString(", ") {
-                        namaBahasaSub(it) }),
+                        namaBahasaSub(ctx, it) }),
                     color = TintaLembut, fontSize = 12.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
@@ -334,7 +334,7 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
                 formatUkuran(item.byteSelesai), ukuran))
             if (item.kecepatanBps > 0)
                 append(" · ${formatUkuran(item.kecepatanBps)}/s")
-            val sisa = formatSisaWaktu(item.sisaDetik)
+            val sisa = formatSisaWaktu(LocalContext.current, item.sisaDetik)
             if (sisa.isNotEmpty()) append(" · $sisa")
         }
         StatusUnduhan.ANTRE -> androidx.compose.ui.res.stringResource(
@@ -346,9 +346,13 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
             androidx.compose.ui.res.stringResource(
                 R.string.menunggu_wifi) + " · $persen%"
         StatusUnduhan.GAGAL ->
+            // Pesan galat tersimpan berkunci stabil; tampil dalam
+            // Bahasa Aplikasi kini. Pesan lama polos apa adanya.
             item.pesan.ifBlank {
                 androidx.compose.ui.res.stringResource(
                     R.string.unduhan_gagal) }
+                .let { com.animekit.app.data.Pesan.tampil(
+                    LocalContext.current, it) }
     }
 }
 
@@ -386,7 +390,7 @@ fun BarisFolderUnduhan() {
                 }
             }.getOrNull()?.takeIf { it.isNotBlank() }
                 ?: uri.lastPathSegment?.substringAfterLast(":")
-                ?: "Folder pilihan"
+                ?: ctx.getString(R.string.folder_pilihan)
             Simpanan.ubahFolderUnduhan(ctx, uri.toString(), namaBaru)
             nama = PengelolaUnduhan.namaFolderTujuan(ctx)
         }
@@ -452,8 +456,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         } ?: emptyList()
         val bersih = calon.filter { it.bersih && it.selaras }
         if (bersih.isEmpty()) {
-            galat = "Sumber video episode ini belum ditemukan. " +
-                "Coba lagi sebentar lagi."
+            galat = ctx.getString(R.string.sumber_belum_ditemukan)
             memuat = false
             return@LaunchedEffect
         }
@@ -647,14 +650,10 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                 }
                 onSelesai(when {
                     baru > 0 && sudahAda > 0 ->
-                        "$baru episode masuk antrean unduhan, " +
-                            "$sudahAda sudah ada."
-                    baru > 0 -> if (baru == 1)
-                        "Episode masuk antrean unduhan. " +
-                            "Lihat di Pustaka > Unduhan."
-                    else "$baru episode masuk antrean unduhan, " +
-                        "jalan satu-satu. Lihat di Pustaka > Unduhan."
-                    else -> "Episode ini sudah ada di unduhan."
+                        ctx.getString(R.string.antre_campur, baru, sudahAda)
+                    baru == 1 -> ctx.getString(R.string.antre_satu)
+                    baru > 0 -> ctx.getString(R.string.antre_banyak, baru)
+                    else -> ctx.getString(R.string.sudah_di_unduhan)
                 })
             }) { Text(androidx.compose.ui.res.stringResource(R.string.unduh), color = if (bisaUnduh) Putih
                 else TintaLembut) }

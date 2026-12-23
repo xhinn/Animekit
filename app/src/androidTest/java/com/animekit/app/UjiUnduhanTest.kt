@@ -754,7 +754,8 @@ class UjiUnduhanTest {
         val galatSalah = MuxMp4.gabung(aac, null, emptyList(),
             hasilSalah, kualitasMau = 720, subMau = emptyList())
         assertTrue("kualitas salah harus gagal: $galatSalah",
-            galatSalah != null && galatSalah.contains("Resolusi"))
+            galatSalah != null && galatSalah.kunci in setOf(
+                "galat_resolusi_sumber", "galat_resolusi_hasil"))
         assertFalse(hasilSalah.exists())
         // Video bisu tidak pernah jadi sukses.
         val bisu = salinAsset("uji480-bisu.ts")
@@ -762,7 +763,8 @@ class UjiUnduhanTest {
         val galatBisu = MuxMp4.gabung(bisu, null, emptyList(),
             hasilBisu, kualitasMau = 480, subMau = emptyList())
         assertTrue("video bisu harus gagal: $galatBisu",
-            galatBisu != null && galatBisu.contains("audio"))
+            galatBisu != null &&
+                galatBisu.kunci.contains("audio"))
         assertFalse(hasilBisu.exists())
         catat("gerbang resolusi + bisu lulus")
         // AC3/EAC3/Opus: sukses wajib AAC terbukti probe;
@@ -785,7 +787,9 @@ class UjiUnduhanTest {
                 assertFalse("$nama gagal tetapi berkas tertinggal",
                     hasil.exists())
                 assertTrue("$nama galat tidak jelas: $galat",
-                    galat.contains("AAC") || galat.contains("audio"))
+                    galat.kunci.contains("aac") ||
+                        galat.kunci.contains("audio") ||
+                        galat.kunci.contains("decoder"))
                 catat("$nama gagal jelas di emulator: $galat")
             }
         }

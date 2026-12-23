@@ -57,6 +57,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UjiPutarTest {
 
+    private fun konteksId(): android.content.Context {
+        val dasar = InstrumentationRegistry.getInstrumentation()
+            .targetContext
+        val locale = java.util.Locale.forLanguageTag("id")
+        val konfigurasi =
+            android.content.res.Configuration(
+                dasar.resources.configuration)
+        konfigurasi.setLocale(locale)
+        konfigurasi.setLocales(android.os.LocaleList(locale))
+        return dasar.createConfigurationContext(konfigurasi)
+    }
+
     @Test
     fun kebijakanUlangCepatMenyerahKeCalonBerikut() {
         // 403/404/410: ulang URL sama tidak menyembuhkan, langsung
@@ -91,12 +103,13 @@ class UjiPutarTest {
         assertTrue(normalisasiBahasaSub("", "in") == "id")
         assertTrue(normalisasiBahasaSub("English", "eng") == "en")
         assertTrue(normalisasiBahasaSub("Português", "pt-BR") == "pt")
-        assertTrue(namaBahasaSub("id") == "Bahasa Indonesia")
-        assertTrue(namaBahasaSub("in") == "Bahasa Indonesia")
-        assertTrue(namaBahasaSub("en") == "Inggris")
-        assertTrue(namaBahasaSub("off") == "Mati")
+        val ctxId = konteksId()
+        assertTrue(namaBahasaSub(ctxId, "id") == "Bahasa Indonesia")
+        assertTrue(namaBahasaSub(ctxId, "in") == "Bahasa Indonesia")
+        assertTrue(namaBahasaSub(ctxId, "en") == "Inggris")
+        assertTrue(namaBahasaSub(ctxId, "off") == "Mati")
         // Kode tak dikenal tidak tampil mentah ke penonton.
-        assertTrue(namaBahasaSub("xx") == "Bahasa Lain")
+        assertTrue(namaBahasaSub(ctxId, "xx") == "Bahasa Lain")
         Log.i("UjiPutar", "normalisasi bahasa id/in/ind/Indonesia/" +
             "Bahasa Indonesia/Indonesian semua jadi id")
     }
@@ -115,11 +128,12 @@ class UjiPutarTest {
             "Slice of Life" to "Kehidupan", "Sports" to "Olahraga",
             "Supernatural" to "Supernatural",
             "Thriller" to "Thriller")
+        val ctxId = konteksId()
         peta.forEach { (inggris, indonesia) ->
             assertTrue("$inggris -> $indonesia",
-                labelGenre(inggris) == indonesia) }
+                labelGenre(ctxId, inggris) == indonesia) }
         // Genre baru tak dikenal tidak tampil Inggris mentah.
-        assertTrue(labelGenre("GenreBaruInggris") == "Lainnya")
+        assertTrue(labelGenre(ctxId, "GenreBaruInggris") == "Lainnya")
         Log.i("UjiPutar", "label genre AniList semua Indonesia, " +
             "tak dikenal jadi Lainnya")
     }
@@ -160,10 +174,10 @@ class UjiPutarTest {
         assertTrue(ukuranEmber(480) == (854 to 480))
         // Label panel sinkron: Otomatis menampilkan ember
         // efektif jalan, manual menampilkan ember pilihan.
-        assertTrue(Kualitas.labelMode(0, 720) == "Otomatis • 720p")
-        assertTrue(Kualitas.labelMode(0, 1080) == "Otomatis • 1080p")
-        assertTrue(Kualitas.labelMode(0, 0) == "Otomatis")
-        assertTrue(Kualitas.labelMode(720, 1080) == "720p")
+        assertTrue(Kualitas.labelMode("Otomatis", 0, 720) == "Otomatis • 720p")
+        assertTrue(Kualitas.labelMode("Otomatis", 0, 1080) == "Otomatis • 1080p")
+        assertTrue(Kualitas.labelMode("Otomatis", 0, 0) == "Otomatis")
+        assertTrue(Kualitas.labelMode("Otomatis", 720, 1080) == "720p")
         // Migrasi sekali: simpanan lama 720 manual -> Otomatis;
         // sesudah migrasi, manual 720 baru dihormati.
         assertTrue(Kualitas.migrasiMode(720, sudahMigrasi = false) == 0)

@@ -25,7 +25,6 @@ import kotlin.coroutines.coroutineContext
  * dari server penyiap, yang disimpan hanya indeks segmennya.
  */
 
-class GalatUnduh(pesan: String) : Exception(pesan)
 
 /** Jeda diminta penonton atau Wi-Fi hilang: berkas sebagian tetap. */
 class JedaUnduh(val karenaWifi: Boolean = false) : Exception("jeda")
@@ -109,7 +108,7 @@ object UraiHls {
              kunciPlaylist: String = ""): DaftarPutarHls {
         val bersih = Sumber.bukaPlaylist(teks, kunciPlaylist)
         if (!bersih.contains("#EXTM3U"))
-            throw GalatUnduh("Daftar putar video tidak terbaca.")
+            throw GalatUnduh("galat_daftar_putar")
         val varian = mutableListOf<VarianHls>()
         val segmen = mutableListOf<SegmenHls>()
         // Rendisi audio terpisah EXT-X-MEDIA TYPE=AUDIO: grup,
@@ -372,19 +371,18 @@ object MesinUnduh {
                 http.newCall(permintaan(calon, url, rentang))
                     .execute().use { r ->
                         if (r.code == 403 || r.code == 404 || r.code == 410)
-                            throw GalatUnduh(
-                                "Tautan video sudah kedaluwarsa (HTTP ${r.code}).")
+                            throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
                         if (!r.isSuccessful)
                             throw IOException("HTTP ${r.code}")
                         val isi = r.body?.bytes()
-                            ?: throw IOException("isi kosong")
+                            ?: throw IOException("empty")
                         if (rentang != null && r.code == 200) {
                             // Gudang mengabaikan Range: potong sendiri
                             // bila berkas utuhnya memang terkirim.
                             val mulai = rentang.first.toInt()
                             val akhir = mulai + rentang.second.toInt()
                             if (akhir > isi.size) throw GalatUnduh(
-                                "Gudang video tidak mendukung lanjut unduhan.")
+                                "galat_lanjut_tidak_didukung")
                             return isi.copyOfRange(mulai, akhir)
                         }
                         return isi
@@ -396,8 +394,8 @@ object MesinUnduh {
                 if (coba < 2) Thread.sleep(1000L * (coba + 1))
             }
         }
-        throw GalatUnduh("Segmen video gagal diambil: " +
-            (galatTerakhir?.message ?: "jaringan"))
+        throw GalatUnduh("galat_segmen",
+            galatTerakhir?.message ?: "network")
     }
 
     private fun ambilTeks(http: OkHttpClient, calon: Calon,
@@ -472,8 +470,7 @@ object MesinUnduh {
         if (calon.url.contains(".mp4")) {
             if (calon.tinggi != kualitas ||
                     calon.kualitas != listOf(kualitas))
-                throw GalatUnduh(
-                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
+                throw GalatUnduh("galat_kualitas_tidak_tersedia", kualitas)
             return unduhBerkasLangsung(http, calon, berkasSebagian,
                 kontrol, onProgres)
         }
@@ -485,8 +482,7 @@ object MesinUnduh {
         if (master.varian.isNotEmpty()) {
             val varian = UraiHls.pilihVarian(master.varian, kualitas,
                 calon.tinggi)
-                ?: throw GalatUnduh(
-                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
+                ?: throw GalatUnduh("galat_kualitas_tidak_tersedia", kualitas)
             bandwidth = varian.bandwidth
             if (varian.audioGrup != null && !varian.audioTerpisah) {
                 // Grup audio dinyatakan tetapi rendisinya tidak
@@ -497,18 +493,14 @@ object MesinUnduh {
                 val audioMenyatu = listOf("mp4a", "ac-3", "ec-3",
                     "opus", "mp3").any { it in codecs }
                 if (!audioMenyatu) throw GalatUnduh(
-                    "Audio episode ini tidak terbaca dari daftar " +
-                        "putar, unduhan dihentikan supaya tidak " +
-                        "menyimpan video bisu.")
+                    "galat_audio_tidak_terbaca")
             }
             if (varian.audioTerpisah) {
                 rendisi = UraiHls.pilihRendisiAudio(
                     varian.rendisiAudio, bahasaAudio)
-                    ?: throw GalatUnduh(
-                        "Audio bahasa pilihan tidak tersedia untuk " +
-                            "episode ini.")
+                    ?: throw GalatUnduh("galat_audio_bahasa")
                 if (berkasAudioSebagian == null) throw GalatUnduh(
-                    "Format audio terpisah episode ini belum didukung unduhan.")
+                    "galat_audio_terpisah")
             }
             daftar = UraiHls.urai(ambilTeks(http, calon, varian.url),
                 varian.url, calon.kunciPlaylist)
@@ -522,14 +514,13 @@ object MesinUnduh {
             // terunduh HD yang dilaporkan pengguna.
             if (calon.tinggi != kualitas ||
                 calon.kualitas != listOf(kualitas))
-                throw GalatUnduh(
-                    "Kualitas ${kualitas}p tidak tersedia untuk episode ini.")
+                throw GalatUnduh("galat_kualitas_tidak_tersedia", kualitas)
             daftar = master
         }
         if (daftar.enkripsiTakDidukung) throw GalatUnduh(
-            "Enkripsi video episode ini belum didukung unduhan.")
+            "galat_enkripsi_video")
         if (daftar.segmen.isEmpty()) throw GalatUnduh(
-            "Daftar segmen video kosong.")
+            "galat_segmen_video_kosong")
         // Daftar putar audio rendisi terpilih; master audio
         // dipilih varian bandwidth terbesarnya.
         var daftarAudio: DaftarPutarHls? = null
@@ -545,9 +536,9 @@ object MesinUnduh {
                     calon.kunciPlaylist)
             }
             if (audio.enkripsiTakDidukung) throw GalatUnduh(
-                "Enkripsi audio episode ini belum didukung unduhan.")
+                "galat_enkripsi_audio")
             if (audio.segmen.isEmpty()) throw GalatUnduh(
-                "Daftar segmen audio kosong.")
+                "galat_segmen_audio_kosong")
             daftarAudio = audio
         }
         val totalVideo = daftar.segmen.size
@@ -745,10 +736,9 @@ object MesinUnduh {
         var byteSesi = 0L
         http.newCall(req).execute().use { r ->
             if (r.code == 403 || r.code == 404 || r.code == 410)
-                throw GalatUnduh(
-                    "Tautan video sudah kedaluwarsa (HTTP ${r.code}).")
+                throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
             if (!r.isSuccessful) throw GalatUnduh(
-                "Video gagal diambil (HTTP ${r.code}).")
+                "galat_video_gagal_http", r.code)
             if (sudah > 0 && r.code == 200) {
                 // Gudang mengabaikan Range: mulai dari nol jujur.
                 sudah = 0
@@ -762,7 +752,7 @@ object MesinUnduh {
                 else -> r.body?.contentLength()?.takeIf { it > 0 } ?: 0L
             }
             val sumber = r.body?.byteStream()
-                ?: throw GalatUnduh("Isi video kosong.")
+                ?: throw GalatUnduh("galat_isi_video_kosong")
             FileOutputStream(berkasSebagian, sudah > 0).use { keluar ->
                 val buf = ByteArray(128 * 1024)
                 while (true) {
@@ -790,7 +780,7 @@ object MesinUnduh {
                 }
             }
             if (totalByte > 0 && sudah < totalByte) throw GalatUnduh(
-                "Unduhan terputus di tengah. Tekan ulang untuk lanjut.")
+                "galat_unduhan_terputus")
             return HasilMesin("mp4", 100, sudah, 0.0)
         }
     }

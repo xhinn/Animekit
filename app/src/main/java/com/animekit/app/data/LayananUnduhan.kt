@@ -13,6 +13,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.animekit.app.MainActivity
+import com.animekit.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +36,8 @@ class LayananUnduhan : Service() {
         PengelolaUnduhan.siapkan(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm?.createNotificationChannel(NotificationChannel(
-            KANAL, "Unduhan", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Kemajuan unduhan episode"
+            KANAL, getString(R.string.unduhan), NotificationManager.IMPORTANCE_LOW).apply {
+            description = getString(R.string.kanal_unduhan_ket)
             setShowBadge(false)
         })
         mulaiDepan(notifikasiAwal())
@@ -101,7 +102,7 @@ class LayananUnduhan : Service() {
     private fun notifikasiAwal(): Notification =
         NotificationCompat.Builder(this, KANAL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Menyiapkan unduhan")
+            .setContentTitle(getString(R.string.menyiapkan_unduhan))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -111,21 +112,21 @@ class LayananUnduhan : Service() {
         val antre = daftar.count { it.status == StatusUnduhan.ANTRE }
         val persen = (item.progres * 100).toInt()
         val rincian = buildString {
-            append("Episode ${item.episode} · ${item.kualitas}p")
+            append(getString(R.string.notif_episode_kualitas, item.episode, item.kualitas))
             if (item.status == StatusUnduhan.TUNGGU_WIFI)
-                append(" · menunggu Wi-Fi")
+                append(" · " + getString(R.string.notif_menunggu_wifi))
             else if (item.status == StatusUnduhan.ANTRE)
-                append(" · antre")
+                append(" · " + getString(R.string.notif_antre))
             else if (item.status == StatusUnduhan.JEDA)
-                append(" · jeda · $persen%")
+                append(" · " + getString(R.string.notif_jeda) + " · $persen%")
             else {
                 append(" · $persen%")
                 if (item.kecepatanBps > 0)
-                    append(" · ${formatUkuran(item.kecepatanBps)}/dtk")
-                val sisa = formatSisaWaktu(item.sisaDetik)
+                    append(" · ${formatUkuran(item.kecepatanBps)}/s")
+                val sisa = formatSisaWaktu(this, item.sisaDetik)
                 if (sisa.isNotEmpty()) append(" · $sisa")
             }
-            if (antre > 0) append(" · $antre antre")
+            if (antre > 0) append(" · " + getString(R.string.notif_antre_jumlah, antre))
         }
         val buka = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java)
@@ -142,13 +143,13 @@ class LayananUnduhan : Service() {
             .setProgress(100, persen,
                 item.status != StatusUnduhan.JALAN)
         if (item.status == StatusUnduhan.JEDA) {
-            pembangun.addAction(0, "Lanjut",
+            pembangun.addAction(0, getString(R.string.lanjut),
                 maksudAksi("lanjut", item.kunci))
         } else {
-            pembangun.addAction(0, "Jeda",
+            pembangun.addAction(0, getString(R.string.jeda),
                 maksudAksi("jeda", item.kunci))
         }
-        pembangun.addAction(0, "Batal", maksudAksi("batal", item.kunci))
+        pembangun.addAction(0, getString(R.string.batal), maksudAksi("batal", item.kunci))
         return pembangun.build()
     }
 

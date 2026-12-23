@@ -161,26 +161,21 @@ object MuxMp4 {
     fun verifikasi(berkas: File, kualitasMau: Int,
                    subMau: List<String>? = null): HasilProbe {
         val hasil = probe(berkas) ?: throw GalatUnduh(
-            "Hasil unduhan tidak terbaca untuk diverifikasi.")
+            "galat_hasil_tidak_terbaca")
         if (hasil.mimeVideo.isEmpty()) throw GalatUnduh(
-            "Hasil unduhan tidak punya trek video.")
+            "galat_hasil_tanpa_video")
         if (kualitasMau > 0 && hasil.kelasKualitas != kualitasMau)
-            throw GalatUnduh(
-                "Resolusi hasil ${hasil.lebar}x${hasil.tinggi} " +
-                    "tidak sesuai pilihan ${kualitasMau}p; " +
-                    "unduhan tidak disimpan sebagai sukses.")
+            throw GalatUnduh("galat_resolusi_hasil",
+                "${hasil.lebar}x${hasil.tinggi}", kualitasMau)
         if (hasil.mimeAudio.isEmpty()) throw GalatUnduh(
-            "Hasil unduhan tidak punya trek audio; video bisu " +
-                "tidak disimpan sebagai sukses.")
+            "galat_hasil_tanpa_audio")
         if (hasil.mimeAudio.lowercase() !in AUDIO_DIDUKUNG)
-            throw GalatUnduh(
-                "Audio hasil ${hasil.labelAudio} belum AAC; " +
-                    "pemutar umum bisa tidak membunyikannya.")
+            throw GalatUnduh("galat_audio_belum_aac", hasil.labelAudio)
         if (subMau != null) {
             val mauIso = subMau.map { bahasaIso3(it) }.toSet()
             if (hasil.subBahasa.toSet() != mauIso) throw GalatUnduh(
-                "Subtitel hasil ${hasil.subBahasa} tidak sesuai " +
-                    "pilihan $subMau.")
+                "galat_sub_hasil", hasil.subBahasa.toString(),
+                subMau.toString())
         }
         return hasil
     }
@@ -189,12 +184,12 @@ object MuxMp4 {
      * Gabung [berkasVideo] (+ [berkasAudio] terpisah bila ada,
      * kalau tidak audio diambil dari berkas video) dan
      * subtitel [subs] ke [tujuan] MP4 satu berkas.
-     * Mengembalikan null sukses, atau pesan sebab gagal.
+     * Mengembalikan null sukses, atau galat berkunci sebab gagal.
      */
     fun gabung(berkasVideo: File, berkasAudio: File?,
                subs: List<SubTanam>, tujuan: File,
                kualitasMau: Int = 0,
-               subMau: List<String>? = null): String? {
+               subMau: List<String>? = null): GalatUnduh? {
         val sementara = File(tujuan.parentFile, tujuan.name + ".mux")
         val audioAac = File(tujuan.parentFile,
             tujuan.name + ".audio-aac.m4a")
@@ -203,15 +198,12 @@ object MuxMp4 {
             // berlabel 1080p tetapi isinya 720p berhenti di sini.
             if (kualitasMau > 0) {
                 val sumber = probe(berkasVideo) ?: throw GalatUnduh(
-                    "Berkas video sumber tidak terbaca.")
+                    "galat_sumber_tidak_terbaca")
                 if (sumber.mimeVideo.isEmpty()) throw GalatUnduh(
-                    "Trek video tidak ditemukan untuk digabung.")
+                    "galat_trek_video_hilang")
                 if (sumber.kelasKualitas != kualitasMau)
-                    throw GalatUnduh(
-                        "Resolusi sumber ${sumber.lebar}x" +
-                            "${sumber.tinggi} tidak sesuai pilihan " +
-                            "${kualitasMau}p; unduhan tidak " +
-                            "disimpan sebagai sukses.")
+                    throw GalatUnduh("galat_resolusi_sumber",
+                        "${sumber.lebar}x${sumber.tinggi}", kualitasMau)
             }
             // Audio wajib: dari berkas terpisah bila ada, kalau
             // tidak dari berkas video. Tidak ada trek audio =
@@ -221,9 +213,7 @@ object MuxMp4 {
                 ?: berkasVideo
             val probeAudio = probe(berkasSumberAudio)
             if (probeAudio == null || probeAudio.mimeAudio.isEmpty())
-                throw GalatUnduh(
-                    "Trek audio tidak ditemukan; video bisu " +
-                        "tidak disimpan sebagai sukses.")
+                throw GalatUnduh("galat_trek_audio_hilang")
             val audioSiap = if (probeAudio.mimeAudio.lowercase()
                     in AUDIO_DIDUKUNG) berkasAudio
             else {
@@ -242,10 +232,15 @@ object MuxMp4 {
             }
             audioAac.delete()
             null
+        } catch (e: GalatUnduh) {
+            sementara.delete()
+            audioAac.delete()
+            e
         } catch (e: Exception) {
             sementara.delete()
             audioAac.delete()
-            e.message ?: "penggabungan gagal"
+            GalatUnduh("galat_unduh_umum",
+                e.message ?: e.javaClass.simpleName)
         }
     }
 
@@ -276,29 +271,24 @@ object MuxMp4 {
     private fun muxVideoAudio(berkasVideo: File, berkasAudio: File?,
                               tujuan: File) {
         val video = cariTrek(berkasVideo, "video/")
-            ?: throw GalatUnduh("Trek video tidak ditemukan untuk digabung.")
+            ?: throw GalatUnduh("galat_trek_video_hilang")
         val audio = if (berkasAudio != null && berkasAudio.exists())
             cariTrek(berkasAudio, "audio/")
                 ?: cariTrek(berkasVideo, "audio/")
         else cariTrek(berkasVideo, "audio/")
         if (audio == null) {
             video.extractor.release()
-            throw GalatUnduh(
-                "Trek audio tidak ditemukan; video bisu tidak " +
-                    "disimpan sebagai sukses.")
+            throw GalatUnduh("galat_trek_audio_hilang")
         }
         try {
             val mimeVideo = video.format
                 .getString(MediaFormat.KEY_MIME) ?: ""
             if (mimeVideo !in VIDEO_DIDUKUNG) throw GalatUnduh(
-                "Codec video $mimeVideo belum bisa digabung ke MP4 " +
-                    "tanpa encode ulang.")
+                "galat_codec_video", mimeVideo)
             val mimeAudio = audio.format
                 .getString(MediaFormat.KEY_MIME) ?: ""
             if (mimeAudio.lowercase() !in AUDIO_DIDUKUNG)
-                throw GalatUnduh(
-                    "Codec audio $mimeAudio belum AAC sesudah " +
-                        "transcode.")
+                throw GalatUnduh("galat_codec_audio", mimeAudio)
             tujuan.parentFile?.mkdirs()
             if (tujuan.exists()) tujuan.delete()
             val muxer = MediaMuxer(tujuan.absolutePath,
@@ -356,11 +346,9 @@ object MuxMp4 {
                     s.extractor.advance()
                 }
                 if (sampelTertulis[0] == 0L)
-                    throw GalatUnduh("Tidak ada sampel video tertulis.")
+                    throw GalatUnduh("galat_sampel_video_kosong")
                 if (sampelTertulis[1] == 0L)
-                    throw GalatUnduh(
-                        "Tidak ada sampel audio tertulis; video " +
-                            "bisu tidak disimpan sebagai sukses.")
+                    throw GalatUnduh("galat_sampel_audio_kosong")
                 muxer.stop()
             } finally {
                 runCatching { muxer.release() }
@@ -394,7 +382,7 @@ object MuxMp4 {
                 }
             }
             val format = formatMasuk ?: throw GalatUnduh(
-                "Trek audio tidak ditemukan untuk ditranscode.")
+                "galat_trek_audio_transcode")
             extractor.selectTrack(trekAudio)
             val mimeMasuk = format.getString(MediaFormat.KEY_MIME) ?: ""
             val sampleRateAwal = runCatching {
@@ -407,9 +395,7 @@ object MuxMp4 {
             decoder = try {
                 MediaCodec.createDecoderByType(mimeMasuk)
             } catch (e: Exception) {
-                throw GalatUnduh(
-                    "Perangkat tidak bisa mendekode audio " +
-                        "$mimeMasuk untuk diubah ke AAC.")
+                throw GalatUnduh("galat_decoder_audio", mimeMasuk)
             }
             decoder.configure(format, null, null, 0)
             decoder.start()
@@ -479,14 +465,13 @@ object MuxMp4 {
             while (!encoderEosKeluar) {
                 if (System.currentTimeMillis() - kemajuanTerakhir >
                         60_000)
-                    throw GalatUnduh(
-                        "Transcode audio $mimeMasuk ke AAC macet.")
+                    throw GalatUnduh("galat_transcode_macet", mimeMasuk)
                 // 1) Isi decoder dari extractor.
                 if (!decoderEosMasuk) {
                     val idx = decoder.dequeueInputBuffer(10_000)
                     if (idx >= 0) {
                         val buf = decoder.getInputBuffer(idx)
-                            ?: throw GalatUnduh("Penyangga decoder kosong.")
+                            ?: throw GalatUnduh("galat_penyangga_decoder")
                         val ukuran = extractor.readSampleData(buf, 0)
                         if (ukuran < 0) {
                             decoder.queueInputBuffer(idx, 0, 0, 0,
@@ -545,7 +530,7 @@ object MuxMp4 {
                     val idx = encoder.dequeueInputBuffer(10_000)
                     if (idx >= 0) {
                         val buf = encoder.getInputBuffer(idx)
-                            ?: throw GalatUnduh("Penyangga encoder kosong.")
+                            ?: throw GalatUnduh("galat_penyangga_encoder")
                         buf.clear()
                         if (antrePcm.isEmpty()) {
                             if (decoderEosKeluar) {
@@ -584,7 +569,7 @@ object MuxMp4 {
                     idxKeluar ==
                         MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         if (muxerJalan) throw GalatUnduh(
-                            "Format AAC berubah di tengah transcode.")
+                            "galat_format_aac_berubah")
                         trekMuxer = muxer.addTrack(encoder.outputFormat)
                         muxer.start()
                         muxerJalan = true
@@ -598,7 +583,7 @@ object MuxMp4 {
                             MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                         if (buf != null && info.size > 0 && !config) {
                             if (!muxerJalan) throw GalatUnduh(
-                                "Encoder AAC belum memberi format.")
+                                "galat_encoder_format")
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
                             muxer.writeSampleData(trekMuxer, buf, info)
@@ -611,22 +596,19 @@ object MuxMp4 {
                 }
             }
             if (!muxerJalan || sampelAac == 0L) throw GalatUnduh(
-                "Transcode audio $mimeMasuk ke AAC tidak " +
-                    "menghasilkan sampel.")
+                "galat_transcode_tanpa_sampel", mimeMasuk)
             muxer.stop()
             val hasil = probe(tujuan)
             if (hasil == null || hasil.mimeAudio.lowercase()
                     !in AUDIO_DIDUKUNG)
-                throw GalatUnduh(
-                    "Hasil transcode audio bukan AAC yang terbaca.")
+                throw GalatUnduh("galat_transcode_bukan_aac")
         } catch (e: GalatUnduh) {
             tujuan.delete()
             throw e
         } catch (e: Exception) {
             tujuan.delete()
-            throw GalatUnduh(
-                "Transcode audio ke AAC gagal: " +
-                    (e.message ?: e.javaClass.simpleName))
+            throw GalatUnduh("galat_transcode_gagal",
+                e.message ?: e.javaClass.simpleName)
         } finally {
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
@@ -876,13 +858,13 @@ object MuxMp4 {
             val cues = Subtitel.parseSemua(
                 sub.berkasVtt.readText(Charsets.UTF_8))
             if (cues.isEmpty()) throw GalatUnduh(
-                "Subtitel ${sub.bahasa} kosong, tidak bisa ditanam.")
+                "galat_sub_kosong", sub.bahasa)
             sub to garisWaktu(cues)
         }
         RandomAccessFile(berkas, "rw").use { raf ->
             val kotakAtas = bacaKotakAtas(raf)
             val moov = kotakAtas.firstOrNull { it.jenis == "moov" }
-                ?: throw GalatUnduh("Struktur MP4 tidak terbaca (moov).")
+                ?: throw GalatUnduh("galat_struktur_mp4")
             val isiMoov = ByteArray((moov.ukuran - 8).toInt())
             raf.seek(moov.mulai + 8)
             raf.readFully(isiMoov)
