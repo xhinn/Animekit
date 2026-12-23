@@ -2441,11 +2441,16 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Putih,
                         modifier = Modifier.size(24.dp).clickable { halaman = "" })
                     Text(when (halaman) {
-                        "kualitas" -> "Kualitas"
-                        "kecepatan" -> "Kecepatan Putar"
-                        "lewati" -> "Lewati Intro/Outro Oto."
-                        "otomatis" -> "Putar Episode Berikut Oto."
-                        else -> "Kirim Masukan"
+                        "kualitas" -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.kualitas)
+                        "kecepatan" -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.kecepatan_putar)
+                        "lewati" -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.lewati_intro_outro)
+                        "otomatis" -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.putar_episode_berikut)
+                        else -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.kirim_masukan)
                     }, Modifier.weight(1f).padding(start = 12.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = uk.judul, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
@@ -2456,16 +2461,16 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                 if (halaman.isEmpty()) {
                     // Menu bawah kontrol pindah ke panel (zip28);
                     // Episode ikut supaya daftar episode tetap terjangkau.
-                    BarisPengaturan("Audio & Subtitel", "", uk, onAudio)
-                    BarisPengaturan("Episode", "", uk, onEpisode)
-                    BarisPengaturan("Kunci", "", uk, onKunci)
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio_subtitel), "", uk, onAudio)
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode), "", uk, onEpisode)
+                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kunci), "", uk, onKunci)
                 }
                 when (halaman) {
                     "kualitas" -> {
                         BarisPilihan(
                             Kualitas.labelMode(Kualitas.OTOMATIS, kualitasEfektif),
                             kualitasPilih == Kualitas.OTOMATIS, uk,
-                            "Mengikuti jaringan") {
+                            androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mengikuti_jaringan)) {
                             onKualitas(Kualitas.OTOMATIS) }
                         (kualitasAda + kualitasPilih + kualitasEfektif)
                             .filter { it in Kualitas.EMBER }.distinct()
@@ -2501,16 +2506,27 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             color = AbuPutar, fontSize = uk.baris)
                     }
                     else -> {
-                        BarisPengaturan("Kualitas",
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.kualitas),
                             Kualitas.labelMode(kualitasPilih, kualitasEfektif), uk) {
                             halaman = "kualitas" }
-                        BarisPengaturan("Kecepatan Putar", "x $kecepatan", uk) {
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar), "x $kecepatan", uk) {
                             halaman = "kecepatan" }
-                        BarisPengaturan("Lewati Intro/Outro Oto.",
-                            if (lewati) "Nyala" else "Mati", uk) { halaman = "lewati" }
-                        BarisPengaturan("Putar Episode Berikut Oto.",
-                            if (otomatis) "Nyala" else "Mati", uk) { halaman = "otomatis" }
-                        BarisPengaturan("Kirim Masukan", "", uk) { halaman = "masukan" }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.lewati_intro_outro),
+                            if (lewati) androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.nyala)
+                            else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
+                            uk) { halaman = "lewati" }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.putar_episode_berikut),
+                            if (otomatis) androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.nyala)
+                            else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
+                            uk) { halaman = "otomatis" }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.kirim_masukan),
+                            "", uk) { halaman = "masukan" }
                     }
                 }
             }
@@ -2550,7 +2566,7 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             Row(Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())) {
                 Column(Modifier.weight(1f)) {
-                    Text("Audio", Modifier.fillMaxWidth()
+                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio), Modifier.fillMaxWidth()
                         .padding(top = if (layarPenuh) 24.dp else 8.dp,
                             bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
@@ -2571,7 +2587,7 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                         color = AbuPutar, fontSize = 12.sp)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Subtitel", Modifier.fillMaxWidth()
+                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.subtitel), Modifier.fillMaxWidth()
                         .padding(top = if (layarPenuh) 24.dp else 8.dp,
                             bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
@@ -2602,11 +2618,11 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             Box(Modifier.fillMaxWidth().height(1.dp).background(AbuGaris))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Batal", Modifier.clickable { tutup() }
+                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal), Modifier.clickable { tutup() }
                     .padding(horizontal = 20.dp,
                         vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Terapkan", Modifier.clickable { onTerapkan(dub, sub) }
+                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.terapkan), Modifier.clickable { onTerapkan(dub, sub) }
                     .padding(horizontal = 20.dp,
                         vertical = if (layarPenuh) 12.dp else 8.dp),
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
