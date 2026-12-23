@@ -78,31 +78,76 @@ object AniList {
             }.getOrElse { null to null }
         }
 
-    private val cacheGambar = mutableMapOf<Int, String>()
+    /** Banner + poster besar satu judul untuk hero/detail. */
+    data class GambarHD(val banner: String = "", val poster: String = "")
+
+    private val cacheGambar = mutableMapOf<Int, GambarHD>()
 
     /**
-     * Banner/poster resolusi asli AniList untuk hero Unggulan dan
-     * banner Detail. Katalog lokal bannernya lebar maks 960 (poster
-     * 372): dipotong ke hero potret 530dp / banner detail 360dp
-     * hasilnya buram, apalagi banner ultra-lebar 960x202. Di HP
-     * (IP residensial) AniList memberi bannerImage asli ±1900px.
-     * Gagal = peta kosong, pemanggil tetap memakai gambar katalog.
+     * Banner/poster resolusi besar untuk hero Unggulan dan banner
+     * Detail. Katalog lokal bannernya lebar maks 960 (poster 372):
+     * dipotong ke hero potret 530dp / banner detail 360dp hasilnya
+     * buram, apalagi banner ultra-lebar 960x202 (rasio 4,75: crop
+     * kotak membesarkan 4,6x, versi AniList 1900x400 pun 2,3x).
+     * Jadi dua-duanya diambil: banner asli AniList, dan poster
+     * besar Kitsu 550x780 (satu permintaan pemetaan AniList->Kitsu
+     * untuk semua id; terbukti live Black Clover S2 + FMA). Zona
+     * potret/kotak memakai poster bila banner terlalu lebar.
+     * Poster asli Kitsu 2715x3840 tidak dipakai: 5 MB per judul
+     * terlalu berat kuota; varian large 550x780 hanya +-64 KB.
+     * Gagal = kosong, pemanggil tetap memakai gambar katalog.
      */
-    suspend fun gambarHD(id: List<Int>): Map<Int, String> =
+    suspend fun gambarHD(id: List<Int>): Map<Int, GambarHD> =
         withContext(Dispatchers.IO) {
             val kurang = id.distinct().filter { it !in cacheGambar }
-            if (kurang.isNotEmpty()) runCatching {
-                val q = "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){" +
-                    "id bannerImage coverImage{extraLarge}}}}"
-                val media = tanya(q, JSONObject().put("i", JSONArray(kurang)))
-                    .getJSONObject("Page").getJSONArray("media")
-                for (n in 0 until media.length()) {
-                    val m = media.getJSONObject(n)
-                    val url = m.optString("bannerImage").ifBlank {
-                        m.optJSONObject("coverImage")?.optString("extraLarge") ?: ""
+            if (kurang.isNotEmpty()) {
+                val hasil = mutableMapOf<Int, GambarHD>()
+                runCatching {
+                    val q = "query(\$i:[Int]){Page(perPage:50){media(id_in:\$i){" +
+                        "id bannerImage coverImage{extraLarge}}}}"
+                    val media = tanya(q, JSONObject().put("i", JSONArray(kurang)))
+                        .getJSONObject("Page").getJSONArray("media")
+                    for (n in 0 until media.length()) {
+                        val m = media.getJSONObject(n)
+                        hasil[m.getInt("id")] = GambarHD(
+                            banner = m.optString("bannerImage"),
+                            poster = m.optJSONObject("coverImage")
+                                ?.optString("extraLarge") ?: "")
                     }
-                    if (url.isNotBlank()) cacheGambar[m.getInt("id")] = url
                 }
+                // Poster besar Kitsu menggantikan cover AniList yang
+                // lebih kecil; gagal = cover AniList tetap dipakai.
+                runCatching {
+                    val url = "https://kitsu.io/api/edge/mappings" +
+                        "?filter[externalSite]=anilist/anime" +
+                        "&filter[externalId]=" + kurang.joinToString(",") +
+                        "&include=item&fields[anime]=posterImage&page[limit]=20"
+                    val teks = Katalog.http.newCall(Request.Builder().url(url)
+                        .header("Accept", "application/vnd.api+json").build())
+                        .execute().use { r -> check(r.isSuccessful); r.body!!.string() }
+                    val akar = JSONObject(teks)
+                    val posterKitsu = mutableMapOf<String, String>()
+                    val masuk = akar.optJSONArray("included")
+                    if (masuk != null) for (n in 0 until masuk.length()) {
+                        val a = masuk.getJSONObject(n)
+                        val besar = a.optJSONObject("attributes")
+                            ?.optJSONObject("posterImage")?.optString("large") ?: ""
+                        if (besar.isNotBlank()) posterKitsu[a.getString("id")] = besar
+                    }
+                    val data = akar.optJSONArray("data")
+                    if (data != null) for (n in 0 until data.length()) {
+                        val m = data.getJSONObject(n)
+                        val anilistId = m.optJSONObject("attributes")
+                            ?.optString("externalId")?.toIntOrNull() ?: continue
+                        val kitsuId = m.optJSONObject("relationships")
+                            ?.optJSONObject("item")?.optJSONObject("data")
+                            ?.optString("id") ?: continue
+                        val besar = posterKitsu[kitsuId] ?: continue
+                        hasil[anilistId] = (hasil[anilistId] ?: GambarHD())
+                            .copy(poster = besar)
+                    }
+                }
+                cacheGambar.putAll(hasil)
             }
             id.mapNotNull { i -> cacheGambar[i]?.let { i to it } }.toMap()
         }
@@ -111,4 +156,5 @@ object AniList {
     suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
         lewati(id, episode, durasiMs).first
 }
+
 
