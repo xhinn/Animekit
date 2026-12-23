@@ -105,17 +105,31 @@ object Sumber {
     }
 
     /** Segmen-cepat: ember kualitas nyata calon (dari server).
-     *  Bawaan penonton 720p tetap; calon hanya-1080p membuat
-     *  irisan pertama ±4x lebih berat (Romeo ep2 HP: strmcx
-     *  1080p 1.003KB frame 7.851ms, vidtube 720p 247KB).
-     *  Calon ber-720p didahulukan, lalu 480p, tak diketahui,
-     *  terakhir terbukti hanya 1080p. */
-    private fun skorEmber(c: Calon): Int = when {
-        720 in c.kualitas -> 0
-        480 in c.kualitas -> 1
-        c.kualitas.isEmpty() -> 2
-        1080 in c.kualitas -> 3
-        else -> 4
+     *  Otomatis: calon berentang lebar didahulukan (punya
+     *  1080+720, lalu 720+480) supaya ABR benar bisa naik
+     *  saat jaringan kuat dan turun saat lemah di jalur yang
+     *  sama; calon satu-ember sempit di belakang, hanya-1080p
+     *  paling belakang (irisan pertama ±4x lebih berat dan
+     *  tidak ada jalan turun: Romeo ep2 HP strmcx 1080p
+     *  1.003KB frame 7.851ms, vidtube 720p 247KB).
+     *  Manual: calon ber-ember pilihan didahulukan. */
+    private fun skorEmber(c: Calon): Int {
+        val mode = konteks?.let { Simpanan.modeKualitas(it) } ?: 0
+        val ada = c.kualitas.toSet()
+        if (mode != 0) return when {
+            mode in ada -> 0
+            ada.isEmpty() -> 1
+            else -> 2
+        }
+        return when {
+            1080 in ada && 720 in ada -> 0
+            720 in ada && 480 in ada -> 1
+            1080 in ada && 480 in ada -> 2
+            720 in ada -> 3
+            480 in ada -> 4
+            ada.isEmpty() -> 5
+            else -> 6
+        }
     }
 
     /** Pintu cepat: ukuran nyata menang (<= 1 dtk); belum terukur
@@ -1265,9 +1279,9 @@ object Sumber {
                     return@runCatching
                 }
                 val master = teks(teratas.url)
-                // Varian <=720p tertinggi = ember bawaan yang benar-
-                // benar diputar; dulu <=480p sehingga playlist varian
-                // 720p tetap diunduh ulang saat Putar.
+                // Varian <=720p tertinggi dihangatkan: titik mulai aman
+                // Otomatis; ABR naik ke 1080p sendiri bila jaringan
+                // kuat, segmen 720p dari cache tetap terpakai awal.
                 val baris = master.lines().map { it.trim() }
                 val pilihanVarian = baris.indices
                     .filter { baris[it].startsWith("#EXT-X-STREAM-INF") }
