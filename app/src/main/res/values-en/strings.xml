@@ -13,7 +13,7 @@
     <string name="bahasa_aplikasi">App Language</string>
     <string name="ikuti_sistem">Follow System</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
-    <string name="bahasa_aplikasi_ket">Follow System uses your phone language when it is one of Animekit's 11 global languages. System languages outside that set fall back to English.</string>
+    <string name="bahasa_aplikasi_ket">Follow System uses your phone language when it is one of Animekit\'s 11 global languages. System languages outside that set fall back to English.</string>
     <string name="subtitel_bawaan">Default Subtitles</string>
     <string name="subtitel">Subtitles</string>
     <string name="mati">Off</string>
