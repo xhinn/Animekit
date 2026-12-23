@@ -129,6 +129,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import okhttp3.Request
+import org.json.JSONArray
 
 // Ikon Intip: kotak tegak membulat + segitiga putar + garis tegak
 // kiri-kanan, tanpa titik (pola final pengguna).
@@ -621,6 +622,27 @@ private fun LayarIntip(daftar: List<Judul>, onDetail: (Judul) -> Unit,
     // poster+banner masuk cache sebelum digeser.
     LaunchedEffect(status.currentPage) {
         val i = status.currentPage
+        // Data 7 judul pola REA: i-1/i/i+1 halaman terpasang,
+        // i+2..i+5 datanya disiapkan duluan (calon+sub masuk
+        // cache Sumber) sesudah halaman aktif jalan, supaya
+        // geser cepat tidak menunggu sub dari nol tiap judul.
+        launch {
+            delay(4_000)
+            for (n in (i + 2)..(i + 5)) {
+                val j = isi.getOrNull(n) ?: continue
+                runCatching {
+                    Sumber.calon(j.id, j.episodePertama,
+                        cadanganId = j.cadanganId,
+                        cadanganRute = j.cadanganRute,
+                        bersihTambahan = j.bersihTambahan,
+                        tolakPenyedia = j.tolakPenyedia,
+                        cadanganEpisode = j.cadanganEpisode,
+                        judulTeks = j.judul,
+                        donghua = "donghua" in j.baris,
+                        dariPraAmbil = true)
+                }
+            }
+        }
         ((i - 1)..(i + 5)).forEach { n ->
             isi.getOrNull(n)?.let { j ->
                 listOf(j.poster, gambarUnggulan(j.banner.ifBlank { j.poster }))
@@ -793,7 +815,9 @@ private fun LencanaCuplikan(teks: String, bintang: Boolean = false) {
 private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> Unit) {
     val ctx = LocalContext.current
     var calon by remember(j.id) { mutableStateOf<Calon?>(null) }
+    var semuaCalon by remember(j.id) { mutableStateOf<List<Calon>>(emptyList()) }
     var cues by remember(j.id) { mutableStateOf<List<CueSub>>(emptyList()) }
+    var mulaiKlip by remember(j.id) { mutableStateOf(90_000L) }
     var posisi by remember(j.id) { mutableStateOf(0L) }
     var bingkai by remember(j.id) { mutableStateOf(false) }
     var jedaManual by remember(j.id) { mutableStateOf(false) }
@@ -824,11 +848,19 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         onDispose { player.release() }
     }
 
-    // Cari calon bersih+selaras pertama, sama seperti pemutar utama.
+    // Cari calon bersih+selaras pertama, sama seperti pemutar
+    // utama. Semua calon disimpan: sub dicari dari semua calon,
+    // bukan hanya calon terpilih (calon terpilih bisa STRM.CX
+    // yang sub servernya 502, calon lain punya .vtt sehat).
+    // Judul hanya dub bersih tetap diputar + sub Indonesia,
+    // bukan kosong (sub belum merata 2026-12-23).
     LaunchedEffect(j.id, aktif, siap) {
         if (!siap || calon != null) return@LaunchedEffect
         if (!aktif) delay(1_500)
         val ep = j.episodePertama
+        fun pilih(daftar: List<Calon>): Calon? =
+            daftar.firstOrNull { it.bersih && it.selaras && !it.dub }
+                ?: daftar.firstOrNull { it.bersih && it.selaras }
         runCatching {
             Sumber.calon(j.id, ep, cadanganId = j.cadanganId,
                 cadanganRute = j.cadanganRute,
@@ -837,48 +869,172 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 cadanganEpisode = j.cadanganEpisode,
                 judulTeks = j.judul, donghua = "donghua" in j.baris,
                 onPertama = { pertama ->
-                    if (calon == null) calon = pertama.firstOrNull {
-                        it.bersih && it.selaras && !it.dub }
+                    if (semuaCalon.isEmpty()) semuaCalon = pertama
+                    if (calon == null) calon = pilih(pertama)
                 })
         }.getOrNull()?.let { semua ->
-            if (calon == null) calon = semua.firstOrNull {
-                it.bersih && it.selaras && !it.dub }
+            semuaCalon = semua
+            if (calon == null) calon = pilih(semua)
         }
     }
 
-    // Sub Indonesia dari calon.subs lang "id", satu paket dengan
-    // video Cuplikan (pola pemutar utama). Bukan sub katalog lama:
-    // Katalog.subIndonesia selalu null, cue Cuplikan kosong terus.
-    // Utama gagal (mis. .jpeg samaran server 502) -> cadangan trek
-    // .vtt asli calon diterjemahkan server ke Indonesia, cue tetap,
-    // lalu utama dicoba sekali lagi.
-    LaunchedEffect(j.id, calon) {
+    // Sub Indonesia satu paket, pola REA Laftel: klip highlight
+    // disiapkan beserta subnya, huruf 14 jarak bawah 16.
+    // Animekit tidak punya klip server, jadi sub wajib merata
+    // dari semua jalan: (1) trek Indonesia server dari SEMUA
+    // calon, (2) cadangan .vtt asli semua calon diterjemahkan
+    // server, (3) berkas asli diambil HP langsung dengan
+    // Origin (ASS .jpeg STRM.CX yang server gagal ambil 502)
+    // lalu cue jendela klip diterjemahkan ke Indonesia, waktu
+    // cue tidak diubah. Jendela klip 60 detik dipilih yang
+    // paling banyak dialognya bila 90-150 detik sepi cue,
+    // meniru klip highlight REA yang memang adegan dialog.
+    LaunchedEffect(j.id, calon, semuaCalon) {
         val c = calon ?: return@LaunchedEffect
         if (c.subMenempel || cues.isNotEmpty()) return@LaunchedEffect
-        val utama = c.subs.firstOrNull { it.lang == "id" }?.url
-            ?.let { Subtitel.normalisasiUrl(it) } ?: return@LaunchedEffect
-        val cadangan = c.subs.sortedBy { if (it.lang == "en") 0 else 1 }
+        val pool = (listOf(c) + semuaCalon).distinctBy { it.url }
+            .filter { it.bersih && !it.subMenempel }
+        fun jendela(daftar: List<CueSub>): Long {
+            fun hitung(mulai: Long) = daftar.count {
+                it.selesaiMs > mulai && it.mulaiMs < mulai + 60_000L }
+            if (hitung(90_000L) >= 3) return 90_000L
+            val calonMulai = daftar.filter { it.mulaiMs >= 45_000L }
+                .map { maxOf(0L, it.mulaiMs - 2_000L) }
+                .ifEmpty { listOf(90_000L) }
+            return calonMulai.maxByOrNull { hitung(it) } ?: 90_000L
+        }
+        suspend fun ambil(url: String, headers: Map<String, String>):
+                List<CueSub> = withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder().url(url).header("User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) " +
+                    "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                    "Chrome/149.0.0.0 Mobile Safari/537.36")
+                headers.forEach { (k, v) -> req.header(k, v) }
+                Katalog.http.newBuilder()
+                    .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .build().newCall(req.build()).execute().use { r ->
+                        if (r.isSuccessful)
+                            Subtitel.parseSemua(r.body?.string() ?: "")
+                        else emptyList()
+                    }
+            }.getOrDefault(emptyList())
+        }
+        fun pasang(daftar: List<CueSub>) {
+            val mulai = jendela(daftar)
+            mulaiKlip = mulai
+            cues = daftar
+            if (aktif && player.currentPosition !in
+                    mulai until mulai + 60_000L)
+                player.seekTo(mulai + 500L)
+        }
+        // 1+2: server, dari semua calon.
+        val utama = pool.flatMap { it.subs }
+            .filter { it.lang == "id" }
+            .map { Subtitel.normalisasiUrl(it.url) }.distinct()
+        val cadangan = pool.flatMap { it.subs }
+            .sortedBy { if (it.lang == "en") 0 else 1 }
             .mapNotNull { Subtitel.urlTerjemahId(it.url) }
-            .distinct().filter { it != utama }.take(3)
-        for (url in listOf(utama) + cadangan + listOf(utama)) {
-            val hasil = withContext(Dispatchers.IO) {
+            .distinct().filter { it !in utama }.take(3)
+        for (url in utama.take(3) + cadangan + utama.take(1)) {
+            val hasil = ambil(url, emptyMap())
+            if (hasil.isNotEmpty()) { pasang(hasil); return@LaunchedEffect }
+        }
+        // 3: langsung dari gudang dengan Origin calon pemilik
+        // trek, terjemahkan cue jendela klip saja (cepat).
+        val trekLangsung = pool.flatMap { pemilik ->
+            pemilik.subs.map { pemilik to it } }
+            .sortedBy { when (it.second.lang) {
+                "en" -> 0; "id" -> 1; else -> 2 } }
+            .mapNotNull { (pemilik, trek) ->
+                val dalam = Subtitel.sumberDalam(trek.url)
+                    ?: trek.url.takeIf { !it.contains("altare.global") }
+                    ?: return@mapNotNull null
+                Triple(pemilik, trek.lang, dalam)
+            }.distinctBy { it.third }.take(4)
+        for ((pemilik, lang, url) in trekLangsung) {
+            val headers = pemilik.headers.ifEmpty {
+                mapOf("Referer" to pemilik.referer) }.toMutableMap()
+            if ("Origin" !in headers)
+                headers["Origin"] = pemilik.referer.trimEnd('/')
+            val mentah = ambil(url, headers)
+            if (mentah.isEmpty()) continue
+            val mulai = jendela(mentah)
+            val jendelaCue = mentah.filter {
+                it.selesaiMs > mulai && it.mulaiMs < mulai + 60_000L }
+            if (jendelaCue.isEmpty()) continue
+            if (lang == "id") { pasang(mentah); return@LaunchedEffect }
+            val terjemah = withContext(Dispatchers.IO) {
                 runCatching {
-                    Katalog.http.newBuilder()
-                        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                        .build()
-                        .newCall(Request.Builder().url(url)
-                            .header("User-Agent",
-                                "Mozilla/5.0 (Linux; Android 14) " +
-                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
-                                "Chrome/149.0.0.0 Mobile Safari/537.36")
-                            .build()).execute().use { r ->
-                            if (r.isSuccessful)
-                                Subtitel.parse(r.body?.string() ?: "")
-                            else emptyList()
+                    val gabung = jendelaCue.joinToString("\n@@@\n") {
+                        it.teks.replace("\n", " ") }
+                    var hasil: List<String>? = null
+                    // Pintu clients5 dulu: gtx bisa 429 dari
+                    // sebagian jaringan (terbukti 2026-12-23).
+                    runCatching {
+                        val q = jendelaCue.joinToString("&") { cue ->
+                            "q=" + java.net.URLEncoder.encode(
+                                cue.teks.replace("\n", " "), "UTF-8") }
+                        val u = "https://clients5.google.com/translate_a/t?" +
+                            "client=dict-chrome-ex&sl=auto&tl=id&" + q
+                        val teks = Katalog.http.newBuilder().callTimeout(15,
+                            java.util.concurrent.TimeUnit.SECONDS).build()
+                            .newCall(Request.Builder().url(u)
+                                .header("User-Agent", "Mozilla/5.0")
+                                .build()).execute().use { r ->
+                                if (r.isSuccessful) r.body?.string()
+                                else null }
+                        if (teks != null) {
+                            val larik = JSONArray(teks)
+                            if (larik.length() >=
+                                    (jendelaCue.size + 1) / 2)
+                                hasil = jendelaCue.mapIndexed { i, cue ->
+                                    larik.optString(i).trim()
+                                        .takeIf { it.isNotEmpty() }
+                                        ?: cue.teks }
                         }
-                }.getOrDefault(emptyList())
-            }
-            if (hasil.isNotEmpty()) { cues = hasil; break }
+                    }
+                    for (basis in if (hasil != null) emptyList() else listOf(
+                        "https://translate.googleapis.com/translate_a/single?client=gtx",
+                        "https://translate.google.co.id/translate_a/single?client=gtx")) {
+                        val u = basis + "&sl=auto&tl=id&dt=t&q=" +
+                            java.net.URLEncoder.encode(gabung, "UTF-8")
+                        val teks = runCatching {
+                            Katalog.http.newBuilder().callTimeout(15,
+                                java.util.concurrent.TimeUnit.SECONDS).build()
+                                .newCall(Request.Builder().url(u)
+                                    .header("User-Agent", "Mozilla/5.0")
+                                    .build()).execute().use { r ->
+                                    if (r.isSuccessful) r.body?.string()
+                                    else null }
+                        }.getOrNull() ?: continue
+                        val segmen = JSONArray(teks).optJSONArray(0)
+                            ?: continue
+                        val keluar = buildString {
+                            for (i in 0 until segmen.length())
+                                append(segmen.optJSONArray(i)
+                                    ?.optString(0) ?: "")
+                        }
+                        val bagian = keluar.split(Regex("""\n?@@@\n?"""))
+                        if (bagian.size >=
+                                (jendelaCue.size + 1) / 2) {
+                            hasil = jendelaCue.mapIndexed { i, cue ->
+                                bagian.getOrNull(i)?.trim()
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?: cue.teks }
+                            break
+                        }
+                    }
+                    hasil
+                }.getOrNull()
+            } ?: continue
+            mulaiKlip = mulai
+            cues = jendelaCue.mapIndexed { i, cue ->
+                cue.copy(teks = terjemah[i]) }
+            if (aktif && player.currentPosition !in
+                    mulai until mulai + 60_000L)
+                player.seekTo(mulai + 500L)
+            return@LaunchedEffect
         }
     }
 
@@ -908,17 +1064,19 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         player.setMediaSource(
             DefaultMediaSourceFactory(Sumber.pabrikCache(
                 Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)))
-                .createMediaSource(item), 90_000L)
+                .createMediaSource(item), mulaiKlip)
         player.prepare()
         player.playWhenReady = aktif && !jedaManual
     }
 
     // Posisi untuk cue sub; berhenti memantau saat halaman tidak aktif.
-    LaunchedEffect(aktif, calon) {
+    LaunchedEffect(aktif, calon, mulaiKlip) {
         if (!aktif) { player.pause(); return@LaunchedEffect }
         while (true) {
             posisi = player.currentPosition
-            if (posisi > 150_000L) player.seekTo(90_000L)
+            if (posisi > mulaiKlip + 60_000L) player.seekTo(mulaiKlip)
+            else if (bingkai && posisi in 1 until mulaiKlip - 1_000L)
+                player.seekTo(mulaiKlip)
             if (!bingkai && player.playbackState == Player.STATE_READY &&
                 player.currentPosition > 0) bingkai = true
             delay(250)
@@ -990,6 +1148,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 
