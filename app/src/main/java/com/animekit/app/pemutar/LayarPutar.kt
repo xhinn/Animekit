@@ -188,6 +188,7 @@ import com.animekit.app.ui.ChipApp
 import com.animekit.app.ui.Gambar
 import com.animekit.app.ui.Kartu
 import com.animekit.app.ui.KremGelap
+import com.animekit.app.ui.Kuning
 import com.animekit.app.ui.Krem
 import com.animekit.app.ui.Putih
 import com.animekit.app.ui.Tinta
