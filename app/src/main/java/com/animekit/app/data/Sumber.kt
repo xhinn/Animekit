@@ -149,6 +149,24 @@ object Sumber {
     private fun prefsCalon() = konteks?.getSharedPreferences(
         "calon-siap", Context.MODE_PRIVATE)
 
+    // Gudang STRM.CX (*.top) menolak playlist+segmen+trek sub
+    // tanpa header Origin (403, terbukti Gintama S3 ep1 di HP
+    // 2026-12-23; Referer saja tidak cukup, Origin strm.cx =
+    // 200 semua). Server lama/cache lama hanya memberi Referer,
+    // jadi Origin dilengkapi dari Referer di aplikasi.
+    private fun lengkapiOrigin(headers: MutableMap<String, String>,
+            referer: String) {
+        if (headers.keys.none { it.equals("Origin", true) } &&
+            referer.startsWith("https://")) {
+            val asal = runCatching {
+                val u = java.net.URI(referer)
+                "https://" + u.host
+            }.getOrNull()
+            if (!asal.isNullOrBlank() && asal != "https://null")
+                headers["Origin"] = asal
+        }
+    }
+
     private fun calonKeJson(c: Calon): JSONObject = JSONObject()
         .put("url", c.url).put("referer", c.referer).put("label", c.label)
         .put("tinggi", c.tinggi).put("kualitas", JSONArray(c.kualitas))
@@ -166,6 +184,7 @@ object Sumber {
         val hdr = mutableMapOf<String, String>()
         o.optJSONObject("headers")?.let { h ->
             h.keys().forEach { hdr[it] = h.optString(it) } }
+        lengkapiOrigin(hdr, o.optString("referer"))
         val kual = o.optJSONArray("kualitas")
         val subs = o.optJSONArray("subs")
         Calon(url = o.optString("url"), referer = o.optString("referer"),
@@ -886,6 +905,7 @@ object Sumber {
             }
             val referer = headers["Referer"]
                 ?.takeIf { it.startsWith("https://") } ?: continue
+            lengkapiOrigin(headers, referer)
             val subs = mutableListOf<SubBerkas>()
             val trek = c.optJSONArray("subtitles")
             if (trek != null) for (j in 0 until trek.length()) {
