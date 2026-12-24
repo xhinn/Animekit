@@ -2614,8 +2614,9 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
         else if (kualitasPilih != Kualitas.OTOMATIS) kualitasPilih else 0
     WadahPanel(layarPenuh, onTutup, modifier, kanan = true) { tutup ->
         Column(Modifier.align(Alignment.CenterEnd)
-            .padding(12.dp).fillMaxHeight()
-            .width(296.dp)
+            .padding(if (layarPenuh) 14.dp else 12.dp).fillMaxHeight()
+            .then(if (layarPenuh) Modifier.widthIn(max = 320.dp)
+                .fillMaxWidth(0.44f) else Modifier.width(296.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xF5000000))
             .telanKetuk()) {
@@ -2786,9 +2787,9 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
     WadahPanel(layarPenuh, onBatal, modifier) { tutup ->
         Column(Modifier.align(Alignment.CenterEnd)
-            .padding(12.dp).fillMaxHeight()
-            .widthIn(max = 420.dp)
-            .fillMaxWidth(if (layarPenuh) 0.62f else 0.94f)
+            .padding(if (layarPenuh) 14.dp else 12.dp).fillMaxHeight()
+            .widthIn(max = if (layarPenuh) 320.dp else 420.dp)
+            .fillMaxWidth(if (layarPenuh) 0.44f else 0.94f)
             .clip(RoundedCornerShape(20.dp)).background(Color(0xF5000000))
             .telanKetuk()) {
             TabPanelPutar("audio") { tab ->
@@ -2881,9 +2882,9 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
         initialFirstVisibleItemIndex = daftar.indexOf(episode).coerceAtLeast(0))
     WadahPanel(layarPenuh, onTutup, modifier) { tutup ->
         Column(Modifier.align(Alignment.CenterEnd)
-            .padding(12.dp).fillMaxHeight()
-            .widthIn(max = 520.dp)
-            .fillMaxWidth(if (layarPenuh) 0.72f else 0.94f)
+            .padding(if (layarPenuh) 14.dp else 12.dp).fillMaxHeight()
+            .widthIn(max = if (layarPenuh) 320.dp else 520.dp)
+            .fillMaxWidth(if (layarPenuh) 0.44f else 0.94f)
             .clip(RoundedCornerShape(20.dp)).background(Color(0xF5000000))
             .telanKetuk()) {
             TabPanelPutar("episode") { tab ->
