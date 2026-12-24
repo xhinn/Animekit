@@ -112,12 +112,11 @@ object Katalog {
      *  fallback domain Altare/Node/Pages; jaringan gagal =
      *  cache katalog sehat terakhir di disk HP yang dipakai. */
     const val API_UTAMA = "https://api.animekit.my.id"
-    /** Go hidup bayangan di belakang Node: rute eksternal
-     *  {host}/api/bayangan/{katalog.ringkas,aturan.json,
-     *  katalog-status,stream/...,sub-terjemah,gambar/...}.
-     *  Satu konstanta ini yang diganti bila Go jadi utama. */
-    const val JALUR_BAYANGAN = "/api/bayangan"
-    val basisUtama = API_UTAMA + JALUR_BAYANGAN
+    /** ServerGO resmi (Animekit Go): rute eksternal
+     *  {host}/api/{katalog.ringkas,aturan.json,katalog-status,
+     *  stream/...,sub-terjemah,gambar/...}. */
+    const val JALUR_API = "/api"
+    val basisUtama = API_UTAMA + JALUR_API
     /** Basis penyiap Go: satu saja, API. */
     val penyiapBawaan = listOf(basisUtama)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
@@ -192,7 +191,7 @@ object Katalog {
     }
 
     private suspend fun segarkanAturan(ctx: Context) {
-        // Aturan Go dari API saja (/api/bayangan/aturan.json
+        // Aturan ServerGO dari API saja (/api/aturan.json
         // versi 16). Gagal jaringan: aturan cache disk tetap
         // dipakai, tanpa server cadangan.
         val cepat = http.newBuilder()
