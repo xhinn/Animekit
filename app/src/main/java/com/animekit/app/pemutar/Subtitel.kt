@@ -109,7 +109,7 @@ object Subtitel {
      * Server memberi URL sub http://<host>.altare.global:<port nonstandar>/...
      * (audit 2026-12-23: 100% trek sampel begitu) atau
      * https://<domain sendiri>/api/sub-terjemah?... dari Go
-     * (basisServer Go tidak membawa jalur bayangan). Di HP jalur
+     * (basisServer ServerGO resmi /api). Di HP jalur
      * port nonstandar rapuh (cleartext + port bisa ditolak
      * jaringan) dan /api/sub-terjemah akar adalah pintu Node,
      * bukan Go. Normalisasi ke basis Go aktif:
@@ -139,8 +139,6 @@ object Subtitel {
             jalur.startsWith("/api/sub-terjemah") ->
                 basis + jalur.removePrefix("/api")
             jalur.startsWith("/sub-terjemah") -> basis + jalur
-            jalur.startsWith(Katalog.JALUR_BAYANGAN + "/") ->
-                basis.removeSuffix(Katalog.JALUR_BAYANGAN) + jalur
             else -> Katalog.API_UTAMA + jalur
         }
     }
