@@ -253,10 +253,6 @@
     <string name="lewati_intro">인트로 건너뛰기</string>
     <string name="lewati_outro">아웃트로 건너뛰기</string>
     <string name="buka_kunci">잠금 해제</string>
-    <string name="ukuran_video">동영상 크기</string>
-    <string name="ukuran_pas">맞춤</string>
-    <string name="ukuran_isi">채우기</string>
-    <string name="ukuran_zoom">확대</string>
     <string name="episode_berikutnya">다음 에피소드</string>
     <string name="episode_berikut_dalam">다음 에피소드까지 %1$d초</string>
     <string name="ketuk_episode_berikut">눌러서 다음 에피소드로</string>

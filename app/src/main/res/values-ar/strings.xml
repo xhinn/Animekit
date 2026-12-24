@@ -253,10 +253,6 @@
     <string name="lewati_intro">تخطي المقدمة</string>
     <string name="lewati_outro">تخطي النهاية</string>
     <string name="buka_kunci">إلغاء القفل</string>
-    <string name="ukuran_video">حجم الفيديو</string>
-    <string name="ukuran_pas">ملاءمة</string>
-    <string name="ukuran_isi">ملء</string>
-    <string name="ukuran_zoom">تكبير</string>
     <string name="episode_berikutnya">الحلقة التالية</string>
     <string name="episode_berikut_dalam">الحلقة التالية خلال %1$d ثانية</string>
     <string name="ketuk_episode_berikut">اضغط للحلقة التالية</string>

@@ -253,10 +253,6 @@
     <string name="lewati_intro">इंट्रो छोड़ें</string>
     <string name="lewati_outro">आउट्रो छोड़ें</string>
     <string name="buka_kunci">अनलॉक करें</string>
-    <string name="ukuran_video">वीडियो आकार</string>
-    <string name="ukuran_pas">फ़िट</string>
-    <string name="ukuran_isi">भरें</string>
-    <string name="ukuran_zoom">ज़ूम</string>
     <string name="episode_berikutnya">अगला एपिसोड</string>
     <string name="episode_berikut_dalam">अगला एपिसोड %1$d सेकंड में</string>
     <string name="ketuk_episode_berikut">अगले एपिसोड के लिए दबाएँ</string>

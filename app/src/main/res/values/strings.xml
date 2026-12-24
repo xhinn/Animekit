@@ -254,10 +254,6 @@
     <string name="lewati_intro">Lewati Intro</string>
     <string name="lewati_outro">Lewati Outro</string>
     <string name="buka_kunci">Buka kunci</string>
-    <string name="ukuran_video">Ukuran Video</string>
-    <string name="ukuran_pas">Pas</string>
-    <string name="ukuran_isi">Isi</string>
-    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Episode Berikutnya</string>
     <string name="episode_berikut_dalam">Episode berikutnya dalam %1$d detik</string>
     <string name="ketuk_episode_berikut">Ketuk untuk episode berikutnya</string>

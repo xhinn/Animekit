@@ -253,10 +253,6 @@
     <string name="lewati_intro">Pular intro</string>
     <string name="lewati_outro">Pular outro</string>
     <string name="buka_kunci">Desbloquear</string>
-    <string name="ukuran_video">Tamanho do vídeo</string>
-    <string name="ukuran_pas">Ajustar</string>
-    <string name="ukuran_isi">Preencher</string>
-    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Próximo episódio</string>
     <string name="episode_berikut_dalam">Próximo episódio em %1$d segundos</string>
     <string name="ketuk_episode_berikut">Toque para o próximo episódio</string>

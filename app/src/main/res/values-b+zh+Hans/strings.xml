@@ -253,10 +253,6 @@
     <string name="lewati_intro">跳过片头</string>
     <string name="lewati_outro">跳过片尾</string>
     <string name="buka_kunci">解锁</string>
-    <string name="ukuran_video">视频大小</string>
-    <string name="ukuran_pas">适应</string>
-    <string name="ukuran_isi">填充</string>
-    <string name="ukuran_zoom">缩放</string>
     <string name="episode_berikutnya">下一集</string>
     <string name="episode_berikut_dalam">下一集将在 %1$d 秒后播放</string>
     <string name="ketuk_episode_berikut">点按播放下一集</string>

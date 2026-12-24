@@ -253,10 +253,6 @@
     <string name="lewati_intro">イントロをスキップ</string>
     <string name="lewati_outro">アウトロをスキップ</string>
     <string name="buka_kunci">ロック解除</string>
-    <string name="ukuran_video">動画サイズ</string>
-    <string name="ukuran_pas">フィット</string>
-    <string name="ukuran_isi">フィル</string>
-    <string name="ukuran_zoom">ズーム</string>
     <string name="episode_berikutnya">次のエピソード</string>
     <string name="episode_berikut_dalam">次のエピソードまで%1$d秒</string>
     <string name="ketuk_episode_berikut">タップして次のエピソードへ</string>

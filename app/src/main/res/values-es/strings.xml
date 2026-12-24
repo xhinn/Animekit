@@ -253,10 +253,6 @@
     <string name="lewati_intro">Omitir intro</string>
     <string name="lewati_outro">Omitir outro</string>
     <string name="buka_kunci">Desbloquear</string>
-    <string name="ukuran_video">Tamaño de video</string>
-    <string name="ukuran_pas">Ajustar</string>
-    <string name="ukuran_isi">Rellenar</string>
-    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Siguiente episodio</string>
     <string name="episode_berikut_dalam">Siguiente episodio en %1$d segundos</string>
     <string name="ketuk_episode_berikut">Toca para el siguiente episodio</string>

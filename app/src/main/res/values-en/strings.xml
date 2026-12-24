@@ -254,10 +254,6 @@
     <string name="lewati_intro">Skip Intro</string>
     <string name="lewati_outro">Skip Outro</string>
     <string name="buka_kunci">Unlock</string>
-    <string name="ukuran_video">Video Size</string>
-    <string name="ukuran_pas">Fit</string>
-    <string name="ukuran_isi">Fill</string>
-    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Next Episode</string>
     <string name="episode_berikut_dalam">Next episode in %1$d seconds</string>
     <string name="ketuk_episode_berikut">Tap for the next episode</string>
