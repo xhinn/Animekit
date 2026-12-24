@@ -65,10 +65,25 @@ data class Judul(
     /** Alias lama: teks sinopsis dasar apa adanya. */
     val sinopsis: String get() = sinopsisDasar
     val jumlahEpisode: Int get() = if (episode > 0) episode else 1
-    // Hanya episode bersub Indonesia yang tampil.
-    val episodeTampil: List<Int> get() = subEpisode.ifEmpty { listOf(1) }
+    // Hanya episode yang ditawarkan server yang tampil.
+    // Daftar bisa jarang: episode yang terbukti tidak punya
+    // sumber bersih bersub Indonesia dicabut server dari
+    // subEpisode (mis. mulai dari episode 2), jadi Detail,
+    // episode pertama, dan Next Episode mengikuti daftar
+    // ini apa adanya, bukan rentang 1..episode.
+    val episodeTampil: List<Int>
+        get() = subEpisode.filter { it > 0 }.distinct().sorted()
+            .ifEmpty { listOf(1) }
     val episodePertama: Int get() = episodeTampil.minOrNull() ?: 1
     fun episodeSesudah(ep: Int): Int? = episodeTampil.filter { it > ep }.minOrNull()
+
+    /** Episode layak putar terdekat dari [ep] (progres lama
+     *  bisa menunjuk episode yang sudah dicabut server):
+     *  [ep] sendiri bila masih ditawarkan, selain itu episode
+     *  ditawarkan berikutnya, atau episode pertama. */
+    fun episodeLayak(ep: Int): Int =
+        if (ep in episodeTampil) ep
+        else episodeTampil.firstOrNull { it > ep } ?: episodePertama
 }
 
 data class SubBerkas(val lang: String, val url: String)

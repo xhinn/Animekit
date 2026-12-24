@@ -442,10 +442,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(progres, key = { it.id }) { p ->
                         val j = daftar.firstOrNull { it.id == p.id }
-                        if (j != null) KartuMendatar(j, p.episode,
+                        if (j != null) KartuMendatar(j, j.episodeLayak(p.episode),
                             if (p.durasi > 0) (p.posisi.toFloat() / p.durasi)
                                 .coerceIn(0f, 1f) else 0f,
-                            onPutar = { onPutar(j, p.episode) },
+                            onPutar = { onPutar(j, j.episodeLayak(p.episode)) },
                             onDetail = { onDetail(j) })
                     }
                 }

@@ -77,7 +77,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     val ctx = LocalContext.current
     // Pra-ambil calon + segmen pertama selagi penonton membaca detail.
     LaunchedEffect(judul.id) {
-        val ep = Simpanan.progresJudul(ctx, judul.id)?.episode ?: judul.episodePertama
+        val ep = judul.episodeLayak(
+            Simpanan.progresJudul(ctx, judul.id)?.episode ?: judul.episodePertama)
         Sumber.hangatkanServer(judul.id, ep)
         Sumber.praAmbil(judul.id, ep, judul.cadanganId, judul.cadanganRute,
             bersihTambahan = judul.bersihTambahan,
@@ -121,7 +122,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     var lembarNilai by remember { mutableStateOf(false) }
     val progres = remember(Simpanan.versiProgres) {
         Simpanan.progresJudul(ctx, judul.id) }
-    val epAktif = progres?.episode ?: judul.episodePertama
+    val epAktif = judul.episodeLayak(progres?.episode ?: judul.episodePertama)
     unduhEpisode?.let { daftarEp ->
         DialogUnduhEpisode(judul, daftarEp,
             onTutup = { unduhEpisode = null },

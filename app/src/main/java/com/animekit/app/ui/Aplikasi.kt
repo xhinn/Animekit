@@ -773,7 +773,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         val maksPra = com.animekit.app.data.HematData
             .kebijakan(ctx).maksPraVideo
         lanjut.take(2).forEach { p ->
-            daftar.firstOrNull { it.id == p.id }?.let { tambah(it, p.episode) }
+            daftar.firstOrNull { it.id == p.id }?.let { tambah(it, it.episodeLayak(p.episode)) }
         }
         if (maksPra > 2) unggulan.take(3)
             .forEach { tambah(it, it.episodePertama) }
@@ -793,7 +793,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                         if (j != null) Column(Modifier.width(196.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                 .clip(RoundedCornerShape(4.dp)).background(KremGelap)
-                                .clickable { onPutar(j, p.episode) }) {
+                                .clickable { onPutar(j, j.episodeLayak(p.episode)) }) {
                                 Gambar(j.banner.ifBlank { j.poster }, j.judul,
                                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                                     cadangan = j.poster)
@@ -818,10 +818,10 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)
-                                    .clickable { onPutar(j, p.episode) }) {
+                                    .clickable { onPutar(j, j.episodeLayak(p.episode)) }) {
                                     Text(j.judul, color = Putih, fontSize = 13.sp,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(labelEpisode(ctx, j.judul, p.episode), color = Putih,
+                                    Text(labelEpisode(ctx, j.judul, j.episodeLayak(p.episode)), color = Putih,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Icon(Icons.Filled.Info, tDetail, tint = Putih,
