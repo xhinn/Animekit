@@ -239,9 +239,22 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 // Aplikasi; dasar bukan English/kosong =
                 // placeholder mengikuti Bahasa Aplikasi,
                 // teks Indonesia tidak ditampilkan.
-                val sinopsis = remember(judul.id,
+                val sinopsisKatalog = remember(judul.id,
                     judul.sinopsisDasar, judul.bahasaDasar) {
                     com.animekit.app.data.sinopsisEnglish(judul) }
+                // Katalog ringan tidak membawa sinopsis: ambil
+                // sinopsis English judul ini saja dari Detail
+                // terpisah (cache terbatas di Katalog). Gagal =
+                // placeholder yang sama seperti sebelumnya.
+                var sinopsisDetail by remember(judul.id) {
+                    mutableStateOf<String?>(null) }
+                LaunchedEffect(judul.id, sinopsisKatalog) {
+                    if (sinopsisKatalog == null) {
+                        sinopsisDetail = com.animekit.app.data.Katalog
+                            .sinopsisDetail(judul.id)
+                    }
+                }
+                val sinopsis = sinopsisKatalog ?: sinopsisDetail
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.padding(bottom = 13.dp)) {
                     if (sinopsis != null) {

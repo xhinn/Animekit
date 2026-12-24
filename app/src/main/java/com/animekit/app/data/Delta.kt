@@ -2,7 +2,6 @@ package com.animekit.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 
 /**
  * Sinkron delta katalog: GET {basis}/katalog-delta?dari=<versi>
@@ -18,11 +17,14 @@ import java.security.MessageDigest
  * perubahan terlalu besar (lebih murah ambil penuh). Cache
  * sehat tidak pernah dirusak delta yang setengah benar.
  *
- * Hash kanonis: SHA-256 hex huruf kecil dari baris
- * "id:episode:subEpisodeTerbesar:urutanMasuk" untuk semua
- * judul hasil, urut id naik, digabung "\n" tanpa newline
- * akhir. Hash kosong/absen = tidak diverifikasi (total dan
- * total episode tetap diverifikasi bila dikirim).
+ * Hash server adalah token keadaan katalog (sama di delta,
+ * katalog penuh, dan katalog ringan): algoritma kanonisnya
+ * tidak bagian kontrak, jadi aplikasi tidak mengarang
+ * hitungan sendiri. Yang diverifikasi: rantai dari=versi
+ * cache, total, total episode, dan hash pada versi yang sama
+ * wajib sama dengan hash tersimpan untuk versi itu (beda =
+ * keadaan cache timpang, ambil penuh). Hash versi baru
+ * disimpan pemanggil sebagai token keadaan hasil.
  */
 data class HasilDelta(
     val daftar: List<Judul>,
@@ -32,6 +34,8 @@ data class HasilDelta(
     /** Item tambah/ubah delta ini, untuk overlay persisten. */
     val itemBerubah: List<Judul> = emptyList(),
     val hapusId: List<Int> = emptyList(),
+    /** Token hash keadaan hasil dari server; kosong bila absen. */
+    val hash: String = "",
 )
 
 /**
@@ -114,21 +118,8 @@ fun terapkanOverlay(
 fun batasPerubahanDelta(jumlahCache: Int): Int =
     maxOf(1_000, jumlahCache / 3)
 
-fun hashKatalog(daftar: List<Judul>): String {
-    val kanonis = daftar.sortedBy { it.id }.joinToString("\n") { j ->
-        "${j.id}:${j.episode}:${j.subEpisode.maxOrNull() ?: 0}:${j.urutanMasuk}"
-    }
-    val ringkas = MessageDigest.getInstance("SHA-256")
-        .digest(kanonis.toByteArray(Charsets.UTF_8))
-    return ringkas.joinToString("") { "%02x".format(it) }
-}
-
-private fun hashCocok(hashServer: String, daftar: List<Judul>): Boolean {
-    val bersih = hashServer.trim().trim('"')
-        .removePrefix("sha256:").lowercase()
-    if (bersih.isBlank()) return true
-    return bersih == hashKatalog(daftar)
-}
+private fun hashTokenBersih(hash: String): String =
+    hash.trim().trim('"').removePrefix("sha256:").lowercase()
 
 /** Satu judul dari objek katalog penuh. [bahasaBawaan] dipakai
  *  hanya bila bahasaDasar absen: cache lama null (perilaku lama
@@ -160,9 +151,18 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         bahasaDasar = if (bahasaMentah.isBlank() && bahasaBawaan != null)
             bahasaBawaan else normalisasiBahasaDasar(bahasaMentah),
         baris = daftarString("baris"),
-        // subEpisode daftar angka, atau rentang "1-64" bentuk ringkas.
-        subEpisode = if (o.optJSONArray("subEpisode") != null)
-            daftarInt("subEpisode") else Ringkas.subEpisode(o.opt("subEpisode")),
+        // subEpisode daftar angka, rentang "1-64", atau absen
+        // di katalog ringan: katalog terbukti subEpisode selalu
+        // 1..episode, jadi rentang itu yang dipakai. Detail
+        // terpisah hanya untuk sinopsis, bukan mengarang episode.
+        subEpisode = when {
+            o.optJSONArray("subEpisode") != null ->
+                daftarInt("subEpisode")
+            o.has("subEpisode") -> Ringkas.subEpisode(o.opt("subEpisode"))
+            o.optInt("episode") in 1..100_000 ->
+                (1..o.optInt("episode")).toList()
+            else -> emptyList()
+        },
         durasiDetik = o.optInt("durasi"),
         cadanganId = o.optInt("cadanganId"),
         cadanganRute = o.optString("cadanganRute"),
@@ -225,6 +225,91 @@ fun teksKatalog(daftar: List<Judul>, versi: Int): String {
         .put("judul", arr).toString()
 }
 
+/**
+ * Gabung item baru (delta/katalog ringan) ke judul cache lama:
+ * field yang absen/kosong di item baru tidak menghapus field
+ * lama yang hanya ada di katalog penuh/cache (sinopsis,
+ * urutan masuk, gambar cadangan, pengecualian per judul).
+ * Field yang terisi di item baru selalu menang.
+ */
+fun gabungJudulBaru(lama: Judul?, baru: Judul): Judul {
+    if (lama == null || lama.id != baru.id) return baru
+    return baru.copy(
+        romaji = baru.romaji.ifBlank { lama.romaji },
+        banner = baru.banner.ifBlank { lama.banner },
+        skor = if (baru.skor > 0) baru.skor else lama.skor,
+        tahun = if (baru.tahun > 0) baru.tahun else lama.tahun,
+        genre = baru.genre.ifEmpty { lama.genre },
+        status = baru.status.ifBlank { lama.status },
+        format = baru.format.ifBlank { lama.format },
+        sinopsisDasar = baru.sinopsisDasar
+            .ifBlank { lama.sinopsisDasar },
+        bahasaDasar = if (baru.sinopsisDasar.isBlank() &&
+            lama.sinopsisDasar.isNotBlank()) lama.bahasaDasar
+            else baru.bahasaDasar,
+        baris = baru.baris.ifEmpty { lama.baris },
+        durasiDetik = if (baru.durasiDetik > 0) baru.durasiDetik
+            else lama.durasiDetik,
+        cadanganId = if (baru.cadanganId > 0) baru.cadanganId
+            else lama.cadanganId,
+        cadanganRute = baru.cadanganRute.ifBlank { lama.cadanganRute },
+        bersihTambahan = baru.bersihTambahan
+            .ifEmpty { lama.bersihTambahan },
+        tolakPenyedia = baru.tolakPenyedia
+            .ifEmpty { lama.tolakPenyedia },
+        cadanganEpisode = baru.cadanganEpisode
+            .ifEmpty { lama.cadanganEpisode },
+        urutanMasuk = if (baru.urutanMasuk > 0) baru.urutanMasuk
+            else lama.urutanMasuk,
+        masukPadaMs = if (baru.masukPadaMs > 0) baru.masukPadaMs
+            else lama.masukPadaMs,
+        gambarVersi = if (baru.gambarVersi > 0) baru.gambarVersi
+            else lama.gambarVersi,
+        warna = baru.warna.ifBlank { lama.warna },
+        placeholder = baru.placeholder.ifBlank { lama.placeholder },
+        posterCadangan = baru.posterCadangan
+            .ifBlank { lama.posterCadangan },
+        bannerCadangan = baru.bannerCadangan
+            .ifBlank { lama.bannerCadangan },
+        kompiSlug = baru.kompiSlug.ifBlank { lama.kompiSlug },
+    )
+}
+
+/** Katalog ringan ringkas=2 terurai + tervalidasi. */
+data class HasilRingkas2(
+    val daftar: List<Judul>, val versi: Int, val hash: String,
+)
+
+/**
+ * Urai GET katalog.json?ringkas=2: tanpa sinopsis/subEpisode/
+ * durasi, poster/banner/genre/baris tetap. Null bila bentuk
+ * bukan ringkas 2, total/total episode tidak cocok isi, atau
+ * ada judul tanpa poster/judul: pemanggil jatuh ke katalog
+ * lama yang utuh. Field detail judul lama dipertahankan
+ * pemanggil lewat [gabungJudulBaru].
+ */
+fun uraiRingkas2(teks: String): HasilRingkas2? = runCatching {
+    val akar = JSONObject(teks)
+    if (akar.optInt("ringkas", 0) != 2) return null
+    val versi = akar.optInt("versi", 0)
+    val arr = akar.optJSONArray("judul") ?: return null
+    if (versi <= 0 || arr.length() == 0) return null
+    val daftar = List(arr.length()) {
+        uraiJudul(arr.getJSONObject(it), bahasaBawaan = "en")
+    }
+    if (daftar.any { !it.layakTampil() }) return null
+    if (daftar.distinctBy { it.id }.size != daftar.size) return null
+    val total = akar.optInt("total", 0)
+    if (total > 0 && total != daftar.size) return null
+    val totalEpisode = akar.optInt("totalEpisode", 0)
+        .takeIf { it > 0 } ?: akar.optInt("episode", 0)
+    if (totalEpisode > 0 &&
+        totalEpisode != daftar.sumOf { it.episode.coerceAtLeast(0) })
+        return null
+    HasilRingkas2(daftar, versi,
+        hashTokenBersih(akar.optString("hash")))
+}.getOrNull()
+
 /** Item tambah/ubah: bentuk penuh langsung, bentuk ringkas
  *  lewat pengurai ringkas yang sama dengan katalog penuh
  *  (kamus/awalan/dasarMasuk dari dokumen delta). Null bila
@@ -268,7 +353,10 @@ private fun uraiItemDelta(
  * (Episode Terbaru urutan depan + lencana) datang dari diff
  * pemanggil, bukan dari mengacak urutan katalog.
  */
-fun terapkanDelta(teks: String, versiCache: Int, cache: List<Judul>): HasilDelta? =
+fun terapkanDelta(
+    teks: String, versiCache: Int, cache: List<Judul>,
+    hashCache: String = "",
+): HasilDelta? =
     runCatching {
         if (cache.isEmpty() || versiCache <= 0) return null
         val akar = JSONObject(teks)
@@ -285,7 +373,9 @@ fun terapkanDelta(teks: String, versiCache: Int, cache: List<Judul>): HasilDelta
         // unduh penuh yang isinya juga mundur (anti-turun sama
         // dengan jalur penuh). Versi sama tanpa perubahan =
         // terbukti terbaru, selesai tanpa unduh apa pun.
-        if (versi < versiCache) return HasilDelta(cache, versiCache, false)
+        val hashServer = hashTokenBersih(data.optString("hash"))
+        if (versi < versiCache) return HasilDelta(
+            cache, versiCache, false, hash = hashTokenBersih(hashCache))
         val tambah = data.optJSONArray("tambah") ?: JSONArray()
         val ubah = data.optJSONArray("ubah") ?: JSONArray()
         val hapusArr = data.optJSONArray("hapus") ?: JSONArray()
@@ -296,7 +386,11 @@ fun terapkanDelta(teks: String, versiCache: Int, cache: List<Judul>): HasilDelta
             // Total server tidak sama dengan cache padahal versi
             // sama: cache timpang, sembuhkan dengan katalog penuh.
             if (total > 0 && total != cache.size) return null
-            return HasilDelta(cache, versi, false)
+            // Hash versi sama wajib sama dengan token tersimpan;
+            // beda = isi cache bukan keadaan versi itu.
+            if (hashServer.isNotBlank() && hashCache.isNotBlank() &&
+                hashServer != hashTokenBersih(hashCache)) return null
+            return HasilDelta(cache, versi, false, hash = hashServer)
         }
         if (versi == versiCache) return null // perubahan tanpa versi naik: ragu
         val itemBaru = uraiItemDelta(data, tambah, ubah) ?: return null
@@ -316,8 +410,11 @@ fun terapkanDelta(teks: String, versiCache: Int, cache: List<Judul>): HasilDelta
             // sama dengan katalog penuh: tidak masuk daftar.
             // Bila server menghitungnya di total, cek total di
             // bawah menggagalkan delta dan jalur penuh yang
-            // menyaring dengan aturan sama yang menang.
-            if (j.layakTampil()) perId[j.id] = j else perId.remove(j.id)
+            // menyaring dengan aturan sama yang menang. Field
+            // absen di item delta tidak menghapus field cache.
+            val gabung = gabungJudulBaru(perId[j.id], j)
+            if (gabung.layakTampil()) perId[j.id] = gabung
+            else perId.remove(j.id)
         }
         val hasil = perId.values.toList()
         if (hasil.isEmpty()) return null
@@ -327,7 +424,7 @@ fun terapkanDelta(teks: String, versiCache: Int, cache: List<Judul>): HasilDelta
             .takeIf { it > 0 } ?: data.optInt("totalEpisode", 0)
         if (totalEpisode > 0 &&
             totalEpisode != hasil.sumOf { it.episode.coerceAtLeast(0) }) return null
-        if (!hashCocok(data.optString("hash"), hasil)) return null
         HasilDelta(hasil, versi, berubah = true,
-            itemBerubah = itemBaru, hapusId = hapus.toList())
+            itemBerubah = itemBaru, hapusId = hapus.toList(),
+            hash = hashServer)
     }.getOrNull()

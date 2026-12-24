@@ -4,8 +4,9 @@ import com.animekit.app.data.IndeksCari
 import com.animekit.app.data.Judul
 import com.animekit.app.data.diffBaru
 import com.animekit.app.data.gabungOverlay
-import com.animekit.app.data.hashKatalog
+import com.animekit.app.data.gabungJudulBaru
 import com.animekit.app.data.teksOverlay
+import com.animekit.app.data.uraiRingkas2
 import com.animekit.app.data.terapkanOverlay
 import com.animekit.app.data.uraiOverlay
 import com.animekit.app.data.kebijakanJaringan
@@ -88,17 +89,66 @@ class UjiDeltaTest {
     }
 
     @Test
-    fun hashBenarLolosHashRusakJatuhKePenuh() {
-        val sesudah = listOf(judul(1, 2), judul(2, 3),
-            judul(3, 1), judul(4, 1))
-        val hash = hashKatalog(sesudah)
-        val dasar = """"dari":434,"versi":435,"penuh":false,""" +
-            """"tambah":[${item(4, 1)}],"ubah":[],"hapus":[],""" +
-            """"total":4,"episode":7,"hash":"""
-        assertEquals(4, terapkanDelta(
-            delta(dasar + "\"$hash\""), 434, cache)!!.daftar.size)
-        assertNull(terapkanDelta(
-            delta(dasar + "\"${"0".repeat(64)}\""), 434, cache))
+    fun hashTokenVersiSamaWajibSamaVersiBaruDisimpan() {
+        val hashBaru = "a".repeat(64)
+        val hasil = terapkanDelta(delta(
+            """"dari":434,"versi":435,"penuh":false,""" +
+                """"tambah":[${item(4, 1)}],"ubah":[],"hapus":[],""" +
+                """"total":4,"episode":7,"hash":"$hashBaru""""),
+            434, cache, hashCache = "b".repeat(64))!!
+        assertEquals(hashBaru, hasil.hash)
+        // Versi sama tetapi hash beda dari token tersimpan:
+        // isi cache timpang, sembuhkan katalog penuh.
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":434,"penuh":false,"tambah":[],""" +
+                """"ubah":[],"hapus":[],"total":3,"episode":6,""" +
+                """"hash":"$hashBaru""""),
+            434, cache, hashCache = "b".repeat(64)))
+        // Versi sama hash sama: terbukti terbaru.
+        assertFalse(terapkanDelta(delta(
+            """"dari":434,"versi":434,"penuh":false,"tambah":[],""" +
+                """"ubah":[],"hapus":[],"total":3,"episode":6,""" +
+                """"hash":"$hashBaru""""),
+            434, cache, hashCache = hashBaru)!!.berubah)
+    }
+
+    @Test
+    fun ringkas2TanpaSinopsisSubEpisodeSintesis() {
+        val teks = """{"ringkas":2,"versi":436,"total":2,""" +
+            """"totalEpisode":5,"hash":"abc","judul":[""" +
+            """{"id":1,"judul":"Satu","poster":"p1","banner":"b1",""" +
+            """"episode":2,"genre":["Action"],"baris":["tren"],""" +
+            """"format":"TV","skor":8,"tahun":2020},""" +
+            """{"id":2,"judul":"Dua","poster":"p2","banner":"", """ +
+            """"episode":3,"genre":[],"format":"ONA"}]}"""
+        val hasil = uraiRingkas2(teks)!!
+        assertEquals(436, hasil.versi)
+        assertEquals("abc", hasil.hash)
+        assertEquals(listOf(1, 2), hasil.daftar[0].subEpisode)
+        assertEquals(listOf(1, 2, 3), hasil.daftar[1].subEpisode)
+        assertEquals("", hasil.daftar[0].sinopsisDasar)
+        // Bentuk salah/total timpang/poster kosong: penuh lama.
+        assertNull(uraiRingkas2(teks.replace(
+            "\"ringkas\":2", "\"ringkas\":1")))
+        assertNull(uraiRingkas2(teks.replace(
+            "\"total\":2", "\"total\":9")))
+        assertNull(uraiRingkas2(teks.replace(
+            "\"poster\":\"p2\"", "\"poster\":\"\"")))
+    }
+
+    @Test
+    fun gabungFieldAbsenTidakMenghapusCacheLama() {
+        val lama = judul(1, 2).copy(
+            sinopsisDasar = "English lama", bahasaDasar = "en",
+            urutanMasuk = 99, masukPadaMs = 123, banner = "b-lama",
+            posterCadangan = "pc-lama")
+        val baru = judul(1, 3).copy(urutanMasuk = 0)
+        val gabung = gabungJudulBaru(lama, baru)
+        assertEquals(3, gabung.episode)
+        assertEquals("English lama", gabung.sinopsisDasar)
+        assertEquals(99L, gabung.urutanMasuk)
+        assertEquals("b-lama", gabung.banner)
+        assertEquals("pc-lama", gabung.posterCadangan)
     }
 
     @Test

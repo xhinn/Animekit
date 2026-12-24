@@ -583,10 +583,12 @@ object Katalog {
                 cacheDelta?.let { muatBaruMasuk(ctx, it) }
                 val teksDelta = permintaan.await()
                 if (teksDelta != null && cacheDelta != null)
-                    terapkanDelta(teksDelta, versiCacheAwal, cacheDelta)
+                    terapkanDelta(teksDelta, versiCacheAwal, cacheDelta,
+                        hashCache = hashTersimpan(ctx, versiCacheAwal))
                 else null
             }
             if (hasilDelta != null) {
+                simpanHash(ctx, hasilDelta.hash, hasilDelta.versi)
                 if (!hasilDelta.berubah) {
                     runCatching {
                         berkas.setLastModified(System.currentTimeMillis())
@@ -645,6 +647,68 @@ object Katalog {
                 catatSinkronSukses()
                 return@withContext hasilDelta.daftar
             }
+        }
+
+        // Katalog ringan ringkas=2 sebelum katalog penuh lama:
+        // jauh lebih kecil, field detail judul lama dipertahankan
+        // dari cache, sinopsis judul baru diambil Detail saat
+        // dibuka. Gagal/field kurang = jatuh ke jalur lama di
+        // bawah persis seperti sebelum ringkas=2 ada.
+        val mentah2 = ambilRingkas2(ctx, versiCacheAwal)
+        if (mentah2 != null && mentah2.tidakBerubah304) {
+            val cache304 = daftarCacheAwal
+            if (cache304 != null && versiCacheAwal >= versiTarget) {
+                runCatching {
+                    berkas.setLastModified(System.currentTimeMillis())
+                }
+                catatSinkronSukses()
+                return@withContext cache304
+            }
+            simpanEtagRingkas2(ctx, "")
+        }
+        val hasil2 = mentah2?.teks?.let { uraiRingkas2(it) }
+        if (hasil2 != null) {
+            val cacheLama2 = daftarCacheAwal
+            if (cacheLama2 != null && hasil2.versi < versiCacheAwal) {
+                // Anti-turun sama jalur penuh: cache lebih baru
+                // tetap tampil, server terbukti tidak lebih baru.
+                catatSinkronSukses()
+                return@withContext cacheLama2
+            }
+            val perIdLama = cacheLama2?.associateBy { it.id }
+                ?: emptyMap()
+            val daftarGabung = hasil2.daftar.map {
+                gabungJudulBaru(perIdLama[it.id], it) }
+            val diff2 = if (cacheLama2 != null)
+                diffBaru(cacheLama2, daftarGabung) else emptyList()
+            val tertulis2 = runCatching {
+                val sementara = File(ctx.filesDir, "katalog.tmp")
+                sementara.writeText(
+                    teksKatalog(daftarGabung, hasil2.versi))
+                check(sementara.renameTo(berkas))
+                true
+            }.getOrDefault(false)
+            if (tertulis2) {
+                runCatching { berkasOverlay(ctx).delete() }
+                if (mentah2.etagBaru != null)
+                    simpanEtagRingkas2(
+                        ctx, mentah2.etagBaru, hasil2.versi)
+                simpanHash(ctx, hasil2.hash, hasil2.versi)
+            } else {
+                // Tampil sesi ini; ETag tidak disimpan supaya
+                // berikut mengambil isi lagi, bukan 304 kosong.
+                simpanEtagRingkas2(ctx, "")
+            }
+            catatVersiAngka(ctx, hasil2.versi)
+            when {
+                diff2.isNotEmpty() ->
+                    simpanBaruMasuk(ctx, diff2, hasil2.versi)
+                cacheLama2 == null ->
+                    simpanBaruMasuk(ctx, emptyList(), hasil2.versi)
+                else -> muatBaruMasuk(ctx, daftarGabung)
+            }
+            catatSinkronSukses()
+            return@withContext daftarGabung
         }
 
         // Unduhan mulai sekarang; urai cache berjalan bersamaan
@@ -774,6 +838,131 @@ object Katalog {
         }
         return null
     }
+
+    /** Token hash keadaan katalog tersimpan untuk versi itu;
+     *  kosong bila tidak ada/tidak sepasang versi. */
+    private fun hashTersimpan(ctx: Context, versi: Int): String {
+        val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+        if (versi <= 0 || prefs.getInt("hashVersi", 0) != versi) return ""
+        return prefs.getString("hashKatalog", "") ?: ""
+    }
+
+    private fun simpanHash(ctx: Context, hash: String, versi: Int) {
+        if (hash.isBlank() || versi <= 0) return
+        ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+            .edit().putString("hashKatalog", hash)
+            .putInt("hashVersi", versi).apply()
+    }
+
+    private fun etagRingkas2(ctx: Context, versiCache: Int): String {
+        val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+        if (versiCache <= 0 ||
+            prefs.getInt("etagVersi2", 0) != versiCache) return ""
+        return prefs.getString("etagRingkas2", "") ?: ""
+    }
+
+    private fun simpanEtagRingkas2(
+        ctx: Context, etag: String, versi: Int = 0,
+    ) {
+        ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+            .edit().putString("etagRingkas2", etag)
+            .putInt("etagVersi2", versi).apply()
+    }
+
+    private data class HasilRingkas2Mentah(
+        val teks: String?, val etagBaru: String? = null,
+        val tidakBerubah304: Boolean = false)
+
+    /** Katalog ringan ringkas=2 (gzip jauh lebih kecil dari
+     *  katalog penuh lama) dengan ETag bersyarat. Null/gagal =
+     *  pemanggil jatuh ke katalog.ringkas lama yang utuh. */
+    private suspend fun ambilRingkas2(
+        ctx: Context, versiCache: Int,
+    ): HasilRingkas2Mentah? {
+        val etag = etagRingkas2(ctx, versiCache)
+        repeat(2) { ke ->
+            var berhenti = false
+            var hasil: HasilRingkas2Mentah? = null
+            for (basis in urutanBasis()) {
+                val klien = http.newBuilder()
+                    .callTimeout(15, TimeUnit.SECONDS).build()
+                hasil = runCatching {
+                    val permintaan = Request.Builder()
+                        .url("$basis/katalog.json?ringkas=2")
+                        .header("Cache-Control", "no-cache")
+                    if (etag.isNotBlank())
+                        permintaan.header("If-None-Match", etag)
+                    klien.newCall(permintaan.build()).execute().use { r ->
+                        when {
+                            r.code == 304 -> HasilRingkas2Mentah(
+                                null, tidakBerubah304 = true)
+                            r.isSuccessful -> r.body?.string()
+                                ?.takeIf { it.length <= 8_000_000 }
+                                ?.let { HasilRingkas2Mentah(
+                                    it, etagBaru = r.header("ETag")
+                                        ?.takeIf { e -> e.isNotBlank() }) }
+                            r.code in 400..499 -> {
+                                berhenti = true; null }
+                            else -> null
+                        }
+                    }
+                }.getOrNull()
+                if (hasil != null) { catatBasisAktif(basis); break }
+                if (berhenti) break
+            }
+            if (hasil != null) return hasil
+            if (berhenti) return null
+            if (ke == 0) delay(600L)
+        }
+        return null
+    }
+
+    // Cache sinopsis Detail terbatas 64 judul seumur proses:
+    // katalog ringan tidak membawa sinopsis, Detail mengambil
+    // sinopsis English judul itu saja saat dibuka.
+    private val cacheSinopsisDetail =
+        object : LinkedHashMap<Int, String>(64, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<Int, String>?,
+            ) = size > 64
+        }
+
+    /** Sinopsis English dari Detail terpisah; null bila gagal/
+     *  kosong, placeholder UI tetap tampil. Episode tidak
+     *  diambil dari sini: daftar episode katalog yang terbukti
+     *  sub Indonesianya yang tetap dipakai. */
+    suspend fun sinopsisDetail(id: Int): String? =
+        withContext(Dispatchers.IO) {
+            if (id <= 0) return@withContext null
+            synchronized(cacheSinopsisDetail) {
+                cacheSinopsisDetail[id]?.let { return@withContext it }
+            }
+            val cepat = http.newBuilder()
+                .callTimeout(8, TimeUnit.SECONDS).build()
+            for (basis in urutanBasis()) {
+                val teks = runCatching {
+                    cepat.newCall(Request.Builder()
+                        .url("$basis/detail/$id").build())
+                        .execute().use { r ->
+                            if (!r.isSuccessful) return@use null
+                            val o = JSONObject(r.body?.string() ?: "")
+                            val d = o.optJSONObject("data") ?: o
+                            bersihkanTeksSinopsis(
+                                d.optString("synopsis")
+                                    .ifBlank { d.optString("sinopsis") })
+                                .takeIf { it.isNotBlank() }
+                        }
+                }.getOrNull()
+                if (teks != null) {
+                    catatBasisAktif(basis)
+                    synchronized(cacheSinopsisDetail) {
+                        cacheSinopsisDetail[id] = teks
+                    }
+                    return@withContext teks
+                }
+            }
+            null
+        }
 
     /** Kandidat gambar berikutnya dari Go untuk satu judul. */
     data class GambarGo(
