@@ -318,12 +318,21 @@ class UjiPutarTest {
         Log.i("UjiPutar", "naruto cues=${cues.size} cue154=${cue154?.teks}")
         assertTrue("cue Naruto kosong", cues.size > 100)
         assertTrue("cue 2:34 tidak ada", cue154 != null)
-        // Attack on Titan S3 Part 2 ep1: gagal di 4G pengguna, wajib lolos di sini.
+        // Attack on Titan S3 Part 2 ep1: gagal di 4G pengguna.
+        // 2026-12-25 semua sumbernya mati (stream 404 ep1/2/10):
+        // judul begitu disembunyikan audit katalog, bukan
+        // diputar paksa. Frame wajib hanya bila calon bersih
+        // selaras benar-benar ada lagi, pola sama 28851.
         val subAoT = runBlocking { Katalog.subIndonesia(38524, 1) }
         Log.i("UjiPutar", "subAoT=$subAoT")
+        val adaBersihAoT = runBlocking {
+            Sumber.calon(38524, 1, tungguSemua = true)
+                .any { it.bersih && it.selaras } }
+        Log.i("UjiPutar", "38524 adaBersih=$adaBersihAoT")
         ActivityScenario.launch(MainActivity::class.java).use { sk ->
             sk.onActivity { aktivitas = it }
-            putar(ctx, 38524, 1, subAoT, aktivitas)
+            if (adaBersihAoT)
+                putar(ctx, 38524, 1, subAoT, aktivitas)
             // Your Name dibuang dari katalog 2026-12-16: sumber kosong
             // total (sub+dub nol sesudah 20 dtk, 2x cek) dan cadangan
             // berwatermark; judul rusak tidak boleh tampil. A Silent
