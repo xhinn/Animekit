@@ -427,7 +427,7 @@ object Sumber {
     /** Hangatkan sambungan API sejak Beranda. */
     suspend fun hangatkan(ctx: Context? = null) = withContext(Dispatchers.IO) {
         if (ctx != null) konteks = ctx.applicationContext
-        // Basis penyiap membawa jalur bayangan; yang dihangatkan
+        // Basis penyiap ServerGO /api; yang dihangatkan
         // akar host-nya (jabat tangan TLS yang sama).
         val basis = listOf(Katalog.API_UTAMA)
         basis.forEach { b ->
