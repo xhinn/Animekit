@@ -129,6 +129,12 @@ object Subtitel {
             """^https?://(?:[^/]*\.altare\.global|api\.animekit\.my\.id|127\.0\.0\.1|localhost)(?::\d+)?(/.*)$""")
             .find(bersih) ?: return bersih
         val jalur = m.groupValues[1]
+        // Host lokal di luar sub-terjemah bukan alamat Go:
+        // jangan dipindah (mis. server lokal uji unduhan).
+        val hostLokal = bersih.contains("://127.0.0.1") ||
+            bersih.contains("://localhost")
+        if (hostLokal && !jalur.startsWith("/api/sub-terjemah") &&
+            !jalur.startsWith("/sub-terjemah")) return bersih
         return when {
             jalur.startsWith("/api/sub-terjemah") ->
                 basis + jalur.removePrefix("/api")

@@ -210,6 +210,10 @@ class UjiRingkasGoTest {
             "$basis/sub-terjemah?u=x&tl=id",
             Subtitel.normalisasiUrl(
                 "http://localhost:18080/sub-terjemah?u=x&tl=id", basis))
+        // Host lokal bukan sub-terjemah tidak disentuh.
+        assertEquals("http://127.0.0.1:8123/sub-id.vtt",
+            Subtitel.normalisasiUrl("http://127.0.0.1:8123/sub-id.vtt",
+                basis))
         // URL penyedia lain tidak disentuh.
         assertEquals("https://cdn.contoh/a.vtt",
             Subtitel.normalisasiUrl("https://cdn.contoh/a.vtt", basis))

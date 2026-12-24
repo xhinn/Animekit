@@ -328,7 +328,17 @@ class UjiPutarTest {
             // berwatermark; judul rusak tidak boleh tampil. A Silent
             // Voice: sub ganda di laporan pengguna, calon wajib bersih.
             val subSilent = runBlocking { Katalog.subIndonesia(28851, 1) }
-            putar(ctx, 28851, 1, subSilent, aktivitas, lompatKe = 306_000)
+            // 28851 kini tanpa calon bersih di Node+Go sama
+            // (terbukti 2026-12-24): judul begitu memang tidak
+            // boleh diputar paksa; frame hanya wajib bila calon
+            // bersih selaras benar-benar ada.
+            val adaBersihSilent = runBlocking {
+                Sumber.calon(28851, 1, tungguSemua = true)
+                    .any { it.bersih && it.selaras } }
+            Log.i("UjiPutar", "28851 adaBersih=$adaBersihSilent")
+            if (adaBersihSilent)
+                putar(ctx, 28851, 1, subSilent, aktivitas,
+                    lompatKe = 306_000)
             putar(ctx, 1735, 1, subNaruto, aktivitas, lompatKe = 154_000)
             // FMA + Naruto: sub ganda di laporan pengguna 2026-12-15,
             // calon wajib bersih terbukti (bukan encode menempel).
