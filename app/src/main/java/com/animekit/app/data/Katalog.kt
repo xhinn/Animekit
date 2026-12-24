@@ -107,31 +107,21 @@ fun normalisasiBahasaDasar(kode: String): String {
 }
 
 object Katalog {
-    const val PAGES = "https://animekit-3jw.pages.dev"
-    /** Domain API utama lewat Cloudflare Tunnel ke Altare.
-     *  Nameserver bisa belum Active: APK tidak boleh terkunci
-     *  di sini, semua jalur jatuh ke API_CADANGAN. */
+    /** Satu-satunya basis server APK (keputusan pengguna
+     *  2026-12-24): API lewat Cloudflare Tunnel. Tidak ada
+     *  fallback domain Altare/Node/Pages; jaringan gagal =
+     *  cache katalog sehat terakhir di disk HP yang dipakai. */
     const val API_UTAMA = "https://api.animekit.my.id"
-    /** Domain lama Altare: cadangan Go sekaligus pintu katalog
-     *  Node masa uji. */
-    const val API_CADANGAN = "https://animekit.go.altare.global"
-    const val SERVER = API_CADANGAN
     /** Go hidup bayangan di belakang Node: rute eksternal
      *  {host}/api/bayangan/{katalog.ringkas,aturan.json,
      *  katalog-status,stream/...,sub-terjemah,gambar/...}.
      *  Satu konstanta ini yang diganti bila Go jadi utama. */
     const val JALUR_BAYANGAN = "/api/bayangan"
     val basisUtama = API_UTAMA + JALUR_BAYANGAN
-    val basisCadangan = API_CADANGAN + JALUR_BAYANGAN
-    /** Basis penyiap Go: utama dulu, cadangan sesudahnya.
-     *  Tidak dibalapkan bersamaan (kuota/provider dan urutan
-     *  hasil tetap satu sumber yang jelas). */
-    val penyiapBawaan = listOf(basisUtama, basisCadangan)
+    /** Basis penyiap Go: satu saja, API. */
+    val penyiapBawaan = listOf(basisUtama)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
-    /** Basis Go terakhir terbukti menjawab (katalog/aturan/
-     *  stream). Hangatkan, gambar cadangan, dan sub-terjemah
-     *  memakai basis ini supaya domain utama yang belum Active
-     *  tidak dicoba berulang di jalur panas. */
+    /** Basis Go aktif: selalu basis API satu-satunya. */
     @Volatile var basisAktif: String? = null
         private set
 
@@ -143,37 +133,18 @@ object Katalog {
         basisAktif?.takeIf { it in daftarPenyiap }
             ?: daftarPenyiap.firstOrNull() ?: basisUtama
 
-    /** Urutan coba basis Go: yang terbukti sehat dulu, lalu
-     *  urutan bawaan utama->cadangan, tanpa ganda. */
+    /** Urutan coba basis Go: satu basis API saja. */
     fun urutanBasis(): List<String> =
         (listOfNotNull(basisAktif) + daftarPenyiap).distinct()
 
     /**
-     * Normalisasi daftar penyiap dari aturan jarak jauh.
-     * Hanya dua domain sendiri yang diterima, bentuk host saja
-     * maupun host+jalur bayangan sama-sama dinormalkan ke
-     * basis bayangan. Aturan lama hanya menyebut Altare (dan
-     * cadangan Zerops yang ditolak di sini): itu tidak boleh
-     * membuang domain utama, jadi hasil selalu memuat kedua
-     * basis. Bila aturan sudah menyebut domain utama, urutan
-     * aturan dihormati; selain itu utama tetap di depan.
+     * Daftar penyiap dari aturan jarak jauh TIDAK mengubah
+     * basis APK: apa pun isi aturan (domain lama, cadangan
+     * pihak ketiga, kosong), basis tetap API satu-satunya.
      */
-    fun normalisasiPenyiap(daftar: List<String>): List<String> {
-        val diterima = daftar.mapNotNull { mentah ->
-            when (mentah.trim().trimEnd('/')) {
-                API_UTAMA, basisUtama -> basisUtama
-                API_CADANGAN, basisCadangan -> basisCadangan
-                else -> null
-            }
-        }.distinct()
-        if (diterima.isEmpty()) return penyiapBawaan
-        // Aturan menyebut domain utama: urutan aturan menang,
-        // basis yang tidak disebut menyusul di belakang.
-        // Aturan lama tanpa domain utama: bawaan utama dulu.
-        val acuan = if (basisUtama in diterima) diterima else penyiapBawaan
-        return (diterima + penyiapBawaan).distinct()
-            .sortedBy { acuan.indexOf(it).takeIf { i -> i >= 0 } ?: acuan.size }
-    }
+    fun normalisasiPenyiap(daftar: List<String>): List<String> =
+        penyiapBawaan
+
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -204,12 +175,8 @@ object Katalog {
         CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private fun terapkanAturan(o: JSONObject) {
-        // Hanya dua domain sendiri yang diterima (host saja
-        // atau varian bayangan); alamat sumber lama/cadangan
-        // pihak ketiga di aturan/cache lama diabaikan total.
-        // Aturan lama yang hanya menyebut Altare tidak membuang
-        // domain utama: normalisasiPenyiap selalu memuat
-        // kedua basis Go utama->cadangan.
+        // Isi penyiap aturan/cache lama diabaikan total:
+        // basis APK tetap API satu-satunya.
         val p = o.optJSONArray("penyiap")
         if (p != null) {
             daftarPenyiap = normalisasiPenyiap(
@@ -225,9 +192,9 @@ object Katalog {
     }
 
     private suspend fun segarkanAturan(ctx: Context) {
-        // Aturan Go dulu (utama lalu cadangan, /api/bayangan/
-        // aturan.json versi 16), Pages cadangan masa uji.
-        // Basis pertama yang menjawab sehat dicatat aktif.
+        // Aturan Go dari API saja (/api/bayangan/aturan.json
+        // versi 16). Gagal jaringan: aturan cache disk tetap
+        // dipakai, tanpa server cadangan.
         val cepat = http.newBuilder()
             .callTimeout(8, TimeUnit.SECONDS).build()
         for (basis in urutanBasis()) {
@@ -247,18 +214,6 @@ object Katalog {
                 }
                 return
             }
-        }
-        runCatching {
-            cepat.newCall(Request.Builder().url("$PAGES/aturan.json").build())
-                .execute().use { r ->
-                    if (r.isSuccessful) {
-                        val teks = r.body?.string() ?: ""
-                        terapkanAturan(JSONObject(teks))
-                        runCatching {
-                            File(ctx.filesDir, "aturan.json").writeText(teks)
-                        }
-                    }
-                }
         }
     }
 
@@ -332,9 +287,8 @@ object Katalog {
      *  server lebih baru = ambil katalog segar sekarang. */
     suspend fun versiServer(): Int? = withContext(Dispatchers.IO) {
         val cepat = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
-        // Status Go utama lalu cadangan; Node masa uji terakhir.
-        val alamat = urutanBasis().map { "$it/katalog-status" } +
-            "$SERVER/api/katalog-status"
+        // Status Go dari API saja.
+        val alamat = urutanBasis().map { "$it/katalog-status" }
         for (url in alamat) {
             val versi = runCatching {
                 cepat.newCall(Request.Builder().url(url).build())
@@ -368,23 +322,21 @@ object Katalog {
     }
 
     /**
-     * Ambil katalog segar berurutan, tidak dibalapkan:
-     * ringkas Go basis utama -> ringkas Go basis cadangan ->
-     * katalog Node masa uji -> Pages. Ringkas dikirim dengan
+     * Ambil katalog segar dari API saja: ringkas Go dengan
      * If-None-Match ETag tersimpan (304 = cache masih persis);
      * hasil ringkas diubah Ringkas.keTeksPenuh ke format penuh
-     * lama supaya cache/diff/anti-turun satu jalur. Basis
-     * utama dibatasi 10 dtk: domain api yang belum Active
-     * gagal cepat ke cadangan, bukan menahan Beranda.
-     * katalog.json Go TIDAK dipakai: handler itu membuang
-     * masukPada/urutanMasuk/bahasaDasar/sinopsisDasar.
+     * lama supaya cache/diff/anti-turun satu jalur. Gagal
+     * jaringan mengembalikan teks null dan pemanggil memakai
+     * cache katalog sehat terakhir di disk HP (bukan server
+     * cadangan). katalog.json Go TIDAK dipakai: handler itu
+     * membuang masukPada/urutanMasuk/bahasaDasar/sinopsisDasar.
      */
     private fun ambilKatalogSegar(ctx: Context, berkas: File,
                                   pakaiEtag: Boolean): HasilSegar {
         val etag = if (pakaiEtag && berkas.exists() && berkas.length() > 0)
             etagRingkas(ctx) else ""
         for (basis in urutanBasis()) {
-            val batas = if (basis == basisUtama) 10L else 20L
+            val batas = 20L
             val klien = http.newBuilder()
                 .callTimeout(batas, TimeUnit.SECONDS).build()
             val hasil = runCatching {
@@ -418,20 +370,8 @@ object Katalog {
                 return hasil
             }
         }
-        // Masa uji: Node lalu Pages. ETag ringkas dibersihkan
-        // pemanggil bila teks ini yang akhirnya dipakai, supaya
-        // 304 berikutnya tidak menunjuk cache bukan-ringkas.
-        val cepat = http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
-        fun ambil(url: String): String? = runCatching {
-            cepat.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (r.isSuccessful) r.body?.string() else null
-            }
-        }.getOrNull()
-        val node = ambil("$SERVER/api/katalog.json")?.takeIf {
-            runCatching { uraiKatalog(it).isNotEmpty() }.getOrDefault(false)
-        }
-        if (node != null) return HasilSegar(node, dariRingkas = false)
-        return HasilSegar(ambil("$PAGES/katalog.json"), dariRingkas = false)
+        // API gagal: teks null, muat() jatuh ke cache disk.
+        return HasilSegar(null, dariRingkas = false)
     }
 
     /** Katalog dari cache disk (tanpa jaringan); null bila belum ada/rusak. */
@@ -513,7 +453,7 @@ object Katalog {
             val versiCache = teksCacheLama?.let { versiDariTeks(it) } ?: 0
             val versiSegar = versiDariTeks(teksSegar!!)
             if (!bolehTimpa(versiCache, versiSegar)) {
-                // Cadangan Pages lebih lama dari cache: jangan timpa,
+                // Katalog segar lebih lama dari cache: jangan timpa,
                 // jangan tampilkan katalog mundur.
                 val lama = urai(teksCacheLama)
                 if (lama != null) {
@@ -605,7 +545,7 @@ object Katalog {
     /**
      * GET {basis}/gambar/{id} saat gambar katalog gagal dimuat:
      * kandidat berikutnya tanpa membebani katalog bulk.
-     * Basis aktif/utama dulu lalu cadangan; gagal diam-diam
+     * Basis API saja; gagal diam-diam
      * (null) supaya placeholder tetap tampil, bukan galat.
      * Hasil di-cache seumur proses per id.
      */

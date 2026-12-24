@@ -141,7 +141,7 @@ object Subtitel {
             jalur.startsWith("/sub-terjemah") -> basis + jalur
             jalur.startsWith(Katalog.JALUR_BAYANGAN + "/") ->
                 basis.removeSuffix(Katalog.JALUR_BAYANGAN) + jalur
-            else -> Katalog.API_CADANGAN + jalur
+            else -> Katalog.API_UTAMA + jalur
         }
     }
 

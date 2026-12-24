@@ -424,14 +424,12 @@ object Sumber {
         }
     }
 
-    /** Hangatkan sambungan Pages + kedua host Go sejak Beranda. */
+    /** Hangatkan sambungan API sejak Beranda. */
     suspend fun hangatkan(ctx: Context? = null) = withContext(Dispatchers.IO) {
         if (ctx != null) konteks = ctx.applicationContext
         // Basis penyiap membawa jalur bayangan; yang dihangatkan
         // akar host-nya (jabat tangan TLS yang sama).
-        val basis = (listOf(Katalog.PAGES) + Katalog.daftarPenyiap.map {
-            it.removeSuffix(Katalog.JALUR_BAYANGAN)
-        }).distinct()
+        val basis = listOf(Katalog.API_UTAMA)
         basis.forEach { b ->
             lingkupBersama.launch {
                 runCatching {
@@ -853,7 +851,7 @@ object Sumber {
         val qJudul = if (judulTeks.isBlank()) "" else
             "&judul=" + java.net.URLEncoder.encode(judulTeks, "UTF-8")
         for (basis in Katalog.urutanBasis()) {
-            val batas = if (basis == Katalog.basisUtama) 15000L else 25000L
+            val batas = 20000L
             val teks = ambilJsonServer(
                 "$basis/stream/$id-$episode?source=miruro$qJudul", batas)
             if (teks == null) {

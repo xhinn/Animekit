@@ -154,40 +154,37 @@ class UjiRingkasGoTest {
     }
 
     @Test
-    fun penyiapAturanSelaluDuaBasis() {
+    fun penyiapApiSajaTanpaCadangan() {
         val utama = Katalog.basisUtama
-        val cadangan = Katalog.basisCadangan
-        // Aturan lama: Altare + Zerops. Zerops ditolak, domain
-        // utama tidak boleh hilang, utama tetap di depan.
-        assertEquals(listOf(utama, cadangan),
-            Katalog.normalisasiPenyiap(listOf(
-                "https://animekit.go.altare.global",
-                "https://cadangan-3e18-3000.prg1.zerops.app")))
-        // Varian bayangan dinormalkan sama.
-        assertEquals(listOf(utama, cadangan),
-            Katalog.normalisasiPenyiap(listOf(cadangan)))
-        assertEquals(listOf(utama, cadangan),
-            Katalog.normalisasiPenyiap(listOf(Katalog.API_UTAMA)))
-        // Aturan menyebut utama sesudah cadangan: urutan aturan
-        // dihormati.
-        assertEquals(listOf(cadangan, utama),
-            Katalog.normalisasiPenyiap(listOf(
-                Katalog.API_CADANGAN, Katalog.API_UTAMA)))
-        // Asing semua / kosong: bawaan utama->cadangan.
-        assertEquals(listOf(utama, cadangan),
-            Katalog.normalisasiPenyiap(listOf("https://jahat.contoh")))
-        assertEquals(listOf(utama, cadangan),
-            Katalog.normalisasiPenyiap(emptyList()))
+        // Keputusan pengguna 2026-12-24: satu-satunya basis
+        // server API. Isi penyiap aturan apa pun (domain lama,
+        // cadangan pihak ketiga, kosong, asing) tidak mengubah
+        // basis; jaringan gagal memakai cache disk, bukan
+        // server cadangan.
+        assertEquals("https://api.animekit.my.id/api/bayangan", utama)
+        assertEquals(listOf(utama), Katalog.penyiapBawaan)
+        assertEquals(listOf(utama), Katalog.urutanBasis())
+        assertEquals(utama, Katalog.basisAktifAtauUtama())
+        for (daftar in listOf(
+                listOf("https://domain-lama.contoh",
+                    "https://cadangan-3e18-3000.prg1.zerops.app"),
+                listOf(Katalog.API_UTAMA),
+                listOf(utama),
+                listOf("https://jahat.contoh"),
+                emptyList())) {
+            assertEquals(listOf(utama),
+                Katalog.normalisasiPenyiap(daftar))
+        }
     }
 
     @Test
     fun subTerjemahIkutBasisAktif() {
-        val basis = Katalog.basisCadangan
+        val basis = Katalog.basisUtama
         // URL Go akar /api/sub-terjemah -> basis bayangan aktif.
         assertEquals(
             "$basis/sub-terjemah?u=https%3A%2F%2Fcdn.contoh%2Fa.vtt&tl=id",
             Subtitel.normalisasiUrl(
-                "https://animekit.go.altare.global/api/sub-terjemah" +
+                "https://host-lama.altare.global/api/sub-terjemah" +
                     "?u=https%3A%2F%2Fcdn.contoh%2Fa.vtt&tl=id", basis))
         assertEquals(
             "$basis/sub-terjemah?u=x&tl=id",
