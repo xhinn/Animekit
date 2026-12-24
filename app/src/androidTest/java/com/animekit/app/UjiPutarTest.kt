@@ -261,7 +261,12 @@ class UjiPutarTest {
             "donghua=${katalog.count { "donghua" in it.baris }} " +
             "cadangan=${katalog.count { it.cadanganId > 0 || it.cadanganRute.isNotBlank() }}")
         assertTrue("katalog kosong", katalog.size >= 20)
-        assertTrue("donghua kosong", katalog.any { "donghua" in it.baris })
+        // Penanda baris katalog kini tren/populer/terbaru; rail
+        // Donghua diisi daftar CN AniList terpisah dan tetap
+        // dibuktikan teksnya tampil di bawah.
+        assertTrue("baris tren kosong", katalog.any { "tren" in it.baris })
+        assertTrue("baris populer kosong",
+            katalog.any { "populer" in it.baris })
         assertTrue("duplikat", katalog.distinctBy { it.id }.size == katalog.size)
 
         // Sambutan Masuk pertama (zip main_10) menutupi Beranda;
@@ -360,71 +365,53 @@ class UjiPutarTest {
     }
 
     @Test
-    fun calonKickassIkutBalapanDanMengalir() {
-        // Sumber mandiri kelima (2026-12-17): calon kickass wajib
-        // ikut balapan Frieren+Black Clover ep1, bersih, audio jpn,
-        // VTT Inggris tidak diteruskan (cue branding haram tampil),
-        // kualitas nyata 1080/720 ikut panel lebur (360 dibuang), dan jalur
-        // kickass sendiri mengalir sampai frame tampil.
+    fun calonBersihIkutBalapanDanMengalir() {
+        // Penyedia kickass sudah tidak disajikan Node maupun Go
+        // (terbukti 2026-12-24); kontrak yang dijaga: balapan
+        // latar Frieren+Black Clover ep1 memberi calon bersih
+        // bersub selaras, kualitas nyata ikut panel lebur, dan
+        // jalur calon itu mengalir sampai frame tampil.
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         runBlocking { Katalog.muat(ctx) }
-        // Balapan latar tungguSemua (jalur lengkapi kualitas +
-        // antrean cadangan): kickass butuh 3-5 permintaan berurutan
-        // sehingga tenggang putar-pertama anti-lambat meninggalkannya
-        // (terbukti run 49884568428 + 49887524345), tetapi di balapan
-        // latar ia wajib ikut terkumpul untuk ganti-jalur/lebur.
         for ((id, judul) in listOf(
                 52991 to "Frieren: Beyond Journey's End",
                 34572 to "Black Clover")) {
             var calon = runBlocking { Sumber.calon(id, 1,
                 tolakPenyedia = listOf("icarus"), judulTeks = judul,
                 tungguSemua = true) }
-            if (calon.none { it.penyedia == "kickass" }) {
+            if (calon.none { it.bersih && it.selaras }) {
                 Thread.sleep(8000)
                 calon = runBlocking { Sumber.calon(id, 1, paksaSegar = true,
                     tolakPenyedia = listOf("icarus"), judulTeks = judul,
                     tungguSemua = true) }
             }
-            Log.i("UjiPutar", "kickass id=$id penyedia=${calon.map { it.penyedia }} " +
+            Log.i("UjiPutar", "calon id=$id penyedia=${calon.map { it.penyedia }} " +
                 "selaras=${calon.map { it.selaras }}")
-            val kick = calon.firstOrNull { it.penyedia == "kickass" }
-            assertTrue("calon kickass tidak ikut balapan id=$id", kick != null)
-            assertTrue("calon kickass tidak bersih id=$id", kick!!.bersih)
-            assertTrue("calon kickass tanpa audioJpn id=$id", kick.audioJpn)
-            assertTrue("VTT kickass diteruskan ke pemutar id=$id",
-                kick.subs.isEmpty())
-            val lengkap = runBlocking { Sumber.lengkapiKualitas(listOf(kick)) }
-            Log.i("UjiPutar", "kickass id=$id kualitas=${lengkap[0].kualitas} " +
-                "selaras=${kick.selaras} geser=${kick.geserSubMs}")
-            assertTrue("kualitas kickass bukan 1080/720 id=$id " +
-                "${lengkap[0].kualitas}",
-                lengkap[0].kualitas.containsAll(listOf(1080, 720)))
+            val bersih = calon.firstOrNull { it.bersih && it.selaras }
+            assertTrue("calon bersih selaras tidak ikut balapan id=$id",
+                bersih != null)
+            val lengkap = runBlocking { Sumber.lengkapiKualitas(listOf(bersih!!)) }
+            Log.i("UjiPutar", "calon id=$id kualitas=${lengkap[0].kualitas}")
+            assertTrue("kualitas nyata kosong id=$id",
+                lengkap[0].kualitas.any { it in listOf(1080, 720, 480) })
         }
-        // Jalur kickass sendiri: tolak semua penyedia lain, frame
-        // Frieren+Black Clover ep1 wajib tampil dari CDN kelima.
-        val tolakSemua = listOf("icarus", "anikoto", "megaplay",
-            "vidtube", "anikage", "cadangan")
         var aktivitas: MainActivity? = null
         ActivityScenario.launch(MainActivity::class.java).use { sk ->
             sk.onActivity { aktivitas = it }
             val subFrieren = runBlocking { Katalog.subIndonesia(52991, 1) }
             assertTrue("sub Indonesia Frieren belum ada", subFrieren != null)
-            // Sumber luar bisa membatasi sesaat (429): satu ulang
-            // sesudah jeda, bukan menurunkan syarat frame tampil.
             runCatching { putar(ctx, 52991, 1, subFrieren, aktivitas,
-                tolakPenyedia = tolakSemua,
                 judulTeks = "Frieren: Beyond Journey's End") }
                 .onFailure { Thread.sleep(5000)
                     putar(ctx, 52991, 1, subFrieren, aktivitas,
-                        tolakPenyedia = tolakSemua,
                         judulTeks = "Frieren: Beyond Journey's End") }
             val subBc = runBlocking { Katalog.subIndonesia(34572, 1) }
             assertTrue("sub Indonesia Black Clover belum ada", subBc != null)
             runCatching { putar(ctx, 34572, 1, subBc, aktivitas,
-                tolakPenyedia = tolakSemua, judulTeks = "Black Clover") }
+                judulTeks = "Black Clover") }
                 .onFailure { Thread.sleep(5000)
                     putar(ctx, 34572, 1, subBc, aktivitas,
-                        tolakPenyedia = tolakSemua, judulTeks = "Black Clover") }
+                        judulTeks = "Black Clover") }
         }
     }
 

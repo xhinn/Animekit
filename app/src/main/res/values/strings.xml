@@ -369,4 +369,5 @@
     <string name="selesai_folder_aplikasi">Selesai terverifikasi %1$s, audio %2$s di folder aplikasi: %3$s</string>
     <string name="episode_jumlah">%1$d Episode</string>
     <string name="galat_kualitas_pilih_lain_detail">Kualitas %1$dp tidak tersedia untuk episode ini. Hapus lalu pilih kualitas lain. (%2$s)</string>
+    <string name="video">Video</string>
 </resources>

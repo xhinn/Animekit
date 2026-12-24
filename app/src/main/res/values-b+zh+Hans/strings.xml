@@ -368,4 +368,5 @@
     <string name="selesai_folder_aplikasi">已完成并验证 %1$s，音频 %2$s，位于应用文件夹：%3$s</string>
     <string name="episode_jumlah">%1$d 集</string>
     <string name="galat_kualitas_pilih_lain_detail">此集没有 %1$dp 画质。请删除后选择其他画质。（%2$s）</string>
+    <string name="video">视频</string>
 </resources>

@@ -369,4 +369,5 @@
     <string name="selesai_folder_aplikasi">Done and verified %1$s, audio %2$s in the app folder: %3$s</string>
     <string name="episode_jumlah">%1$d Episodes</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp quality is not available for this episode. Delete it and choose another quality. (%2$s)</string>
+    <string name="video">Video</string>
 </resources>

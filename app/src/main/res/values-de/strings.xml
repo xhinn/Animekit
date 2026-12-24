@@ -368,4 +368,5 @@
     <string name="selesai_folder_aplikasi">Fertig und geprüft %1$s, Audio %2$s im App-Ordner: %3$s</string>
     <string name="episode_jumlah">%1$d Episoden</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp ist für diese Episode nicht verfügbar. Lösche sie und wähle eine andere Qualität. (%2$s)</string>
+    <string name="video">Video</string>
 </resources>
