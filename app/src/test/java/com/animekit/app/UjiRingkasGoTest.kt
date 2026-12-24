@@ -199,6 +199,17 @@ class UjiRingkasGoTest {
             Subtitel.normalisasiUrl(
                 "https://api.animekit.my.id/api/sub-terjemah?u=x&tl=id",
                 Katalog.basisUtama))
+        // Host internal Go 127.0.0.1:18080 (belakang tunnel)
+        // wajib dipindah ke basis aktif, dua bentuk jalur.
+        assertEquals(
+            "$basis/sub-terjemah?u=x&tl=id&sl=en",
+            Subtitel.normalisasiUrl(
+                "http://127.0.0.1:18080/api/sub-terjemah?u=x&tl=id&sl=en",
+                basis))
+        assertEquals(
+            "$basis/sub-terjemah?u=x&tl=id",
+            Subtitel.normalisasiUrl(
+                "http://localhost:18080/sub-terjemah?u=x&tl=id", basis))
         // URL penyedia lain tidak disentuh.
         assertEquals("https://cdn.contoh/a.vtt",
             Subtitel.normalisasiUrl("https://cdn.contoh/a.vtt", basis))

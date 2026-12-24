@@ -122,13 +122,17 @@ object Subtitel {
     fun normalisasiUrl(url: String,
                        basis: String = Katalog.basisAktifAtauUtama()): String {
         val bersih = url.trim()
+        // Host 127.0.0.1/localhost: Go di belakang tunnel menulis
+        // alamat internalnya sendiri (terbukti 2026-12-24); di HP
+        // alamat itu mati, wajib dipindah ke basis Go aktif.
         val m = Regex(
-            """^https?://(?:[^/]*\.altare\.global|api\.animekit\.my\.id)(?::\d+)?(/.*)$""")
+            """^https?://(?:[^/]*\.altare\.global|api\.animekit\.my\.id|127\.0\.0\.1|localhost)(?::\d+)?(/.*)$""")
             .find(bersih) ?: return bersih
         val jalur = m.groupValues[1]
         return when {
             jalur.startsWith("/api/sub-terjemah") ->
                 basis + jalur.removePrefix("/api")
+            jalur.startsWith("/sub-terjemah") -> basis + jalur
             jalur.startsWith(Katalog.JALUR_BAYANGAN + "/") ->
                 basis.removeSuffix(Katalog.JALUR_BAYANGAN) + jalur
             else -> Katalog.API_CADANGAN + jalur
