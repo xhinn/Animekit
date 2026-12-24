@@ -947,10 +947,16 @@ object Katalog {
                             if (!r.isSuccessful) return@use null
                             val o = JSONObject(r.body?.string() ?: "")
                             val d = o.optJSONObject("data") ?: o
-                            bersihkanTeksSinopsis(
+                            // English saja: penanda payload
+                            // bukan "en" atau teks jelas
+                            // Indonesia/non-Latin ditolak,
+                            // placeholder yang tampil.
+                            sinopsisDetailEnglish(
                                 d.optString("synopsis")
-                                    .ifBlank { d.optString("sinopsis") })
-                                .takeIf { it.isNotBlank() }
+                                    .ifBlank { d.optString("sinopsis") },
+                                d.optString("synopsisLanguage")
+                                    .ifBlank { d.optString("bahasaDasar") }
+                                    .ifBlank { d.optString("language") })
                         }
                 }.getOrNull()
                 if (teks != null) {

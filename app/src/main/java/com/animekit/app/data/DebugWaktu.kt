@@ -64,6 +64,13 @@ object DebugWaktu {
     @Volatile private var judulId = 0
     @Volatile private var episode = 0
     @Volatile private var subInfo = "-"
+    // Segmen awal vs terakhir + throughput berjalan: angka
+    // segmen pertama saja basi sesudah host berubah di
+    // tengah episode (kasus HP 2026-12-25 segV awal tetap
+    // terbaca walau sesi sudah pindah kualitas).
+    @Volatile private var segAwalInfo = "-"
+    @Volatile private var segAkhirInfo = "-"
+    @Volatile private var throughputInfo = "-"
 
     private fun sekarang() = System.currentTimeMillis()
     private fun sentuh() { versi.intValue++ }
@@ -81,6 +88,20 @@ object DebugWaktu {
         playlistPada = 0; segVideoPada = 0; segAudioPada = 0
         segVideoByte = 0; segAudioByte = 0
         subInfo = "-"
+        segAwalInfo = "-"; segAkhirInfo = "-"; throughputInfo = "-"
+        sentuh()
+    }
+
+    /** Segmen media selesai: durasi unduh nyata awal dan
+     *  terakhir, throughput EWMA calon kini, estimasi meter
+     *  gabungan, keputusan adaptif terakhir. */
+    fun segmen(awalMs: Long, awalKb: Long, akhirMs: Long,
+               akhirKb: Long, ewmaKbps: Int, estimasiKbps: Long,
+               keputusan: String) {
+        if (!AKTIF) return
+        segAwalInfo = if (awalMs > 0) "${awalMs}ms/${awalKb}KB" else "-"
+        segAkhirInfo = if (akhirMs > 0) "${akhirMs}ms/${akhirKb}KB" else "-"
+        throughputInfo = "ewma=${ewmaKbps}kbps meter=${estimasiKbps}kbps $keputusan"
         sentuh()
     }
 
@@ -206,6 +227,8 @@ object DebugWaktu {
             "frame1 ${rel(framePada)} siap ${rel(siapPada)}",
             "kualitas " + (if (modeKualitas == 0) "Otomatis" else "manual") +
                 " ${if (kualitas > 0) "${kualitas}p" else "-"} ep$episode",
+            "segAwal $segAwalInfo segAkhir $segAkhirInfo",
+            "throughput $throughputInfo",
             "sub $subInfo",
         )
     }

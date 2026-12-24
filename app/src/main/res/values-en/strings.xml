@@ -193,6 +193,11 @@
     <string name="wifi_jeda_ket">Switching to mobile data pauses downloads. When Wi-Fi returns, downloads resume automatically.</string>
     <string name="kualitas_unduhan_bawaan">Default Download Quality</string>
     <string name="kualitas_unduhan_ket">This choice starts the download dialog and is remembered. Each episode can still change it; unavailable quality is reported, never silently lowered.</string>
+    <string name="batas_kualitas_otomatis">Automatic Quality Limit</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">Mobile data</string>
+    <string name="tanpa_batas">No limit</string>
+    <string name="batas_kualitas_ket">Highest Automatic quality while playing on this network. A manual choice in the player stays exact and is not changed by this limit.</string>
     <string name="penyimpanan">Storage</string>
     <string name="terpakai_ruang">Used %1$s · free space %2$s</string>
     <string name="tanpa_folder_ket">Without a chosen folder, downloads stay in the app folder, with no broad storage permission.</string>
@@ -249,6 +254,10 @@
     <string name="lewati_intro">Skip Intro</string>
     <string name="lewati_outro">Skip Outro</string>
     <string name="buka_kunci">Unlock</string>
+    <string name="ukuran_video">Video Size</string>
+    <string name="ukuran_pas">Fit</string>
+    <string name="ukuran_isi">Fill</string>
+    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Next Episode</string>
     <string name="episode_berikut_dalam">Next episode in %1$d seconds</string>
     <string name="ketuk_episode_berikut">Tap for the next episode</string>

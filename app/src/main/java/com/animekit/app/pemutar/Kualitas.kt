@@ -52,10 +52,15 @@ object Kualitas {
         else OTOMATIS
 
     /** Label baris panel: mode + kualitas efektif yang jalan.
-     *  Label "Otomatis" datang dari resource Bahasa Aplikasi. */
+     *  Label "Otomatis" datang dari resource Bahasa Aplikasi.
+     *  Manual yang embernya tidak ada di episode ini dan jalan
+     *  di ember terdekat menampilkan keduanya ("720p • 480p"):
+     *  pilihan penonton terlihat, kualitas efektif tidak
+     *  diklaim sama dengan pilihan. */
     fun labelMode(labelOtomatis: String, pilih: Int, jalan: Int): String = when {
         pilih == OTOMATIS && jalan > 0 -> "$labelOtomatis • ${jalan}p"
         pilih == OTOMATIS -> labelOtomatis
+        jalan > 0 && jalan != pilih -> "${pilih}p • ${jalan}p"
         else -> "${pilih}p"
     }
 
@@ -78,9 +83,13 @@ object Kualitas {
         else -> null
     }
 
-    /** Ember nyata yang disediakan satu calon. */
+    /** Ember nyata yang disediakan satu calon, hanya dari
+     *  daftar kualitas varian manifest yang sudah dibaca
+     *  (validasi/probe master). Tinggi calon sendirian tidak
+     *  ikut: itu bisa label lama yang belum terbukti (calon
+     *  hanya-480p pernah tampil berember 720p dari labelnya). */
     fun emberCalon(c: Calon): Set<Int> =
-        (c.kualitas + listOf(c.tinggi)).mapNotNull { ember(it) }.toSet()
+        c.kualitas.mapNotNull { ember(it) }.toSet()
 
     fun punya(c: Calon, ember: Int): Boolean = ember in emberCalon(c)
 
@@ -176,21 +185,38 @@ object Kualitas {
     fun pilih(player: Player, pemilih: DefaultTrackSelector, tinggi: Int) {
         val b = pemilih.buildUponParameters()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        // Trek video yang sudah terbaca: tingginya menentukan
+        // apakah batas maks boleh dilonggarkan. Semua trek
+        // bertinggi dikenal dan tidak ada ember nyata (mis.
+        // hanya 2160p) = batas keras, 2160 tidak dipilih
+        // diam-diam. Trek belum terbaca / tanpa tinggi
+        // (bandwidth saja) tetap longgar supaya jalur itu
+        // tidak hitam; label efektifnya netral dari terpilih().
+        val tinggiTrek = player.currentTracks.groups
+            .filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { grup ->
+                (0 until grup.length).map {
+                    grup.getTrackFormat(it).height } }
+        val longgarTanpaEmber = tinggiTrek.isEmpty() ||
+            tinggiTrek.any { it <= 0 }
         if (tinggi == OTOMATIS) {
             b.setMaxVideoSize(1920, 1080)
                 .setMaxVideoBitrate(4_500_000)
-                .setExceedVideoConstraintsIfNecessary(true)
+            var adaKolam = false
             for (grup in player.currentTracks.groups) {
                 if (grup.type != C.TRACK_TYPE_VIDEO) continue
                 val indeks = (0 until grup.length).filter {
                     grup.getTrackFormat(it).let { f ->
                         ember(f.height, f.width) } in EMBER }
                 if (indeks.isNotEmpty()) {
+                    adaKolam = true
                     b.addOverride(TrackSelectionOverride(
                         grup.mediaTrackGroup, indeks))
                     break
                 }
             }
+            b.setExceedVideoConstraintsIfNecessary(
+                adaKolam || longgarTanpaEmber)
         } else if (tinggi in EMBER) {
             // Jalur ini tidak punya ember yang diminta (mis. tanpa 720p):
             // pakai ember terdekat, jangan biarkan ABR bebas naik ke 1080p.
@@ -206,16 +232,19 @@ object Kualitas {
                 .setMaxVideoBitrate(when (sasaran) {
                     1080 -> 4_500_000; 480 -> 1_300_000; else -> 2_100_000
                 })
-                .setExceedVideoConstraintsIfNecessary(true)
+            var adaSasaran = false
             for (grup in player.currentTracks.groups) {
                 if (grup.type != C.TRACK_TYPE_VIDEO) continue
                 val indeks = (0 until grup.length).filter {
                     grup.getTrackFormat(it).let { f -> ember(f.height, f.width) } == sasaran }
                 if (indeks.isNotEmpty()) {
+                    adaSasaran = true
                     b.addOverride(TrackSelectionOverride(grup.mediaTrackGroup, indeks))
                     break
                 }
             }
+            b.setExceedVideoConstraintsIfNecessary(
+                adaSasaran || longgarTanpaEmber)
         }
         pemilih.parameters = b.build()
     }
@@ -228,11 +257,12 @@ object Kualitas {
                 if (grup.isTrackSelected(i)) {
                     val f = grup.getTrackFormat(i)
                     ember(f.height, f.width)?.let { return it }
-                    // Trek terpilih di luar ember (mis. crop/360):
-                    // label ember nyata terdekat di atasnya, jangan
-                    // '-' padahal video sedang jalan.
-                    if (f.height > 0) return EMBER.filter { it >= f.height }
-                        .minOrNull() ?: 1080
+                    // Trek terpilih di luar ember (360p, 2160p):
+                    // label tinggi nyatanya apa adanya, bukan
+                    // dibulatkan ke ember terdekat (360 dulu
+                    // tampil 480p, 2160 tampil 1080p). Tanpa
+                    // tinggi dikenal tetap 0 = netral.
+                    if (f.height > 0) return f.height
                 }
             }
         }

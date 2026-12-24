@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">Passer aux données mobiles met les téléchargements en pause. Au retour du Wi-Fi, ils reprennent seuls.</string>
     <string name="kualitas_unduhan_bawaan">Qualité de téléchargement par défaut</string>
     <string name="kualitas_unduhan_ket">Ce choix ouvre la boîte de téléchargement et est mémorisé. Chaque épisode peut le changer ; une qualité indisponible est signalée, jamais baissée en silence.</string>
+    <string name="batas_kualitas_otomatis">Limite de qualité automatique</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">Données mobiles</string>
+    <string name="tanpa_batas">Sans limite</string>
+    <string name="batas_kualitas_ket">Qualité automatique maximale pendant la lecture sur ce réseau. Le choix manuel dans le lecteur reste exact et n’est pas modifié par cette limite.</string>
     <string name="penyimpanan">Stockage</string>
     <string name="terpakai_ruang">Utilisé %1$s · espace libre %2$s</string>
     <string name="tanpa_folder_ket">Sans dossier choisi, les téléchargements restent dans le dossier de l’app, sans autorisation de stockage étendue.</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">Passer l’intro</string>
     <string name="lewati_outro">Passer l’outro</string>
     <string name="buka_kunci">Déverrouiller</string>
+    <string name="ukuran_video">Taille de la vidéo</string>
+    <string name="ukuran_pas">Adapter</string>
+    <string name="ukuran_isi">Remplir</string>
+    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Épisode suivant</string>
     <string name="episode_berikut_dalam">Épisode suivant dans %1$d secondes</string>
     <string name="ketuk_episode_berikut">Touchez pour l’épisode suivant</string>

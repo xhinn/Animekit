@@ -193,6 +193,11 @@
     <string name="wifi_jeda_ket">Pindah ke data seluler menjeda unduhan. Wi-Fi kembali, unduhan lanjut sendiri.</string>
     <string name="kualitas_unduhan_bawaan">Kualitas Unduhan Bawaan</string>
     <string name="kualitas_unduhan_ket">Pilihan ini awal dialog unduh dan diingat. Tiap episode tetap bisa diganti; kualitas yang tidak tersedia diberitahu, tidak turun diam-diam.</string>
+    <string name="batas_kualitas_otomatis">Batas Kualitas Otomatis</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">Data seluler</string>
+    <string name="tanpa_batas">Tanpa batas</string>
+    <string name="batas_kualitas_ket">Batas tertinggi kualitas Otomatis saat memutar di jaringan ini. Pilihan manual di pemutar tetap persis dan tidak diubah batas ini.</string>
     <string name="penyimpanan">Penyimpanan</string>
     <string name="terpakai_ruang">Terpakai %1$s · ruang kosong %2$s</string>
     <string name="tanpa_folder_ket">Tanpa folder pilihan, unduhan tersimpan di folder khusus aplikasi, tanpa izin penyimpanan luas.</string>
@@ -249,6 +254,10 @@
     <string name="lewati_intro">Lewati Intro</string>
     <string name="lewati_outro">Lewati Outro</string>
     <string name="buka_kunci">Buka kunci</string>
+    <string name="ukuran_video">Ukuran Video</string>
+    <string name="ukuran_pas">Pas</string>
+    <string name="ukuran_isi">Isi</string>
+    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Episode Berikutnya</string>
     <string name="episode_berikut_dalam">Episode berikutnya dalam %1$d detik</string>
     <string name="ketuk_episode_berikut">Ketuk untuk episode berikutnya</string>

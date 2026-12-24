@@ -211,6 +211,24 @@ object Simpanan {
                 if (mode in listOf(1080, 720, 480)) mode else 0)
             .putBoolean("kualitasMigrasiOtomatis", true).apply()
 
+    // Batas kualitas Otomatis per jenis jaringan, pilihan
+    // penonton: 0 = tanpa batas, 1080/720/480 = ember maks
+    // Otomatis di jaringan itu. Pilihan manual di pemutar
+    // tidak diubah batas ini (manual persis). Bawaan tanpa
+    // batas di kedua jaringan: tidak mengunci kualitas
+    // diam-diam; Otomatis tetap adaptif di bawah batas.
+    fun batasKualitasJaringan(ctx: Context, wifi: Boolean): Int {
+        val v = prefs(ctx).getInt(
+            if (wifi) "batasKualitasWifi" else "batasKualitasSelular", 0)
+        return if (v in listOf(1080, 720, 480)) v else 0
+    }
+
+    fun ubahBatasKualitasJaringan(ctx: Context, wifi: Boolean,
+                                  batas: Int) =
+        prefs(ctx).edit().putInt(
+            if (wifi) "batasKualitasWifi" else "batasKualitasSelular",
+            if (batas in listOf(1080, 720, 480)) batas else 0).apply()
+
     // Kualitas unduhan pilihan penonton, tidak dikunci 720p:
     // 480/720/1080, pilihan terakhir diingat. Awal 720p.
     fun kualitasUnduhan(ctx: Context): Int {

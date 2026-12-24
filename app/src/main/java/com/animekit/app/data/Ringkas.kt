@@ -28,9 +28,10 @@ import org.json.JSONObject
  * - u urutanMasuk mutlak, kecuali dokumen menandai
  *   urutanDelta=true: baris pertama mutlak, berikutnya selisih
  *   yang diakumulasi.
- * - bd bahasa sinopsis; absen = "en" (sinopsis Go bawaan
- *   English). bd="id" tetap Indonesia dan tidak ditampilkan
- *   sebagai sinopsis English.
+ * - bd bahasa sinopsis; absen = "en" hanya untuk teks
+ *   yang tidak jelas Indonesia (server menyembunyikan teks
+ *   belum English). bd="id"/"und" tidak ditampilkan
+ *   sebagai sinopsis English dan teksnya dibuang.
  * - Field kosong dibuang server, jadi absen = bawaan kosong/0.
  *
  * Null bila dokumen bukan v2, baris kosong, atau tidak ada satu
@@ -54,6 +55,10 @@ object Ringkas {
         val urutanDelta = dok.optBoolean("urutanDelta", false)
 
         val judul = JSONArray()
+        // Proyeksi hash isi baris yang diterbitkan, untuk
+        // verifikasi hashIsi dokumen sebelum teks penuh ini
+        // boleh menimpa cache sehat.
+        val entriHash = mutableListOf<EntriHashIsi>()
         var urutanKumulatif = 0L
         var totalEpisode = 0
         var berposter = 0
@@ -84,10 +89,16 @@ object Ringkas {
             keluar.put("status", kodeTunggal(o.opt("t"), kamusStatus))
             keluar.put("format", kodeTunggal(o.opt("f"), kamusFormat))
             // sd (sinopsisDasar) menang atas s (sinopsis); bd
-            // absen berarti English di katalog Go.
-            keluar.put("sinopsisDasar",
-                o.optString("sd").ifBlank { o.optString("s") })
-            keluar.put("bahasaDasar", o.optString("bd").ifBlank { "en" })
+            // absen hanya berarti English bila teksnya tidak
+            // jelas Indonesia (server menyembunyikan teks
+            // belum English berpenanda id/und; katalog lama
+            // tanpa penanda berisi Indonesia disaring di
+            // sini supaya cache disk yang tertulis bersih).
+            val (sinopsisBersih, bahasaBersih) = saringSinopsisDasar(
+                o.optString("sd").ifBlank { o.optString("s") },
+                normalisasiBahasaDasar(o.optString("bd").ifBlank { "en" }))
+            keluar.put("sinopsisDasar", sinopsisBersih)
+            keluar.put("bahasaDasar", bahasaBersih)
             keluar.put("baris", JSONArray(kodeDaftar(o.opt("br"), kamusBaris)))
             keluar.put("subEpisode", JSONArray(subEpisode(o.opt("se"))))
             keluar.put("durasi", o.optInt("d", 0))
@@ -119,10 +130,20 @@ object Ringkas {
                         dasarMasuk + m else m)
             }
             judul.put(keluar)
+            entriHash += EntriHashIsi(id, episode, nama, poster)
         }
         // Tanpa satu pun poster dokumen ini bukan katalog
         // tampil; pemanggil jatuh ke basis/katalog cadangan.
         if (judul.length() == 0 || berposter == 0) return null
+        // hashIsi sah wajib cocok dengan baris yang diterbitkan
+        // (termasuk baris yang nanti disaring uraiKatalog:
+        // server menghitung seluruh baris tampil). Baris rusak
+        // yang dilewati di atas membuat hitungan tidak cocok
+        // dan dokumen ditolak utuh, bukan setengah. Absen/
+        // bentuk tak dikenal = server lama, tidak diverifikasi.
+        val hashIsi = hashIsiDariDokumen(dok.optString("hashIsi"))
+        if (hashIsi.isNotEmpty() && hashIsiEntri(entriHash) != hashIsi)
+            return null
         JSONObject()
             .put("versi", dok.optInt("versi", 0))
             .put("total", judul.length())

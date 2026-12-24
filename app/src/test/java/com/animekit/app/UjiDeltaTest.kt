@@ -4,7 +4,9 @@ import com.animekit.app.data.IndeksCari
 import com.animekit.app.data.Judul
 import com.animekit.app.data.diffBaru
 import com.animekit.app.data.gabungOverlay
+import com.animekit.app.data.Ringkas
 import com.animekit.app.data.gabungJudulBaru
+import com.animekit.app.data.hashIsiKatalog
 import com.animekit.app.data.teksOverlay
 import com.animekit.app.data.uraiRingkas2
 import com.animekit.app.data.terapkanOverlay
@@ -137,15 +139,105 @@ class UjiDeltaTest {
     }
 
     @Test
+    fun hashIsiVektorEmasSamaDenganServer() {
+        // Vektor yang sama dengan TestHashIsiVektorEmasDanUrutan
+        // ServerGO: urutan daftar tidak berpengaruh.
+        val daftar = listOf(
+            Judul(id = 2, judul = "Dua", poster = "p2", episode = 3),
+            Judul(id = 1, judul = "Satu é",
+                poster = "https://x/p1.jpg", episode = 2))
+        assertEquals(
+            "v1.5943c389fbdd014466ec01400a83d3f29757fcebdc80f5b29d1212f0247de572",
+            hashIsiKatalog(daftar))
+        assertEquals(hashIsiKatalog(daftar),
+            hashIsiKatalog(daftar.reversed()))
+        // Field di luar proyeksi tidak mengubah sidik.
+        assertEquals(hashIsiKatalog(daftar), hashIsiKatalog(
+            daftar.map { it.copy(skor = 99.0, genre = listOf("Drama"),
+                sinopsisDasar = "lain", banner = "b-lain") }))
+    }
+
+    @Test
+    fun hashIsiDeltaBenarSalahDanVersiMundur() {
+        val hashHasil =
+            "v1.948f249d028a5020e99bed866d36acc2dde07910dae223f80e86321f1a68a4d1"
+        val isiDelta = """"dari":434,"versi":435,"penuh":false,""" +
+            """"tambah":[${item(4, 1)}],"ubah":[${item(2, 4)}],""" +
+            """"hapus":[3],"total":3,"episode":7"""
+        // Hasil terapan cocok sidik keadaan baru: diterima.
+        val hasil = terapkanDelta(
+            delta("""$isiDelta,"hashIsi":"$hashHasil""""), 434, cache)!!
+        assertEquals(hashHasil, hasil.hashIsi)
+        assertEquals(listOf(1, 2, 4), hasil.daftar.map { it.id })
+        // Sidik salah: null = pemanggil ambil katalog penuh
+        // sekali, cache sehat tidak ditimpa hasil setengah.
+        assertNull(terapkanDelta(delta(
+            """$isiDelta,"hashIsi":"v1.${"0".repeat(64)}""""), 434, cache))
+        // Absen (server lama) dan bentuk versi masa depan:
+        // tidak diverifikasi, perilaku lama persis.
+        assertEquals(435, terapkanDelta(delta(isiDelta), 434, cache)!!.versi)
+        assertEquals(435, terapkanDelta(delta(
+            """$isiDelta,"hashIsi":"v2.${"0".repeat(64)}""""), 434, cache)!!.versi)
+        // Versi sama: sidik membuktikan isi cache; timpang =
+        // null (sembuhkan penuh), cocok = terbukti terbaru.
+        val hashCache =
+            "v1.f990820541076511c75df18eca0e8ab65e862093ec92a65b94e05b56c3eed9ef"
+        val sama = """"dari":434,"versi":434,"penuh":false,"tambah":[],""" +
+            """"ubah":[],"hapus":[],"total":3,"episode":6"""
+        assertFalse(terapkanDelta(
+            delta("""$sama,"hashIsi":"$hashCache""""), 434, cache)!!.berubah)
+        assertNull(terapkanDelta(delta(
+            """$sama,"hashIsi":"v1.${"0".repeat(64)}""""), 434, cache))
+        // Versi mundur: sidik keadaan lama tidak diverifikasi
+        // ke cache lebih baru dan tidak memicu unduh penuh.
+        val mundur = terapkanDelta(delta(
+            """"dari":434,"versi":430,"penuh":false,""" +
+                """"hashIsi":"v1.${"0".repeat(64)}""""), 434, cache)!!
+        assertFalse(mundur.berubah)
+        assertSame(cache, mundur.daftar)
+    }
+
+    @Test
+    fun hashIsiRingkas2DanDokumenRingkas() {
+        val hashRingkas2 =
+            "v1.ec3a0532836109f5354e9901b6c69cd6ad74c8ecb417654df31935b029cf2a1b"
+        val teks = """{"ringkas":2,"versi":436,"total":2,""" +
+            """"totalEpisode":5,"hash":"abc","hashIsi":"$hashRingkas2","judul":[""" +
+            """{"id":1,"judul":"Satu","poster":"p1","episode":2},""" +
+            """{"id":2,"judul":"Dua","poster":"p2","episode":3}]}"""
+        assertEquals(hashRingkas2, uraiRingkas2(teks)!!.hashIsi)
+        // Isi diubah tanpa sidik ikut berubah: ditolak, jatuh
+        // ke katalog penuh; cache sehat tidak ditimpa.
+        assertNull(uraiRingkas2(teks.replace(
+            """"poster":"p2"""", """"poster":"p2-lain"""")))
+        // Server lama tanpa hashIsi tetap diterima.
+        assertEquals("", uraiRingkas2(
+            teks.replace(""","hashIsi":"$hashRingkas2"""", ""))!!.hashIsi)
+
+        // Dokumen katalog.ringkas (fallback penuh) terverifikasi
+        // atas baris yang diterbitkan.
+        val hashDok =
+            "v1.10fe9c686e16de093d7fc5d9f35ea405650bd55e3ae1437c3ed85187d2603df8"
+        val dok = """{"v":2,"versi":436,"total":1,"totalEpisode":2,""" +
+            """"hashIsi":"$hashDok","awalan":["https://img.example/"],""" +
+            """"kamus":{"genre":[],"format":[],"status":[],"baris":[]},""" +
+            """"baris":[{"i":4,"j":"Baru","p":"\u00011\u0002p4.jpg","e":2,"se":"1-2"}]}"""
+        assertTrue(Ringkas.keTeksPenuh(dok) != null)
+        assertNull(Ringkas.keTeksPenuh(dok.replace("Baru", "Baru Lain")))
+        assertTrue(Ringkas.keTeksPenuh(
+            dok.replace(""","hashIsi":"$hashDok"""", "")) != null)
+    }
+
+    @Test
     fun gabungFieldAbsenTidakMenghapusCacheLama() {
         val lama = judul(1, 2).copy(
-            sinopsisDasar = "English lama", bahasaDasar = "en",
+            sinopsisDasar = "The old English synopsis of the story", bahasaDasar = "en",
             urutanMasuk = 99, masukPadaMs = 123, banner = "b-lama",
             posterCadangan = "pc-lama")
-        val baru = judul(1, 3).copy(urutanMasuk = 0)
+        val baru = judul(1, 3).copy(urutanMasuk = 0, bahasaDasar = "en")
         val gabung = gabungJudulBaru(lama, baru)
         assertEquals(3, gabung.episode)
-        assertEquals("English lama", gabung.sinopsisDasar)
+        assertEquals("The old English synopsis of the story", gabung.sinopsisDasar)
         assertEquals(99L, gabung.urutanMasuk)
         assertEquals("b-lama", gabung.banner)
         assertEquals("pc-lama", gabung.posterCadangan)

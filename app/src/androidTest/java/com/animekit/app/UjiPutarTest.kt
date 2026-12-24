@@ -177,7 +177,8 @@ class UjiPutarTest {
         assertTrue(Kualitas.labelMode("Otomatis", 0, 720) == "Otomatis • 720p")
         assertTrue(Kualitas.labelMode("Otomatis", 0, 1080) == "Otomatis • 1080p")
         assertTrue(Kualitas.labelMode("Otomatis", 0, 0) == "Otomatis")
-        assertTrue(Kualitas.labelMode("Otomatis", 720, 1080) == "720p")
+        assertTrue(Kualitas.labelMode("Otomatis", 720, 1080) == "720p • 1080p")
+        assertTrue(Kualitas.labelMode("Otomatis", 720, 720) == "720p")
         // Migrasi sekali: simpanan lama 720 manual -> Otomatis;
         // sesudah migrasi, manual 720 baru dihormati.
         assertTrue(Kualitas.migrasiMode(720, sudahMigrasi = false) == 0)

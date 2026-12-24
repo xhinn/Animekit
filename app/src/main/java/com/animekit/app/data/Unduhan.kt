@@ -85,6 +85,13 @@ data class ItemUnduhan(
     val tolakPenyedia: List<String> = emptyList(),
     val cadanganEpisode: List<Int> = emptyList(),
     val donghua: Boolean = false,
+    // Bukti resume aman per berkas: byte persis untuk indeks
+    // tersimpan + sidik susunan segmen. Item lama bernilai
+    // 0/kosong = bukti kurang, mesin mulai bersih.
+    val byteVideoSebagian: Long = 0,
+    val byteAudioSebagian: Long = 0,
+    val sidikVideo: String = "",
+    val sidikAudio: String = "",
 ) {
     val kunci: String get() = "$id-$episode-$kualitas-$audio"
     val namaFolder: String get() = kunci
@@ -133,6 +140,10 @@ data class ItemUnduhan(
         .put("tolakPenyedia", JSONArray(tolakPenyedia))
         .put("cadanganEpisode", JSONArray(cadanganEpisode))
         .put("donghua", donghua)
+        .put("byteVideoSebagian", byteVideoSebagian)
+        .put("byteAudioSebagian", byteAudioSebagian)
+        .put("sidikVideo", sidikVideo)
+        .put("sidikAudio", sidikAudio)
 
     companion object {
         fun dariJson(o: JSONObject): ItemUnduhan {
@@ -185,6 +196,10 @@ data class ItemUnduhan(
                 tolakPenyedia = daftarTeks("tolakPenyedia"),
                 cadanganEpisode = daftarAngka("cadanganEpisode"),
                 donghua = o.optBoolean("donghua"),
+                byteVideoSebagian = o.optLong("byteVideoSebagian"),
+                byteAudioSebagian = o.optLong("byteAudioSebagian"),
+                sidikVideo = o.optString("sidikVideo"),
+                sidikAudio = o.optString("sidikAudio"),
             )
         }
     }
@@ -603,6 +618,8 @@ object PengelolaUnduhan {
                         subBahasa = baru.subBahasa,
                         indeksSegmen = 0, totalSegmen = 0,
                         indeksAudio = 0, totalAudio = 0,
+                        byteVideoSebagian = 0, byteAudioSebagian = 0,
+                        sidikVideo = "", sidikAudio = "",
                         ekstensiAudio = "", adaAudioTerpisah = false,
                         ekstensi = "", satuBerkas = false,
                         kualitasAktual = 0, lebarAktual = 0,
@@ -656,6 +673,8 @@ object PengelolaUnduhan {
                     it.copy(status = StatusUnduhan.ANTRE,
                         indeksSegmen = 0, totalSegmen = 0,
                         indeksAudio = 0, totalAudio = 0,
+                        byteVideoSebagian = 0, byteAudioSebagian = 0,
+                        sidikVideo = "", sidikAudio = "",
                         ekstensiAudio = "", adaAudioTerpisah = false,
                         ekstensi = "", satuBerkas = false,
                         kualitasAktual = 0, lebarAktual = 0,
@@ -1044,6 +1063,8 @@ object PengelolaUnduhan {
             ubah(ctx, kunci) {
                 it.copy(indeksSegmen = 0, totalSegmen = 0,
                     indeksAudio = 0, totalAudio = 0,
+                    byteVideoSebagian = 0, byteAudioSebagian = 0,
+                    sidikVideo = "", sidikAudio = "",
                     ekstensiAudio = "", adaAudioTerpisah = false,
                     ekstensi = "", satuBerkas = false,
                     kualitasAktual = 0, lebarAktual = 0,
@@ -1074,6 +1095,8 @@ object PengelolaUnduhan {
             ubah(ctx, kunci) {
                 it.copy(indeksSegmen = 0, totalSegmen = 0,
                     indeksAudio = 0, totalAudio = 0,
+                    byteVideoSebagian = 0, byteAudioSebagian = 0,
+                    sidikVideo = "", sidikAudio = "",
                     ekstensiAudio = "", adaAudioTerpisah = false,
                     ekstensi = "", satuBerkas = false,
                     kualitasAktual = 0, lebarAktual = 0,
@@ -1114,6 +1137,10 @@ object PengelolaUnduhan {
                             totalSegmen = p.totalVideo,
                             indeksAudio = p.indeksAudio,
                             totalAudio = p.totalAudio,
+                            byteVideoSebagian = p.byteVideo,
+                            byteAudioSebagian = p.byteAudio,
+                            sidikVideo = p.sidikVideo,
+                            sidikAudio = p.sidikAudio,
                             byteSelesai = p.byteSelesai,
                             bytePerkiraan = p.bytePerkiraan,
                             kecepatanBps = p.kecepatanBps,
@@ -1126,7 +1153,11 @@ object PengelolaUnduhan {
                 berkasAudioSebagian = sebagianAudio,
                 bahasaAudio = item.audio,
                 mulaiIndeksAudio = item.indeksAudio,
-                totalSegmenAudioDiketahui = item.totalAudio)
+                totalSegmenAudioDiketahui = item.totalAudio,
+                byteVideoTersimpan = item.byteVideoSebagian,
+                byteAudioTersimpan = item.byteAudioSebagian,
+                sidikVideoTersimpan = item.sidikVideo,
+                sidikAudioTersimpan = item.sidikAudio)
             if (sebagian.exists()) {
                 val tujuan = File(folderItem(ctx, item),
                     "video.${hasil.ekstensi}")
@@ -1153,6 +1184,10 @@ object PengelolaUnduhan {
                 totalAudio = hasil.totalSegmenAudio,
                 ekstensiAudio = hasil.ekstensiAudio,
                 adaAudioTerpisah = hasil.adaAudioTerpisah,
+                byteVideoSebagian = hasil.byteTotal,
+                byteAudioSebagian = hasil.byteAudio,
+                sidikVideo = hasil.sidikVideo,
+                sidikAudio = hasil.sidikAudio,
                 byteSelesai = hasil.byteTotal + hasil.byteAudio,
                 bytePerkiraan = hasil.byteTotal + hasil.byteAudio,
                 ekstensi = hasil.ekstensi,
@@ -1250,6 +1285,8 @@ object PengelolaUnduhan {
                     ubah(ctx, kunci) {
                         it.copy(indeksSegmen = 0, totalSegmen = 0,
                             indeksAudio = 0, totalAudio = 0,
+                            byteVideoSebagian = 0, byteAudioSebagian = 0,
+                            sidikVideo = "", sidikAudio = "",
                             ekstensiAudio = "",
                             adaAudioTerpisah = false,
                             ekstensi = "", satuBerkas = false,

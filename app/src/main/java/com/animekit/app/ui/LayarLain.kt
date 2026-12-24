@@ -777,6 +777,10 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
     var kualitas by remember {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
+    var batasWifi by remember {
+        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, true)) }
+    var batasSeluler by remember {
+        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, false)) }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -815,6 +819,36 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
             }
         }
         Text(stringResource(R.string.kualitas_unduhan_ket),
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        // Batas kualitas Otomatis per jaringan: manual di
+        // pemutar tetap persis, batas ini hanya plafon
+        // adaptif. Bawaan tanpa batas.
+        TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
+        Text(stringResource(R.string.batas_wifi),
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        listOf(0, 1080, 720, 480).forEach { k ->
+            BarisPilihanBahasaAkun(
+                if (k == 0) stringResource(R.string.tanpa_batas)
+                else "${k}p", batasWifi == k) {
+                batasWifi = k
+                Simpanan.ubahBatasKualitasJaringan(ctx, true, k)
+            }
+        }
+        Text(stringResource(R.string.batas_seluler),
+            color = Color(0xFFABABAB), fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        listOf(0, 1080, 720, 480).forEach { k ->
+            BarisPilihanBahasaAkun(
+                if (k == 0) stringResource(R.string.tanpa_batas)
+                else "${k}p", batasSeluler == k) {
+                batasSeluler = k
+                Simpanan.ubahBatasKualitasJaringan(ctx, false, k)
+            }
+        }
+        Text(stringResource(R.string.batas_kualitas_ket),
             color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(20.dp))

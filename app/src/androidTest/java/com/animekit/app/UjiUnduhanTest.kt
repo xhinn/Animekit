@@ -187,7 +187,12 @@ class UjiUnduhanTest {
     }
 
     /** Server HTTP lokal kecil untuk fixture, tanpa jaringan luar. */
-    private class ServerUji(private val isi: Map<String, ByteArray>) {
+    private class ServerUji(
+        private val isi: Map<String, ByteArray>,
+        private val galatSekali: Map<String, Int> = emptyMap(),
+    ) {
+        val hitung = mutableMapOf<String, Int>()
+        private val sudahGalat = mutableSetOf<String>()
         private val soket = ServerSocket(0)
         val port: Int get() = soket.localPort
         @Volatile private var jalan = true
@@ -209,6 +214,19 @@ class UjiUnduhanTest {
                         }
                         val data = isi[jalur]
                         val keluar = klien.getOutputStream()
+                        synchronized(hitung) {
+                            hitung[jalur] = (hitung[jalur] ?: 0) + 1
+                        }
+                        val kodeGalat = galatSekali[jalur]
+                        if (kodeGalat != null &&
+                            synchronized(sudahGalat) {
+                                sudahGalat.add(jalur) }) {
+                            keluar.write(("HTTP/1.1 $kodeGalat Galat\r\n" +
+                                "Retry-After: 1\r\n" +
+                                "Content-Length: 0\r\n\r\n").toByteArray())
+                            keluar.flush()
+                            return@use
+                        }
                         if (data == null) {
                             keluar.write(("HTTP/1.1 404 Tidak Ada\r\n" +
                                 "Content-Length: 0\r\n\r\n").toByteArray())
@@ -373,6 +391,94 @@ class UjiUnduhanTest {
             assertTrue("frame pertama tidak tampil: ${galat[0]}", tampil)
             assertNull(galat[0])
             catat("putar hasil rakitan lulus")
+            folder.deleteRecursively()
+        } finally {
+            server.berhenti()
+        }
+    }
+
+    @Test
+    fun unduh429RetryAfterDanLanjutPotongDobel() {
+        val instr = InstrumentationRegistry.getInstrumentation()
+        val ctx = instr.targetContext
+        val tsUtuh = instr.context.assets.open("uji.ts")
+            .use { it.readBytes() }
+        val jumlah = 6
+        val segmen = (0 until jumlah).map { i ->
+            tsUtuh.copyOfRange(tsUtuh.size * i / jumlah,
+                tsUtuh.size * (i + 1) / jumlah)
+        }
+        val master = "#EXTM3U\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720\n" +
+            "720.m3u8\n"
+        val varian = buildString {
+            append("#EXTM3U\n#EXT-X-TARGETDURATION:2\n")
+            for (i in 0 until jumlah)
+                append("#EXTINF:1.0,\nseg$i.ts\n")
+            append("#EXT-X-ENDLIST\n")
+        }
+        val isi = mutableMapOf("/master.m3u8" to master.toByteArray(),
+            "/720.m3u8" to varian.toByteArray())
+        segmen.forEachIndexed { i, s -> isi["/seg$i.ts"] = s }
+        // seg4 menjawab 429 sekali dengan Retry-After: 1.
+        val server = ServerUji(isi, mapOf("/seg4.ts" to 429)).mulai()
+        try {
+            val basis = "http://127.0.0.1:${server.port}"
+            val calon = Calon(url = "$basis/master.m3u8", referer = "",
+                label = "Sub", tinggi = 720, kualitas = listOf(720),
+                bersih = true, selaras = true)
+            val folder = File(ctx.cacheDir, "uji-unduhan-429")
+                .apply { deleteRecursively(); mkdirs() }
+            val sebagian = File(folder, "video.part")
+            // Fase 1: jeda sesudah 2 segmen, tangkap bukti resume.
+            var indeks = 0
+            var byteTercatat = 0L
+            var sidik = ""
+            try {
+                runBlocking {
+                    MesinUnduh.unduh(Katalog.http, calon, 720, sebagian,
+                        mulaiIndeks = 0, totalSegmenDiketahui = 0,
+                        kontrol = {
+                            if (indeks >= 2) KontrolUnduh.JEDA
+                            else KontrolUnduh.LANJUT
+                        },
+                        onProgres = {
+                            indeks = it.indeksVideo
+                            byteTercatat = it.byteVideo
+                            sidik = it.sidikVideo
+                        })
+                }
+                fail("unduhan seharusnya jeda")
+            } catch (e: JedaUnduh) {
+                // diharapkan
+            }
+            assertEquals(2, indeks)
+            assertEquals((segmen[0].size + segmen[1].size).toLong(),
+                byteTercatat)
+            assertTrue(sidik.isNotBlank())
+            // Racuni ekor berkas: segmen dobel sesudah byte
+            // tercatat, pola proses mati sebelum indeks tersimpan.
+            sebagian.appendBytes(segmen[1])
+            assertEquals(byteTercatat + segmen[1].size,
+                sebagian.length())
+            // Fase 2: lanjut dengan bukti; ekor dobel wajib
+            // terpotong dan 429 seg4 wajib dihormati lalu sukses.
+            val mulai = System.currentTimeMillis()
+            val hasil = runBlocking {
+                MesinUnduh.unduh(Katalog.http, calon, 720, sebagian,
+                    mulaiIndeks = indeks, totalSegmenDiketahui = jumlah,
+                    kontrol = { KontrolUnduh.LANJUT },
+                    onProgres = {},
+                    byteVideoTersimpan = byteTercatat,
+                    sidikVideoTersimpan = sidik)
+            }
+            val lamaMs = System.currentTimeMillis() - mulai
+            assertEquals(jumlah, hasil.totalSegmen)
+            assertArrayEquals(tsUtuh, sebagian.readBytes())
+            assertEquals(2, server.hitung["/seg4.ts"])
+            assertTrue("Retry-After 1 dtk tidak dihormati: $lamaMs",
+                lamaMs >= 900)
+            catat("429 retry-after + potong dobel lulus ${lamaMs}ms")
             folder.deleteRecursively()
         } finally {
             server.berhenti()

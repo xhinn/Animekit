@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">Mudar para dados móveis pausa os downloads. Quando o Wi-Fi volta, eles continuam sozinhos.</string>
     <string name="kualitas_unduhan_bawaan">Qualidade padrão de download</string>
     <string name="kualitas_unduhan_ket">Esta escolha inicia o diálogo de download e é lembrada. Cada episódio pode mudá-la; qualidade indisponível é avisada, nunca reduzida em silêncio.</string>
+    <string name="batas_kualitas_otomatis">Limite de qualidade automática</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">Dados móveis</string>
+    <string name="tanpa_batas">Sem limite</string>
+    <string name="batas_kualitas_ket">Qualidade automática máxima ao reproduzir nesta rede. A escolha manual no reprodutor permanece exata e não é alterada por este limite.</string>
     <string name="penyimpanan">Armazenamento</string>
     <string name="terpakai_ruang">Usado %1$s · espaço livre %2$s</string>
     <string name="tanpa_folder_ket">Sem pasta escolhida, os downloads ficam na pasta do app, sem permissão ampla de armazenamento.</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">Pular intro</string>
     <string name="lewati_outro">Pular outro</string>
     <string name="buka_kunci">Desbloquear</string>
+    <string name="ukuran_video">Tamanho do vídeo</string>
+    <string name="ukuran_pas">Ajustar</string>
+    <string name="ukuran_isi">Preencher</string>
+    <string name="ukuran_zoom">Zoom</string>
     <string name="episode_berikutnya">Próximo episódio</string>
     <string name="episode_berikut_dalam">Próximo episódio em %1$d segundos</string>
     <string name="ketuk_episode_berikut">Toque para o próximo episódio</string>

@@ -214,7 +214,12 @@ object Sumber {
         val kual = o.optJSONArray("kualitas")
         val subs = o.optJSONArray("subs")
         Calon(url = o.optString("url"), referer = o.optString("referer"),
-            label = o.optString("label"), tinggi = o.optInt("tinggi"),
+            label = o.optString("label"),
+            // Tinggi hanya sah bila daftar kualitas manifest
+            // ikut tersimpan; tinggi sendirian adalah label
+            // lama yang belum terbukti, dinetralkan.
+            tinggi = if (kual == null || kual.length() == 0) 0
+                else o.optInt("tinggi"),
             kualitas = if (kual == null) emptyList()
                 else List(kual.length()) { kual.optInt(it) },
             subs = if (subs == null) emptyList() else List(subs.length()) {
@@ -989,11 +994,15 @@ object Sumber {
             // sendirian, laporan HP 2026-12-22).
             if (subs.none { it.lang == "id" }) continue
             val dub = c.optString("audio") == "en"
-            val tinggi = Regex("(\\d+)").find(c.optString("quality"))
-                ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            // Label kualitas calon dari server TIDAK dipakai:
+            // label itu belum terbukti (semua calon pernah
+            // berlabel 720p untuk manifest 480p/1080p/2160p).
+            // Tinggi/kualitas hanya diisi validasi dan probe
+            // master dari varian manifest nyata; sebelum itu
+            // netral 0/kosong, panel tidak mengarang ember.
             mentah += Calon(url, referer,
                 if (dub) "Dub" else "Sub",
-                tinggi = tinggi,
+                tinggi = 0,
                 kualitas = emptyList(),
                 subs = subs, dub = dub, headers = headers,
                 penyedia = penyedia, server = server, bersih = bersihCalon,
@@ -1190,13 +1199,29 @@ object Sumber {
      * walau jalurnya ada. Maks 1080p, tidak mengarang.
      */
     fun kualitasDariMaster(master: String): List<Int> {
-        // Lebar ikut dihitung: 1920x816 (crop) adalah 1080p, bukan 720p.
-        val dariResolusi = Regex("RESOLUTION=\\s*(\\d+)x(\\d+)")
-            .findAll(master).map {
-                maxOf(it.groupValues[2].toInt(), it.groupValues[1].toInt() * 9 / 16) }
-        val dariNama = Regex("NAME=\"(\\d{3,4})p\"")
-            .findAll(master).map { it.groupValues[1].toInt() }
-        return (dariResolusi + dariNama).filter { it in 1..1080 }
+        // Per varian EXT-X-STREAM-INF saja (baris I-frame dan
+        // EXT-X-MEDIA tidak ikut): RESOLUTION varian itu yang
+        // menentukan, NAME="720p" hanya bila varian itu benar
+        // tanpa RESOLUTION. Gabungan semua RESOLUTION + semua
+        // NAME dulu membuat varian 854x480 ber-NAME 720p tampil
+        // sebagai 720p di panel. Lebar ikut dihitung: 1920x816
+        // (crop) efektif 1080p, bukan 720p. Bandwidth saja
+        // tanpa tinggi/nama tidak mengarang kualitas. Maks
+        // 1080p: 2160 tidak ditawarkan.
+        return master.lines().map { it.trim() }
+            .filter { it.startsWith("#EXT-X-STREAM-INF") }
+            .mapNotNull { baris ->
+                val resolusi = Regex("RESOLUTION=\\s*(\\d+)x(\\d+)")
+                    .find(baris)
+                if (resolusi != null) {
+                    maxOf(resolusi.groupValues[2].toInt(),
+                        resolusi.groupValues[1].toInt() * 9 / 16)
+                } else {
+                    Regex("NAME=\"(\\d{3,4})p\"").find(baris)
+                        ?.groupValues?.get(1)?.toIntOrNull()
+                }
+            }
+            .filter { it in 1..1080 }
             .distinct().sortedDescending().toList()
     }
 
@@ -1227,10 +1252,16 @@ object Sumber {
                             ?.takeIf { it.contains("#EXTM3U") }
                         val kualitas = master?.let { kualitasDariMaster(it) }
                             ?: emptyList()
-                        if (kualitas.isEmpty()) c else c.copy(
+                        // Manifest nyata menggantikan label apa
+                        // pun yang menempel di calon: calon hanya
+                        // 480p tidak lagi membawa tinggi 720.
+                        // Manifest gagal/asing/tanpa varian =
+                        // netral, ember tidak dikarang.
+                        if (kualitas.isEmpty()) c.copy(tinggi = 0)
+                        else c.copy(
                             kualitas = kualitas,
-                            tinggi = maxOf(c.tinggi, kualitas.max()))
-                    }.getOrDefault(c)
+                            tinggi = kualitas.max())
+                    }.getOrDefault(c.copy(tinggi = 0))
                 }
             }.map { it.await() }
         }

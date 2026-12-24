@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">मोबाइल डेटा पर जाने से डाउनलोड रुकता है। Wi-Fi लौटने पर अपने आप जारी रहता है।</string>
     <string name="kualitas_unduhan_bawaan">डिफ़ॉल्ट डाउनलोड गुणवत्ता</string>
     <string name="kualitas_unduhan_ket">यह विकल्प डाउनलोड संवाद की शुरुआत है और याद रखा जाता है। हर एपिसोड में बदला जा सकता है; अनुपलब्ध गुणवत्ता बताई जाती है, चुपचाप घटाई नहीं जाती।</string>
+    <string name="batas_kualitas_otomatis">स्वचालित गुणवत्ता सीमा</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">मोबाइल डेटा</string>
+    <string name="tanpa_batas">कोई सीमा नहीं</string>
+    <string name="batas_kualitas_ket">इस नेटवर्क पर चलाते समय स्वचालित गुणवत्ता की अधिकतम सीमा। प्लेयर में मैन्युअल पसंद सटीक रहती है और इस सीमा से नहीं बदलती।</string>
     <string name="penyimpanan">स्टोरेज</string>
     <string name="terpakai_ruang">उपयोग %1$s · खाली जगह %2$s</string>
     <string name="tanpa_folder_ket">चुना फ़ोल्डर न हो तो डाउनलोड ऐप फ़ोल्डर में रहते हैं, व्यापक स्टोरेज अनुमति के बिना।</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">इंट्रो छोड़ें</string>
     <string name="lewati_outro">आउट्रो छोड़ें</string>
     <string name="buka_kunci">अनलॉक करें</string>
+    <string name="ukuran_video">वीडियो आकार</string>
+    <string name="ukuran_pas">फ़िट</string>
+    <string name="ukuran_isi">भरें</string>
+    <string name="ukuran_zoom">ज़ूम</string>
     <string name="episode_berikutnya">अगला एपिसोड</string>
     <string name="episode_berikut_dalam">अगला एपिसोड %1$d सेकंड में</string>
     <string name="ketuk_episode_berikut">अगले एपिसोड के लिए दबाएँ</string>

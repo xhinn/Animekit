@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">モバイルデータに切り替えるとダウンロードは一時停止し、Wi-Fi復帰で自動再開します。</string>
     <string name="kualitas_unduhan_bawaan">ダウンロード画質の既定</string>
     <string name="kualitas_unduhan_ket">この選択はダウンロード画面の初期値として記憶されます。各エピソードで変更でき、利用できない画質は黙って下げずに知らせます。</string>
+    <string name="batas_kualitas_otomatis">自動画質の上限</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">モバイルデータ</string>
+    <string name="tanpa_batas">上限なし</string>
+    <string name="batas_kualitas_ket">このネットワークで再生する際の自動画質の上限です。プレーヤーでの手動選択はそのまま正確に保たれ、この上限では変更されません。</string>
     <string name="penyimpanan">ストレージ</string>
     <string name="terpakai_ruang">使用中 %1$s · 空き %2$s</string>
     <string name="tanpa_folder_ket">フォルダ未選択の場合、ダウンロードは広いストレージ権限なしでアプリフォルダに保存されます。</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">イントロをスキップ</string>
     <string name="lewati_outro">アウトロをスキップ</string>
     <string name="buka_kunci">ロック解除</string>
+    <string name="ukuran_video">動画サイズ</string>
+    <string name="ukuran_pas">フィット</string>
+    <string name="ukuran_isi">フィル</string>
+    <string name="ukuran_zoom">ズーム</string>
     <string name="episode_berikutnya">次のエピソード</string>
     <string name="episode_berikut_dalam">次のエピソードまで%1$d秒</string>
     <string name="ketuk_episode_berikut">タップして次のエピソードへ</string>

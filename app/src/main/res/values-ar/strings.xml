@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">التبديل إلى بيانات الجوال يوقف التنزيلات مؤقتًا. عند عودة Wi-Fi تستأنف تلقائيًا.</string>
     <string name="kualitas_unduhan_bawaan">جودة التنزيل الافتراضية</string>
     <string name="kualitas_unduhan_ket">هذا الخيار يبدأ مربع التنزيل ويُحفظ. يمكن تغييره لكل حلقة؛ الجودة غير المتاحة تُعلن ولا تُخفّض بصمت.</string>
+    <string name="batas_kualitas_otomatis">حد الجودة التلقائية</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">بيانات الجوال</string>
+    <string name="tanpa_batas">بدون حد</string>
+    <string name="batas_kualitas_ket">أعلى جودة تلقائية أثناء التشغيل على هذه الشبكة. يبقى الاختيار اليدوي في المشغّل دقيقًا ولا يغيّره هذا الحد.</string>
     <string name="penyimpanan">التخزين</string>
     <string name="terpakai_ruang">المستخدم %1$s · المساحة الحرة %2$s</string>
     <string name="tanpa_folder_ket">بدون مجلد مختار تبقى التنزيلات في مجلد التطبيق دون إذن تخزين واسع.</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">تخطي المقدمة</string>
     <string name="lewati_outro">تخطي النهاية</string>
     <string name="buka_kunci">إلغاء القفل</string>
+    <string name="ukuran_video">حجم الفيديو</string>
+    <string name="ukuran_pas">ملاءمة</string>
+    <string name="ukuran_isi">ملء</string>
+    <string name="ukuran_zoom">تكبير</string>
     <string name="episode_berikutnya">الحلقة التالية</string>
     <string name="episode_berikut_dalam">الحلقة التالية خلال %1$d ثانية</string>
     <string name="ketuk_episode_berikut">اضغط للحلقة التالية</string>

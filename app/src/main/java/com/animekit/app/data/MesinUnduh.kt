@@ -3,6 +3,7 @@ package com.animekit.app.data
 import com.animekit.app.pemutar.CueSub
 import com.animekit.app.pemutar.Subtitel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -11,6 +12,8 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.net.URI
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
@@ -330,6 +333,13 @@ data class ProgresMesin(
     val totalVideo: Int = 0,
     val indeksAudio: Int = 0,
     val totalAudio: Int = 0,
+    // Byte persis per berkas + sidik daftar: pasangan
+    // (indeks, byte, sidik) yang tersimpan adalah bukti resume
+    // aman; byte gabungan saja tidak cukup membedakan video/audio.
+    val byteVideo: Long = 0,
+    val byteAudio: Long = 0,
+    val sidikVideo: String = "",
+    val sidikAudio: String = "",
 )
 
 data class HasilMesin(
@@ -341,6 +351,8 @@ data class HasilMesin(
     val totalSegmenAudio: Int = 0,
     val byteAudio: Long = 0,
     val adaAudioTerpisah: Boolean = false,
+    val sidikVideo: String = "",
+    val sidikAudio: String = "",
 )
 
 object MesinUnduh {
@@ -363,35 +375,71 @@ object MesinUnduh {
         return b.build()
     }
 
+    /**
+     * Ambil byte dengan coba lagi hanya untuk galat sementara
+     * (jaringan, 408/425/429/5xx). Retry-After gudang dihormati,
+     * [onGalatHttp] memberi tahu pengendali sambungan supaya
+     * batas paralel turun saat 429/503 tanpa menunggu segmen ini
+     * selesai dicoba ulang. Isi rentang byte divalidasi panjang
+     * dan Content-Range-nya sebelum dikembalikan: jawaban pendek
+     * atau untuk rentang lain tidak pernah ditulis ke berkas.
+     */
     private fun ambilByte(http: OkHttpClient, calon: Calon, url: String,
-                          rentang: Pair<Long, Long>? = null): ByteArray {
+                          rentang: Pair<Long, Long>? = null,
+                          onGalatHttp: ((Int?) -> Unit)? = null,
+                          kontrol: (() -> KontrolUnduh)? = null): ByteArray {
         var galatTerakhir: Exception? = null
-        repeat(3) { coba ->
+        for (percobaan in 0 until KebijakanCobaLagi.MAKS_PERCOBAAN) {
+            var kode: Int? = null
+            var retryAfter: Long? = null
             try {
                 http.newCall(permintaan(calon, url, rentang))
                     .execute().use { r ->
+                        kode = r.code
                         if (r.code == 403 || r.code == 404 || r.code == 410)
                             throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
-                        if (!r.isSuccessful)
+                        if (!r.isSuccessful) {
+                            retryAfter = KebijakanCobaLagi
+                                .retryAfterDetik(r.header("Retry-After"))
                             throw IOException("HTTP ${r.code}")
+                        }
                         val isi = r.body?.bytes()
                             ?: throw IOException("empty")
-                        if (rentang != null && r.code == 200) {
-                            // Gudang mengabaikan Range: potong sendiri
-                            // bila berkas utuhnya memang terkirim.
-                            val mulai = rentang.first.toInt()
-                            val akhir = mulai + rentang.second.toInt()
-                            if (akhir > isi.size) throw GalatUnduh(
-                                "galat_lanjut_tidak_didukung")
-                            return isi.copyOfRange(mulai, akhir)
+                        if (rentang != null) {
+                            if (!contentRangeCocok(
+                                    r.header("Content-Range"), rentang))
+                                throw IOException("content-range-beda")
+                            return potongRentangSah(isi, rentang, r.code)
+                                ?: throw IOException(
+                                    "panjang-rentang-tidak-sah")
                         }
+                        if (isi.isEmpty()) throw IOException("empty")
                         return isi
                     }
             } catch (e: GalatUnduh) {
                 throw e
             } catch (e: Exception) {
                 galatTerakhir = e
-                if (coba < 2) Thread.sleep(1000L * (coba + 1))
+                onGalatHttp?.invoke(kode)
+                val terakhir = percobaan ==
+                    KebijakanCobaLagi.MAKS_PERCOBAAN - 1
+                if (terakhir || !KebijakanCobaLagi.sementara(kode))
+                    break
+                // Tidur backoff dipecah supaya jeda/batal penonton
+                // tidak menunggu Retry-After panjang selesai.
+                var sisaTidur = KebijakanCobaLagi.jedaMs(
+                    kode, percobaan, retryAfter)
+                while (sisaTidur > 0) {
+                    when (kontrol?.invoke()) {
+                        KontrolUnduh.JEDA -> throw JedaUnduh()
+                        KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+                        KontrolUnduh.BATAL -> throw BatalUnduh()
+                        else -> Unit
+                    }
+                    val potong = minOf(sisaTidur, 250L)
+                    Thread.sleep(potong)
+                    sisaTidur -= potong
+                }
             }
         }
         throw GalatUnduh("galat_segmen",
@@ -466,7 +514,11 @@ object MesinUnduh {
                       berkasAudioSebagian: File? = null,
                       bahasaAudio: String = "ja",
                       mulaiIndeksAudio: Int = 0,
-                      totalSegmenAudioDiketahui: Int = 0): HasilMesin {
+                      totalSegmenAudioDiketahui: Int = 0,
+                      byteVideoTersimpan: Long = 0,
+                      byteAudioTersimpan: Long = 0,
+                      sidikVideoTersimpan: String = "",
+                      sidikAudioTersimpan: String = ""): HasilMesin {
         if (calon.url.contains(".mp4")) {
             if (calon.tinggi != kualitas ||
                     calon.kualitas != listOf(kualitas))
@@ -543,10 +595,19 @@ object MesinUnduh {
         }
         val totalVideo = daftar.segmen.size
         val totalAudio = daftarAudio?.segmen?.size ?: 0
+        // Sidik susunan segmen calon segar ini: bukti resume
+        // hanya sah untuk susunan yang sama persis.
+        val sidikVideo = sidikDaftarPutar(daftar, bandwidth)
+        val sidikAudio = daftarAudio?.let {
+            sidikDaftarPutar(it, 0L) } ?: ""
         var indeksVideo = mulaiIndeks
         var indeksAudio = mulaiIndeksAudio
-        var byteVideo = 0L
-        var byteAudio = 0L
+        // Byte awal dari catatan resume, bukan nol: laporan
+        // progres selama fase video tidak boleh menghapus
+        // catatan byte audio sebagian dari sesi sebelumnya.
+        var byteVideo = if (mulaiIndeks > 0) byteVideoTersimpan else 0L
+        var byteAudio = if (mulaiIndeksAudio > 0)
+            byteAudioTersimpan else 0L
         val mulaiWaktu = System.currentTimeMillis()
         var byteSesi = 0L
         var perkiraan = UraiHls.perkiraanByte(bandwidth,
@@ -569,11 +630,13 @@ object MesinUnduh {
                 if (kecepatan > 0)
                     (perkiraan - byteSelesai).coerceAtLeast(0) /
                         kecepatan else 0L,
-                indeksVideo, totalVideo, indeksAudio, totalAudio))
+                indeksVideo, totalVideo, indeksAudio, totalAudio,
+                byteVideo, byteAudio, sidikVideo, sidikAudio))
         }
         val hasilVideo = unduhDaftar(http, calon, daftar,
             berkasSebagian, mulaiIndeks, totalSegmenDiketahui,
-            kontrol) { indeks, _, byteBerkas, byteBaru ->
+            kontrol, byteVideoTersimpan, sidikVideoTersimpan,
+            sidikVideo) { indeks, _, byteBerkas, byteBaru ->
             indeksVideo = indeks; byteVideo = byteBerkas
             byteSesi += byteBaru; lapor()
         }
@@ -583,7 +646,8 @@ object MesinUnduh {
         if (daftarAudio != null && berkasAudioSebagian != null) {
             hasilAudio = unduhDaftar(http, calon, daftarAudio,
                 berkasAudioSebagian, mulaiIndeksAudio,
-                totalSegmenAudioDiketahui, kontrol)
+                totalSegmenAudioDiketahui, kontrol,
+                byteAudioTersimpan, sidikAudioTersimpan, sidikAudio)
             { indeks, _, byteBerkas, byteBaru ->
                 indeksAudio = indeks; byteAudio = byteBerkas
                 byteSesi += byteBaru; lapor()
@@ -597,28 +661,48 @@ object MesinUnduh {
             ekstensiAudio = hasilAudio?.ekstensi ?: "",
             totalSegmenAudio = hasilAudio?.totalSegmen ?: 0,
             byteAudio = hasilAudio?.byteTotal ?: 0L,
-            adaAudioTerpisah = hasilAudio != null)
+            adaAudioTerpisah = hasilAudio != null,
+            sidikVideo = sidikVideo, sidikAudio = sidikAudio)
     }
 
     /**
      * Unduh satu daftar putar media (video atau audio) ke satu
-     * berkas: init fMP4, segmen 3 paralel ditulis urut,
-     * AES-128 dan byte-range ditangani, jeda/lanjut dari indeks.
+     * berkas: init fMP4, segmen paralel jendela geser (maks 3,
+     * turun adaptif saat 429/503/5xx beruntun, tidak pernah di
+     * atas 3) ditulis tetap urut, AES-128 dan byte-range
+     * ditangani. Jeda/lanjut hanya dari pasangan bukti
+     * (indeks, byte tercatat, sidik daftar) yang cocok; berkas
+     * yang lebih panjang dari catatan dipotong kembali supaya
+     * segmen sesudah proses mati tidak dobel, bukti kurang =
+     * mulai bersih, bukan sambungan campuran.
      */
     private suspend fun unduhDaftar(
         http: OkHttpClient, calon: Calon, daftar: DaftarPutarHls,
         berkasSebagian: File, mulaiIndeks: Int,
         totalSegmenDiketahui: Int,
         kontrol: () -> KontrolUnduh,
+        byteTersimpan: Long = 0,
+        sidikTersimpan: String = "",
+        sidikBaru: String = "",
         onSegmen: (Int, Int, Long, Long) -> Unit,
     ): HasilMesin {
         val total = daftar.segmen.size
         var indeks = mulaiIndeks
-        if (indeks > 0 && (totalSegmenDiketahui != total ||
-                !berkasSebagian.exists() || berkasSebagian.length() == 0L)) {
-            // Daftar putar berubah sejak jeda: mulai bersih, jangan
-            // menyambung dua susunan segmen yang berbeda.
-            berkasSebagian.delete()
+        val keputusan = keputusanLanjut(mulaiIndeks,
+            totalSegmenDiketahui, total,
+            if (berkasSebagian.exists()) berkasSebagian.length()
+            else 0L,
+            byteTersimpan, sidikTersimpan, sidikBaru)
+        if (keputusan == KeputusanLanjut.LANJUT) {
+            // Buang ekor sesudah byte tercatat: itu segmen yang
+            // tertulis tetapi indeksnya belum sempat tersimpan,
+            // atau tulisan setengah jadi saat proses mati.
+            if (berkasSebagian.length() > byteTersimpan)
+                RandomAccessFile(berkasSebagian, "rw").use {
+                    it.setLength(byteTersimpan)
+                }
+        } else {
+            if (indeks > 0) berkasSebagian.delete()
             indeks = 0
         }
         if (indeks >= total) {
@@ -626,63 +710,102 @@ object MesinUnduh {
                 total, berkasSebagian.length(), daftar.durasiTotal)
         }
         berkasSebagian.parentFile?.mkdirs()
-        val kunciCache = mutableMapOf<String, ByteArray>()
-        fun kunci(url: String): ByteArray = kunciCache.getOrPut(url) {
-            ambilByte(http, calon, url)
-        }
-        fun bukaSegmen(seg: SegmenHls): ByteArray {
-            var isi = ambilByte(http, calon, seg.url, seg.rentang)
-            val urlKunci = seg.kunciUrl
-            if (urlKunci != null) {
-                val iv = seg.iv ?: ivDariUrutan(seg.urutanMedia)
-                isi = dekripsiAes128(isi, kunci(urlKunci), iv)
+        val pengendali = PengendaliSambungan(SAMBUNGAN_SEGMEN)
+        // Kunci AES diambil 3 korutin bersamaan: peta aman utas
+        // dan pengambilan kunci yang sama hanya sekali.
+        val kunciCache = ConcurrentHashMap<String, ByteArray>()
+        fun kunci(url: String): ByteArray =
+            synchronized(kunciCache) {
+                kunciCache.getOrPut(url) {
+                    ambilByte(http, calon, url,
+                        onGalatHttp = pengendali::catatGalat, kontrol = kontrol)
+                }
             }
-            return isi
+        fun bukaSegmen(seg: SegmenHls): ByteArray {
+            // Dekripsi gagal bisa berarti isi terpotong/rusak di
+            // perjalanan: ambil ulang sekali, sesudah itu gagal
+            // jelas. Kunci bukan 16 byte tidak pernah ditambal.
+            var galatDekripsi: Exception? = null
+            repeat(2) {
+                val isi = ambilByte(http, calon, seg.url, seg.rentang,
+                    onGalatHttp = pengendali::catatGalat, kontrol = kontrol)
+                val urlKunci = seg.kunciUrl
+                if (urlKunci == null) {
+                    pengendali.catatSukses()
+                    return isi
+                }
+                val kunciByte = kunci(urlKunci)
+                if (kunciByte.size != 16) throw GalatUnduh(
+                    "galat_enkripsi_video")
+                try {
+                    val iv = seg.iv ?: ivDariUrutan(seg.urutanMedia)
+                    val terbuka = dekripsiAes128(isi, kunciByte, iv)
+                    pengendali.catatSukses()
+                    return terbuka
+                } catch (e: Exception) {
+                    if (e is GalatUnduh) throw e
+                    galatDekripsi = e
+                }
+            }
+            throw GalatUnduh("galat_segmen",
+                galatDekripsi?.message ?: "dekripsi")
         }
-        var byteSelesai = if (indeks > 0) berkasSebagian.length() else 0L
+        var byteSelesai = if (indeks > 0) byteTersimpan else 0L
         var ekstensi = if (daftar.petaInit != null) "mp4" else ""
+        fun cekKontrol() {
+            when (kontrol()) {
+                KontrolUnduh.JEDA -> throw JedaUnduh()
+                KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+                KontrolUnduh.BATAL -> throw BatalUnduh()
+                KontrolUnduh.LANJUT -> Unit
+            }
+        }
         FileOutputStream(berkasSebagian, indeks > 0).use { keluar ->
             if (indeks == 0 && daftar.petaInit != null) {
                 val init = ambilByte(http, calon, daftar.petaInit,
-                    daftar.rentangInit)
+                    daftar.rentangInit,
+                    onGalatHttp = pengendali::catatGalat, kontrol = kontrol)
                 keluar.write(init)
                 byteSelesai += init.size
                 onSegmen(indeks, total, byteSelesai, init.size.toLong())
             }
-            while (indeks < total) {
-                coroutineContext.ensureActive()
-                when (kontrol()) {
-                    KontrolUnduh.JEDA -> throw JedaUnduh()
-                    KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
-                    KontrolUnduh.BATAL -> throw BatalUnduh()
-                    KontrolUnduh.LANJUT -> Unit
-                }
-                // Jendela 3 segmen paralel, ditulis tetap urut.
-                val jendela = (indeks until
-                    minOf(total, indeks + SAMBUNGAN_SEGMEN)).toList()
-                val hasil = coroutineScope {
-                    jendela.map { i ->
-                        async(kotlinx.coroutines.Dispatchers.IO) {
-                            bukaSegmen(daftar.segmen[i])
+            // Jendela geser: segmen berikut mulai begitu ada slot
+            // jaringan bebas (batas adaptif), bukan menunggu satu
+            // batch 3 selesai semua; kepala lambat tidak membuat
+            // sambungan lain menganggur. Penyangga dibatasi
+            // batas+2 segmen di memori, tulisan tetap urut indeks.
+            coroutineScope {
+                var berikut = indeks
+                val jalan = mutableMapOf<Int, Deferred<ByteArray>>()
+                try {
+                    while (indeks < total) {
+                        coroutineContext.ensureActive()
+                        cekKontrol()
+                        while (berikut < total &&
+                            jalan.size < pengendali.batas + 2 &&
+                            jalan.values.count { !it.isCompleted } <
+                                pengendali.batas) {
+                            val i = berikut++
+                            jalan[i] = async(
+                                kotlinx.coroutines.Dispatchers.IO) {
+                                bukaSegmen(daftar.segmen[i])
+                            }
                         }
-                    }.map { it.await() }
-                }
-                for (isi in hasil) {
-                    when (kontrol()) {
-                        KontrolUnduh.JEDA -> throw JedaUnduh()
-                        KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
-                        KontrolUnduh.BATAL -> throw BatalUnduh()
-                        KontrolUnduh.LANJUT -> Unit
+                        val isi = jalan.remove(indeks)!!.await()
+                        cekKontrol()
+                        if (ekstensi.isEmpty())
+                            ekstensi = ekstensiDariByte(isi)
+                        keluar.write(isi)
+                        indeks++
+                        byteSelesai += isi.size
+                        onSegmen(indeks, total, byteSelesai,
+                            isi.size.toLong())
+                        keluar.flush()
                     }
-                    if (ekstensi.isEmpty())
-                        ekstensi = ekstensiDariByte(isi)
-                    keluar.write(isi)
-                    indeks++
-                    byteSelesai += isi.size
-                    onSegmen(indeks, total, byteSelesai,
-                        isi.size.toLong())
+                } catch (e: Exception) {
+                    jalan.values.forEach { it.cancel() }
+                    throw e
                 }
-                keluar.flush()
             }
         }
         return HasilMesin(ekstensi.ifEmpty { "ts" }, total,
@@ -718,7 +841,7 @@ object MesinUnduh {
                        iv: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.DECRYPT_MODE,
-            SecretKeySpec(kunci.copyOf(16), "AES"), IvParameterSpec(iv))
+            SecretKeySpec(kunci, "AES"), IvParameterSpec(iv))
         return cipher.doFinal(isi)
     }
 
@@ -737,8 +860,26 @@ object MesinUnduh {
         http.newCall(req).execute().use { r ->
             if (r.code == 403 || r.code == 404 || r.code == 410)
                 throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
+            if (r.code == 416 && sudah > 0) {
+                // Range di luar berkas: hanya sah bila berkas
+                // sebagian memang sudah utuh persis totalnya.
+                val total416 = (r.header("Content-Range") ?: "")
+                    .substringAfter("/").toLongOrNull()
+                if (total416 != null && total416 == sudah)
+                    return HasilMesin("mp4", 100, sudah, 0.0)
+                throw GalatUnduh("galat_lanjut_tidak_didukung")
+            }
             if (!r.isSuccessful) throw GalatUnduh(
                 "galat_video_gagal_http", r.code)
+            if (sudah > 0 && r.code == 206) {
+                // Sambungan hanya sah bila gudang benar mulai
+                // dari byte terakhir kita, bukan dari tempat lain.
+                val mulai206 = Regex("""bytes\s+(\d+)-""")
+                    .find(r.header("Content-Range") ?: "")
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                if (mulai206 != null && mulai206 != sudah)
+                    throw GalatUnduh("galat_lanjut_tidak_didukung")
+            }
             if (sudah > 0 && r.code == 200) {
                 // Gudang mengabaikan Range: mulai dari nol jujur.
                 sudah = 0

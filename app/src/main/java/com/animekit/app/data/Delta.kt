@@ -2,6 +2,7 @@ package com.animekit.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 
 /**
  * Sinkron delta katalog: GET {basis}/katalog-delta?dari=<versi>
@@ -17,14 +18,26 @@ import org.json.JSONObject
  * perubahan terlalu besar (lebih murah ambil penuh). Cache
  * sehat tidak pernah dirusak delta yang setengah benar.
  *
- * Hash server adalah token keadaan katalog (sama di delta,
- * katalog penuh, dan katalog ringan): algoritma kanonisnya
- * tidak bagian kontrak, jadi aplikasi tidak mengarang
- * hitungan sendiri. Yang diverifikasi: rantai dari=versi
- * cache, total, total episode, dan hash pada versi yang sama
- * wajib sama dengan hash tersimpan untuk versi itu (beda =
- * keadaan cache timpang, ambil penuh). Hash versi baru
- * disimpan pemanggil sebagai token keadaan hasil.
+ * Dua hash server, dua tugas:
+ * - "hash" token keadaan katalog (sama di delta, katalog
+ *   penuh, dan katalog ringan): algoritma kanonisnya bukan
+ *   kontrak, aplikasi hanya membandingkan token versi yang
+ *   sama dengan token tersimpan (beda = cache timpang, ambil
+ *   penuh) dan menyimpan token versi baru.
+ * - "hashIsi" sidik isi yang bisa dihitung ulang aplikasi
+ *   ([hashIsiKatalog]): proyeksi id/episode/judul/poster yang
+ *   otoritatif di katalog penuh, ringkas=2, item delta, dan
+ *   hasil gabungan cache. Bila field ini ada dan berbentuk
+ *   sah, isi ringkas=2 / hasil terapan delta / katalog
+ *   ringkas wajib cocok; tidak cocok = null di sini, cache
+ *   sehat tidak ditimpa, dan pemanggil jatuh ke katalog
+ *   penuh sekali yang sudah ada di alur sinkron (delta ->
+ *   ringkas=2 -> katalog.ringkas, masing-masing sekali,
+ *   tanpa loop). Field absen (server lama) atau bentuk tak
+ *   dikenal (versi hash masa depan) = tidak diverifikasi,
+ *   perilaku lama persis, bukan kegagalan. Versi mundur
+ *   tidak diverifikasi: cache lebih baru tetap tampil dan
+ *   tidak memicu unduh penuh yang isinya juga mundur.
  */
 data class HasilDelta(
     val daftar: List<Judul>,
@@ -36,6 +49,8 @@ data class HasilDelta(
     val hapusId: List<Int> = emptyList(),
     /** Token hash keadaan hasil dari server; kosong bila absen. */
     val hash: String = "",
+    /** Sidik isi hasil terverifikasi; kosong bila absen. */
+    val hashIsi: String = "",
 )
 
 /**
@@ -121,6 +136,82 @@ fun batasPerubahanDelta(jumlahCache: Int): Int =
 private fun hashTokenBersih(hash: String): String =
     hash.trim().trim('"').removePrefix("sha256:").lowercase()
 
+/** Satu entri proyeksi hash isi: field yang otoritatif di
+ *  semua bentuk katalog dan hasil gabungan cache. */
+internal data class EntriHashIsi(
+    val id: Int, val episode: Int,
+    val judul: String, val poster: String,
+)
+
+/**
+ * Hash isi katalog kanonis v1, persis hashIsiTampil/
+ * hashIsiBaris ServerGO: item terurut id naik (seri dipecah
+ * episode, judul, poster), byte "v1\n<total>\n" lalu per
+ * item empat field berawalan panjang byte "<len>:<isi>"
+ * (id desimal, episode desimal, judul UTF-8, poster UTF-8)
+ * diakhiri "\n", SHA-256 hex berawalan "v1.". Urutan item
+ * dan field JSON tidak berpengaruh; tambah/ubah/hapus judul
+ * mengubahnya. Field di luar proyeksi (sinopsis, genre,
+ * banner, skor, pengecualian, urutan masuk) sengaja tidak
+ * ikut: sebagian dibuang ringkas=2 dan sebagian
+ * dipertahankan dari cache lama oleh [gabungJudulBaru] bila
+ * kosong, jadi memasukkannya membuat isi sah tampak salah.
+ * Ini sidik integritas isi rusak/timpang, bukan autentikasi.
+ */
+internal fun hashIsiEntri(entri: List<EntriHashIsi>): String {
+    // Seri judul/poster dibandingkan sebagai byte UTF-8
+    // tak bertanda, persis urutan string Go, bukan urutan
+    // unit UTF-16 Kotlin yang beda di luar BMP.
+    fun bandingUtf8(a: String, b: String): Int {
+        val ba = a.toByteArray(Charsets.UTF_8)
+        val bb = b.toByteArray(Charsets.UTF_8)
+        for (i in 0 until minOf(ba.size, bb.size)) {
+            val selisih = (ba[i].toInt() and 0xFF) -
+                (bb[i].toInt() and 0xFF)
+            if (selisih != 0) return selisih
+        }
+        return ba.size - bb.size
+    }
+    val terurut = entri.sortedWith(
+        compareBy<EntriHashIsi> { it.id }
+            .thenBy { it.episode }
+            .thenComparator { a, b -> bandingUtf8(a.judul, b.judul) }
+            .thenComparator { a, b -> bandingUtf8(a.poster, b.poster) })
+    val md = MessageDigest.getInstance("SHA-256")
+    fun tulis(teks: String) = md.update(teks.toByteArray(Charsets.UTF_8))
+    fun field(teks: String) {
+        val byte = teks.toByteArray(Charsets.UTF_8)
+        tulis(byte.size.toString() + ":")
+        md.update(byte)
+    }
+    tulis("v1\n" + terurut.size + "\n")
+    for (e in terurut) {
+        field(e.id.toString())
+        field(e.episode.toString())
+        field(e.judul)
+        field(e.poster)
+        tulis("\n")
+    }
+    return "v1." + md.digest().joinToString("") { "%02x".format(it) }
+}
+
+fun hashIsiKatalog(daftar: List<Judul>): String =
+    hashIsiEntri(daftar.map {
+        EntriHashIsi(it.id, it.episode, it.judul, it.poster) })
+
+private val polaHashIsi = Regex("^v1\\.[0-9a-f]{64}$")
+
+/** Hash isi dari dokumen: hanya bentuk v1 sah yang
+ *  diverifikasi. Absen/bentuk lain = "" (tidak diverifikasi,
+ *  kompatibel server lama dan versi hash masa depan). */
+internal fun hashIsiDariDokumen(nilai: String): String =
+    nilai.trim().lowercase().takeIf { polaHashIsi.matches(it) } ?: ""
+
+/** True bila tidak ada hash sah untuk diverifikasi, atau
+ *  isinya cocok persis. */
+internal fun hashIsiCocok(daftar: List<Judul>, hashIsi: String): Boolean =
+    hashIsi.isEmpty() || hashIsiKatalog(daftar) == hashIsi
+
 /** Satu judul dari objek katalog penuh. [bahasaBawaan] dipakai
  *  hanya bila bahasaDasar absen: cache lama null (perilaku lama
  *  persis, sinopsis lama dianggap Indonesia), delta "en"
@@ -135,6 +226,16 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
             List(g.length()) { g.optInt(it) }
         } ?: emptyList()
     val bahasaMentah = o.optString("bahasaDasar")
+    // Sinopsis English saja: teks jelas Indonesia dibuang
+    // di sini (katalog/cache/delta/ringkas2 satu jalur),
+    // walau penandanya "en"/absen-ditafsir-en; cache lama
+    // teracuni bersih saat dibaca, tertulis bersih pada
+    // sinkron berikut, data pengguna tidak dihapus.
+    val (sinopsisBersih, bahasaBersih) = saringSinopsisDasar(
+        o.optString("sinopsisDasar")
+            .ifBlank { o.optString("sinopsis") },
+        if (bahasaMentah.isBlank() && bahasaBawaan != null)
+            bahasaBawaan else normalisasiBahasaDasar(bahasaMentah))
     return Judul(
         id = o.optInt("id"), judul = o.optString("judul"),
         romaji = o.optString("romaji"),
@@ -146,10 +247,8 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         tahun = o.optInt("tahun"), episode = o.optInt("episode"),
         genre = daftarString("genre"),
         status = o.optString("status"), format = o.optString("format"),
-        sinopsisDasar = o.optString("sinopsisDasar")
-            .ifBlank { o.optString("sinopsis") },
-        bahasaDasar = if (bahasaMentah.isBlank() && bahasaBawaan != null)
-            bahasaBawaan else normalisasiBahasaDasar(bahasaMentah),
+        sinopsisDasar = sinopsisBersih,
+        bahasaDasar = bahasaBersih,
         baris = daftarString("baris"),
         // subEpisode daftar angka, rentang "1-64", atau absen
         // di katalog ringan: katalog terbukti subEpisode selalu
@@ -242,9 +341,18 @@ fun gabungJudulBaru(lama: Judul?, baru: Judul): Judul {
         genre = baru.genre.ifEmpty { lama.genre },
         status = baru.status.ifBlank { lama.status },
         format = baru.format.ifBlank { lama.format },
-        sinopsisDasar = baru.sinopsisDasar
-            .ifBlank { lama.sinopsisDasar },
+        // Item baru kosong berpenanda bukan "en" = server
+        // menyembunyikan sinopsis belum English judul ini:
+        // teks cache lama ikut dibuang, bukan dipertahankan.
+        // Kosong berpenanda "en" (katalog ringan) tetap
+        // mempertahankan sinopsis English cache lama.
+        sinopsisDasar = when {
+            baru.sinopsisDasar.isNotBlank() -> baru.sinopsisDasar
+            baru.bahasaDasar != "en" -> ""
+            else -> lama.sinopsisDasar
+        },
         bahasaDasar = if (baru.sinopsisDasar.isBlank() &&
+            baru.bahasaDasar == "en" &&
             lama.sinopsisDasar.isNotBlank()) lama.bahasaDasar
             else baru.bahasaDasar,
         baris = baru.baris.ifEmpty { lama.baris },
@@ -278,6 +386,8 @@ fun gabungJudulBaru(lama: Judul?, baru: Judul): Judul {
 /** Katalog ringan ringkas=2 terurai + tervalidasi. */
 data class HasilRingkas2(
     val daftar: List<Judul>, val versi: Int, val hash: String,
+    /** Sidik isi terverifikasi; kosong bila server lama. */
+    val hashIsi: String = "",
 )
 
 /**
@@ -306,8 +416,12 @@ fun uraiRingkas2(teks: String): HasilRingkas2? = runCatching {
     if (totalEpisode > 0 &&
         totalEpisode != daftar.sumOf { it.episode.coerceAtLeast(0) })
         return null
+    val hashIsi = hashIsiDariDokumen(akar.optString("hashIsi"))
+    // Isi tidak cocok sidiknya: jangan timpa cache sehat,
+    // pemanggil jatuh ke katalog penuh sekali.
+    if (!hashIsiCocok(daftar, hashIsi)) return null
     HasilRingkas2(daftar, versi,
-        hashTokenBersih(akar.optString("hash")))
+        hashTokenBersih(akar.optString("hash")), hashIsi)
 }.getOrNull()
 
 /** Item tambah/ubah: bentuk penuh langsung, bentuk ringkas
@@ -374,6 +488,9 @@ fun terapkanDelta(
         // dengan jalur penuh). Versi sama tanpa perubahan =
         // terbukti terbaru, selesai tanpa unduh apa pun.
         val hashServer = hashTokenBersih(data.optString("hash"))
+        val hashIsi = hashIsiDariDokumen(data.optString("hashIsi"))
+        // Versi mundur: cache lebih baru menang apa adanya,
+        // hash keadaan lama tidak diverifikasi ke cache baru.
         if (versi < versiCache) return HasilDelta(
             cache, versiCache, false, hash = hashTokenBersih(hashCache))
         val tambah = data.optJSONArray("tambah") ?: JSONArray()
@@ -390,7 +507,11 @@ fun terapkanDelta(
             // beda = isi cache bukan keadaan versi itu.
             if (hashServer.isNotBlank() && hashCache.isNotBlank() &&
                 hashServer != hashTokenBersih(hashCache)) return null
-            return HasilDelta(cache, versi, false, hash = hashServer)
+            // Sidik isi membuktikan cache benar-benar keadaan
+            // versi ini walau token hash tidak tersimpan.
+            if (!hashIsiCocok(cache, hashIsi)) return null
+            return HasilDelta(cache, versi, false,
+                hash = hashServer, hashIsi = hashIsi)
         }
         if (versi == versiCache) return null // perubahan tanpa versi naik: ragu
         val itemBaru = uraiItemDelta(data, tambah, ubah) ?: return null
@@ -424,7 +545,11 @@ fun terapkanDelta(
             .takeIf { it > 0 } ?: data.optInt("totalEpisode", 0)
         if (totalEpisode > 0 &&
             totalEpisode != hasil.sumOf { it.episode.coerceAtLeast(0) }) return null
+        // Hasil terapan wajib cocok sidik isi keadaan baru;
+        // delta setengah benar tidak menimpa cache sehat dan
+        // pemanggil jatuh ke katalog penuh sekali.
+        if (!hashIsiCocok(hasil, hashIsi)) return null
         HasilDelta(hasil, versi, berubah = true,
             itemBerubah = itemBaru, hapusId = hapus.toList(),
-            hash = hashServer)
+            hash = hashServer, hashIsi = hashIsi)
     }.getOrNull()

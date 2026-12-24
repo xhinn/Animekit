@@ -192,6 +192,11 @@
     <string name="wifi_jeda_ket">모바일 데이터로 전환하면 다운로드가 일시 중지되고 Wi-Fi가 돌아오면 자동 재개됩니다.</string>
     <string name="kualitas_unduhan_bawaan">기본 다운로드 화질</string>
     <string name="kualitas_unduhan_ket">이 선택은 다운로드 대화상자의 시작값으로 기억됩니다. 에피소드마다 바꿀 수 있고, 없는 화질은 몰래 낮추지 않고 알려줍니다.</string>
+    <string name="batas_kualitas_otomatis">자동 화질 제한</string>
+    <string name="batas_wifi">Wi-Fi</string>
+    <string name="batas_seluler">모바일 데이터</string>
+    <string name="tanpa_batas">제한 없음</string>
+    <string name="batas_kualitas_ket">이 네트워크에서 재생할 때 자동 화질의 상한입니다. 플레이어에서 수동으로 선택한 화질은 그대로 유지되며 이 제한으로 바뀌지 않습니다.</string>
     <string name="penyimpanan">저장공간</string>
     <string name="terpakai_ruang">사용 중 %1$s · 남은 공간 %2$s</string>
     <string name="tanpa_folder_ket">폴더를 선택하지 않으면 넓은 저장소 권한 없이 앱 폴더에 저장됩니다.</string>
@@ -248,6 +253,10 @@
     <string name="lewati_intro">인트로 건너뛰기</string>
     <string name="lewati_outro">아웃트로 건너뛰기</string>
     <string name="buka_kunci">잠금 해제</string>
+    <string name="ukuran_video">동영상 크기</string>
+    <string name="ukuran_pas">맞춤</string>
+    <string name="ukuran_isi">채우기</string>
+    <string name="ukuran_zoom">확대</string>
     <string name="episode_berikutnya">다음 에피소드</string>
     <string name="episode_berikut_dalam">다음 에피소드까지 %1$d초</string>
     <string name="ketuk_episode_berikut">눌러서 다음 에피소드로</string>

@@ -13,9 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -31,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -161,6 +159,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.ExoPlayer
@@ -179,6 +178,8 @@ import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.Progres
 import com.animekit.app.data.Simpanan
+import com.animekit.app.data.HematData
+import com.animekit.app.data.LaporPutar
 import com.animekit.app.data.Sumber
 import com.animekit.app.data.labelGenre
 import com.animekit.app.data.namaBahasaSub
@@ -387,9 +388,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             pembuka = op; penutup = ed
         }
     }
-    // Cubit pola REA: membesar = cover (penuh), mengecil = contain (pas).
-    // Bukan zoom bebas. Reset tiap episode (key episode di LayarPutar).
-    var videoPenuh by remember { mutableStateOf(false) }
+    // Ukuran video: mode Pas/Isi/Zoom + zoom/pan bebas cubit.
+    // Reset tiap episode/judul (key episode di LayarPutar);
+    // memilih Pas juga mereset zoom/pan (GesturPutar.kt).
+    val ukuranVideo = remember { KeadaanUkuranVideo() }
     // Animasi seek ketuk ganda pola REA: arah + akumulasi detik.
     var seekArah by remember { mutableStateOf(0) }
     var seekTotal by remember { mutableStateOf(0) }
@@ -451,12 +453,41 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Note ep1 siap tapi frame '-' layar hitam, pilih manual
     // langsung tampil). Override eksplisit yang bekerja.
     var sudahKunciAwal by remember { mutableStateOf(false) }
+    // Batas maks jalur tanpa ember nyata sudah dipasang sekali
+    // per prepare; terpisah dari kunci awal supaya kolam
+    // Otomatis tetap dipasang bila ember terbaca belakangan.
+    var sudahBatasTanpaEmber by remember { mutableStateOf(false) }
     var sudahSentakAwal by remember { mutableStateOf(false) }
     // Waktu kunci ulang kualitas terakhir dari loop 500ms (holder
     // eksplisit, bukan delegate): trek menyimpang dari ember
     // terpilih padahal ember itu ada di jalur ini = kunci ulang,
     // dibatasi 3 detik sekali supaya tidak memicu loop parameter.
     val kunciUlangTerakhir = remember { mutableStateOf(0L) }
+    // Kebijakan adaptif throughput (AdaptifPutar): pengukur
+    // segmen calon kini, ember maks Otomatis berjalan (cap
+    // awal rendah -> naik sesudah bukti sehat; turun cepat
+    // sebelum buffer habis), dan jatah ganti calon karena
+    // host lambat. Manual tidak pernah diturunkan; manual
+    // hanya pindah calon bersih se-ember yang sama.
+    val pengukurSegmen = remember { AdaptifPutar.Pengukur() }
+    val emberMaksOtomatis = remember { mutableStateOf(0) }
+    val urlPengukur = remember { mutableStateOf("") }
+    val gantiThroughput = remember { mutableStateOf(0) }
+    val gantiTerakhirMs = remember { mutableStateOf(0L) }
+    val bufferingAdaptifMs = remember { mutableStateOf(0L) }
+    val capRebuffer = remember { mutableStateOf<List<Long>>(emptyList()) }
+    val rebufferTerakhirMs = remember { mutableStateOf(0L) }
+    val keputusanAdaptif = remember { mutableStateOf("-") }
+    val laporSuksesUrl = remember { mutableStateOf("") }
+    fun batasJaringanKini(): Int = Simpanan.batasKualitasJaringan(
+        ctx, HematData.kebijakan(ctx).wifi)
+    fun capAwalOtomatis(ada: List<Int>): Int {
+        val wifi = HematData.kebijakan(ctx).wifi
+        return AdaptifPutar.capAwal(Kualitas.OTOMATIS,
+            Simpanan.batasKualitasJaringan(ctx, wifi), ada,
+            Simpanan.bandwidthTerakhir(ctx,
+                if (wifi) "wifi" else "selular"))
+    }
     val pemilih = remember {
         // ABR adaptif dengan histeresis lebar (naik sesudah
         // 15 dtk buffer sehat, tahan pilihan 30 dtk, pakai
@@ -476,6 +507,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val player = remember {
         Sumber.siapkanCache(ctx)
         ExoPlayer.Builder(ctx).setTrackSelector(pemilih)
+            // Decoder cadangan: bila decoder perangkat keras
+            // gagal inisialisasi untuk codec ini, Media3 boleh
+            // jatuh ke decoder lain (termasuk perangkat lunak
+            // c2.android.* bila ada di perangkat) daripada
+            // gagal total. Hanya jalur gagal-inisialisasi;
+            // sinkron audio/video tidak diubah. Tanpa
+            // ekstensi ffmpeg (tidak ada di dependensi).
+            .setRenderersFactory(DefaultRenderersFactory(ctx)
+                .setEnableDecoderFallback(true))
             // Meter bersama: ABR membaca estimasi jaringan yang sama
             // dengan yang mengunduh segmen, bertahan antar-episode.
             .setBandwidthMeter(Sumber.meterBandwidth(ctx))
@@ -526,6 +566,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         }
                         if (jenis.isNotEmpty()) DebugWaktu.muatPertama(
                             jenis, loadEventInfo.bytesLoaded)
+                        // Throughput segmen nyata calon kini:
+                        // hanya segmen media cukup besar, bukan
+                        // playlist/sub. Durasi unduh nyata dari
+                        // Media3, bukan selisih cap waktu panel.
+                        if (jenis == "video" &&
+                            loadEventInfo.bytesLoaded >= 32_768) {
+                            pengukurSegmen.catat(
+                                loadEventInfo.bytesLoaded,
+                                loadEventInfo.loadDurationMs)
+                        }
                     }
                 })
             }
@@ -668,7 +718,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         DebugWaktu.prepare() // DEBUG-WAKTU
         player.prepare()
         player.playWhenReady = siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
-        bingkai = false; sudahKunciAwal = false; sudahSentakAwal = false
+        bingkai = false; sudahKunciAwal = false
+        sudahBatasTanpaEmber = false; sudahSentakAwal = false
       } catch (e: Exception) {
         android.util.Log.e("AnimekitPutar", "siapkan gagal", e)
         com.animekit.app.data.LaporanGalat.catat("pemutar: siapkan() gagal", e)
@@ -1147,8 +1198,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             val gabung = calon.map { lama ->
                 val baru = perUrl[lama.url]
                 if (baru != null && baru.kualitas.size > lama.kualitas.size)
+                    // Tinggi mengikuti daftar manifest baru apa
+                    // adanya; max dengan tinggi lama bisa
+                    // menghidupkan lagi label yang sudah gugur.
                     lama.copy(kualitas = baru.kualitas,
-                        tinggi = maxOf(lama.tinggi, baru.tinggi))
+                        tinggi = baru.tinggi)
                 else lama
             } + lengkap.filter { c -> calon.none { it.url == c.url } }
             if (gabung != calon) calon = gabung
@@ -1339,11 +1393,32 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // pindah sekali ke calon bersih+selaras yang
                 // punya, tidak ada di mana pun = terdekat nyata.
                 val ada = Kualitas.tersedia(player)
+                if (ada.isEmpty() && !sudahBatasTanpaEmber &&
+                    tracks.groups.any {
+                        it.type == C.TRACK_TYPE_VIDEO &&
+                            it.length > 0 }) {
+                    // Trek terbaca tetapi tidak ada ember nyata
+                    // (hanya 2160p/360p, atau bandwidth saja):
+                    // pasang batas maks sekali supaya 2160p
+                    // tidak terpilih diam-diam oleh kelonggaran
+                    // prepare. Panel tetap hanya ember nyata.
+                    sudahBatasTanpaEmber = true
+                    Kualitas.pilih(player, pemilih, kualitasPilih)
+                }
                 if (ada.isNotEmpty()) {
                     if (kualitasPilih == Kualitas.OTOMATIS) {
                         if (!sudahKunciAwal) {
                             sudahKunciAwal = true
-                            Kualitas.pilih(player, pemilih, Kualitas.OTOMATIS)
+                            // Mulai lebih rendah bila throughput
+                            // belum terbukti / batas jaringan
+                            // penonton lebih rendah; naik hanya
+                            // lewat gerbang sehat di loop 500ms.
+                            if (emberMaksOtomatis.value == 0)
+                                emberMaksOtomatis.value =
+                                    capAwalOtomatis(ada)
+                            AdaptifPutar.terapkanBatasOtomatis(
+                                player, pemilih,
+                                emberMaksOtomatis.value)
                         }
                     } else if (kualitasPilih !in ada && !sudahPindahKualitas) {
                         val tujuan = Kualitas.calonUntuk(calon, kualitasPilih, indeks)
@@ -1480,6 +1555,168 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // bisa terbit sebelum trek terpilih sehingga label
             // kualitas macet '-' padahal video jalan (DN ep2).
             DebugWaktu.kualitasJalan(kualitasJalan)
+            // --- Kebijakan adaptif throughput per calon ---
+            // Reset pengukur tiap calon berganti: throughput
+            // host lama tidak menghukum host baru.
+            val calonKini = calon.getOrNull(indeks)
+            if (calonKini != null && urlPengukur.value != calonKini.url) {
+                urlPengukur.value = calonKini.url
+                pengukurSegmen.reset()
+                bufferingAdaptifMs.value = 0
+            }
+            val kiniMs = System.currentTimeMillis()
+            if (bingkai && player.playbackState == Player.STATE_BUFFERING) {
+                if (bufferingAdaptifMs.value == 0L) {
+                    capRebuffer.value =
+                        (capRebuffer.value + kiniMs)
+                            .filter { kiniMs - it <= 60_000 }
+                    rebufferTerakhirMs.value = kiniMs
+                }
+                bufferingAdaptifMs.value += 500
+            } else bufferingAdaptifMs.value = 0
+            DebugWaktu.segmen(
+                pengukurSegmen.segmenAwalMs, pengukurSegmen.segmenAwalKb,
+                pengukurSegmen.segmenTerakhirMs,
+                pengukurSegmen.segmenTerakhirKb,
+                pengukurSegmen.ewmaKbps,
+                runCatching { Sumber.meterBandwidth(ctx)
+                    .bitrateEstimate / 1000 }.getOrDefault(0L),
+                keputusanAdaptif.value) // DEBUG-WAKTU
+            if (!offline && calonKini != null && !gagal && !memuat &&
+                player.playWhenReady && kualitasJalan > 0) {
+                val bufferDepan = (player.bufferedPosition -
+                    player.currentPosition).coerceAtLeast(0)
+                val tujuanAdaptif = AdaptifPutar.tujuanGanti(
+                    calon, indeks, kualitasPilih)
+                val hasilAdaptif = AdaptifPutar.nilai(
+                    AdaptifPutar.Keadaan(
+                        mode = kualitasPilih,
+                        emberJalan = kualitasJalan,
+                        tersedia = Kualitas.tersedia(player),
+                        bitrateVarianBps = runCatching {
+                            player.videoFormat?.bitrate
+                                ?.takeIf { it > 0 }?.toLong() ?: 0L
+                        }.getOrDefault(0L),
+                        throughputKbps = pengukurSegmen.ewmaKbps,
+                        sampelSegmen = pengukurSegmen.sampel,
+                        bufferDepanMs = bufferDepan,
+                        bufferingMs = bufferingAdaptifMs.value,
+                        rebufferDalam60Detik = capRebuffer.value
+                            .count { kiniMs - it <= 60_000 },
+                        sejakGantiMs = if (gantiTerakhirMs.value == 0L)
+                            Long.MAX_VALUE / 2
+                            else kiniMs - gantiTerakhirMs.value,
+                        jumlahGantiThroughput = gantiThroughput.value,
+                        adaTujuanBersih = tujuanAdaptif != null))
+                when (hasilAdaptif.keputusan) {
+                    AdaptifPutar.Keputusan.TURUN -> {
+                        // Pasang sekali per sasaran: memasang
+                        // parameter sama tiap 500ms memicu loop
+                        // onTracksChanged.
+                        if (emberMaksOtomatis.value !=
+                            hasilAdaptif.emberSasaran) {
+                            emberMaksOtomatis.value =
+                                hasilAdaptif.emberSasaran
+                            keputusanAdaptif.value =
+                                "turun${hasilAdaptif.emberSasaran}p"
+                            AdaptifPutar.terapkanBatasOtomatis(
+                                player, pemilih,
+                                hasilAdaptif.emberSasaran)
+                        }
+                    }
+                    AdaptifPutar.Keputusan.GANTI_CALON -> {
+                        if (tujuanAdaptif != null) {
+                            keputusanAdaptif.value = "gantiCalon"
+                            gantiThroughput.value++
+                            gantiTerakhirMs.value = kiniMs
+                            // Host lambat dicatat lokal + laporan
+                            // agregat server (tanpa identitas/
+                            // judul): skor calon berikutnya
+                            // menaruh host ini di belakang.
+                            AdaptifPutar.hostDari(calonKini.url)
+                                .takeIf { it.isNotBlank() }?.let {
+                                    Simpanan.catatHost(ctx, it,
+                                        sukses = false) }
+                            val lapPenyedia = calonKini.penyedia
+                            val lapHost =
+                                AdaptifPutar.hostDari(calonKini.url)
+                            val lapThroughput = pengukurSegmen.ewmaKbps
+                            val lapRebuffer = capRebuffer.value.size
+                                .toLong() * 3_000
+                            scope.launch { LaporPutar.kirim(
+                                lapPenyedia, lapHost, sukses = false,
+                                durasiMulaiMs = 0,
+                                throughputKbps = lapThroughput,
+                                rebufferMs = lapRebuffer,
+                                putarMs = posisi.coerceAtLeast(1),
+                                tinggi = kualitasJalan,
+                                audio = if (calonKini.dub) "en" else "ja",
+                                subIdBersih = calonKini.bersih &&
+                                    !calonKini.subMenempel) }
+                            // Posisi + koreksi geser sub ditangani
+                            // gantiCalon; ember manual sama di
+                            // tujuan (tujuanGanti mewajibkannya).
+                            gantiCalon(tujuanAdaptif,
+                                blacklist = false,
+                                lompatKeluarga = false)
+                        }
+                    }
+                    AdaptifPutar.Keputusan.TETAP -> {
+                        // Naik ember Otomatis bertahap hanya
+                        // sesudah buffer sehat + throughput
+                        // terbukti, tidak melewati batas
+                        // jaringan pilihan penonton.
+                        if (kualitasPilih == Kualitas.OTOMATIS &&
+                            emberMaksOtomatis.value in Kualitas.EMBER) {
+                            val batasMaks = AdaptifPutar.batasEfektif(
+                                kualitasPilih, batasJaringanKini())
+                                ?: 1080
+                            val berikut = Kualitas.EMBER
+                                .filter { it > emberMaksOtomatis.value &&
+                                    it <= batasMaks }.minOrNull()
+                            if (berikut != null &&
+                                AdaptifPutar.bolehNaik(
+                                    bufferDepan,
+                                    pengukurSegmen.ewmaKbps,
+                                    AdaptifPutar
+                                        .bitratePerkiraanBps(berikut),
+                                    if (rebufferTerakhirMs.value == 0L)
+                                        Long.MAX_VALUE / 2
+                                        else kiniMs -
+                                            rebufferTerakhirMs.value,
+                                    pengukurSegmen.sampel)) {
+                                emberMaksOtomatis.value = berikut
+                                keputusanAdaptif.value =
+                                    "naik${berikut}p"
+                                AdaptifPutar.terapkanBatasOtomatis(
+                                    player, pemilih, berikut)
+                            }
+                        }
+                        // Laporan sukses agregat sekali per
+                        // calon sesudah terbukti sehat, supaya
+                        // skor server punya bukti positif juga.
+                        if (bingkai && pengukurSegmen.sampel >= 2 &&
+                            bufferDepan >= 10_000 &&
+                            laporSuksesUrl.value != calonKini.url) {
+                            laporSuksesUrl.value = calonKini.url
+                            val lapPenyedia = calonKini.penyedia
+                            val lapHost =
+                                AdaptifPutar.hostDari(calonKini.url)
+                            val lapThroughput = pengukurSegmen.ewmaKbps
+                            scope.launch { LaporPutar.kirim(
+                                lapPenyedia, lapHost, sukses = true,
+                                durasiMulaiMs = 0,
+                                throughputKbps = lapThroughput,
+                                rebufferMs = 0,
+                                putarMs = posisi.coerceAtLeast(1),
+                                tinggi = kualitasJalan,
+                                audio = if (calonKini.dub) "en" else "ja",
+                                subIdBersih = calonKini.bersih &&
+                                    !calonKini.subMenempel) }
+                        }
+                    }
+                }
+            }
             val dariTrek = Kualitas.tersedia(player)
             if (dariTrek.isNotEmpty()) kualitasAda =
                 (Kualitas.lebur(calon) + dariTrek)
@@ -1612,55 +1849,72 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 cadangan = judul.poster)
             if (!bingkai) Box(Modifier.fillMaxSize().background(Color(0x66000000)))
             AndroidView(factory = { c ->
-                PlayerView(c).apply {
+                (android.view.LayoutInflater.from(c).inflate(
+                    com.animekit.app.R.layout.pemutar_video, null)
+                    as PlayerView).apply {
                     this.player = player; useController = false
                     setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                     subtitleView?.visibility = View.GONE
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 }
-            }, Modifier.fillMaxSize(),
+            }, Modifier.fillMaxSize().graphicsLayer(
+                    scaleX = ukuranVideo.skala,
+                    scaleY = ukuranVideo.skala,
+                    translationX = ukuranVideo.panX,
+                    translationY = ukuranVideo.panY),
                 // Layar tetap menyala hanya selama video diputar.
-                // Cubit: cover = ZOOM (penuh), contain = FIT (pas) pola REA.
+                // Pas = FIT, Isi = FILL, Zoom = ZOOM (penuh);
+                // zoom/pan bebas cubit di atasnya lewat lapisan.
                 update = {
                     it.keepScreenOn = ingin && !gagal
-                    it.resizeMode = if (videoPenuh)
-                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                })
-            // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
-            // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
-            // berakumulasi, cubit membesar cover / mengecil contain.
-            // Mati saat terkunci (ketuk hanya memunculkan buka kunci),
-            // panel terbuka, galat, atau layar episode berikut.
-            val gesturHidup = !terkunci && !panel && panelBawah.isEmpty() &&
-                !gagal && !layarBerikut
-            Box(Modifier.fillMaxSize()
-                .pointerInput(gesturHidup) {
-                    if (gesturHidup) detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom > 1.05f) videoPenuh = true
-                        else if (zoom < 0.95f) videoPenuh = false
+                    it.resizeMode = when (ukuranVideo.mode) {
+                        ModeUkuranVideo.PAS ->
+                            AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        ModeUkuranVideo.ISI ->
+                            AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        ModeUkuranVideo.ZOOM ->
+                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     }
-                }
-                .pointerInput(gesturHidup, durasi) {
-                    detectTapGestures(
-                        onTap = { tampil = !tampil; ketukan++ },
-                        onDoubleTap = { titik ->
-                            if (!gesturHidup) return@detectTapGestures
-                            val arah = if (titik.x >= size.width / 2) 1 else -1
-                            val kini = player.currentPosition
-                            val d = player.duration
-                            // Di tepi (0/durasi) seek tanpa animasi pola REA.
-                            val tujuan = (kini + arah * 10_000L)
-                                .coerceIn(0L, if (d > 0) d else Long.MAX_VALUE)
-                            player.seekTo(tujuan)
-                            if (tujuan != kini) {
-                                seekTotal = if (seekArah == arah) seekTotal + 10 else 10
-                                seekArah = arah; seekKunci++
-                            }
-                            ketukan++
-                        })
                 })
+            // Lapisan gestur (GesturPutar.kt): ketuk tampil/sembunyi
+            // kontrol, ketuk ganda kiri/kanan -/+10 detik berakumulasi
+            // pola REA, tengah ganti mode ukuran, tahan 2x sementara,
+            // geser mendatar seek pratinjau, tegak kiri kecerahan
+            // jendela, tegak kanan volume, cubit zoom/pan. Mati saat
+            // panel terbuka/galat/episode berikut; terkunci hanya
+            // ketuk untuk memunculkan tombol Buka kunci.
+            LapisanGestur(
+                ukuranVideo = ukuranVideo,
+                terkunci = terkunci,
+                petunjukKunci = terkunci && !tampil,
+                panelTerbuka = panel || panelBawah.isNotEmpty(),
+                gagal = gagal,
+                layarBerikut = layarBerikut,
+                kontrolTampil = kontrolTampil,
+                bolehTahan = ingin && bingkai,
+                aktivitas = ctx.cariActivity(),
+                posisiMs = { player.currentPosition },
+                durasiMs = { player.duration },
+                onKetuk = { tampil = !tampil; ketukan++ },
+                onLompat = { arah ->
+                    val kini = player.currentPosition
+                    val d = player.duration
+                    // Di tepi (0/durasi) seek tanpa animasi pola REA.
+                    val tujuan = (kini + arah * 10_000L)
+                        .coerceIn(0L, if (d > 0) d else Long.MAX_VALUE)
+                    player.seekTo(tujuan)
+                    if (tujuan != kini) {
+                        seekTotal = if (seekArah == arah) seekTotal + 10 else 10
+                        seekArah = arah; seekKunci++
+                    }
+                    ketukan++
+                },
+                onSeekKe = { tujuan -> player.seekTo(tujuan); ketukan++ },
+                onKecepatanSementara = { sementara ->
+                    player.setPlaybackSpeed(sementara ?: kecepatan)
+                },
+                modifier = Modifier.fillMaxSize())
             // DEBUG-WAKTU: panel deteksi, ketuk untuk sembunyi.
             PanelDebugWaktu(Modifier.align(Alignment.TopStart)
                 .padding(start = uk.pad, top = 54.dp))
@@ -1878,14 +2132,23 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     Simpanan.ubahModeKualitas(ctx, h)
                     DebugWaktu.modeKualitas(h) // DEBUG-WAKTU
                     sudahPindahKualitas = false; sudahKunciAwal = false
+                    sudahBatasTanpaEmber = false
                     val tujuan = if (h == Kualitas.OTOMATIS) null
                         else Kualitas.calonUntuk(calon, h, indeks)
-                    if (tujuan == null || tujuan == indeks)
+                    if (h == Kualitas.OTOMATIS) {
+                        if (emberMaksOtomatis.value == 0)
+                            emberMaksOtomatis.value = capAwalOtomatis(
+                                Kualitas.tersedia(player))
+                        AdaptifPutar.terapkanBatasOtomatis(
+                            player, pemilih, emberMaksOtomatis.value)
+                    } else if (tujuan == null || tujuan == indeks)
                         Kualitas.pilih(player, pemilih, h)
                     else gantiCalon(tujuan, blacklist = false)
                 },
                 kecepatan = kecepatan,
                 onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
+                ukuran = ukuranVideo.mode,
+                onUkuran = { m -> ukuranVideo.pilihMode(m) },
                 otomatis = otomatisBerikut,
                 onOtomatis = { v -> otomatisBerikut = v
                     Simpanan.ubahPengaturan(ctx, "otomatis", v) },
@@ -2466,6 +2729,8 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
 private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             kualitasPilih: Int, onKualitas: (Int) -> Unit,
                             kecepatan: Float, onKecepatan: (Float) -> Unit,
+                            ukuran: ModeUkuranVideo,
+                            onUkuran: (ModeUkuranVideo) -> Unit,
                             otomatis: Boolean, onOtomatis: (Boolean) -> Unit,
                             lewati: Boolean, onLewati: (Boolean) -> Unit,
                             layarPenuh: Boolean,
@@ -2501,6 +2766,8 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             com.animekit.app.R.string.kualitas)
                         "kecepatan" -> androidx.compose.ui.res.stringResource(
                             com.animekit.app.R.string.kecepatan_putar)
+                        "ukuran" -> androidx.compose.ui.res.stringResource(
+                            com.animekit.app.R.string.ukuran_video)
                         "lewati" -> androidx.compose.ui.res.stringResource(
                             com.animekit.app.R.string.lewati_intro_outro)
                         "otomatis" -> androidx.compose.ui.res.stringResource(
@@ -2540,6 +2807,13 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
                         BarisPilihan(if (k == 1f) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.normal) else "x $k", kecepatan == k, uk) {
                             onKecepatan(k); halaman = "" } }
+                    "ukuran" -> ModeUkuranVideo.entries.forEach { m ->
+                        BarisPilihan(when (m) {
+                            ModeUkuranVideo.PAS -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_pas)
+                            ModeUkuranVideo.ISI -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_isi)
+                            ModeUkuranVideo.ZOOM -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_zoom)
+                        }, ukuran == m, uk) {
+                            onUkuran(m); halaman = "" } }
                     "lewati" -> listOf(true, false).forEach { v ->
                         BarisPilihan(if (v) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.nyala) else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), lewati == v, uk) {
                             onLewati(v); halaman = "" } }
@@ -2571,6 +2845,13 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             halaman = "kualitas" }
                         BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar), "x $kecepatan", uk) {
                             halaman = "kecepatan" }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_video),
+                            when (ukuran) {
+                                ModeUkuranVideo.PAS -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_pas)
+                                ModeUkuranVideo.ISI -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_isi)
+                                ModeUkuranVideo.ZOOM -> androidx.compose.ui.res.stringResource(com.animekit.app.R.string.ukuran_zoom)
+                            }, uk) {
+                            halaman = "ukuran" }
                         BarisPengaturan(androidx.compose.ui.res.stringResource(
                             com.animekit.app.R.string.lewati_intro_outro),
                             if (lewati) androidx.compose.ui.res.stringResource(
