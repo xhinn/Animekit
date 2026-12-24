@@ -274,8 +274,8 @@ class UjiPutarTest {
         Simpanan.ubahPengaturan(ctx, "sambut_awal", true)
         ActivityScenario.launch(MainActivity::class.java).use {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            assertTrue("Sedang Trending tidak tampil",
-                device.wait(Until.hasObject(By.text("Sedang Trending")), 60000))
+            assertTrue("Sedang Tren tidak tampil",
+                device.wait(Until.hasObject(By.text("Sedang Tren")), 60000))
             // Hero sinematik v3 memenuhi layar: Donghua tepat di bawah
             // Sedang Tren, tetapi baru terkomposisi sesudah digulir.
             var donghuaTampil = device.wait(Until.hasObject(By.text("Donghua")), 5000)
@@ -398,12 +398,12 @@ class UjiPutarTest {
         var aktivitas: MainActivity? = null
         ActivityScenario.launch(MainActivity::class.java).use { sk ->
             sk.onActivity { aktivitas = it }
-            val subFrieren = runBlocking { Katalog.subIndonesia(52991, 1) }
-            assertTrue("sub Indonesia Frieren belum ada", subFrieren != null)
-            runCatching { putar(ctx, 52991, 1, subFrieren, aktivitas,
+            // Sub Indonesia kini dari trek calon Go, bukan cache
+            // Pages lama; subId null seperti uji putar lain.
+            runCatching { putar(ctx, 52991, 1, null, aktivitas,
                 judulTeks = "Frieren: Beyond Journey's End") }
                 .onFailure { Thread.sleep(5000)
-                    putar(ctx, 52991, 1, subFrieren, aktivitas,
+                    putar(ctx, 52991, 1, null, aktivitas,
                         judulTeks = "Frieren: Beyond Journey's End") }
             val subBc = runBlocking { Katalog.subIndonesia(34572, 1) }
             assertTrue("sub Indonesia Black Clover belum ada", subBc != null)
