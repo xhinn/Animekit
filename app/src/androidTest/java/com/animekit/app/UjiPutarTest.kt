@@ -296,8 +296,18 @@ class UjiPutarTest {
         Log.i("UjiPutar", "subIndonesia=$subId")
         // Naruto Shippuden ep1: laporan pengguna sub tidak tampil di 1:59.
         // VTT Indonesia wajib ada, cue pada 2:34 wajib terbaca overlay.
-        val subNaruto = runBlocking { Katalog.subIndonesia(1735, 1) }
+        // Sub Indonesia dari trek calon Go (cache Pages lama mati):
+        // trek id langsung, atau trek Inggris lewat terjemah server.
+        val subNaruto = runBlocking {
+            val calon = Sumber.calon(1735, 1, tungguSemua = true)
+            val trek = calon.filter { it.bersih && it.selaras }
+                .flatMap { it.subs }
+            trek.firstOrNull { it.lang == "id" }?.url
+                ?: trek.firstOrNull { it.lang.startsWith("en") }
+                    ?.let { Subtitel.urlTerjemahId(it.url) }
+        }
         Log.i("UjiPutar", "subNaruto=$subNaruto")
+        assertTrue("trek sub Naruto tidak ada", subNaruto != null)
         val vtt = runBlocking {
             Katalog.http.newCall(Request.Builder().url(subNaruto!!).build())
                 .execute().use { it.body?.string() ?: "" }
