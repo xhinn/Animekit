@@ -193,6 +193,14 @@ class UjiUnduhanTest {
     ) {
         val hitung = mutableMapOf<String, Int>()
         private val sudahGalat = mutableSetOf<String>()
+
+        /** Galat sekali berikutnya jatuh pada permintaan sesudah
+         * ini, bukan pra-ambil fase sebelumnya yang waktunya
+         * tidak diukur. */
+        fun resetGalat(jalur: String) {
+            synchronized(sudahGalat) { sudahGalat.remove(jalur) }
+            synchronized(hitung) { hitung[jalur] = 0 }
+        }
         private val soket = ServerSocket(0)
         val port: Int get() = soket.localPort
         @Volatile private var jalan = true
@@ -463,6 +471,9 @@ class UjiUnduhanTest {
                 sebagian.length())
             // Fase 2: lanjut dengan bukti; ekor dobel wajib
             // terpotong dan 429 seg4 wajib dihormati lalu sukses.
+            // Jendela paralel fase 1 bisa sudah pra-ambil seg4
+            // dan menghabiskan 429-nya di luar waktu ukur.
+            server.resetGalat("/seg4.ts")
             val mulai = System.currentTimeMillis()
             val hasil = runBlocking {
                 MesinUnduh.unduh(Katalog.http, calon, 720, sebagian,
