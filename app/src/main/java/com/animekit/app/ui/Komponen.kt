@@ -64,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.platform.LocalContext
 import com.animekit.app.data.Judul
+import com.animekit.app.data.Katalog
+import androidx.compose.runtime.LaunchedEffect
 
 /** Avatar/logo A kuning Animekit. */
 @Composable
@@ -168,7 +170,10 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
                     .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
-                        contentScale = ContentScale.Crop, cadangan = judul.banner)
+                        contentScale = ContentScale.Crop,
+                        cadangan = judul.posterCadangan.ifBlank { judul.banner },
+                        idJudul = judul.id, gambarVersi = judul.gambarVersi,
+                        warnaPlaceholder = judul.warna)
                     if (lencana != null) Lencana(lencana,
                         Modifier.align(Alignment.TopStart).padding(4.dp))
                 }
@@ -181,7 +186,10 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
             .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop, cadangan = judul.banner)
+                contentScale = ContentScale.Crop,
+                cadangan = judul.posterCadangan.ifBlank { judul.banner },
+                idJudul = judul.id, gambarVersi = judul.gambarVersi,
+                warnaPlaceholder = judul.warna)
             if (lencana != null) Lencana(lencana,
                 Modifier.align(Alignment.TopStart).padding(4.dp))
         }
@@ -202,20 +210,58 @@ fun TeksKartu(j: Judul) {
 fun ruangBawah(): Dp = 24.dp
 
 /** Gambar dengan crossfade, placeholder, dan latar saat gagal dimuat.
- *  Bila [cadangan] diisi dan URL utama gagal (mis. versi original 404),
- *  otomatis pindah ke URL cadangan supaya gambar tidak kosong. */
+ *  Rantai cadangan berurutan: URL utama -> [cadangan] katalog ->
+ *  kandidat berikutnya endpoint Go /gambar/{idJudul} (poster/
+ *  banner cadangan lalu poster/banner endpoint, urutan sesuai
+ *  [jenisBanner]) -> placeholder warna katalog. Endpoint hanya
+ *  dipanggil sesudah dua URL katalog gagal, gagalnya diam-diam.
+ *  Kunci cache Coil memuat [gambarVersi] supaya gambar yang
+ *  diganti server tidak tertahan cache disk 256 MB lama. */
 @Composable
 fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            contentScale: ContentScale = ContentScale.Fit,
            cadangan: String = "",
-           onUkuran: ((Int, Int) -> Unit)? = null) {
+           onUkuran: ((Int, Int) -> Unit)? = null,
+           idJudul: Int = 0,
+           gambarVersi: Int = 0,
+           warnaPlaceholder: String = "",
+           jenisBanner: Boolean = false) {
     val ctx = LocalContext.current
-    var pakaiCadangan by remember(url, cadangan) { mutableStateOf(false) }
-    val aktif = if (pakaiCadangan && cadangan.isNotBlank()) cadangan else url
-    val permintaan = remember(aktif) {
-        ImageRequest.Builder(ctx).data(aktif.ifBlank { null }).crossfade(300).build()
+    var tahap by remember(url, cadangan, idJudul) { mutableStateOf(0) }
+    var kandidatGo by remember(url, cadangan, idJudul) {
+        mutableStateOf<List<String>>(emptyList()) }
+    var goDiminta by remember(url, cadangan, idJudul) { mutableStateOf(false) }
+    val rantaiKatalog = remember(url, cadangan) {
+        listOf(url, cadangan).filter { it.isNotBlank() }.distinct()
     }
-    val dasar = ColorPainter(KremGelap)
+    val rantai = (rantaiKatalog + kandidatGo).distinct()
+    // URL utama kosong: langsung minta kandidat Go.
+    LaunchedEffect(url, cadangan, idJudul, tahap) {
+        if (idJudul > 0 && !goDiminta && tahap >= rantaiKatalog.size) {
+            goDiminta = true
+            val g = Katalog.gambarCadangan(idJudul)
+            if (g != null) {
+                kandidatGo = if (jenisBanner)
+                    listOf(g.bannerCadangan, g.posterCadangan, g.banner, g.poster)
+                else
+                    listOf(g.posterCadangan, g.bannerCadangan, g.poster, g.banner)
+                        .filter { it.isNotBlank() }
+            }
+        }
+    }
+    val aktif = rantai.getOrNull(tahap) ?: rantai.lastOrNull() ?: ""
+    val permintaan = remember(aktif, gambarVersi) {
+        val kunci = if (gambarVersi > 0) "$aktif|gv$gambarVersi" else aktif
+        ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
+            .diskCacheKey(kunci).memoryCacheKey(kunci)
+            .crossfade(300).build()
+    }
+    val warnaDasar = remember(warnaPlaceholder) {
+        runCatching {
+            Color(android.graphics.Color.parseColor(warnaPlaceholder))
+        }.getOrDefault(KremGelap)
+    }
+    val dasar = ColorPainter(warnaDasar)
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,
         fallback = dasar, contentScale = contentScale,
         onSuccess = { hasil ->
@@ -226,9 +272,10 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
                 onUkuran?.invoke(d.intrinsicWidth, d.intrinsicHeight)
         },
         onError = {
-            if (!pakaiCadangan && cadangan.isNotBlank() && cadangan != url) {
-                pakaiCadangan = true
-            }
+            // Maju satu tahap rantai; tahap terakhir gagal =
+            // placeholder warna katalog tetap tampil.
+            if (tahap < rantai.size - 1) tahap++
+            else if (idJudul > 0 && !goDiminta) tahap = rantai.size
         })
 }
 

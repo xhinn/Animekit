@@ -160,8 +160,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     else bannerHD.banner.ifBlank { judul.banner.ifBlank { judul.poster } },
                     judul.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = if (pakaiPoster) judul.poster
-                        else judul.banner.ifBlank { judul.poster },
+                    cadangan = if (pakaiPoster)
+                        judul.posterCadangan.ifBlank { judul.poster }
+                        else judul.bannerCadangan
+                            .ifBlank { judul.banner.ifBlank { judul.poster } },
+                    idJudul = judul.id, gambarVersi = judul.gambarVersi,
+                    warnaPlaceholder = judul.warna, jenisBanner = !pakaiPoster,
                     onUkuran = { w, h ->
                         if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
                     })

@@ -121,6 +121,10 @@ dependencies {
 
 
     testImplementation("junit:junit:4.13.2")
+    // org.json asli untuk uji unit JVM parser katalog ringkas
+    // (stub android.jar melempar "not mocked"); hanya tes,
+    // tidak masuk APK.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")

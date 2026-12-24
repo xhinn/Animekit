@@ -48,6 +48,19 @@ data class Judul(
     val urutanMasuk: Long = 0,
     // Waktu masuk resmi server epoch ms; 0 = tidak ada.
     val masukPadaMs: Long = 0,
+    // Gambar Go: versi gambar untuk kunci cache Coil (gambar
+    // berubah = kunci berubah, cache lama tidak menahan gambar
+    // basi), warna placeholder katalog (#RRGGBB), placeholder
+    // buram ringkas server, dan kandidat gambar berikutnya.
+    // Semua bawaan kosong: katalog lama/Pages tidak membawanya.
+    val gambarVersi: Int = 0,
+    val warna: String = "",
+    val placeholder: String = "",
+    val posterCadangan: String = "",
+    val bannerCadangan: String = "",
+    // Slug sumber donghua per judul dari katalog Go; kosong =
+    // tidak ada pengecualian rute khusus judul ini.
+    val kompiSlug: String = "",
 ) {
     /** Alias lama: teks sinopsis dasar apa adanya. */
     val sinopsis: String get() = sinopsisDasar

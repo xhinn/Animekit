@@ -877,8 +877,12 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             Box(Modifier.fillMaxSize().clickable { onDetail(j) }) {
                 Gambar(urlHero, j.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = if (pakaiPoster) j.poster
-                        else j.banner.ifBlank { j.poster },
+                    cadangan = if (pakaiPoster)
+                        j.posterCadangan.ifBlank { j.poster }
+                        else j.bannerCadangan
+                            .ifBlank { j.banner.ifBlank { j.poster } },
+                    idJudul = j.id, gambarVersi = j.gambarVersi,
+                    warnaPlaceholder = j.warna, jenisBanner = !pakaiPoster,
                     onUkuran = { w, h ->
                         if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
                     })

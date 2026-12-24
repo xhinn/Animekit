@@ -1,5 +1,7 @@
 package com.animekit.app.pemutar
 
+import com.animekit.app.data.Katalog
+
 /** Satu baris subtitle WebVTT. */
 data class CueSub(val mulaiMs: Long, val selesaiMs: Long, val teks: String)
 
@@ -105,15 +107,32 @@ object Subtitel {
 
     /**
      * Server memberi URL sub http://<host>.altare.global:<port nonstandar>/...
-     * (audit 2026-12-23: 100% trek sampel begitu). Di HP jalur itu rapuh
-     * (cleartext + port nonstandar bisa ditolak jaringan), padahal pintu
-     * https resmi server yang sama melayani path+query persis sama
-     * (terbukti byte-identik 18.378, 252 cue). Selalu pakai pintu https.
+     * (audit 2026-12-23: 100% trek sampel begitu) atau
+     * https://<domain sendiri>/api/sub-terjemah?... dari Go
+     * (basisServer Go tidak membawa jalur bayangan). Di HP jalur
+     * port nonstandar rapuh (cleartext + port bisa ditolak
+     * jaringan) dan /api/sub-terjemah akar adalah pintu Node,
+     * bukan Go. Normalisasi ke basis Go aktif:
+     * {basisAktif}/sub-terjemah?... supaya sub-terjemah selalu
+     * dilayani Go lewat domain yang terbukti sehat (utama atau
+     * cadangan), bukan hardcode domain lama. Path altare lain
+     * di luar sub-terjemah tetap pintu https domain cadangan.
+     * URL penyedia lain tidak disentuh.
      */
-    fun normalisasiUrl(url: String): String {
-        val m = Regex("""^https?://[^/]*\.altare\.global(?::\d+)?(/.*)$""")
-            .find(url.trim()) ?: return url.trim()
-        return "https://animekit.go.altare.global" + m.groupValues[1]
+    fun normalisasiUrl(url: String,
+                       basis: String = Katalog.basisAktifAtauUtama()): String {
+        val bersih = url.trim()
+        val m = Regex(
+            """^https?://(?:[^/]*\.altare\.global|api\.animekit\.my\.id)(?::\d+)?(/.*)$""")
+            .find(bersih) ?: return bersih
+        val jalur = m.groupValues[1]
+        return when {
+            jalur.startsWith("/api/sub-terjemah") ->
+                basis + jalur.removePrefix("/api")
+            jalur.startsWith(Katalog.JALUR_BAYANGAN + "/") ->
+                basis.removeSuffix(Katalog.JALUR_BAYANGAN) + jalur
+            else -> Katalog.API_CADANGAN + jalur
+        }
     }
 
     /** URL berkas sub asli di dalam parameter u= URL sub-terjemah. */
@@ -137,12 +156,13 @@ object Subtitel {
      * (cue/waktu tetap persis; terbukti trek Portugis -> 234 cue
      * Indonesia). Null bila trek ini bukan .vtt asli.
      */
-    fun urlTerjemahId(urlTrek: String): String? {
+    fun urlTerjemahId(urlTrek: String,
+                      basis: String = Katalog.basisAktifAtauUtama()): String? {
         val asli = sumberDalam(urlTrek) ?: urlTrek
         val jalur = asli.substringBefore('?').lowercase()
         if (!jalur.endsWith(".vtt")) return null
-        if (urlTrek.contains("tl=id")) return normalisasiUrl(urlTrek)
-        return "https://animekit.go.altare.global/api/sub-terjemah?u=" +
+        if (urlTrek.contains("tl=id")) return normalisasiUrl(urlTrek, basis)
+        return "$basis/sub-terjemah?u=" +
             java.net.URLEncoder.encode(asli, "UTF-8") + "&tl=id&sl=auto"
     }
 }

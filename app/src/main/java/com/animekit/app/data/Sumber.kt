@@ -424,10 +424,14 @@ object Sumber {
         }
     }
 
-    /** Hangatkan sambungan Pages + server pola Only! sejak Beranda. */
+    /** Hangatkan sambungan Pages + kedua host Go sejak Beranda. */
     suspend fun hangatkan(ctx: Context? = null) = withContext(Dispatchers.IO) {
         if (ctx != null) konteks = ctx.applicationContext
-        val basis = (listOf(Katalog.PAGES) + Katalog.daftarPenyiap).distinct()
+        // Basis penyiap membawa jalur bayangan; yang dihangatkan
+        // akar host-nya (jabat tangan TLS yang sama).
+        val basis = (listOf(Katalog.PAGES) + Katalog.daftarPenyiap.map {
+            it.removeSuffix(Katalog.JALUR_BAYANGAN)
+        }).distinct()
         basis.forEach { b ->
             lingkupBersama.launch {
                 runCatching {
@@ -833,30 +837,41 @@ object Sumber {
                               tolakPenyedia: List<String>,
                               judulTeks: String = "",
                               onSiap: ((List<Calon>) -> Unit)? = null): List<Calon> {
-        // Pola Only!: server menyiapkan calon Miruro (provider
-        // MegaPlay, VidTube, STRM.CX) saat episode diketuk.
-        // Video langsung gudang ke HP, tidak lewat server.
-        val tugas = Katalog.daftarPenyiap.map { basis ->
-            java.util.concurrent.CompletableFuture.supplyAsync {
-                // Judul wajib dikirim: server memakai sub cadangan
-                // OpenSubtitles cocok ketat bila provider tanpa trek
-                // asli; tanpa judul sub cadangan tidak pernah jalan
-                // (Shin Chan id966 ep1 gagal total 2026-12-22).
-                val qJudul = if (judulTeks.isBlank()) "" else
-                    "&judul=" + java.net.URLEncoder.encode(judulTeks, "UTF-8")
-                val teks = ambilJsonServer(
-                    "$basis/api/stream/$id-$episode?source=miruro$qJudul", 25000)
-                if (teks == null) sebabKosongTerakhir = "jaringan"
-                val hasil = if (teks == null) emptyList()
-                else uraiCalonServer(teks, basis, id, episode,
-                    kecualiHost, tolakPenyedia)
-                if (hasil.isNotEmpty()) runCatching { onSiap?.invoke(hasil) }
-                hasil
+        // Server Go menyiapkan calon semua penyedia saat episode
+        // diketuk. Video langsung gudang ke HP, tidak lewat
+        // server. Dua basis Go TIDAK dibalapkan bersamaan:
+        // basis aktif/utama dulu, kosong atau gagal jaringan
+        // baru basis cadangan. Balapan dua basis menggandakan
+        // beban provider untuk isi yang sama dan mengaburkan
+        // urutan calon; fallback berurutan menjaga satu sumber
+        // hasil yang jelas. Domain utama yang belum Active
+        // dibatasi 15 dtk supaya jatuh ke cadangan tidak lama.
+        // Judul wajib dikirim: server memakai sub cadangan
+        // OpenSubtitles cocok ketat bila provider tanpa trek
+        // asli; tanpa judul sub cadangan tidak pernah jalan
+        // (Shin Chan id966 ep1 gagal total 2026-12-22).
+        val qJudul = if (judulTeks.isBlank()) "" else
+            "&judul=" + java.net.URLEncoder.encode(judulTeks, "UTF-8")
+        for (basis in Katalog.urutanBasis()) {
+            val batas = if (basis == Katalog.basisUtama) 15000L else 25000L
+            val teks = ambilJsonServer(
+                "$basis/stream/$id-$episode?source=miruro$qJudul", batas)
+            if (teks == null) {
+                sebabKosongTerakhir = "jaringan"
+                continue
             }
+            val hasil = uraiCalonServer(teks, basis, id, episode,
+                kecualiHost, tolakPenyedia)
+            if (hasil.isNotEmpty()) {
+                Katalog.catatBasisAktif(basis)
+                runCatching { onSiap?.invoke(hasil) }
+                return hasil.distinctBy { it.url }
+            }
+            // Basis menjawab tapi kosong: coba basis berikutnya
+            // sebelum menyerah (isi sama, tetapi cache/keadaan
+            // provider per basis bisa berbeda sesaat).
         }
-        return tugas.flatMap {
-            runCatching { it.get() }.getOrDefault(emptyList())
-        }.distinctBy { it.url }
+        return emptyList()
     }
 
     private fun ambilJsonServer(url: String, batasMs: Long): String? {
@@ -872,20 +887,22 @@ object Sumber {
         }.getOrNull()
     }
 
-    /** Hangatkan server pola Only! untuk episode ini + berikutnya
-     *  selagi penonton di Detail. Lepas-tangan. */
+    /** Hangatkan basis Go pertama yang sehat (aktif, atau
+     *  utama) untuk episode ini + berikutnya selagi penonton
+     *  di Detail. Satu basis saja: menghangatkan dua basis
+     *  menggandakan beban provider untuk cache yang sama.
+     *  Lepas-tangan. */
     fun hangatkanServer(id: Int, episode: Int) {
-        for (basis in Katalog.daftarPenyiap) {
-            for (ep in listOf(episode, episode + 1)) {
-                lingkupBersama.launch(Dispatchers.IO) {
-                    runCatching {
-                        Katalog.http.newBuilder()
-                            .callTimeout(20, TimeUnit.SECONDS).build()
-                            .newCall(Request.Builder()
-                                .url("$basis/api/stream/$id-$ep?source=miruro")
-                                .header("User-Agent", UA).build())
-                            .execute().use { it.body?.string() }
-                    }
+        val basis = Katalog.basisAktifAtauUtama()
+        for (ep in listOf(episode, episode + 1)) {
+            lingkupBersama.launch(Dispatchers.IO) {
+                runCatching {
+                    Katalog.http.newBuilder()
+                        .callTimeout(20, TimeUnit.SECONDS).build()
+                        .newCall(Request.Builder()
+                            .url("$basis/stream/$id-$ep?source=miruro")
+                            .header("User-Agent", UA).build())
+                        .execute().use { it.body?.string() }
                 }
             }
         }
