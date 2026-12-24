@@ -279,7 +279,10 @@ object Katalog {
     /** Catat versi katalog; versi naik = cache sub lama dibuang. */
     private fun catatVersi(ctx: Context, teks: String) {
         // Versi di kepala katalog; jangan urai JSON multi-MB lagi.
-        val versi = versiDariTeks(teks)
+        catatVersiAngka(ctx, versiDariTeks(teks))
+    }
+
+    private fun catatVersiAngka(ctx: Context, versi: Int) {
         if (versi <= 0) return
         val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
         val lama = prefs.getInt("versiSub", 0)
@@ -292,6 +295,28 @@ object Katalog {
             }
         }
         if (lama != versi) prefs.edit().putInt("versiSub", versi).apply()
+    }
+
+    private fun berkasOverlay(ctx: Context) =
+        File(ctx.filesDir, "katalog-delta.json")
+
+    /** Overlay delta persisten; rusak/absen = null dan cache
+     *  dasar sehat yang dipakai, bukan galat tampil. */
+    private fun bacaOverlay(ctx: Context): OverlayDelta? =
+        runCatching {
+            berkasOverlay(ctx).takeIf { it.exists() }
+                ?.readText()?.let { uraiOverlay(it) }
+        }.getOrNull()
+
+    /** Daftar cache efektif: dasar + overlay yang cocok versi
+     *  dasarnya. Overlay tidak cocok/rusak diabaikan. */
+    private fun gabungCacheOverlay(
+        daftarDasar: List<Judul>?, versiDasar: Int,
+        overlay: OverlayDelta?,
+    ): List<Judul>? {
+        if (daftarDasar == null || overlay == null) return daftarDasar
+        return terapkanOverlay(daftarDasar, versiDasar, overlay)
+            ?.daftar ?: daftarDasar
     }
 
     private fun simpanBaruMasuk(ctx: Context, entri: List<EntriBaru>, versi: Int) {
@@ -465,8 +490,12 @@ object Katalog {
         muatAturanCache(ctx)
         runCatching {
             val teks = File(ctx.filesDir, "katalog.json").readText()
-            catatVersi(ctx, teks)
-            uraiKatalog(teks).takeIf { it.isNotEmpty() }
+            val versiDasar = versiDariTeks(teks)
+            val overlay = bacaOverlay(ctx)
+                ?.takeIf { it.dari == versiDasar }
+            catatVersiAngka(ctx, overlay?.versi ?: versiDasar)
+            val dasar = uraiKatalog(teks).takeIf { it.isNotEmpty() }
+            gabungCacheOverlay(dasar, versiDasar, overlay)
                 ?.also { muatBaruMasuk(ctx, it) }
         }.getOrNull()
     }
@@ -506,11 +535,22 @@ object Katalog {
         // dipakai ulang untuk tampil, diff, dan jalan pulang:
         // dokumen 10 ribu judul tidak diurai tiga kali di HP.
         val teksCacheAwal = runCatching { berkas.readText() }.getOrNull()
-        val daftarCacheAwal: List<Judul>? by lazy { urai(teksCacheAwal) }
-        val versiCacheAwal = teksCacheAwal?.let { versiDariTeks(it) } ?: 0
-        if (teksCacheAwal != null) catatVersi(ctx, teksCacheAwal)
+        val versiDasarAwal = teksCacheAwal?.let { versiDariTeks(it) } ?: 0
+        // Overlay delta di atas cache dasar: versi efektif dan
+        // daftar efektif yang dipakai delta/diff/tampil.
+        val overlayAwal = bacaOverlay(ctx)
+            ?.takeIf { it.dari == versiDasarAwal }
+        val daftarCacheAwal: List<Judul>? by lazy {
+            gabungCacheOverlay(
+                urai(teksCacheAwal), versiDasarAwal, overlayAwal) }
+        val versiCacheAwal = overlayAwal?.versi ?: versiDasarAwal
+        if (teksCacheAwal != null) catatVersiAngka(ctx, versiCacheAwal)
+        val ubahTerakhir = maxOf(
+            if (berkas.exists()) berkas.lastModified() else 0L,
+            berkasOverlay(ctx).takeIf { it.exists() }
+                ?.lastModified() ?: 0L)
         val cacheSegarUmur = berkas.exists() &&
-            System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L
+            System.currentTimeMillis() - ubahTerakhir < 10 * 60 * 1000L
 
         // Tanpa ETag dan cache masih muda: cek versi ringan dulu.
         // Sama terbukti = selesai; lebih baru/gagal = unduh.
@@ -526,6 +566,84 @@ object Katalog {
                 }
                 HasilCekVersi.LEBIH_BARU -> versiTarget = vServer ?: 0
                 HasilCekVersi.GAGAL -> Unit // tetap unduh bersyarat
+            }
+        }
+
+        // Delta dulu bila ada cache berversi: permintaan kecil
+        // jalan bersamaan urai cache. Delta terbukti sama =
+        // selesai tanpa unduh; delta berubah diterapkan dan
+        // disimpan atomik sebagai overlay kecil di atas cache
+        // dasar (kompaksi penuh hanya bila overlay membesar); delta
+        // 404/penuh/rusak/hash tidak cocok = jatuh ke unduhan
+        // penuh di bawah persis seperti sebelum delta ada.
+        if (teksCacheAwal != null && versiCacheAwal > 0) {
+            val hasilDelta = coroutineScope {
+                val permintaan = async { ambilDeltaTeks(versiCacheAwal) }
+                val cacheDelta = daftarCacheAwal
+                cacheDelta?.let { muatBaruMasuk(ctx, it) }
+                val teksDelta = permintaan.await()
+                if (teksDelta != null && cacheDelta != null)
+                    terapkanDelta(teksDelta, versiCacheAwal, cacheDelta)
+                else null
+            }
+            if (hasilDelta != null) {
+                if (!hasilDelta.berubah) {
+                    runCatching {
+                        berkas.setLastModified(System.currentTimeMillis())
+                    }
+                    catatSinkronSukses()
+                    return@withContext hasilDelta.daftar
+                }
+                val cacheLama = daftarCacheAwal
+                val diff = if (cacheLama != null)
+                    diffBaru(cacheLama, hasilDelta.daftar) else emptyList()
+                // Persistensi atomik berkas kecil: overlay
+                // akumulasi di atas cache dasar. Overlay yang
+                // melewati batas perubahan dikompaksi sekali
+                // menjadi katalog penuh baru + overlay dibuang.
+                val overlayBaru = gabungOverlay(
+                    overlayAwal, versiCacheAwal, hasilDelta)
+                val perluKompaksi = overlayBaru.item.size +
+                    overlayBaru.hapus.size >
+                    batasPerubahanDelta(hasilDelta.daftar.size)
+                if (perluKompaksi) {
+                    val teksPenuhBaru = teksKatalog(
+                        hasilDelta.daftar, hasilDelta.versi)
+                    val tertulisPenuh = runCatching {
+                        val sementara = File(ctx.filesDir, "katalog.tmp")
+                        sementara.writeText(teksPenuhBaru)
+                        check(sementara.renameTo(berkas))
+                        true
+                    }.getOrDefault(false)
+                    if (tertulisPenuh) {
+                        runCatching { berkasOverlay(ctx).delete() }
+                        // Dasar baru bukan pasangan ETag ringkas
+                        // lama; jalur penuh berikut ambil penuh
+                        // sekali untuk memasang ETag baru.
+                        simpanEtagRingkas(ctx, "")
+                    }
+                } else {
+                    // Gagal tulis overlay: daftar sesi ini tetap
+                    // tampil, sinkron berikut meminta delta dari
+                    // versi efektif lama lagi. ETag dasar tetap
+                    // sah karena berkas dasar tidak berubah.
+                    runCatching {
+                        val sementara =
+                            File(ctx.filesDir, "katalog-delta.tmp")
+                        sementara.writeText(teksOverlay(overlayBaru))
+                        check(sementara.renameTo(berkasOverlay(ctx)))
+                    }
+                }
+                catatVersiAngka(ctx, hasilDelta.versi)
+                when {
+                    diff.isNotEmpty() ->
+                        simpanBaruMasuk(ctx, diff, hasilDelta.versi)
+                    cacheLama == null ->
+                        simpanBaruMasuk(ctx, emptyList(), hasilDelta.versi)
+                    else -> muatBaruMasuk(ctx, hasilDelta.daftar)
+                }
+                catatSinkronSukses()
+                return@withContext hasilDelta.daftar
             }
         }
 
@@ -581,6 +699,10 @@ object Katalog {
                 true
             }.getOrDefault(false)
             if (tertulis) {
+                // Dasar baru menggantikan overlay lama; overlay
+                // yang gagal dibuang pun diabaikan karena versi
+                // dasarnya tidak lagi cocok.
+                runCatching { berkasOverlay(ctx).delete() }
                 if (hasilSegar.dariRingkas && hasilSegar.etagBaru != null)
                     simpanEtagRingkas(ctx, hasilSegar.etagBaru, versiSegar)
                 else if (!hasilSegar.dariRingkas)
@@ -613,43 +735,44 @@ object Katalog {
         val arr = JSONObject(teks).optJSONArray("judul") ?: return emptyList()
         val hasil = mutableListOf<Judul>()
         for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            hasil += Judul(
-                id = o.optInt("id"), judul = o.optString("judul"),
-                romaji = o.optString("romaji"), poster = o.optString("poster"),
-                banner = o.optString("banner"), skor = o.optDouble("skor"),
-                tahun = o.optInt("tahun"), episode = o.optInt("episode"),
-                genre = o.optJSONArray("genre")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
-                status = o.optString("status"), format = o.optString("format"),
-                // Dasar baru sinopsisDasar+bahasaDasar;
-                // fallback field lama sinopsis = Indonesia
-                // (katalog lama memang berbahasa Indonesia,
-                // penanda jujur bahasaDasar="id" di bawah).
-                sinopsisDasar = o.optString("sinopsisDasar")
-                    .ifBlank { o.optString("sinopsis") },
-                bahasaDasar = normalisasiBahasaDasar(
-                    o.optString("bahasaDasar")),
-                baris = o.optJSONArray("baris")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
-                subEpisode = o.optJSONArray("subEpisode")?.let { g -> List(g.length()) { g.optInt(it) } } ?: emptyList(),
-                durasiDetik = o.optInt("durasi"),
-                cadanganId = o.optInt("cadanganId"),
-                cadanganRute = o.optString("cadanganRute"),
-                bersihTambahan = o.optJSONArray("bersihTambahan")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
-                tolakPenyedia = o.optJSONArray("tolakPenyedia")?.let { g -> List(g.length()) { g.optString(it) } } ?: emptyList(),
-                cadanganEpisode = o.optJSONArray("cadanganEpisode")?.let { g -> List(g.length()) { g.optInt(it) } } ?: emptyList(),
-                sembunyi = o.optBoolean("sembunyi", false),
-                urutanMasuk = o.optLong("urutanMasuk", 0),
-                masukPadaMs = uraiMasukPadaMs(o.opt("masukPada")),
-                gambarVersi = o.optInt("gambarVersi", 0),
-                warna = o.optString("warna"),
-                placeholder = o.optString("placeholder"),
-                posterCadangan = o.optString("posterCadangan"),
-                bannerCadangan = o.optString("bannerCadangan"),
-                kompiSlug = o.optString("kompiSlug"),
-            )
+            hasil += uraiJudul(arr.getJSONObject(i))
         }
-        return hasil.filter { it.id > 0 && it.judul.isNotBlank() && it.poster.isNotBlank() && it.subEpisode.isNotEmpty() }
-            .distinctBy { it.id }
+        return hasil.filter { it.layakTampil() }.distinctBy { it.id }
+    }
+
+    /** Teks delta mentah; null = jalur penuh. 404/4xx dan isi
+     *  kegedean berhenti seketika (server belum/tidak melayani
+     *  delta untuk versi ini), gagal jaringan/5xx dicoba sekali
+     *  lagi karena delta kecil jauh lebih murah daripada penuh. */
+    private suspend fun ambilDeltaTeks(versiCache: Int): String? {
+        repeat(2) { ke ->
+            var berhenti = false
+            var teks: String? = null
+            for (basis in urutanBasis()) {
+                val klien = http.newBuilder()
+                    .callTimeout(12, TimeUnit.SECONDS).build()
+                val hasil = runCatching {
+                    klien.newCall(Request.Builder()
+                        .url("$basis/katalog-delta?dari=$versiCache")
+                        .header("Cache-Control", "no-cache").build())
+                        .execute().use { r ->
+                            when {
+                                r.isSuccessful ->
+                                    r.body?.string()
+                                        ?.takeIf { it.length <= 2_000_000 }
+                                r.code in 400..499 -> { berhenti = true; null }
+                                else -> null
+                            }
+                        }
+                }.getOrNull()
+                if (hasil != null) { teks = hasil; catatBasisAktif(basis); break }
+                if (berhenti) break
+            }
+            if (teks != null) return teks
+            if (berhenti) return null
+            if (ke == 0) delay(600L)
+        }
+        return null
     }
 
     /** Kandidat gambar berikutnya dari Go untuk satu judul. */

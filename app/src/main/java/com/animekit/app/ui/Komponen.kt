@@ -155,6 +155,13 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     // lebar layar 360 (layar 384 -> 132x188). Grid lebar lain tetap.
     val lebarLayar = LocalConfiguration.current.screenWidthDp
     val lebarSkala = if (lebar == 124) lebar * lebarLayar / 360f else lebar.toFloat()
+    val ctxKartu = LocalContext.current
+    val kerapatan = LocalDensity.current.density
+    // Decode tepat ukuran kartu; jaringan hemat dua pertiganya.
+    val lebarPx = (lebarSkala * kerapatan *
+        com.animekit.app.data.HematData.kebijakan(ctxKartu)
+            .faktorPoster).toInt().coerceAtLeast(1)
+    val tinggiPx = lebarPx * 176 / 124
     if (peringkat > 0) {
         // Sedang Tren: angka berdiri sejajar dasar poster,
         // terpisah 6dp dari poster, tidak tumpang tindih.
@@ -173,7 +180,8 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                         contentScale = ContentScale.Crop,
                         cadangan = judul.posterCadangan.ifBlank { judul.banner },
                         idJudul = judul.id, gambarVersi = judul.gambarVersi,
-                        warnaPlaceholder = judul.warna)
+                        warnaPlaceholder = judul.warna,
+                        lebarPx = lebarPx, tinggiPx = tinggiPx)
                     if (lencana != null) Lencana(lencana,
                         Modifier.align(Alignment.TopStart).padding(4.dp))
                 }
@@ -189,7 +197,8 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 contentScale = ContentScale.Crop,
                 cadangan = judul.posterCadangan.ifBlank { judul.banner },
                 idJudul = judul.id, gambarVersi = judul.gambarVersi,
-                warnaPlaceholder = judul.warna)
+                warnaPlaceholder = judul.warna,
+                lebarPx = lebarPx, tinggiPx = tinggiPx)
             if (lencana != null) Lencana(lencana,
                 Modifier.align(Alignment.TopStart).padding(4.dp))
         }
@@ -225,7 +234,10 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            idJudul: Int = 0,
            gambarVersi: Int = 0,
            warnaPlaceholder: String = "",
-           jenisBanner: Boolean = false) {
+           jenisBanner: Boolean = false,
+           // Ukuran decode tepat kartu bila pemanggil tahu
+           // ukurannya; 0 = Coil mengikuti ukuran layout.
+           lebarPx: Int = 0, tinggiPx: Int = 0) {
     val ctx = LocalContext.current
     var tahap by remember(url, cadangan, idJudul) { mutableStateOf(0) }
     var kandidatGo by remember(url, cadangan, idJudul) {
@@ -250,11 +262,13 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
         }
     }
     val aktif = rantai.getOrNull(tahap) ?: rantai.lastOrNull() ?: ""
-    val permintaan = remember(aktif, gambarVersi) {
+    val permintaan = remember(aktif, gambarVersi, lebarPx, tinggiPx) {
         val kunci = if (gambarVersi > 0) "$aktif|gv$gambarVersi" else aktif
-        ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
+        val pembangun = ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
             .diskCacheKey(kunci).memoryCacheKey(kunci)
-            .crossfade(300).build()
+            .crossfade(300)
+        if (lebarPx > 0 && tinggiPx > 0) pembangun.size(lebarPx, tinggiPx)
+        pembangun.build()
     }
     val warnaDasar = remember(warnaPlaceholder) {
         runCatching {

@@ -253,6 +253,13 @@ private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
 fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val ctx = LocalContext.current
     var katalog by remember { mutableStateOf<List<Judul>?>(null) }
+    // Daftar tampil stabil per katalog: filter baru tiap
+    // recomposition membuat Beranda/Cari menyusun ulang
+    // barisan/indeks padahal katalognya sama. Delta katalog
+    // mengganti katalog, daftar ini ikut berganti seketika
+    // tanpa restart/pindah tab.
+    val daftarTampil = remember(katalog) {
+        katalog?.filter { !it.sembunyi } ?: emptyList() }
     var baruMasuk by remember { mutableStateOf(Katalog.baruMasuk) }
     val lingkup = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -394,10 +401,10 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         }
                     }
                     tab == 0 -> LayarBeranda(
-                        daftar.filter { !it.sembunyi }, baruMasuk, onDetail = { detail = it },
+                        daftarTampil, baruMasuk, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
-                    tab == 1 -> LayarJelajah(daftar.filter { !it.sembunyi }, false) { detail = it }
-                    tab == 2 -> LayarIntip(daftar.filter { !it.sembunyi }, onDetail = { detail = it },
+                    tab == 1 -> LayarJelajah(daftarTampil, false) { detail = it }
+                    tab == 2 -> LayarIntip(daftarTampil, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                         onDetail = { detail = it },
@@ -615,15 +622,15 @@ internal fun susunBeranda(
     // terpakai barisan di atasnya masuk Episode Terbaru di urutan
     // depan (di bawah), lencana BARU/EP n ikut di barisan mana pun
     // judul itu tampil. Satu judul satu kartu tetap.
-    val lencanaBaru = entriBaru.filter { e ->
-        daftar.any { it.id == e.id } }
+    val perIdAwal = daftar.associateBy { it.id }
+    val lencanaBaru = entriBaru.filter { e -> e.id in perIdAwal }
         .associate { it.id to it.episodeBaru }
     val barisTren = ambil(tren, 10)
     // Rilisan tahun berjalan saja, skor tertinggi dulu.
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
     val rilisan = ambil(daftar.filter { it.tahun == tahunIni }
         .sortedByDescending { it.skor }, 12)
-    val perId = daftar.associateBy { it.id }
+    val perId = perIdAwal
     // Episode Terbaru: entri diff katalog (judul baru masuk /
     // episode naik, terbukti dari diff cache) di urutan depan,
     // lalu urutan sumber dipertahankan (paling baru dulu).
@@ -729,16 +736,24 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // ditunda 2 detik supaya tidak merebut bandwidth banner pertama.
     LaunchedEffect(Unit) {
         // Pra-ambil poster rail yang akan terlihat (pola REA:
-        // tetangga siap sebelum digeser/digulir).
+        // tetangga siap sebelum digeser/digulir). Jaringan
+        // hemat: lebih sedikit dan lebih kecil, sisanya dimuat
+        // Coil saat kartu benar-benar terlihat.
+        val kebijakan = com.animekit.app.data.HematData.kebijakan(ctx)
         (data.tren + data.rilisan + data.episodeTerbaru + data.donghua)
-            .distinctBy { it.id }.take(24).forEach { j ->
+            .distinctBy { it.id }.take(kebijakan.maksPraPoster)
+            .forEach { j ->
                 if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
-                    ImageRequest.Builder(ctx).data(j.poster).size(372, 528).build())
+                    ImageRequest.Builder(ctx).data(j.poster)
+                        .size(kebijakan.lebarPraPoster,
+                            kebijakan.tinggiPraPoster).build())
             }
-        unggulan.forEach { j ->
+        unggulan.take(kebijakan.maksPraBanner).forEach { j ->
             val url = gambarUnggulan(j.banner.ifBlank { j.poster })
             if (url.isNotBlank()) ctx.imageLoader.enqueue(
-                ImageRequest.Builder(ctx).data(url).size(1080, 1080).build())
+                ImageRequest.Builder(ctx).data(url)
+                    .size(kebijakan.ukuranPraBanner,
+                        kebijakan.ukuranPraBanner).build())
         }
     }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
@@ -753,11 +768,16 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                 cadanganEpisode = j.cadanganEpisode, judulTeks = j.judul,
                 donghua = "donghua" in j.baris)
         }
+        // Jaringan hemat: hanya Lanjut teratas yang disiapkan,
+        // unggulan tidak merebut kuota sebelum dipilih penonton.
+        val maksPra = com.animekit.app.data.HematData
+            .kebijakan(ctx).maksPraVideo
         lanjut.take(2).forEach { p ->
             daftar.firstOrNull { it.id == p.id }?.let { tambah(it, p.episode) }
         }
-        unggulan.take(3).forEach { tambah(it, it.episodePertama) }
-        Sumber.praAmbilAntre(ctx, sasaran)
+        if (maksPra > 2) unggulan.take(3)
+            .forEach { tambah(it, it.episodePertama) }
+        Sumber.praAmbilAntre(ctx, sasaran.take(maksPra))
     }
     LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {

@@ -129,7 +129,10 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
     // Cari tidak pernah menampilkan judul sembunyi server.
-    val daftar = daftarMentah.filter { !it.sembunyi }
+    // Daftar stabil per katalog: filter tidak dibuat ulang
+    // tiap recomposition/keystroke.
+    val daftar = remember(daftarMentah) {
+        daftarMentah.filter { !it.sembunyi } }
     val ctx = LocalContext.current
     var cari by rememberSaveable { mutableStateOf("") }
     // State filter = kode stabil, bukan teks bahasa: ganti Bahasa
@@ -160,20 +163,37 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         "BL/GL" -> j.genre.any { it in listOf("Boys Love", "Girls Love", "BL", "GL") }
         else -> genre in j.genre
     }
-    val hasil = daftar.filter {
-        cocokGenre(it) && (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
-            (cari.isBlank() || it.judul.contains(cari, true) ||
-            it.romaji.contains(cari, true) ||
-            it.genre.any { g -> g.contains(cari, true) ||
-                labelGenre(ctx, g).contains(cari, true) })
-    }.let { l ->
+    // Indeks cari lokal: teks ternormalisasi (judul+romaji+
+    // genre+label genre bahasa aplikasi) disusun SEKALI per
+    // katalog, bukan labelGenre+contains per judul per
+    // keystroke. Urutan juga disusun sekali per pilihan urut;
+    // menyaring daftar terurut menjaga urutan hasil yang sama
+    // persis dengan mengurutkan hasil saringan (sort stabil).
+    val bahasaIndeks = java.util.Locale.getDefault().toLanguageTag()
+    // Pemegang indeks hidup selama layar Cari: delta katalog
+    // hanya mengindeks ulang judul baru/berubah, bukan 10 ribu.
+    val pemegangIndeks = remember {
+        com.animekit.app.data.IndeksCari() }
+    val teksIndeks = remember(daftar, bahasaIndeks) {
+        pemegangIndeks.perbarui(daftar, bahasaIndeks) { g ->
+            labelGenre(ctx, g) }
+    }
+    val terurut = remember(daftar, urut) {
         when (urut) {
-            "skor" -> l.sortedByDescending { it.skor }
-            "terbaru" -> l.sortedByDescending { it.tahun }
-            "az" -> l.sortedBy { it.judul.lowercase() }
+            "skor" -> daftar.sortedByDescending { it.skor }
+            "terbaru" -> daftar.sortedByDescending { it.tahun }
+            "az" -> daftar.sortedBy { it.judul.lowercase() }
             // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
-            else -> l.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
+            else -> daftar.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
                 .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
+        }
+    }
+    val kueri = cari.trim().lowercase()
+    val hasil = remember(terurut, teksIndeks, kueri, genre, kodeFormat) {
+        terurut.filter {
+            cocokGenre(it) &&
+                (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
+                (kueri.isBlank() || teksIndeks[it.id]?.contains(kueri) == true)
         }
     }
     val filterAktif = genre.isNotEmpty() || format.isNotEmpty() || urut != "populer"
@@ -341,11 +361,21 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
 /** Kartu hasil Cari: poster 2:3, lencana skor, judul 2 baris, tahun + format. */
 @Composable
 private fun KartuCari(j: Judul, onKlik: () -> Unit) {
+    val ctxKartu = LocalContext.current
+    val lebarLayar = androidx.compose.ui.platform.LocalConfiguration
+        .current.screenWidthDp
+    val kerapatan = androidx.compose.ui.platform.LocalDensity.current.density
+    // Grid 3 kolom bantalan 16+16 jarak 8+8: lebar kartu tepat,
+    // decode poster sebesar kartu (hemat data: dua pertiga).
+    val lebarPx = ((lebarLayar - 48) / 3f * kerapatan *
+        com.animekit.app.data.HematData.kebijakan(ctxKartu)
+            .faktorPoster).toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
             .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop, cadangan = j.banner)
+                contentScale = ContentScale.Crop, cadangan = j.banner,
+                lebarPx = lebarPx, tinggiPx = lebarPx * 176 / 124)
         }
         Spacer(Modifier.height(4.dp))
         Text(j.judul, color = Color(0xFFF7F7F7), fontSize = 14.sp,

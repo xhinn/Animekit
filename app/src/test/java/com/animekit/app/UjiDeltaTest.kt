@@ -1,0 +1,237 @@
+package com.animekit.app
+
+import com.animekit.app.data.IndeksCari
+import com.animekit.app.data.Judul
+import com.animekit.app.data.diffBaru
+import com.animekit.app.data.gabungOverlay
+import com.animekit.app.data.hashKatalog
+import com.animekit.app.data.teksOverlay
+import com.animekit.app.data.terapkanOverlay
+import com.animekit.app.data.uraiOverlay
+import com.animekit.app.data.kebijakanJaringan
+import com.animekit.app.data.teksKatalog
+import com.animekit.app.data.terapkanDelta
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Delta katalog: tambah/ubah/hapus/episode naik diterapkan,
+ *  semua keraguan jatuh ke katalog penuh (null) tanpa
+ *  merusak cache sehat. */
+class UjiDeltaTest {
+
+    private fun judul(id: Int, episode: Int = 1) = Judul(
+        id = id, judul = "Judul $id", poster = "p$id",
+        episode = episode, subEpisode = (1..episode).toList(),
+        urutanMasuk = id.toLong())
+
+    private val cache = listOf(judul(1, 2), judul(2, 3), judul(3, 1))
+
+    private fun delta(isi: String) =
+        """{"status":true,"data":{$isi}}"""
+
+    private fun item(id: Int, episode: Int) =
+        """{"id":$id,"judul":"Judul $id","poster":"p$id",""" +
+            """"episode":$episode,"subEpisode":[${(1..episode).joinToString(",")}],""" +
+            """"urutanMasuk":$id,"sinopsis":"English text"}"""
+
+    @Test
+    fun tambahUbahEpisodeNaikDanHapus() {
+        val hasil = terapkanDelta(delta(
+            """"dari":434,"versi":435,"penuh":false,""" +
+                """"tambah":[${item(4, 1)}],"ubah":[${item(2, 4)}],""" +
+                """"hapus":[3],"total":3,"episode":7"""), 434, cache)!!
+        assertEquals(435, hasil.versi)
+        assertTrue(hasil.berubah)
+        assertEquals(listOf(1, 2, 4), hasil.daftar.map { it.id })
+        assertEquals(4, hasil.daftar.first { it.id == 2 }.episode)
+        // Sinopsis delta tanpa bahasaDasar = English, tampil.
+        assertEquals("en", hasil.daftar.first { it.id == 4 }.bahasaDasar)
+        // Diff permukaan: judul baru + episode naik, hapus tidak.
+        val diff = diffBaru(cache, hasil.daftar)
+        assertEquals(setOf(2, 4), diff.map { it.id }.toSet())
+        assertEquals(4, diff.first { it.id == 2 }.episodeBaru)
+        assertEquals(0, diff.first { it.id == 4 }.episodeBaru)
+    }
+
+    @Test
+    fun samaDanMundurTidakMengunduhPenuh() {
+        val sama = terapkanDelta(delta(
+            """"dari":434,"versi":434,"penuh":false,"tambah":[],""" +
+                """"ubah":[],"hapus":[],"total":3,"episode":6"""),
+            434, cache)!!
+        assertFalse(sama.berubah)
+        assertSame(cache, sama.daftar)
+        val mundur = terapkanDelta(delta(
+            """"dari":434,"versi":430,"penuh":false"""), 434, cache)!!
+        assertFalse(mundur.berubah)
+        assertSame(cache, mundur.daftar)
+        assertEquals(434, mundur.versi)
+    }
+
+    @Test
+    fun penuhDanDariTidakCocokJatuhKePenuh() {
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":435,"penuh":true"""), 434, cache))
+        // Bentuk server lama perluPenuh juga berarti penuh.
+        assertNull(terapkanDelta(delta(
+            """"versi":434,"perluPenuh":true,"total":3"""), 434, cache))
+        assertNull(terapkanDelta(delta(
+            """"dari":430,"versi":435,"penuh":false,"tambah":[]"""),
+            434, cache))
+        assertNull(terapkanDelta(
+            """{"status":false,"data":{"versi":435}}""", 434, cache))
+    }
+
+    @Test
+    fun hashBenarLolosHashRusakJatuhKePenuh() {
+        val sesudah = listOf(judul(1, 2), judul(2, 3),
+            judul(3, 1), judul(4, 1))
+        val hash = hashKatalog(sesudah)
+        val dasar = """"dari":434,"versi":435,"penuh":false,""" +
+            """"tambah":[${item(4, 1)}],"ubah":[],"hapus":[],""" +
+            """"total":4,"episode":7,"hash":"""
+        assertEquals(4, terapkanDelta(
+            delta(dasar + "\"$hash\""), 434, cache)!!.daftar.size)
+        assertNull(terapkanDelta(
+            delta(dasar + "\"${"0".repeat(64)}\""), 434, cache))
+    }
+
+    @Test
+    fun totalTidakCocokDanParseRusakJatuhKePenuh() {
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":435,"tambah":[${item(4, 1)}],""" +
+                """"total":99,"episode":7"""), 434, cache))
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":435,"tambah":[${item(4, 1)}],""" +
+                """"total":4,"episode":99"""), 434, cache))
+        assertNull(terapkanDelta("{bukan json", 434, cache))
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":435,"tambah":[{"id":0}]"""),
+            434, cache))
+        assertNull(terapkanDelta(delta(
+            """"dari":434,"versi":435,"hapus":["x"]"""), 434, cache))
+        // Tanpa cache delta tidak pernah dipakai.
+        assertNull(terapkanDelta(delta(
+            """"dari":0,"versi":435,"tambah":[${item(4, 1)}]"""),
+            0, emptyList()))
+    }
+
+    @Test
+    fun itemRingkasDenganKamus() {
+        val teks = delta(
+            """"dari":434,"versi":435,"penuh":false,""" +
+                """"awalan":["https://img.example/"],""" +
+                """"kamus":{"genre":["Action"],"format":["TV"],""" +
+                """"status":[],"baris":["tren"]},"dasarMasuk":1000,""" +
+                """"tambah":[{"i":4,"j":"Baru","p":"\u00011\u0002p4.jpg",""" +
+                """"e":2,"se":"1-2","g":[0],"f":0,"br":[0],"u":4,""" +
+                """"s":"English"}],"ubah":[],"hapus":[],"total":4,""" +
+                """"episode":8""")
+        val hasil = terapkanDelta(teks, 434, cache)!!
+        val baru = hasil.daftar.first { it.id == 4 }
+        assertEquals("https://img.example/p4.jpg", baru.poster)
+        assertEquals(listOf("Action"), baru.genre)
+        assertEquals(listOf(1, 2), baru.subEpisode)
+        assertEquals("en", baru.bahasaDasar)
+    }
+
+    @Test
+    fun teksKatalogBisaDibacaLagi() {
+        val teks = teksKatalog(cache, 435)
+        val akar = JSONObject(teks)
+        assertEquals(435, akar.optInt("versi"))
+        assertEquals(3, akar.optInt("total"))
+        assertEquals(6, akar.optInt("totalEpisode"))
+        assertEquals(3, akar.optJSONArray("judul")!!.length())
+    }
+
+    @Test
+    fun overlayAkumulasiDanTerapkanKeDasar() {
+        val satu = terapkanDelta(delta(
+            """"dari":434,"versi":435,"tambah":[${item(4, 1)}],""" +
+                """"ubah":[],"hapus":[3],"total":3,"episode":6"""),
+            434, cache)!!
+        val overlay1 = gabungOverlay(null, 434, satu)
+        assertEquals(434, overlay1.dari)
+        assertEquals(435, overlay1.versi)
+        assertEquals(listOf(4), overlay1.item.map { it.id })
+        assertEquals(listOf(3), overlay1.hapus)
+        // Delta kedua di atas hasil pertama: overlay tetap
+        // berakar versi dasar 434, item berubah diganti.
+        val dua = terapkanDelta(delta(
+            """"dari":435,"versi":436,"tambah":[],"ubah":[${item(4, 2)}],""" +
+                """"hapus":[],"total":3,"episode":7"""),
+            435, satu.daftar)!!
+        val overlay2 = gabungOverlay(overlay1, 435, dua)
+        assertEquals(434, overlay2.dari)
+        assertEquals(436, overlay2.versi)
+        assertEquals(2, overlay2.item.first { it.id == 4 }.episode)
+        // Bila-balik teks overlay lalu terapkan ke dasar:
+        // hasil persis daftar sesudah dua delta.
+        val pulih = uraiOverlay(teksOverlay(overlay2))!!
+        val hasil = terapkanOverlay(cache, 434, pulih)!!
+        assertEquals(dua.daftar.map { it.id }, hasil.daftar.map { it.id })
+        assertEquals(2, hasil.daftar.first { it.id == 4 }.episode)
+        // Overlay untuk versi dasar lain tidak diterapkan.
+        assertNull(terapkanOverlay(cache, 430, pulih))
+        assertNull(uraiOverlay("{rusak"))
+    }
+
+    @Test
+    fun indeksCariBertahapDanBahasa() {
+        val indeks = IndeksCari()
+        var labelDipanggil = 0
+        val label = { g: String -> labelDipanggil++; "label-$g" }
+        val awal = listOf(
+            judul(1).copy(genre = listOf("Action")),
+            judul(2).copy(genre = listOf("Drama")))
+        val pertama = indeks.perbarui(awal, "id", label)
+        assertEquals(2, labelDipanggil)
+        assertTrue(pertama.getValue(1).contains("label-action"))
+        // Delta: id1 objek sama persis, id2 berubah genre,
+        // id3 baru. Hanya yang berubah diindeks ulang.
+        val sesudah = listOf(awal[0],
+            awal[1].copy(genre = listOf("Comedy")),
+            judul(3).copy(genre = listOf("Action")))
+        val kedua = indeks.perbarui(sesudah, "id", label)
+        assertEquals(4, labelDipanggil)
+        assertTrue(kedua.getValue(2).contains("label-comedy"))
+        // Ganti bahasa: label genre berubah, indeks ulang semua.
+        indeks.perbarui(sesudah, "en", label)
+        assertEquals(7, labelDipanggil)
+    }
+
+    @Test
+    fun kebijakanHematMengikutiJaringan() {
+        val wifi = kebijakanJaringan(
+            wifi = true, terukur = false, dataSaver = false,
+            hematBaterai = false, turunKbps = 0)
+        assertFalse(wifi.hemat)
+        assertEquals(24, wifi.maksPraPoster)
+        assertTrue(wifi.praEpisodeBerikut)
+        val selulerLemah = kebijakanJaringan(
+            wifi = false, terukur = false, dataSaver = false,
+            hematBaterai = false, turunKbps = 800)
+        assertTrue(selulerLemah.hemat)
+        assertEquals(8, selulerLemah.maksPraPoster)
+        assertFalse(selulerLemah.praEpisodeBerikut)
+        assertTrue(kebijakanJaringan(
+            wifi = true, terukur = true, dataSaver = false,
+            hematBaterai = false, turunKbps = 0).hemat)
+        assertTrue(kebijakanJaringan(
+            wifi = true, terukur = false, dataSaver = true,
+            hematBaterai = false, turunKbps = 0).hemat)
+        assertTrue(kebijakanJaringan(
+            wifi = true, terukur = false, dataSaver = false,
+            hematBaterai = true, turunKbps = 0).hemat)
+        // Seluler kencang tidak terukur tidak dipaksa hemat.
+        assertFalse(kebijakanJaringan(
+            wifi = false, terukur = false, dataSaver = false,
+            hematBaterai = false, turunKbps = 50_000).hemat)
+    }
+}

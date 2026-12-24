@@ -89,6 +89,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         // (calon+playlist+sub, tanpa unduh episode penuh) selagi
         // penonton di Detail, berurutan sesudah episode aktif
         // supaya tidak berebut kuota/bandwidth.
+        // Jaringan hemat/seluler lemah: episode berikut tidak
+        // disiapkan di muka; episode aktif di atas tetap.
+        if (com.animekit.app.data.HematData.kebijakan(ctx)
+                .praEpisodeBerikut)
         judul.episodeSesudah(ep)?.let { berikut ->
             Sumber.praAmbil(judul.id, berikut, judul.cadanganId,
                 judul.cadanganRute,
