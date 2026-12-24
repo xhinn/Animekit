@@ -23,6 +23,7 @@ class UjiAdaptifPutarTest {
         bufferDepan: Long, buffering: Long = 0, rebuffer60: Int = 0,
         adaTujuan: Boolean = true, ganti: Int = 0,
         sejakGanti: Long = Long.MAX_VALUE / 2,
+        ttfb: Long = 0, estimasi: Int = 0,
     ) = AdaptifPutar.Keadaan(
         mode = mode, emberJalan = ember,
         tersedia = listOf(1080, 720, 480),
@@ -30,7 +31,8 @@ class UjiAdaptifPutarTest {
         sampelSegmen = 1, bufferDepanMs = bufferDepan,
         bufferingMs = buffering, rebufferDalam60Detik = rebuffer60,
         sejakGantiMs = sejakGanti, jumlahGantiThroughput = ganti,
-        adaTujuanBersih = adaTujuan)
+        adaTujuanBersih = adaTujuan, ttfbMs = ttfb,
+        estimasiKbps = estimasi)
 
     @Test fun pengukurSegmenHp() {
         val p = AdaptifPutar.Pengukur()
@@ -144,6 +146,115 @@ class UjiAdaptifPutarTest {
             bufferDepanMs = 15_000, throughputKbps = 2_700,
             bitrateEmberBerikutBps = 1_800_000,
             sejakRebufferTerakhirMs = 20_000, sampelSegmen = 3))
+    }
+
+    @Test fun pengukurCepatLambatDanTtfbTerpisah() {
+        val p = AdaptifPutar.Pengukur()
+        // TTFB 1,2 dtk; segmen 720p 6 dtk = 1.350.000 byte,
+        // transfer pada 4.000kbps = 2,7 dtk, total 3,9 dtk.
+        // Bandwidth transfer harus terbaca ~4.000, bukan
+        // mentah 2.769; efektif berkelanjutan 720p = 2.769.
+        p.catatTtfb(1_200)
+        p.catat(1_350_000, 3_900)
+        assertEquals(1_200L, p.ttfbMs)
+        assertTrue("estimasi transfer: ${p.estimasiKbps()}",
+            p.estimasiKbps() in 3_900..4_100)
+        assertTrue("efektif 720: ${p.efektifKbps(1_800_000)}",
+            p.efektifKbps(1_800_000) in 2_700..2_850)
+        // Jatuh mendadak: segmen sama selesai 15 dtk
+        // (transfer ~780kbps). Cepat jatuh lebih dulu,
+        // estimasi = min mengikuti cepat, bukan lambat.
+        p.catat(1_350_000, 15_000)
+        assertTrue("cepat ${p.cepatKbps} < lambat ${p.lambatKbps}",
+            p.cepatKbps < p.lambatKbps)
+        assertEquals(p.cepatKbps, p.estimasiKbps())
+        // TTFB tidak masuk akal diabaikan, reset membersihkan.
+        p.catatTtfb(60_000)
+        assertEquals(1_200L, p.ttfbMs)
+        p.reset()
+        assertEquals(0, p.estimasiKbps())
+        assertEquals(0L, p.ttfbMs)
+    }
+
+    @Test fun naikFaktor07DanRemAntiAyun() {
+        // Faktor naik 0,7: perlu >=1.800.000/0,7 = 2.572kbps.
+        assertFalse(AdaptifPutar.bolehNaik(
+            bufferDepanMs = 15_000, throughputKbps = 2_571,
+            bitrateEmberBerikutBps = 1_800_000,
+            sejakRebufferTerakhirMs = 20_000, sampelSegmen = 3))
+        assertTrue(AdaptifPutar.bolehNaik(
+            bufferDepanMs = 15_000, throughputKbps = 2_572,
+            bitrateEmberBerikutBps = 1_800_000,
+            sejakRebufferTerakhirMs = 20_000, sampelSegmen = 3))
+        // Baru turun / baru naik / sampel basi: rem anti-ayun.
+        assertFalse(AdaptifPutar.bolehNaik(
+            bufferDepanMs = 30_000, throughputKbps = 6_000,
+            bitrateEmberBerikutBps = 1_800_000,
+            sejakRebufferTerakhirMs = 60_000, sampelSegmen = 5,
+            sejakTurunMs = 5_000))
+        assertFalse(AdaptifPutar.bolehNaik(
+            bufferDepanMs = 30_000, throughputKbps = 6_000,
+            bitrateEmberBerikutBps = 3_500_000,
+            sejakRebufferTerakhirMs = 60_000, sampelSegmen = 5,
+            sejakNaikMs = 5_000))
+        assertFalse(AdaptifPutar.bolehNaik(
+            bufferDepanMs = 30_000, throughputKbps = 6_000,
+            bitrateEmberBerikutBps = 1_800_000,
+            sejakRebufferTerakhirMs = 60_000, sampelSegmen = 5,
+            umurSampelMs = 9_000))
+    }
+
+    @Test fun turunDaruratDanFaktor095() {
+        // Darurat kelaparan: estimasi basi 6.000kbps di 1080p,
+        // buffer 3 dtk + buffering 1,5 dtk -> turun ke 720
+        // (muat 80% throughput), bukan menunggu sampel baru.
+        val darurat = AdaptifPutar.nilai(keadaan(
+            mode = 0, ember = 1080, bitrate = 3_500_000,
+            kbps = 6_000, bufferDepan = 3_000, buffering = 1_500))
+        assertEquals(AdaptifPutar.Keputusan.TURUN,
+            darurat.keputusan)
+        assertEquals(720, darurat.emberSasaran)
+        // Faktor turun 0,95: 720p rasio 1.600/1.800 = 0,89.
+        // Buffer 10 dtk di bawah horizon ambil berikut
+        // (10.800/1.600 = 6,75 dtk + margin 4 = 10,75 dtk)
+        // -> turun 480 sebelum habis (kebijakan lama rasio
+        // <0,7 + buffer <10 dtk akan bertahan).
+        val turun = AdaptifPutar.nilai(keadaan(
+            mode = 0, ember = 720, bitrate = 1_800_000,
+            kbps = 1_600, bufferDepan = 10_000))
+        assertEquals(AdaptifPutar.Keputusan.TURUN, turun.keputusan)
+        assertEquals(480, turun.emberSasaran)
+        // Buffer 12 dtk di atas horizon: ABR Media3 yang
+        // bekerja, kebijakan cap tidak ikut campur.
+        assertEquals(AdaptifPutar.Keputusan.TETAP,
+            AdaptifPutar.nilai(keadaan(
+                mode = 0, ember = 720, bitrate = 1_800_000,
+                kbps = 1_600, bufferDepan = 12_000)).keputusan)
+        // Manual 1080 keadaan darurat sama: tidak pernah
+        // turun diam-diam.
+        assertEquals(AdaptifPutar.Keputusan.TETAP,
+            AdaptifPutar.nilai(keadaan(
+                mode = 1080, ember = 1080, bitrate = 3_500_000,
+                kbps = 6_000, bufferDepan = 3_000,
+                buffering = 1_500)).keputusan)
+    }
+
+    @Test fun manualGantiDaruratTerprediksiSeEmber() {
+        // Manual 720 rasio 900/1.800 = 0,5, buffer 5 dtk,
+        // belum buffering/rebuffer: ambil segmen berikut
+        // 10.800/900 = 12 dtk > buffer, kelaparan
+        // terprediksi -> ganti calon se-720 sekarang,
+        // bukan menunggu macet terbukti.
+        assertEquals(AdaptifPutar.Keputusan.GANTI_CALON,
+            AdaptifPutar.nilai(keadaan(
+                mode = 720, ember = 720, bitrate = 1_800_000,
+                kbps = 900, bufferDepan = 5_000)).keputusan)
+        // Cooldown tetap menang atas darurat.
+        assertEquals(AdaptifPutar.Keputusan.TETAP,
+            AdaptifPutar.nilai(keadaan(
+                mode = 720, ember = 720, bitrate = 1_800_000,
+                kbps = 900, bufferDepan = 5_000,
+                sejakGanti = 5_000)).keputusan)
     }
 
     private fun calon(host: String, bersih: Boolean = true,
@@ -263,3 +374,4 @@ class UjiAdaptifPutarTest {
         assertTrue(Kualitas.EMBER.contains(480))
     }
 }
+

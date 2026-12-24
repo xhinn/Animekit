@@ -97,11 +97,16 @@ object DebugWaktu {
      *  gabungan, keputusan adaptif terakhir. */
     fun segmen(awalMs: Long, awalKb: Long, akhirMs: Long,
                akhirKb: Long, ewmaKbps: Int, estimasiKbps: Long,
-               keputusan: String) {
+               keputusan: String, cepatKbps: Int = 0,
+               lambatKbps: Int = 0, ttfbMs: Long = 0) {
         if (!AKTIF) return
         segAwalInfo = if (awalMs > 0) "${awalMs}ms/${awalKb}KB" else "-"
         segAkhirInfo = if (akhirMs > 0) "${akhirMs}ms/${akhirKb}KB" else "-"
-        throughputInfo = "ewma=${ewmaKbps}kbps meter=${estimasiKbps}kbps $keputusan"
+        // Ringkas dan samar: hanya angka estimasi, tanpa
+        // nama host/penyedia mentah.
+        throughputInfo = "ewma=${ewmaKbps}kbps cepat=${cepatKbps} " +
+            "lambat=${lambatKbps} ttfb=${ttfbMs}ms " +
+            "meter=${estimasiKbps}kbps $keputusan"
         sentuh()
     }
 
@@ -250,3 +255,4 @@ fun PanelDebugWaktu(modifier: Modifier = Modifier) {
             lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }
+

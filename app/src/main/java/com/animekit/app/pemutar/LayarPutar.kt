@@ -478,6 +478,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val bufferingAdaptifMs = remember { mutableStateOf(0L) }
     val capRebuffer = remember { mutableStateOf<List<Long>>(emptyList()) }
     val rebufferTerakhirMs = remember { mutableStateOf(0L) }
+    // Rem anti-ayun naik cap: 15 dtk sesudah turun dan satu
+    // ember per 15 dtk (AdaptifPutar.bolehNaik).
+    val turunTerakhirMs = remember { mutableStateOf(0L) }
+    val naikTerakhirMs = remember { mutableStateOf(0L) }
     val keputusanAdaptif = remember { mutableStateOf("-") }
     val laporSuksesUrl = remember { mutableStateOf("") }
     fun batasJaringanKini(): Int = Simpanan.batasKualitasJaringan(
@@ -567,6 +571,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         }
                         if (jenis.isNotEmpty()) DebugWaktu.muatPertama(
                             jenis, loadEventInfo.bytesLoaded)
+                        // Proksi TTFB terpisah: muat playlist
+                        // kecil didominasi jeda respons host.
+                        // Dikeluarkan dari sampel bandwidth
+                        // segmen, dimasukkan lagi saat prediksi
+                        // ambil segmen berikut (AdaptifPutar).
+                        if (jenis == "playlist")
+                            pengukurSegmen.catatTtfb(
+                                loadEventInfo.loadDurationMs)
                         // Throughput segmen nyata calon kini:
                         // hanya segmen media cukup besar, bukan
                         // playlist/sub. Durasi unduh nyata dari
@@ -1582,23 +1594,34 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 pengukurSegmen.ewmaKbps,
                 runCatching { Sumber.meterBandwidth(ctx)
                     .bitrateEstimate / 1000 }.getOrDefault(0L),
-                keputusanAdaptif.value) // DEBUG-WAKTU
+                keputusanAdaptif.value,
+                pengukurSegmen.cepatKbps,
+                pengukurSegmen.lambatKbps,
+                pengukurSegmen.ttfbMs) // DEBUG-WAKTU
             if (!offline && calonKini != null && !gagal && !memuat &&
                 player.playWhenReady && kualitasJalan > 0) {
                 val bufferDepan = (player.bufferedPosition -
                     player.currentPosition).coerceAtLeast(0)
                 val tujuanAdaptif = AdaptifPutar.tujuanGanti(
                     calon, indeks, kualitasPilih)
+                val bitrateVarian = runCatching {
+                    player.videoFormat?.bitrate
+                        ?.takeIf { it > 0 }?.toLong() ?: 0L
+                }.getOrDefault(0L)
                 val hasilAdaptif = AdaptifPutar.nilai(
                     AdaptifPutar.Keadaan(
                         mode = kualitasPilih,
                         emberJalan = kualitasJalan,
                         tersedia = Kualitas.tersedia(player),
-                        bitrateVarianBps = runCatching {
-                            player.videoFormat?.bitrate
-                                ?.takeIf { it > 0 }?.toLong() ?: 0L
-                        }.getOrDefault(0L),
-                        throughputKbps = pengukurSegmen.ewmaKbps,
+                        bitrateVarianBps = bitrateVarian,
+                        // Throughput efektif konservatif:
+                        // min(EWMA cepat, lambat) dengan TTFB
+                        // antar-segmen termasuk, bukan EWMA
+                        // mentah satu jalur.
+                        throughputKbps = pengukurSegmen.efektifKbps(
+                            if (bitrateVarian > 0) bitrateVarian
+                            else AdaptifPutar
+                                .bitratePerkiraanBps(kualitasJalan)),
                         sampelSegmen = pengukurSegmen.sampel,
                         bufferDepanMs = bufferDepan,
                         bufferingMs = bufferingAdaptifMs.value,
@@ -1608,7 +1631,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             Long.MAX_VALUE / 2
                             else kiniMs - gantiTerakhirMs.value,
                         jumlahGantiThroughput = gantiThroughput.value,
-                        adaTujuanBersih = tujuanAdaptif != null))
+                        adaTujuanBersih = tujuanAdaptif != null,
+                        ttfbMs = pengukurSegmen.ttfbMs,
+                        estimasiKbps =
+                            pengukurSegmen.estimasiKbps()))
                 when (hasilAdaptif.keputusan) {
                     AdaptifPutar.Keputusan.TURUN -> {
                         // Pasang sekali per sasaran: memasang
@@ -1618,6 +1644,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             hasilAdaptif.emberSasaran) {
                             emberMaksOtomatis.value =
                                 hasilAdaptif.emberSasaran
+                            turunTerakhirMs.value = kiniMs
                             keputusanAdaptif.value =
                                 "turun${hasilAdaptif.emberSasaran}p"
                             AdaptifPutar.terapkanBatasOtomatis(
@@ -1678,15 +1705,30 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             if (berikut != null &&
                                 AdaptifPutar.bolehNaik(
                                     bufferDepan,
-                                    pengukurSegmen.ewmaKbps,
+                                    pengukurSegmen.efektifKbps(
+                                        AdaptifPutar
+                                            .bitratePerkiraanBps(berikut)),
                                     AdaptifPutar
                                         .bitratePerkiraanBps(berikut),
                                     if (rebufferTerakhirMs.value == 0L)
                                         Long.MAX_VALUE / 2
                                         else kiniMs -
                                             rebufferTerakhirMs.value,
-                                    pengukurSegmen.sampel)) {
+                                    pengukurSegmen.sampel,
+                                    sejakTurunMs =
+                                        if (turunTerakhirMs.value == 0L)
+                                            Long.MAX_VALUE / 2
+                                            else kiniMs -
+                                                turunTerakhirMs.value,
+                                    sejakNaikMs =
+                                        if (naikTerakhirMs.value == 0L)
+                                            Long.MAX_VALUE / 2
+                                            else kiniMs -
+                                                naikTerakhirMs.value,
+                                    umurSampelMs = pengukurSegmen
+                                        .umurSampelMs(kiniMs))) {
                                 emberMaksOtomatis.value = berikut
+                                naikTerakhirMs.value = kiniMs
                                 keputusanAdaptif.value =
                                     "naik${berikut}p"
                                 AdaptifPutar.terapkanBatasOtomatis(
@@ -3006,6 +3048,7 @@ private fun bersihSinopsisPutar(s: String): String =
         .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
         .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
         .trim()
+
 
 
 

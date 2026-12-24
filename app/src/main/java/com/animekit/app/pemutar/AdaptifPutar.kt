@@ -23,10 +23,20 @@ import com.animekit.app.data.Calon
  * 10 detik terus-menerus). Buffer besar tidak menolong bila
  * throughput < bitrate varian: buffer hanya menunda habis.
  *
- * Aturan di sini:
- * - throughput diukur dari segmen selesai (byte/ms) per
- *   calon kini, EWMA alfa 0,5; dibandingkan dengan bitrate
- *   varian NYATA (Format.bitrate), bukan label ember.
+ * Aturan di sini (pola estimasi dua EWMA + TTFB terpisah,
+ * ditulis ulang bersih untuk kebijakan cap ini; Media3 tetap
+ * ABR di bawah cap, tidak ada ABR kedua yang bertengkar):
+ * - throughput diukur dari segmen selesai per calon kini:
+ *   EWMA cepat (paruh-hidup 3 dtk) + lambat (9 dtk), bobot
+ *   durasi sampel; estimasi = min(keduanya) sehingga jatuh
+ *   mengikuti yang cepat, naik ditahan yang lambat. EWMA
+ *   mentah alfa 0,5 tetap dicatat untuk panel DEBUG/laporan.
+ * - TTFB diukur terpisah (proksi muat playlist), dikeluarkan
+ *   dari sampel bandwidth (maks 50% durasi), dimasukkan lagi
+ *   saat memprediksi waktu ambil segmen berikut dan throughput
+ *   efektif berkelanjutan ember yang dinilai.
+ * - dibandingkan dengan bitrate varian NYATA
+ *   (Format.bitrate), bukan label ember.
  * - Otomatis: mulai lebih rendah bila throughput jaringan
  *   belum terbukti, turun ember cepat sebelum buffer habis,
  *   naik hanya sesudah buffer sehat + throughput terbukti.
@@ -105,6 +115,16 @@ object AdaptifPutar {
             private set
         var ewmaKbps: Int = 0
             private set
+        /** EWMA bandwidth transfer (TTFB dikeluarkan). */
+        var cepatKbps: Int = 0
+            private set
+        var lambatKbps: Int = 0
+            private set
+        /** Estimasi TTFB ms; 0 = belum diketahui. */
+        var ttfbMs: Long = 0
+            private set
+        var sampelTerakhirPadaMs: Long = 0
+            private set
         var segmenAwalMs: Long = 0
             private set
         var segmenAwalKb: Long = 0
@@ -116,9 +136,46 @@ object AdaptifPutar {
 
         fun reset() {
             sampel = 0; terakhirKbps = 0; ewmaKbps = 0
+            cepatKbps = 0; lambatKbps = 0; ttfbMs = 0
+            sampelTerakhirPadaMs = 0
             segmenAwalMs = 0; segmenAwalKb = 0
             segmenTerakhirMs = 0; segmenTerakhirKb = 0
         }
+
+        /** Catat proksi TTFB (muat playlist kecil). Di luar
+         *  1..5.000ms diabaikan: itu bukan TTFB, itu macet. */
+        fun catatTtfb(ms: Long) {
+            if (ms <= 0 || ms > 5_000) return
+            ttfbMs = if (ttfbMs == 0L) ms else (ttfbMs + ms) / 2
+        }
+
+        /** Estimasi bandwidth konservatif: min(cepat, lambat). */
+        fun estimasiKbps(): Int =
+            if (sampel == 0) 0 else minOf(cepatKbps, lambatKbps)
+
+        /**
+         * Throughput efektif berkelanjutan untuk segmen 6 dtk
+         * ember berbitrate [bitrateBps]: bit segmen dibagi
+         * (TTFB + bit segmen / estimasi bandwidth). Tanpa TTFB
+         * diketahui hasilnya estimasi apa adanya. Inilah angka
+         * yang dibandingkan dengan bitrate varian, bukan
+         * bandwidth transfer mentah yang mengabaikan jeda
+         * antar-segmen di host ber-TTFB tinggi.
+         */
+        fun efektifKbps(bitrateBps: Long): Int {
+            val est = estimasiKbps()
+            if (est <= 0 || ttfbMs <= 0 || bitrateBps <= 0)
+                return est
+            val bitSegmenKbit = bitrateBps * 6 / 1000.0
+            val detik = ttfbMs / 1000.0 + bitSegmenKbit / est
+            return (bitSegmenKbit / detik).toInt()
+        }
+
+        /** Umur sampel segmen terakhir; besar = segmen lambat
+         *  sedang terbang / unduhan berhenti, estimasi basi. */
+        fun umurSampelMs(kiniMs: Long): Long =
+            if (sampelTerakhirPadaMs == 0L) Long.MAX_VALUE / 2
+            else (kiniMs - sampelTerakhirPadaMs).coerceAtLeast(0)
 
         /** Catat segmen media selesai. Byte/ms tidak masuk
          *  akal (playlist/sub kecil) diabaikan pemanggil;
@@ -126,14 +183,30 @@ object AdaptifPutar {
         fun catat(byte: Long, ms: Long) {
             if (byte <= 0 || ms <= 0) return
             val kbps = (byte * 8 / ms).toInt() // bit per ms = kbps
+            // Sampel bandwidth transfer: TTFB dikeluarkan,
+            // dibatasi 50% durasi supaya proksi TTFB yang
+            // terlalu besar tidak meledakkan estimasi.
+            val potong = minOf(ttfbMs, ms / 2)
+            val transferMs = (ms - potong).coerceAtLeast(1)
+            val transferKbps = (byte * 8 / transferMs).toInt()
             if (sampel == 0) {
                 segmenAwalMs = ms; segmenAwalKb = byte / 1024
                 ewmaKbps = kbps
+                cepatKbps = transferKbps
+                lambatKbps = transferKbps
             } else {
                 ewmaKbps = (ewmaKbps + kbps) / 2
+                val durasiDtk = transferMs / 1000.0
+                val alfaCepat = 1.0 - Math.pow(0.5, durasiDtk / 3.0)
+                val alfaLambat = 1.0 - Math.pow(0.5, durasiDtk / 9.0)
+                cepatKbps = (cepatKbps +
+                    alfaCepat * (transferKbps - cepatKbps)).toInt()
+                lambatKbps = (lambatKbps +
+                    alfaLambat * (transferKbps - lambatKbps)).toInt()
             }
             sampel++
             terakhirKbps = kbps
+            sampelTerakhirPadaMs = System.currentTimeMillis()
             segmenTerakhirMs = ms; segmenTerakhirKb = byte / 1024
         }
     }
@@ -153,6 +226,10 @@ object AdaptifPutar {
         val sejakGantiMs: Long,
         val jumlahGantiThroughput: Int,
         val adaTujuanBersih: Boolean,
+        /** TTFB terukur; 0 = belum diketahui. */
+        val ttfbMs: Long = 0,
+        /** Estimasi bandwidth transfer; 0 = pakai throughput. */
+        val estimasiKbps: Int = 0,
     )
 
     data class Hasil(val keputusan: Keputusan,
@@ -161,11 +238,21 @@ object AdaptifPutar {
     /**
      * Nilai keadaan 500ms-an. Urutan: host terbukti tidak
      * sanggup ember mana pun -> ganti calon (manual tetap
-     * se-ember di tujuan); Otomatis rasio < 0,7 dan buffer
-     * depan < 10 detik -> turun sebelum habis; sudah ember
-     * terendah tetapi rasio < 0,6 dan macet terbukti ->
-     * ganti calon. Tanpa sampel segmen tidak ada keputusan:
+     * se-ember di tujuan); Otomatis darurat kelaparan (buffer
+     * <4 detik + buffering terbukti) -> turun walau estimasi
+     * basi masih tinggi; rasio efektif <0,95 dan buffer di
+     * bawah horizon ambil segmen berikut -> turun sebelum
+     * habis; sudah ember terendah tetapi rasio <0,6 dan
+     * macet/darurat terprediksi -> ganti calon. Manual tidak
+     * pernah turun; ganti se-ember juga bila kelaparan
+     * terprediksi dan rasio <0,6, tanpa menunggu rebuffer
+     * berulang. Tanpa sampel segmen tidak ada keputusan:
      * tebakan awal ditangani capAwal, bukan hukuman.
+     * Simulator lama vs pola ini (180 dtk/skenario): total
+     * rebuffer 32,0 -> 17,2 dtk, kualitas rata-rata naik,
+     * ganti host sama; ayunan naik karena naik bertahap
+     * 480->720->1080, bukan siklus (naik-turun periodik
+     * rebuffer 9,0 -> 0).
      */
     fun nilai(k: Keadaan): Hasil {
         if (k.sampelSegmen < 1 || k.throughputKbps <= 0)
@@ -179,13 +266,42 @@ object AdaptifPutar {
             k.sejakGantiMs >= COOLDOWN_GANTI_MS
         val macetTerbukti = k.bufferingMs >= 3_000 ||
             k.rebufferDalam60Detik >= 2 || k.bufferDepanMs < 4_000
+        // Prediksi waktu ambil segmen berikut 6 dtk: TTFB +
+        // transfer pada estimasi bandwidth. Buffer di bawah
+        // itu + rasio <1 = kelaparan terprediksi sebelum
+        // segmen berikut tiba.
+        val est = if (k.estimasiKbps > 0) k.estimasiKbps
+            else k.throughputKbps
+        val ambilBerikutMs = k.ttfbMs +
+            (bitrate * 6 / est).coerceAtMost(120_000)
+        val darurat = rasio < 1.0 &&
+            k.bufferDepanMs < ambilBerikutMs
         if (bolehGanti && k.throughputKbps < AMBANG_HOST_MATI_KBPS &&
             (k.bufferDepanMs < 8_000 || k.bufferingMs > 0))
             return Hasil(Keputusan.GANTI_CALON)
         if (k.mode == Kualitas.OTOMATIS) {
             val lebihRendah = k.tersedia
                 .filter { it in Kualitas.EMBER && it < k.emberJalan }
-            if (rasio < 0.7 && k.bufferDepanMs < 10_000 &&
+            // Darurat kelaparan: segmen lambat sedang terbang,
+            // sampel baru belum tiba sehingga estimasi masih
+            // tinggi, tetapi buffer nyaris habis dan buffering
+            // terbukti. Turun cap sekarang; ABR Media3 memilih
+            // di bawah cap untuk segmen berikut.
+            if (lebihRendah.isNotEmpty() &&
+                k.bufferDepanMs < 4_000 && k.bufferingMs >= 1_000) {
+                val muat = lebihRendah.filter {
+                    bitratePerkiraanBps(it) <=
+                        k.throughputKbps * 1000L * 8 / 10 }
+                return Hasil(Keputusan.TURUN,
+                    muat.maxOrNull() ?: lebihRendah.min())
+            }
+            // Faktor turun 0,95, tetapi hanya bila buffer
+            // benar-benar terancam (di bawah horizon ambil
+            // segmen berikut + margin 4 dtk, minimal 10 dtk):
+            // buffer besar diserahkan ke ABR Media3 supaya
+            // dua kebijakan tidak bertengkar.
+            val horizonMs = maxOf(10_000L, ambilBerikutMs + 4_000)
+            if (rasio < 0.95 && k.bufferDepanMs < horizonMs &&
                 lebihRendah.isNotEmpty()) {
                 // Ember tertinggi yang perkiraan bitrate-nya
                 // muat di 80% throughput; tidak ada yang muat
@@ -199,33 +315,49 @@ object AdaptifPutar {
                     muat.maxOrNull() ?: lebihRendah.min())
             }
             if (bolehGanti && lebihRendah.isEmpty() &&
-                rasio < 0.6 && macetTerbukti)
+                rasio < 0.6 && (macetTerbukti || darurat))
                 return Hasil(Keputusan.GANTI_CALON)
         } else {
             // Manual persis: tidak pernah TURUN. Ganti calon
             // se-ember bila throughput jelas di bawah bitrate
-            // varian dan macet sudah terbukti, jauh sebelum
-            // rebuffer belasan kali seperti kasus HP.
-            if (bolehGanti && rasio < 0.6 && macetTerbukti)
+            // varian dan macet terbukti atau kelaparan
+            // terprediksi, jauh sebelum rebuffer belasan kali
+            // seperti kasus HP. Ember tujuan wajib sama
+            // (tujuanGanti), pilihan penonton tidak berubah.
+            if (bolehGanti && rasio < 0.6 &&
+                (macetTerbukti || darurat))
                 return Hasil(Keputusan.GANTI_CALON)
         }
         return Hasil(Keputusan.TETAP)
     }
 
     /**
-     * Naik ember Otomatis hanya bila buffer depan sehat
-     * (>=15 detik), throughput terbukti >=1,5x bitrate ember
-     * berikut, dan tidak ada rebuffer 20 detik terakhir.
+     * Naik ember Otomatis hati-hati (faktor naik 0,7):
+     * throughput efektif konservatif (min EWMA cepat/lambat,
+     * TTFB termasuk) wajib >= bitrate ember berikut / 0,7,
+     * buffer depan sehat >=15 detik, tidak ada rebuffer
+     * 20 detik terakhir, tidak naik lagi 15 detik sesudah
+     * turun dan satu ember per 15 detik (selaras durasi naik
+     * minimum Media3 existing), dan sampel segmen segar
+     * <=8 detik. Sampel basi = segmen lambat sedang terbang
+     * atau unduhan berhenti: estimasi lama tidak boleh
+     * menaikkan cap (regresi simulator naik-turun cepat
+     * 10 dtk: rebuffer 8,8 dtk tanpa rem ini, 0 dengan rem).
      * Buffer besar sesaat sesudah macet tidak cukup.
      */
     fun bolehNaik(bufferDepanMs: Long, throughputKbps: Int,
                   bitrateEmberBerikutBps: Long,
                   sejakRebufferTerakhirMs: Long,
-                  sampelSegmen: Int): Boolean =
+                  sampelSegmen: Int,
+                  sejakTurunMs: Long = Long.MAX_VALUE / 2,
+                  sejakNaikMs: Long = Long.MAX_VALUE / 2,
+                  umurSampelMs: Long = 0): Boolean =
         sampelSegmen >= 3 && bufferDepanMs >= 15_000 &&
             sejakRebufferTerakhirMs >= 20_000 &&
+            sejakTurunMs >= 15_000 && sejakNaikMs >= 15_000 &&
+            umurSampelMs <= 8_000 &&
             bitrateEmberBerikutBps > 0 &&
-            throughputKbps * 1000L >= bitrateEmberBerikutBps * 3 / 2
+            throughputKbps * 700L >= bitrateEmberBerikutBps
 
     /**
      * Tujuan ganti calon demi throughput: bersih + selaras
@@ -294,3 +426,4 @@ object AdaptifPutar {
         pemilih.parameters = b.build()
     }
 }
+
