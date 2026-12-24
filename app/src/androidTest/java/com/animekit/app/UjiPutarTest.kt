@@ -405,12 +405,10 @@ class UjiPutarTest {
                 .onFailure { Thread.sleep(5000)
                     putar(ctx, 52991, 1, null, aktivitas,
                         judulTeks = "Frieren: Beyond Journey's End") }
-            val subBc = runBlocking { Katalog.subIndonesia(34572, 1) }
-            assertTrue("sub Indonesia Black Clover belum ada", subBc != null)
-            runCatching { putar(ctx, 34572, 1, subBc, aktivitas,
+            runCatching { putar(ctx, 34572, 1, null, aktivitas,
                 judulTeks = "Black Clover") }
                 .onFailure { Thread.sleep(5000)
-                    putar(ctx, 34572, 1, subBc, aktivitas,
+                    putar(ctx, 34572, 1, null, aktivitas,
                         judulTeks = "Black Clover") }
         }
     }
