@@ -1217,9 +1217,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 .map { Subtitel.normalisasiUrl(it.url) }
                 .distinct().filter { it != utama }.take(3)
         }
+        // Terjemahan pertama server bisa melewati batas ingress
+        // tunnel +-10 dtk (502) walau pekerjaan latar server
+        // lanjut dan menghangatkan cache (Mushoku Cour2 ep1
+        // 2026-12-24). Coba terakhir dijeda 40 dtk supaya cache
+        // terjemahan sempat jadi, bukan menyerah kosong selamanya.
         val antrean = (listOf(utama to "utama") +
             cadangan.map { it to "cadangan-vtt" } +
-            listOf(utama to "utama-ulang"))
+            listOf(utama to "utama-ulang") +
+            listOf(utama to "utama-jeda"))
         var kodeTerakhir = 0
         for ((url, jalur) in antrean) {
             val (kode, hasil) = withContext(Dispatchers.IO) {
@@ -1272,6 +1278,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 return@LaunchedEffect
             }
             if (jalur == "utama" && cadangan.isEmpty()) delay(1500)
+            if (jalur == "utama-ulang") delay(40000)
         }
         cues = emptyList()
         DebugWaktu.sub(pilihanSub, 0, kodeTerakhir, "gagal") // DEBUG-WAKTU
