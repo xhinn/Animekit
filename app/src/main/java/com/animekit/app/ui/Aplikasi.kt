@@ -280,36 +280,49 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             putar = j to episodeAwal
         }
     }
+    // Sinkron katalog sampai terbukti berhasil: cache lama
+    // tampil seketika sebagai penahan, hasil segar mengganti
+    // state Beranda/Cari otomatis begitu tiba (tanpa pindah
+    // tab/buka ulang). Ronde gagal diulang jeda pendek di
+    // latar; tidak ada galat teknis yang ditampilkan.
+    var sinkronJalan by remember { mutableStateOf(false) }
+    suspend fun sinkronKatalog(paksa: Boolean) {
+        // Pemicu awal dan ON_RESUME pertama tiba bersamaan:
+        // satu ronde saja yang jalan, sisanya tidak dobel.
+        if (sinkronJalan && !paksa) return
+        sinkronJalan = true
+        try {
+            repeat(4) { ronde ->
+                val suksesSebelum = Katalog.sinkronSuksesTerakhirMs
+                val segar = Katalog.muat(ctx, paksa = paksa && ronde == 0)
+                if (segar.isNotEmpty() || katalog == null) katalog = segar
+                baruMasuk = Katalog.baruMasuk
+                bukaNotifikasi()
+                if (Katalog.sinkronSuksesTerakhirMs != suksesSebelum) return
+                if (ronde < 3) delay(4_000L)
+            }
+        } finally { sinkronJalan = false }
+    }
     LaunchedEffect(ulang) {
-        // Data lama tetap tampil selagi data baru dimuat
-        // (keepPreviousData pola REA Laftel); skeleton hanya
-        // bila belum ada data sama sekali.
         launch { Sumber.hangatkan(ctx) }
         if (katalog == null) Katalog.dariCache(ctx)?.let { katalog = it }
         baruMasuk = Katalog.baruMasuk
         bukaNotifikasi()
-        val segar = Katalog.muat(ctx, paksa = ulang > 0)
-        if (segar.isNotEmpty() || katalog == null) katalog = segar
-        baruMasuk = Katalog.baruMasuk
-        bukaNotifikasi()
+        sinkronKatalog(paksa = ulang > 0)
     }
-    // Kembali dari latar: cek versi katalog di server (throttle 60
-    // dtk). Server lebih baru = katalog+Baru Masuk diperbarui tanpa
-    // restart dan tanpa mengosongkan layar; data lama tetap tampil
-    // selagi segar dimuat. Detail/pemutar yang terbuka tidak diganggu
-    // karena objek judulnya tidak diganti.
-    var cekTerakhir by remember { mutableStateOf(System.currentTimeMillis()) }
+    // Kembali dari latar: sinkron sekarang juga. Throttle 60
+    // dtk HANYA bila sinkron terakhir terbukti berhasil sama/
+    // baru; cek pertama dan cek sesudah gagal tidak ditahan.
+    // Detail/pemutar terbuka tidak diganggu karena objek
+    // judulnya tidak diganti.
     DisposableEffect(ctx) {
         val pemilik = ctx as? androidx.activity.ComponentActivity
         val pengamat = androidx.lifecycle.LifecycleEventObserver { _, peristiwa ->
             if (peristiwa == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
-                System.currentTimeMillis() - cekTerakhir > 60_000L) {
-                cekTerakhir = System.currentTimeMillis()
-                lingkup.launch {
-                    val segar = Katalog.muat(ctx)
-                    if (segar.isNotEmpty()) katalog = segar
-                    baruMasuk = Katalog.baruMasuk
-                }
+                com.animekit.app.data.bolehCekForeground(
+                    Katalog.sinkronSuksesTerakhirMs,
+                    System.currentTimeMillis())) {
+                lingkup.launch { sinkronKatalog(paksa = false) }
             }
         }
         pemilik?.lifecycle?.addObserver(pengamat)

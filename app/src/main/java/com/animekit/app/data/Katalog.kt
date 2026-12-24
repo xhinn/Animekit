@@ -5,8 +5,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
@@ -94,6 +97,51 @@ fun versiDariTeks(teks: String): Int =
 fun bolehTimpa(versiCache: Int, versiSegar: Int): Boolean =
     versiCache <= 0 || versiSegar >= versiCache
 
+/** Hasil cek versi server. GAGAL bukan SAMA: jaringan gagal
+ *  tidak boleh dianggap katalog sudah terbaru (akar judul baru
+ *  tidak tampil 2026-12-25). */
+enum class HasilCekVersi { SAMA, LEBIH_BARU, GAGAL }
+
+fun hasilCekVersi(versiCache: Int, versiServer: Int?): HasilCekVersi =
+    when {
+        versiServer == null || versiServer <= 0 -> HasilCekVersi.GAGAL
+        versiServer > versiCache -> HasilCekVersi.LEBIH_BARU
+        else -> HasilCekVersi.SAMA
+    }
+
+/** Throttle foreground hanya sesudah sinkron TERBUKTI sama/baru
+ *  berhasil. Belum pernah sukses (0) atau sukses terakhir sudah
+ *  lewat jeda = cek sekarang juga; kegagalan tidak dicatat
+ *  sebagai sukses sehingga tidak pernah menahan cek berikut. */
+fun bolehCekForeground(suksesTerakhirMs: Long, sekarangMs: Long,
+                       jedaMs: Long = 60_000L): Boolean =
+    suksesTerakhirMs <= 0L || sekarangMs - suksesTerakhirMs >= jedaMs
+
+/** Coba ulang terbatas untuk cek versi/unduh katalog: gagal
+ *  sesaat di jaringan seluler dicoba lagi dengan jeda pendek,
+ *  bukan menyerah diam-diam sampai aplikasi dibuka ulang.
+ *  Mengembalikan null hanya bila semua percobaan gagal. */
+suspend fun <T> cobaUlangSinkron(
+    percobaan: Int = 3,
+    jedaMs: Long = 700L,
+    tidur: suspend (Long) -> Unit = { delay(it) },
+    blok: suspend () -> T?,
+): T? {
+    repeat(percobaan.coerceAtLeast(1)) { ke ->
+        blok()?.let { return it }
+        if (ke < percobaan - 1) tidur(jedaMs * (ke + 1))
+    }
+    return null
+}
+
+/** Pilih daftar yang tampil: segar hanya bila terurai utuh dan
+ *  versinya tidak mundur; selain itu cache sehat tetap tampil
+ *  (parse gagal tidak merusak yang sudah benar). */
+fun pilihKatalogAman(cache: List<Judul>?, segar: List<Judul>?,
+                     versiCache: Int, versiSegar: Int): List<Judul>? =
+    if (!segar.isNullOrEmpty() && bolehTimpa(versiCache, versiSegar))
+        segar else cache
+
 /** Normalisasi bahasaDasar katalog ke kode aplikasi:
  *  kosong/field lama = "id", in->id, zh*->zh-Hans,
  *  en-US->en dan sejenisnya. Kode lain dikembalikan apa
@@ -172,6 +220,18 @@ object Katalog {
         private set
     private val lingkupLatar =
         CoroutineScope(Dispatchers.IO + SupervisorJob())
+    /** Satu unduhan katalog pada satu waktu: pemicu awal,
+     *  foreground, dan pekerja latar tidak mengunduh dobel dan
+     *  cache lama tidak bisa menimpa hasil yang lebih baru. */
+    private val kunciMuat = Mutex()
+    /** Waktu sinkron terakhir yang TERBUKTI sama atau berhasil
+     *  mengambil yang baru. Kegagalan tidak mengisi ini. */
+    @Volatile var sinkronSuksesTerakhirMs: Long = 0L
+        private set
+
+    private fun catatSinkronSukses() {
+        sinkronSuksesTerakhirMs = System.currentTimeMillis()
+    }
 
     private fun terapkanAturan(o: JSONObject) {
         // Isi penyiap aturan/cache lama diabaikan total:
@@ -285,39 +345,59 @@ object Katalog {
      *  Dipakai supaya cache 10 menit tidak menahan judul baru:
      *  server lebih baru = ambil katalog segar sekarang. */
     suspend fun versiServer(): Int? = withContext(Dispatchers.IO) {
-        val cepat = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
-        // Status Go dari API saja.
-        val alamat = urutanBasis().map { "$it/katalog-status" }
-        for (url in alamat) {
-            val versi = runCatching {
-                cepat.newCall(Request.Builder().url(url).build())
-                    .execute().use { r ->
-                        if (!r.isSuccessful) return@use null
-                        val o = JSONObject(r.body?.string() ?: "")
-                        val d = o.optJSONObject("data") ?: o
-                        d.optInt("versi").takeIf { it > 0 }
-                    }
-            }.getOrNull()
-            if (versi != null) {
-                urutanBasis().firstOrNull { url.startsWith(it) }
-                    ?.let { catatBasisAktif(it) }
-                return@withContext versi
+        // 8 dtk per percobaan, 3 percobaan jeda pendek: cek
+        // ringan di 4G yang sesaat macet tidak langsung menyerah.
+        // no-cache supaya perantara tidak menyajikan versi basi.
+        cobaUlangSinkron(percobaan = 3, jedaMs = 600L) {
+            val cepat = http.newBuilder()
+                .callTimeout(8, TimeUnit.SECONDS).build()
+            var hasil: Int? = null
+            for (url in urutanBasis().map { "$it/katalog-status" }) {
+                val versi = runCatching {
+                    cepat.newCall(Request.Builder().url(url)
+                        .header("Cache-Control", "no-cache").build())
+                        .execute().use { r ->
+                            if (!r.isSuccessful) return@use null
+                            val o = JSONObject(r.body?.string() ?: "")
+                            val d = o.optJSONObject("data") ?: o
+                            d.optInt("versi").takeIf { it > 0 }
+                        }
+                }.getOrNull()
+                if (versi != null) {
+                    urutanBasis().firstOrNull { url.startsWith(it) }
+                        ?.let { catatBasisAktif(it) }
+                    hasil = versi
+                    break
+                }
             }
+            hasil
         }
-        null
     }
 
     private data class HasilSegar(
         val teks: String?, val dariRingkas: Boolean,
-        val ringkas304: Boolean = false)
+        val ringkas304: Boolean = false,
+        /** ETag respons segar; disimpan pemanggil HANYA sesudah
+         *  teks terurai utuh dan cache tertulis, supaya ETag
+         *  isi baru tidak pernah menempel pada cache lama. */
+        val etagBaru: String? = null)
 
-    private fun etagRingkas(ctx: Context): String =
-        ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
-            .getString("etagRingkas", "") ?: ""
+    /** ETag hanya dipercaya bila tercatat milik versi cache
+     *  yang sama. ETag lama tanpa versi pasangan (keadaan
+     *  sebelum perbaikan ini) tidak dikirim: satu unduh penuh
+     *  menyembuhkan pasangan cache+ETag yang mungkin timpang. */
+    private fun etagRingkas(ctx: Context, versiCache: Int): String {
+        val prefs = ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
+        if (versiCache <= 0 ||
+            prefs.getInt("etagVersi", 0) != versiCache) return ""
+        return prefs.getString("etagRingkas", "") ?: ""
+    }
 
-    private fun simpanEtagRingkas(ctx: Context, etag: String) {
+    private fun simpanEtagRingkas(ctx: Context, etag: String,
+                                  versi: Int = 0) {
         ctx.getSharedPreferences("katalog", Context.MODE_PRIVATE)
-            .edit().putString("etagRingkas", etag).apply()
+            .edit().putString("etagRingkas", etag)
+            .putInt("etagVersi", versi).apply()
     }
 
     /**
@@ -330,47 +410,53 @@ object Katalog {
      * cadangan). katalog.json Go TIDAK dipakai: handler itu
      * membuang masukPada/urutanMasuk/bahasaDasar/sinopsisDasar.
      */
-    private fun ambilKatalogSegar(ctx: Context, berkas: File,
-                                  pakaiEtag: Boolean): HasilSegar {
+    private suspend fun ambilKatalogSegar(
+        ctx: Context, berkas: File, pakaiEtag: Boolean,
+        versiCache: Int = 0,
+    ): HasilSegar {
         val etag = if (pakaiEtag && berkas.exists() && berkas.length() > 0)
-            etagRingkas(ctx) else ""
-        for (basis in urutanBasis()) {
-            val batas = 20L
-            val klien = http.newBuilder()
-                .callTimeout(batas, TimeUnit.SECONDS).build()
-            val hasil = runCatching {
-                val permintaan = Request.Builder()
-                    .url("$basis/katalog.ringkas")
-                if (etag.isNotBlank())
-                    permintaan.header("If-None-Match", etag)
-                klien.newCall(permintaan.build()).execute().use { r ->
-                    when {
-                        r.code == 304 -> HasilSegar(null, true, ringkas304 = true)
-                        r.isSuccessful -> {
-                            // Ringkas sudah memvalidasi baris +
-                            // poster; uraiKatalog di muat yang
-                            // mengurai teks penuh sekali saja
-                            // (dokumen 10 ribu judul, jangan
-                            // diurai dua kali di HP).
-                            val teksPenuh = r.body?.string()
-                                ?.let { Ringkas.keTeksPenuh(it) }
-                            if (teksPenuh != null) {
-                                r.header("ETag")?.takeIf { it.isNotBlank() }
-                                    ?.let { simpanEtagRingkas(ctx, it) }
-                                HasilSegar(teksPenuh, dariRingkas = true)
-                            } else null
+            etagRingkas(ctx, versiCache) else ""
+        // 25 dtk per percobaan (dokumen terkompres ~2 MB di 4G
+        // lambat), 3 percobaan jeda pendek. 304 adalah sukses
+        // dan tidak diulang; gagal jaringan/5xx/isi rusak diulang.
+        val hasil = cobaUlangSinkron(percobaan = 3, jedaMs = 800L) {
+            var satu: HasilSegar? = null
+            for (basis in urutanBasis()) {
+                val klien = http.newBuilder()
+                    .callTimeout(25, TimeUnit.SECONDS).build()
+                satu = runCatching {
+                    val permintaan = Request.Builder()
+                        .url("$basis/katalog.ringkas")
+                        .header("Cache-Control", "no-cache")
+                    if (etag.isNotBlank())
+                        permintaan.header("If-None-Match", etag)
+                    klien.newCall(permintaan.build()).execute().use { r ->
+                        when {
+                            r.code == 304 ->
+                                HasilSegar(null, true, ringkas304 = true)
+                            r.isSuccessful -> {
+                                val teksPenuh = r.body?.string()
+                                    ?.let { Ringkas.keTeksPenuh(it) }
+                                if (teksPenuh != null) HasilSegar(
+                                    teksPenuh, dariRingkas = true,
+                                    etagBaru = r.header("ETag")
+                                        ?.takeIf { it.isNotBlank() })
+                                else null
+                            }
+                            else -> null
                         }
-                        else -> null
                     }
+                }.getOrNull()
+                if (satu != null) {
+                    catatBasisAktif(basis)
+                    break
                 }
-            }.getOrNull()
-            if (hasil != null) {
-                catatBasisAktif(basis)
-                return hasil
             }
+            satu
         }
-        // API gagal: teks null, muat() jatuh ke cache disk.
-        return HasilSegar(null, dariRingkas = false)
+        // Semua percobaan gagal: teks null, muat() memakai cache
+        // disk dan TIDAK menandai sinkron berhasil.
+        return hasil ?: HasilSegar(null, dariRingkas = false)
     }
 
     /** Katalog dari cache disk (tanpa jaringan); null bila belum ada/rusak. */
@@ -385,108 +471,142 @@ object Katalog {
         }.getOrNull()
     }
 
-    suspend fun muat(ctx: Context, paksa: Boolean = false): List<Judul> = withContext(Dispatchers.IO) {
+    /**
+     * Muat katalog dengan sinkron langsung:
+     * - cache tampil seketika dari disk (dariCache di UI), lalu
+     *   fungsi ini membuktikan ke server apakah ada yang baru;
+     * - ada ETag: langsung permintaan bersyarat (304 kecil bila
+     *   sama, isi penuh bila berubah), tanpa cek status berurutan
+     *   yang menambah satu perjalanan jaringan;
+     * - tanpa ETag: cek versi dulu supaya tidak unduh penuh
+     *   percuma; cek GAGAL bukan berarti sama, tetap unduh;
+     * - gagal jaringan tidak menandai sinkron berhasil, jadi
+     *   pemicu berikut (foreground/ulang UI) langsung mencoba
+     *   lagi, tidak ditahan throttle;
+     * - aturan disegarkan di latar dan TIDAK ditunggu, katalog
+     *   segar mengganti UI begitu terurai.
+     */
+    suspend fun muat(ctx: Context, paksa: Boolean = false): List<Judul> =
+        kunciMuat.withLock { muatDalam(ctx, paksa) }
+
+    private suspend fun muatDalam(
+        ctx: Context, paksa: Boolean,
+    ): List<Judul> = withContext(Dispatchers.IO) {
         konteks = ctx.applicationContext
         muatAturanCache(ctx)
+        lingkupLatar.launch { segarkanAturan(ctx) }
         val berkas = File(ctx.filesDir, "katalog.json")
-        // Cache pola REA Laftel: data segar 10 menit dipakai dulu
-        // tanpa jaringan (data lama tampil seketika), sesudah itu
-        // segarkan di belakang. Coba Lagi memaksa ambil baru.
-        if (!paksa && berkas.exists() &&
-            System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L) {
-            val teksCache = runCatching { berkas.readText() }.getOrDefault("")
-            val daftarCache = runCatching { uraiKatalog(teksCache) }.getOrNull()
-                ?.takeIf { it.isNotEmpty() }
-            if (daftarCache != null) {
-                catatVersi(ctx, teksCache)
-                muatBaruMasuk(ctx, daftarCache)
-                val vServer = versiServer()
-                if (vServer == null || vServer <= versiKatalog) {
-                    // Aturan SELALU disegarkan di latar walau
-                    // katalog segar: alamat penyiap/sumber bisa
-                    // berubah tanpa katalog berubah.
-                    lingkupLatar.launch { segarkanAturan(ctx) }
-                    return@withContext daftarCache
-                }
-                // Server lebih baru: jatuh ke pengambilan segar di bawah
-                // walau cache belum 10 menit, supaya judul/episode baru
-                // langsung terlihat tanpa menunggu cache kedaluwarsa.
-            }
-        }
-        // Aturan jarak jauh dan katalog diambil PARALEL, bukan berurutan.
-        val (hasilSegar, _) = coroutineScope {
-            val aturan = async { segarkanAturan(ctx) }
-            val katalogTeks = async { ambilKatalogSegar(ctx, berkas, pakaiEtag = true) }
-            katalogTeks.await() to aturan.await()
-        }
-        var segar = hasilSegar.teks
-        var dariRingkas = hasilSegar.dariRingkas
-        if (hasilSegar.ringkas304) {
-            // ETag sama: katalog cache masih persis katalog Go.
-            // Segarkan cap waktu cache dan pakai isinya; cache
-            // rusak/hilang berarti ETag tidak boleh dipercaya,
-            // ambil ulang penuh tanpa If-None-Match.
-            val teksCache304 = runCatching { berkas.readText() }.getOrNull()
-            val daftar304 = teksCache304?.let {
-                runCatching { uraiKatalog(it) }.getOrNull()
-            }?.takeIf { it.isNotEmpty() }
-            if (daftar304 != null && teksCache304 != null) {
-                runCatching { berkas.setLastModified(System.currentTimeMillis()) }
-                catatVersi(ctx, teksCache304)
-                muatBaruMasuk(ctx, daftar304)
-                return@withContext daftar304
-            }
-            simpanEtagRingkas(ctx, "")
-            val ulang = ambilKatalogSegar(ctx, berkas, pakaiEtag = false)
-            segar = ulang.teks
-            dariRingkas = ulang.dariRingkas
-        }
-        // Cache hanya ditimpa bila respons benar-benar katalog; respons rusak
-        // (HTML portal WiFi, JSON terpotong) jatuh ke cache lama.
         fun urai(teks: String?): List<Judul>? = runCatching {
             teks?.let { uraiKatalog(it) }?.takeIf { it.isNotEmpty() }
         }.getOrNull()
-        val teksSegar = segar
-        urai(teksSegar)?.let { daftarSegar ->
-            val teksCacheLama = runCatching { berkas.readText() }.getOrNull()
-            val versiCache = teksCacheLama?.let { versiDariTeks(it) } ?: 0
-            val versiSegar = versiDariTeks(teksSegar!!)
-            if (!bolehTimpa(versiCache, versiSegar)) {
-                // Katalog segar lebih lama dari cache: jangan timpa,
-                // jangan tampilkan katalog mundur.
-                val lama = urai(teksCacheLama)
-                if (lama != null) {
-                    catatVersi(ctx, teksCacheLama!!)
-                    muatBaruMasuk(ctx, lama)
-                    return@withContext lama
+
+        // Cache dibaca sekali; urainya malas (lazy) supaya
+        // unduhan jaringan mulai duluan dan urai cache berjalan
+        // bersamaan, bukan antre di depan jaringan. Hasil urai
+        // dipakai ulang untuk tampil, diff, dan jalan pulang:
+        // dokumen 10 ribu judul tidak diurai tiga kali di HP.
+        val teksCacheAwal = runCatching { berkas.readText() }.getOrNull()
+        val daftarCacheAwal: List<Judul>? by lazy { urai(teksCacheAwal) }
+        val versiCacheAwal = teksCacheAwal?.let { versiDariTeks(it) } ?: 0
+        if (teksCacheAwal != null) catatVersi(ctx, teksCacheAwal)
+        val cacheSegarUmur = berkas.exists() &&
+            System.currentTimeMillis() - berkas.lastModified() < 10 * 60 * 1000L
+
+        // Tanpa ETag dan cache masih muda: cek versi ringan dulu.
+        // Sama terbukti = selesai; lebih baru/gagal = unduh.
+        var versiTarget = 0
+        if (!paksa && cacheSegarUmur && teksCacheAwal != null &&
+            etagRingkas(ctx, versiCacheAwal).isBlank()) {
+            val vServer = versiServer()
+            when (hasilCekVersi(versiCacheAwal, vServer)) {
+                HasilCekVersi.SAMA -> daftarCacheAwal?.let {
+                    muatBaruMasuk(ctx, it)
+                    catatSinkronSukses()
+                    return@withContext it
                 }
+                HasilCekVersi.LEBIH_BARU -> versiTarget = vServer ?: 0
+                HasilCekVersi.GAGAL -> Unit // tetap unduh bersyarat
             }
-            // Diff SEBELUM cache ditimpa: inilah sumber entri baru.
-            val daftarLama = urai(teksCacheLama)
-            val diff = if (daftarLama != null) diffBaru(daftarLama, daftarSegar)
-                else emptyList()
-            // Tulis ke berkas sementara dulu supaya cache tidak setengah jadi.
-            runCatching {
+        }
+
+        // Unduhan mulai sekarang; urai cache berjalan bersamaan
+        // di utas ini selagi jaringan bekerja.
+        var hasilSegar = coroutineScope {
+            val unduhan = async {
+                ambilKatalogSegar(ctx, berkas, pakaiEtag = true,
+                    versiCache = versiCacheAwal)
+            }
+            daftarCacheAwal?.let { muatBaruMasuk(ctx, it) }
+            unduhan.await()
+        }
+        if (hasilSegar.ringkas304) {
+            // 304 hanya dipercaya bila cache utuh dan tidak lebih
+            // lama dari versi target yang sudah terbukti dari
+            // status; selain itu ETag basi/racun, ambil penuh.
+            val cache304 = daftarCacheAwal
+            if (cache304 != null && teksCacheAwal != null &&
+                versiCacheAwal >= versiTarget) {
+                runCatching {
+                    berkas.setLastModified(System.currentTimeMillis())
+                }
+                catatSinkronSukses()
+                return@withContext cache304
+            }
+            simpanEtagRingkas(ctx, "")
+            hasilSegar = ambilKatalogSegar(ctx, berkas, pakaiEtag = false)
+        }
+
+        val teksSegar = hasilSegar.teks
+        val daftarSegar = urai(teksSegar)
+        if (daftarSegar != null && teksSegar != null) {
+            val versiSegar = versiDariTeks(teksSegar)
+            val cacheLama = daftarCacheAwal
+            val pilihan = pilihKatalogAman(
+                cacheLama, daftarSegar, versiCacheAwal, versiSegar)
+            if (pilihan === cacheLama && cacheLama != null) {
+                // Segar lebih lama dari cache: jangan tampilkan
+                // katalog mundur. Server terbukti tidak lebih
+                // baru, jadi throttle foreground boleh berlaku.
+                catatSinkronSukses()
+                return@withContext cacheLama
+            }
+            val diff = if (cacheLama != null)
+                diffBaru(cacheLama, daftarSegar) else emptyList()
+            // Tulis sementara lalu ganti atomik; ETag baru hanya
+            // disimpan sesudah tulisan berhasil.
+            val tertulis = runCatching {
                 val sementara = File(ctx.filesDir, "katalog.tmp")
                 sementara.writeText(teksSegar)
                 check(sementara.renameTo(berkas))
+                true
+            }.getOrDefault(false)
+            if (tertulis) {
+                if (hasilSegar.dariRingkas && hasilSegar.etagBaru != null)
+                    simpanEtagRingkas(ctx, hasilSegar.etagBaru, versiSegar)
+                else if (!hasilSegar.dariRingkas)
+                    simpanEtagRingkas(ctx, "")
+            } else {
+                // Isi segar tetap ditampilkan sesi ini, tetapi
+                // ETag-nya tidak disimpan: unduhan berikut harus
+                // mengambil penuh lagi, bukan 304 ke cache lama.
+                simpanEtagRingkas(ctx, "")
             }
-            // Cache kini bukan hasil ringkas: ETag lama tidak
-            // boleh menghasilkan 304 untuk isi yang berbeda.
-            if (!dariRingkas) simpanEtagRingkas(ctx, "")
             catatVersi(ctx, teksSegar)
             when {
                 diff.isNotEmpty() -> simpanBaruMasuk(ctx, diff, versiSegar)
-                // Tanpa cache lama tidak ada diff terbukti:
-                // jangan karang dari ekor katalog.
-                daftarLama == null -> simpanBaruMasuk(ctx, emptyList(), versiSegar)
+                cacheLama == null ->
+                    simpanBaruMasuk(ctx, emptyList(), versiSegar)
                 else -> muatBaruMasuk(ctx, daftarSegar)
             }
+            catatSinkronSukses()
             return@withContext daftarSegar
         }
-        val teksCache = runCatching { berkas.readText() }.getOrNull()
-        teksCache?.let { catatVersi(ctx, it) }
-        urai(teksCache) ?: emptyList()
+
+        // Unduhan/urai gagal: cache sehat tetap tampil, ETag
+        // dibuang supaya percobaan berikut mengambil penuh, dan
+        // sinkron TIDAK ditandai berhasil.
+        if (teksSegar != null) simpanEtagRingkas(ctx, "")
+        daftarCacheAwal ?: emptyList()
     }
 
     private fun uraiKatalog(teks: String): List<Judul> {
