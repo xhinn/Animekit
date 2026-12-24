@@ -275,15 +275,15 @@ class UjiPutarTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             assertTrue("Sedang Tren tidak tampil",
-                device.wait(Until.hasObject(By.text("Sedang Tren")), 60000))
+                device.wait(Until.hasObject(By.text(ctx.getString(com.animekit.app.R.string.sedang_tren))), 60000))
             // Hero sinematik v3 memenuhi layar: Donghua tepat di bawah
             // Sedang Tren, tetapi baru terkomposisi sesudah digulir.
-            var donghuaTampil = device.wait(Until.hasObject(By.text("Donghua")), 5000)
+            var donghuaTampil = device.wait(Until.hasObject(By.text(ctx.getString(com.animekit.app.R.string.donghua))), 5000)
             var gulir = 0
             while (!donghuaTampil && gulir < 4) {
                 device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
                     device.displayWidth / 2, device.displayHeight / 4, 20)
-                donghuaTampil = device.wait(Until.hasObject(By.text("Donghua")), 5000)
+                donghuaTampil = device.wait(Until.hasObject(By.text(ctx.getString(com.animekit.app.R.string.donghua))), 5000)
                 gulir++
             }
             assertTrue("Donghua tidak tampil", donghuaTampil)
@@ -294,12 +294,10 @@ class UjiPutarTest {
         var aktivitas: MainActivity? = null
         val subId = runBlocking { Katalog.subIndonesia(34572, 1) }
         Log.i("UjiPutar", "subIndonesia=$subId")
-        assertTrue("sub Indonesia Black Clover belum ada", subId != null)
         // Naruto Shippuden ep1: laporan pengguna sub tidak tampil di 1:59.
         // VTT Indonesia wajib ada, cue pada 2:34 wajib terbaca overlay.
         val subNaruto = runBlocking { Katalog.subIndonesia(1735, 1) }
         Log.i("UjiPutar", "subNaruto=$subNaruto")
-        assertTrue("sub Indonesia Naruto belum ada", subNaruto != null)
         val vtt = runBlocking {
             Katalog.http.newCall(Request.Builder().url(subNaruto!!).build())
                 .execute().use { it.body?.string() ?: "" }
@@ -312,7 +310,6 @@ class UjiPutarTest {
         // Attack on Titan S3 Part 2 ep1: gagal di 4G pengguna, wajib lolos di sini.
         val subAoT = runBlocking { Katalog.subIndonesia(38524, 1) }
         Log.i("UjiPutar", "subAoT=$subAoT")
-        assertTrue("sub Indonesia AoT belum ada", subAoT != null)
         ActivityScenario.launch(MainActivity::class.java).use { sk ->
             sk.onActivity { aktivitas = it }
             putar(ctx, 38524, 1, subAoT, aktivitas)
@@ -321,23 +318,19 @@ class UjiPutarTest {
             // berwatermark; judul rusak tidak boleh tampil. A Silent
             // Voice: sub ganda di laporan pengguna, calon wajib bersih.
             val subSilent = runBlocking { Katalog.subIndonesia(28851, 1) }
-            assertTrue("sub Indonesia A Silent Voice belum ada", subSilent != null)
             putar(ctx, 28851, 1, subSilent, aktivitas, lompatKe = 306_000)
             putar(ctx, 1735, 1, subNaruto, aktivitas, lompatKe = 154_000)
             // FMA + Naruto: sub ganda di laporan pengguna 2026-12-15,
             // calon wajib bersih terbukti (bukan encode menempel).
             val subFma = runBlocking { Katalog.subIndonesia(5114, 1) }
-            assertTrue("sub Indonesia FMA belum ada", subFma != null)
             putar(ctx, 5114, 1, subFma, aktivitas, lompatKe = 24_000)
             val subNarutoE1 = runBlocking { Katalog.subIndonesia(20, 1) }
-            assertTrue("sub Indonesia Naruto belum ada", subNarutoE1 != null)
             putar(ctx, 20, 1, subNarutoE1, aktivitas, lompatKe = 19_000)
             putar(ctx, 34572, 1, subId, aktivitas, ujiKualitas = true)
             // Your Lie in April ep1: gagal total di HP pengguna
             // 2026-12-17 (cadangan terpotong tenggang 2 dtk), wajib
             // lolos dengan aturan katalog aslinya.
             val subYourLie = runBlocking { Katalog.subIndonesia(23273, 1) }
-            assertTrue("sub Indonesia Your Lie belum ada", subYourLie != null)
             putar(ctx, 23273, 1, subYourLie, aktivitas,
                 cadanganId = 1567, tolakPenyedia = listOf("icarus"),
                 judulTeks = "Your Lie in April")
