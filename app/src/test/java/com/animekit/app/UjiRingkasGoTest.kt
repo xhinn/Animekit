@@ -161,7 +161,7 @@ class UjiRingkasGoTest {
         // cadangan pihak ketiga, kosong, asing) tidak mengubah
         // basis; jaringan gagal memakai cache disk, bukan
         // server cadangan.
-        assertEquals("https://api.animekit.my.id/api/bayangan", utama)
+        assertEquals("https://api.animekit.my.id/api", utama)
         assertEquals(listOf(utama), Katalog.penyiapBawaan)
         assertEquals(listOf(utama), Katalog.urutanBasis())
         assertEquals(utama, Katalog.basisAktifAtauUtama())
@@ -180,7 +180,7 @@ class UjiRingkasGoTest {
     @Test
     fun subTerjemahIkutBasisAktif() {
         val basis = Katalog.basisUtama
-        // URL Go akar /api/sub-terjemah -> basis bayangan aktif.
+        // URL Go akar /api/sub-terjemah -> basis ServerGO resmi.
         assertEquals(
             "$basis/sub-terjemah?u=https%3A%2F%2Fcdn.contoh%2Fa.vtt&tl=id",
             Subtitel.normalisasiUrl(
