@@ -368,5 +368,4 @@
     <string name="selesai_folder_aplikasi">完了・検証済み %1$s、音声%2$s、アプリフォルダ内: %3$s</string>
     <string name="episode_jumlah">%1$d話</string>
     <string name="galat_kualitas_pilih_lain_detail">このエピソードでは%1$dpを利用できません。削除して別の画質を選んでください。（%2$s）</string>
-    <string name="video">動画</string>
 </resources>

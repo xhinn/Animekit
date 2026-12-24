@@ -368,5 +368,4 @@
     <string name="selesai_folder_aplikasi">पूरा और सत्यापित %1$s, ऑडियो %2$s ऐप फ़ोल्डर में: %3$s</string>
     <string name="episode_jumlah">%1$d एपिसोड</string>
     <string name="galat_kualitas_pilih_lain_detail">इस एपिसोड के लिए %1$dp गुणवत्ता उपलब्ध नहीं है। हटाकर दूसरी गुणवत्ता चुनें। (%2$s)</string>
-    <string name="video">वीडियो</string>
 </resources>
