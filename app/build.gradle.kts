@@ -102,6 +102,14 @@ android {
             "id", "en", "es", "pt", "fr", "de",
             "ja", "ko", "b+zh+Hans", "hi", "ar")
     }
+    if (universalArm) {
+        // Universal hanya ARM: buang native lib x86/x86_64 dependensi.
+        packaging {
+            jniLibs {
+                excludes += listOf("lib/x86/**", "lib/x86_64/**")
+            }
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
