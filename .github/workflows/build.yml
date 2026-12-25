@@ -2,25 +2,71 @@ name: Build Animekit
 on:
   push:
     branches: [main]
+    # Perubahan dokumentasi/desain/release-saja tidak perlu build+emulator debug.
+    # paths-ignore hanya melewati run bila SEMUA berkas berubah cocok pola ini.
+    paths-ignore:
+      - "**.md"
+      - "desain/**"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 permissions:
   contents: read
+# Push baru membatalkan run push lama di ref yang sama; dispatch manual tidak dibatalkan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          # Cache Gradle hanya ditulis run push main; dispatch membaca saja.
+          cache-read-only: ${{ github.event_name != 'push' }}
       - name: Audit, tes unit, build APK
+        timeout-minutes: 18
         run: ./gradlew auditBahasa testDebugUnitTest assembleDebug --stacktrace
-      - name: Lint
+      - name: Lint (laporan, baseline eksplisit)
+        id: lint
+        timeout-minutes: 10
         continue-on-error: true
         run: ./gradlew lintDebug --stacktrace
+      - name: Gerbang lint baseline 76 error lama
+        if: always()
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+        run: |
+          # Lint belum bersih: 76 error lama diketahui. Gerbang ini jujur:
+          # error BARU di atas baseline menggagalkan run, bukan disembunyikan
+          # continue-on-error. Turunkan baseline bila error lama berkurang.
+          BASELINE=76
+          LAPORAN=app/build/reports/lint-results-debug.xml
+          if [ ! -f "$LAPORAN" ]; then
+            echo "::error::Laporan lint tidak ada (outcome lint: $LINT_OUTCOME)"
+            exit 1
+          fi
+          ERROR=$(grep -c 'severity="Error"' "$LAPORAN" || true)
+          WARNING=$(grep -c 'severity="Warning"' "$LAPORAN" || true)
+          echo "Lint: $ERROR error, $WARNING warning (baseline error: $BASELINE)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ERROR" -gt "$BASELINE" ]; then
+            echo "::error::Lint error naik: $ERROR > baseline $BASELINE. Error baru harus diperbaiki."
+            exit 1
+          fi
+          if [ "$ERROR" -lt "$BASELINE" ]; then
+            echo "::warning::Lint error turun ke $ERROR; turunkan BASELINE di build.yml menjadi $ERROR."
+          fi
       - name: Ringkasan resolusi dependensi
+        timeout-minutes: 5
         run: |
           ./gradlew :app:dependencies --configuration debugRuntimeClasspath > dependensi.txt 2>&1 || true
           grep -E 'okhttp|kotlinx-coroutines|kotlin-stdlib|media3|coil|compose-bom|material3:|core-ktx|activity-compose|lifecycle-runtime|work-runtime' dependensi.txt | sort -u > ringkasan-dependensi.txt || true
@@ -33,35 +79,54 @@ jobs:
             app/build/reports/lint-results-debug.*
             ringkasan-dependensi.txt
           if-no-files-found: ignore
-      - name: Siapkan APK arm64
+          retention-days: 7
+      - name: Siapkan APK arm64 dan ringkasan
         run: |
           mkdir -p keluaran
-          ls -lh app/build/outputs/apk/debug/
           cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk keluaran/Animekit-1.0.0.apk
+          UKURAN=$(stat -c%s keluaran/Animekit-1.0.0.apk)
+          SHA=$(sha256sum keluaran/Animekit-1.0.0.apk | cut -d' ' -f1)
+          {
+            echo "### APK DEBUG arm64"
+            echo ""
+            echo "| Berkas | Ukuran (byte) | SHA-256 |"
+            echo "|---|---:|---|"
+            echo "| Animekit-1.0.0.apk | $UKURAN | \`$SHA\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
           ls -lh keluaran/
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit
           path: keluaran/Animekit-1.0.0.apk
           if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
   uji-putar:
     name: Uji putar emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
       - name: Aktifkan KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Uji instrumentasi
-        uses: reactivecircus/android-emulator-runner@v2.38.0
+        timeout-minutes: 25
+        # Action pihak ketiga dipin SHA commit penuh (v2.38.0).
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
           arch: x86_64
@@ -76,3 +141,4 @@ jobs:
           name: logcat-uji-putar
           path: logcat-uji.txt
           if-no-files-found: ignore
+          retention-days: 7

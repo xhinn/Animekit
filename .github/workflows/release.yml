@@ -3,18 +3,31 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Release manual tidak pernah dibatalkan run berikutnya; antre saja.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-release:
-    name: Build release arm64
+    name: Build release 32bit 64bit universal
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.5.0
-      - name: Audit, tes unit release, build release
+        with:
+          # Release manual membaca cache dari push main, tidak menulis cache.
+          cache-read-only: true
+      - name: Audit, tes unit, build release 32bit dan 64bit
+        timeout-minutes: 20
         run: ./gradlew auditBahasa testDebugUnitTest assembleRelease --stacktrace
       - name: Siapkan APK release 32bit dan 64bit
         run: |
@@ -23,30 +36,73 @@ jobs:
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk keluaran/Animekit-1.0.0-32bit.apk
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.0.0-64bit.apk
       - name: Build universal ARM 32bit+64bit
+        timeout-minutes: 15
         run: ./gradlew assembleRelease -PuniversalArm=true --stacktrace
-      - name: Siapkan APK universal dan verifikasi tanda tangan
+      - name: Siapkan universal, verifikasi ABI tanda tangan paket, ringkasan
         run: |
-          ls -lh app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.0.0-universal.apk
-          ls -l keluaran/
-          sha256sum keluaran/*.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          for f in keluaran/*.apk; do echo "== $f"; "$APKSIGNER" verify --print-certs "$f"; done
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          # Sidik jari publik sertifikat keystore debug tetap (bukan rahasia):
+          # release uji ini memang bertanda tangan debug agar pasang menimpa.
+          CERT_HARAP=362a8d326ec00b8023b1e7716840a012220e3b98a0a24a643d495ea3e349ccec
+          cek() {
+            berkas="$1"; abi_harap="$2"
+            abi=$(unzip -Z1 "$berkas" | grep '^lib/' | cut -d/ -f2 | sort -u | paste -sd' ' -)
+            if [ "$abi" != "$abi_harap" ]; then
+              echo "::error::$berkas ABI '$abi' != harap '$abi_harap'"; exit 1
+            fi
+            cert=$("$APKSIGNER" verify --print-certs "$berkas" | grep -i 'SHA-256 digest' | head -1 | grep -oE '[0-9a-fA-F]{64}' | tr 'A-F' 'a-f')
+            if [ "$cert" != "$CERT_HARAP" ]; then
+              echo "::error::$berkas sertifikat $cert != keystore debug tetap"; exit 1
+            fi
+            badging=$("$AAPT2" dump badging "$berkas" | head -1)
+            echo "$badging" | grep -q "name='com.animekit.app'" || { echo "::error::$berkas paket salah: $badging"; exit 1; }
+            echo "$badging" | grep -q "versionName='1.0.0'" || { echo "::error::$berkas versi salah: $badging"; exit 1; }
+            echo "OK $berkas ABI=[$abi] cert=debug-tetap paket=com.animekit.app versi=1.0.0"
+          }
+          cek keluaran/Animekit-1.0.0-32bit.apk "armeabi-v7a"
+          cek keluaran/Animekit-1.0.0-64bit.apk "arm64-v8a"
+          cek keluaran/Animekit-1.0.0-universal.apk "arm64-v8a armeabi-v7a"
+          (cd keluaran && sha256sum Animekit-1.0.0-32bit.apk Animekit-1.0.0-64bit.apk Animekit-1.0.0-universal.apk > SHA256SUMS.txt)
+          {
+            echo "### APK release (tanda tangan debug tetap, artifact saja)"
+            echo ""
+            echo "| Berkas | ABI | Ukuran (byte) | SHA-256 |"
+            echo "|---|---|---:|---|"
+            for f in 32bit:armeabi-v7a 64bit:arm64-v8a universal:armeabi-v7a+arm64-v8a; do
+              nama="Animekit-1.0.0-${f%%:*}.apk"
+              echo "| $nama | ${f##*:} | $(stat -c%s "keluaran/$nama") | \`$(sha256sum "keluaran/$nama" | cut -d' ' -f1)\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l keluaran/ && cat keluaran/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-32bit
           path: keluaran/Animekit-1.0.0-32bit.apk
           if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-64bit
           path: keluaran/Animekit-1.0.0-64bit.apk
           if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-universal-arm
           path: keluaran/Animekit-1.0.0-universal.apk
           if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Animekit-release-checksum
+          path: keluaran/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -56,24 +112,33 @@ jobs:
             app/build/outputs/mapping/release/resources.txt
             app/build/outputs/mapping/release/usage.txt
           if-no-files-found: ignore
+          retention-days: 14
   uji-release:
     name: Uji release emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-read-only: true
       - name: Aktifkan KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Uji instrumentasi release
-        uses: reactivecircus/android-emulator-runner@v2.38.0
+        timeout-minutes: 32
+        # Action pihak ketiga dipin SHA commit penuh (v2.38.0).
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
           arch: x86_64
@@ -103,3 +168,4 @@ jobs:
             ui-release.xml
             mulai-release.txt
           if-no-files-found: ignore
+          retention-days: 7
