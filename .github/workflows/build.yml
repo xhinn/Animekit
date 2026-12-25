@@ -11,6 +11,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Semua artifact retention-days: 1 (minimum GitHub) agar otomatis terhapus
+# sesudah 1 hari. Tautan unduhan di luar repo punya kedaluwarsa terpisah.
 # Push baru membatalkan run push lama di ref yang sama; dispatch manual tidak dibatalkan.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -79,7 +81,7 @@ jobs:
             app/build/reports/lint-results-debug.*
             ringkasan-dependensi.txt
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
       - name: Siapkan APK arm64 dan ringkasan
         run: |
           mkdir -p keluaran
@@ -99,7 +101,7 @@ jobs:
           name: Animekit
           path: keluaran/Animekit-1.0.0.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
           compression-level: 0
   uji-putar:
     name: Uji putar emulator
@@ -141,4 +143,4 @@ jobs:
           name: logcat-uji-putar
           path: logcat-uji.txt
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1

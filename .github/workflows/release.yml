@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Semua artifact retention-days: 1 (minimum GitHub) agar otomatis terhapus
+# sesudah 1 hari. Tautan unduhan di luar repo punya kedaluwarsa terpisah.
 # Release manual tidak pernah dibatalkan run berikutnya; antre saja.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -81,28 +83,28 @@ jobs:
           name: Animekit-release-32bit
           path: keluaran/Animekit-1.0.0-32bit.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-64bit
           path: keluaran/Animekit-1.0.0-64bit.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-universal-arm
           path: keluaran/Animekit-1.0.0-universal.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-checksum
           path: keluaran/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -112,7 +114,7 @@ jobs:
             app/build/outputs/mapping/release/resources.txt
             app/build/outputs/mapping/release/usage.txt
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1
   uji-release:
     name: Uji release emulator
     runs-on: ubuntu-24.04
@@ -168,4 +170,4 @@ jobs:
             ui-release.xml
             mulai-release.txt
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
