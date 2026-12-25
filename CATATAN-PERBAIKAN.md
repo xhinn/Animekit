@@ -6,6 +6,21 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #014 Menu titik tiga pemutar di dalam video
+- Tanggal: 2026-12-25
+- Oleh: Claude (zip menu-fix v10), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Perbaiki menu pemutar
+- Perubahan:
+  - Panel pengaturan jadi kolom kanan di dalam kotak video: potret 164 dp, lanskap 240 dp, latar hitam pekat, tanpa tombol X di halaman utama panel
+  - Kontrol pemutar tetap tampil saat panel terbuka; ketuk video, area bawah video (potret), mundur/maju/jeda/seek/layar penuh menutup panel
+  - Panel audio & subtitel jadi kotak kecil di tengah (maks 280x190 dp lanskap), hitam pekat garis abu, teks 13 sp, baris trek ringkas, centang 18 dp, pilihan aktif tebal putih dan nonaktif abu
+- File: app/src/main/java/com/animekit/app/pemutar/LayarPutar.kt
+- Alasan: Menu tidak menutupi seluruh video dan tombol tetap di posisi asli
+- Cara memeriksa: Putar episode, ketuk titik tiga di potret dan lanskap; menu di kanan dalam video, ketuk video menutup menu; buka Audio & Subtitel, kotak kecil di tengah
+- Sengaja tidak diubah: Badge LAST, thumbnail episode, panah Detail, Google login, workflow artifact app-*
+
+
 ## #013 Kotak abu-abu di tab masih muncul
 - Tanggal: 2026-12-25
 - Oleh: Claude
