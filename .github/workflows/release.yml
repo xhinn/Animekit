@@ -1,4 +1,4 @@
-name: Build Release Animekit
+name: Build release app
 on:
   workflow_dispatch:
 permissions:
@@ -80,35 +80,35 @@ jobs:
           ls -l keluaran/ && cat keluaran/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Animekit-release-32bit
+          name: app-release-32bit
           path: keluaran/Animekit-1.0.0-32bit.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Animekit-release-64bit
+          name: app-release-64bit
           path: keluaran/Animekit-1.0.0-64bit.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Animekit-release-universal-arm
+          name: app-release-universal
           path: keluaran/Animekit-1.0.0-universal.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Animekit-release-checksum
+          name: app-release-checksum
           path: keluaran/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 1
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: laporan-release
+          name: app-report-release
           path: |
             app/build/outputs/mapping/release/mapping.txt
             app/build/outputs/mapping/release/resources.txt
@@ -163,7 +163,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: logcat-uji-release
+          name: app-logcat-release
           path: |
             logcat-uji-release.txt
             tangkapan-release.png
