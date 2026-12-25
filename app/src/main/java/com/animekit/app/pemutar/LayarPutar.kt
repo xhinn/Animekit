@@ -1876,10 +1876,55 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // hanya skala (UkPotret / UkLanskap) yang berbeda.
     val uk = if (layarPenuh) UkLanskap else UkPotret
     val judulBar = judul.judul + "  ·  " + ctx.getString(com.animekit.app.R.string.episode_nomor, episode)
-    val kontrolTampil = !gagal && (tampil || !ingin || !bingkai) && !terkunci && !layarBerikut &&
-        !panel && panelBawah.isEmpty()
+    val kontrolTampil = !gagal && (tampil || panel || !ingin || !bingkai) && !terkunci && !layarBerikut &&
+        panelBawah.isEmpty()
     val aKontrol by animateFloatAsState(if (kontrolTampil) 1f else 0f,
         tween(100), label = "kontrol") // REA animasi kontrol 100
+    val menuTitikTiga: @Composable (Modifier) -> Unit = { m ->
+            if (panel) PanelPengaturan(
+                kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
+                kualitasPilih = kualitasPilih,
+                onKualitas = { h ->
+                    // Mode disimpan persisten. Otomatis (0): lepas
+                    // kunci di jalur kini, ABR menyesuaikan, tidak
+                    // pindah calon. Manual: ember dikunci; ada di
+                    // jalur kini = kunci trek, tidak ada = pindah
+                    // calon yang punya ember itu.
+                    kualitasPilih = h
+                    kualitasManual = h != Kualitas.OTOMATIS
+                    panel = false
+                    Simpanan.ubahModeKualitas(ctx, h)
+                    DebugWaktu.modeKualitas(h) // DEBUG-WAKTU
+                    sudahPindahKualitas = false; sudahKunciAwal = false
+                    sudahBatasTanpaEmber = false
+                    val tujuan = if (h == Kualitas.OTOMATIS) null
+                        else Kualitas.calonUntuk(calon, h, indeks)
+                    if (h == Kualitas.OTOMATIS) {
+                        if (emberMaksOtomatis.value == 0)
+                            emberMaksOtomatis.value = capAwalOtomatis(
+                                Kualitas.tersedia(player))
+                        AdaptifPutar.terapkanBatasOtomatis(
+                            player, pemilih, emberMaksOtomatis.value)
+                    } else if (tujuan == null || tujuan == indeks)
+                        Kualitas.pilih(player, pemilih, h)
+                    else gantiCalon(tujuan, blacklist = false)
+                },
+                kecepatan = kecepatan,
+                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
+                otomatis = otomatisBerikut,
+                onOtomatis = { v -> otomatisBerikut = v
+                    Simpanan.ubahPengaturan(ctx, "otomatis", v) },
+                lewati = lewatiOtomatis,
+                onLewati = { v -> lewatiOtomatis = v
+                    Simpanan.ubahPengaturan(ctx, "lewati", v) },
+                layarPenuh = layarPenuh,
+                onAudio = { panel = false; panelBawah = "audio" },
+                onEpisode = { panel = false; panelBawah = "episode" },
+                onKunci = { panel = false; terkunci = true; tampil = false },
+                onTutup = { panel = false },
+                modifier = m)
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(if (layarPenuh) Color.Black else Krem)
         .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())) {
         Box(Modifier.fillMaxWidth()
@@ -1925,7 +1970,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
                 .pointerInput(gesturHidup, durasi) {
                     detectTapGestures(
-                        onTap = { tampil = !tampil; ketukan++ },
+                        onTap = { if (panel) panel = false else tampil = !tampil; ketukan++ },
                         onDoubleTap = { titik ->
                             if (!gesturHidup) return@detectTapGestures
                             val arah = if (titik.x >= size.width / 2) 1 else -1
@@ -2021,12 +2066,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onTutup = onKembali,
                 onMenu = { panel = true; ketukan++ },
                 onMundur = {
+                    panel = false
                     player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)); ketukan++ },
                 onMaju = {
+                    panel = false
                     val d = player.duration
                     val t = player.currentPosition + 10000
                     player.seekTo(if (d > 0) minOf(t, d) else t); ketukan++ },
                 onJeda = {
+                    panel = false
                     if (player.playbackState == Player.STATE_ENDED) {
                         player.seekTo(0); player.play()
                     } else if (ingin) player.pause() else player.play()
@@ -2034,13 +2082,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onSeek = { pecah ->
                     val d = if (player.duration > 0) player.duration else 0L
                     if (d > 0) player.seekTo((pecah * d).toLong()) },
-                onSentuh = { ketukan++ },
-                onLayarPenuh = { layarPenuh = !layarPenuh; ketukan++ },
+                onSentuh = { panel = false; ketukan++ },
+                onLayarPenuh = { panel = false; layarPenuh = !layarPenuh; ketukan++ },
                 onAudio = { panelBawah = "audio"; ketukan++ },
                 onDaftarEpisode = { panelBawah = "episode"; ketukan++ },
                 onBerikut = { judul.episodeSesudah(episode)?.let { onEpisode(it) } },
                 onKunci = { terkunci = true; tampil = false },
-                modifier = Modifier.fillMaxSize().alpha(aKontrol))
+                modifier = Modifier.fillMaxSize()
+                    .alpha(aKontrol))
             // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
             // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
             // seek bar saat kontrol tampil), hilang sendiri sesudah
@@ -2144,48 +2193,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
             // Panel pengaturan, audio & subtitel, dan episode pas di
             // dalam layar media (potret maupun lanskap).
-            if (panel) PanelPengaturan(
-                kualitasAda = kualitasAda, kualitasJalan = kualitasJalan,
-                kualitasPilih = kualitasPilih,
-                onKualitas = { h ->
-                    // Mode disimpan persisten. Otomatis (0): lepas
-                    // kunci di jalur kini, ABR menyesuaikan, tidak
-                    // pindah calon. Manual: ember dikunci; ada di
-                    // jalur kini = kunci trek, tidak ada = pindah
-                    // calon yang punya ember itu.
-                    kualitasPilih = h
-                    kualitasManual = h != Kualitas.OTOMATIS
-                    panel = false
-                    Simpanan.ubahModeKualitas(ctx, h)
-                    DebugWaktu.modeKualitas(h) // DEBUG-WAKTU
-                    sudahPindahKualitas = false; sudahKunciAwal = false
-                    sudahBatasTanpaEmber = false
-                    val tujuan = if (h == Kualitas.OTOMATIS) null
-                        else Kualitas.calonUntuk(calon, h, indeks)
-                    if (h == Kualitas.OTOMATIS) {
-                        if (emberMaksOtomatis.value == 0)
-                            emberMaksOtomatis.value = capAwalOtomatis(
-                                Kualitas.tersedia(player))
-                        AdaptifPutar.terapkanBatasOtomatis(
-                            player, pemilih, emberMaksOtomatis.value)
-                    } else if (tujuan == null || tujuan == indeks)
-                        Kualitas.pilih(player, pemilih, h)
-                    else gantiCalon(tujuan, blacklist = false)
-                },
-                kecepatan = kecepatan,
-                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
-                otomatis = otomatisBerikut,
-                onOtomatis = { v -> otomatisBerikut = v
-                    Simpanan.ubahPengaturan(ctx, "otomatis", v) },
-                lewati = lewatiOtomatis,
-                onLewati = { v -> lewatiOtomatis = v
-                    Simpanan.ubahPengaturan(ctx, "lewati", v) },
-                layarPenuh = layarPenuh,
-                onAudio = { panel = false; panelBawah = "audio" },
-                onEpisode = { panel = false; panelBawah = "episode" },
-                onKunci = { panel = false; terkunci = true; tampil = false },
-                onTutup = { panel = false },
-                modifier = Modifier.matchParentSize())
+            // Menu di kanan DI DALAM media player, tombol tetap di posisi asli.
+            menuTitikTiga(Modifier.align(Alignment.CenterEnd)
+                .fillMaxHeight().width(if (layarPenuh) 240.dp else LebarMenuPotret))
             if (panelBawah == "audio") PanelAudioSub(
                 calon = calon, indeks = indeks,
                 subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
@@ -2295,6 +2305,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Tunggu tata letak baru, lalu gulir ke komentar terbaru.
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
+    }
+    // Potret: lapisan bening di bawah video, sentuhan menutup menu.
+    if (panel && !layarPenuh) Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        Box(Modifier.fillMaxWidth().weight(1f).clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null) { panel = false })
+    }
     }
     }
 }
@@ -2433,6 +2451,13 @@ private val PanelPotret = UkPanel(
     padAtasIsi = 0.dp, padBawahIsi = 0.dp)
 // Panel pengaturan REA: lebar 296, baris padV12 padH24 teks14,
 // kartu episode 188x106 judul14.
+// Menu titik tiga potret: kolom sempit di dalam video.
+private val LebarMenuPotret = 164.dp
+private val PanelPotretMenu = UkPanel(
+    judul = 13.sp, baris = 12.sp, nilai = 11.sp,
+    padBaris = 4.dp, padSisi = 8.dp, lebarKartu = 128.dp, teksKartu = 12.sp,
+    kotakTutup = 36.dp, ikonTutup = 22.dp, padTutup = 6.dp,
+    padAtasIsi = 0.dp, padBawahIsi = 0.dp)
 private val PanelLanskap = UkPanel(
     judul = 16.sp, baris = 14.sp, nilai = 14.sp,
     padBaris = 12.dp, padSisi = 24.dp, lebarKartu = 188.dp, teksKartu = 14.sp,
@@ -2671,7 +2696,7 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
     BackHandler { tutup(onTutup) }
     // Latar gelap diam, hanya isi panel yang bergeser.
     Box(modifier.clipToBounds().background(when {
-            kanan && layarPenuh -> Color.Transparent // REA: video samar
+            kanan -> Color.Transparent // REA: video samar
             else -> Color(0x99000000) // hitam 60%
         })
         .clickable(interactionSource = remember { MutableInteractionSource() },
@@ -2723,9 +2748,10 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
                          ket: String? = null, track: Boolean = false,
                          onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
-        .padding(start = if (track) 32.dp else uk.padSisi,
-            end = if (track) 12.dp else uk.padSisi,
-            top = uk.padBaris, bottom = uk.padBaris),
+        .padding(start = if (track) 12.dp else uk.padSisi,
+            end = if (track) 8.dp else uk.padSisi,
+            top = if (track) 3.dp else uk.padBaris,
+            bottom = if (track) 3.dp else uk.padBaris),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (track) 0.dp else 16.dp)) {
         if (!track) {
@@ -2733,14 +2759,16 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
                 modifier = Modifier.size(24.dp))
             else Spacer(Modifier.size(24.dp))
         }
-        Text(teks, Modifier.weight(1f), color = Putih,
-            fontSize = uk.baris, fontWeight = FontWeight.Medium)
+        Text(teks, Modifier.weight(1f),
+            color = if (track && !aktif) AbuPutar else Putih,
+            fontSize = uk.baris,
+            fontWeight = if (track && aktif) FontWeight.Bold else FontWeight.Medium)
         if (ket != null) Text(ket, color = AbuPutar, fontSize = uk.nilai,
             fontWeight = FontWeight.Medium)
         if (track) {
             if (aktif) Icon(Icons.Filled.Check, null, tint = Putih,
-                modifier = Modifier.size(24.dp))
-            else Spacer(Modifier.size(24.dp))
+                modifier = Modifier.size(18.dp))
+            else Spacer(Modifier.size(18.dp))
         }
     }
 }
@@ -2763,7 +2791,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             onTutup: () -> Unit, modifier: Modifier = Modifier) {
     var halaman by remember { mutableStateOf("") }
     var masukanTerkirim by remember { mutableStateOf("") }
-    val uk = if (layarPenuh) PanelLanskap else PanelPotret
+    val uk = if (layarPenuh) PanelLanskap else PanelPotretMenu
     // Satu kebenaran panel: MODE terpilih menentukan centang,
     // ember jalan menentukan label efektif. Otomatis: baris
     // "Otomatis • 720p" dan centang di Otomatis walau ember
@@ -2773,10 +2801,11 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
         else if (kualitasPilih != Kualitas.OTOMATIS) kualitasPilih else 0
     WadahPanel(layarPenuh, onTutup, modifier, kanan = true) { tutup ->
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-            .width(296.dp) // REA panel kanan 296, potret maupun lanskap
-            .background(Color(0xF2141416)) // zip28: nyaris pekat, tetap hitam-putih
+            .fillMaxWidth() // lebar diatur pemanggil
+            .background(Color.Black) // hitam pekat seperti latar app
             .telanKetuk()) {
-            Row(Modifier.fillMaxWidth()
+            Spacer(Modifier.height(8.dp))
+            if (halaman.isNotEmpty()) Row(Modifier.fillMaxWidth()
                 .padding(start = 16.dp, end = 8.dp,
                     top = if (layarPenuh) 12.dp else 2.dp,
                     bottom = if (layarPenuh) 12.dp else 2.dp),
@@ -2799,8 +2828,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                     }, Modifier.weight(1f).padding(start = 12.dp), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = uk.judul, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                } else Spacer(Modifier.weight(1f))
-                IkonDatar(Icons.Filled.Close, uk.kotakTutup, uk.ikonTutup) { tutup(onTutup) }
+                }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (halaman.isEmpty()) {
@@ -2904,22 +2932,21 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
     // terhapus hanya karena panel dibuka lalu diterapkan.
     var dub by remember { mutableStateOf(pilihanDub) }
     var sub by remember { mutableStateOf(pilihanSub) }
-    val uk = if (layarPenuh) PanelLanskap else PanelPotret
+    val uk = PanelPotretMenu // ringkas di potret maupun lanskap
     WadahPanel(layarPenuh, onBatal, modifier) { tutup ->
+        // Kotak di tengah, tidak penuh: video tetap terlihat di sekelilingnya.
         Column(Modifier.align(Alignment.Center)
-            .then(if (layarPenuh) Modifier.widthIn(max = 608.dp).fillMaxWidth(0.85f)
-                else Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-            .heightIn(max = 328.dp) // REA maks 608x328
-            .clip(RoundedCornerShape(16.dp)).background(Color(0xF2141416))
+            .then(if (layarPenuh) Modifier.widthIn(max = 280.dp).fillMaxWidth(0.5f)
+                .heightIn(max = 190.dp).fillMaxHeight(0.7f)
+                else Modifier.fillMaxWidth(0.68f).fillMaxHeight(0.8f))
+            .background(Color.Black).border(1.dp, AbuGaris)
             .telanKetuk()) {
-            Row(Modifier.fillMaxWidth().weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())) {
-                Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                Column(Modifier.weight(0.8f).verticalScroll(rememberScrollState())) {
                     Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio), Modifier.fillMaxWidth()
-                        .padding(top = if (layarPenuh) 24.dp else 8.dp,
-                            bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                        textAlign = TextAlign.Center)
+                        .padding(start = 16.dp, end = 12.dp,
+                            top = if (layarPenuh) 12.dp else 6.dp, bottom = 3.dp),
+                        color = Putih, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     // Hanya audio yang benar-benar ada yang tampil:
                     // judul dub-saja tidak menampilkan Jepang palsu,
                     // judul sub-saja tidak menampilkan Inggris palsu.
@@ -2932,15 +2959,15 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                     else if (dub)
                         BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.inggris_belum_tersedia), true, uk, track = true) { }
                     if (calon.isEmpty()) Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.sumber_belum_siap),
-                        Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp),
+                        Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
                         color = AbuPutar, fontSize = 12.sp)
                 }
-                Column(Modifier.weight(1f)) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(AbuGaris))
+                Column(Modifier.weight(1.2f).verticalScroll(rememberScrollState())) {
                     Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.subtitel), Modifier.fillMaxWidth()
-                        .padding(top = if (layarPenuh) 24.dp else 8.dp,
-                            bottom = if (layarPenuh) 16.dp else 4.dp), color = Putih,
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                        textAlign = TextAlign.Center)
+                        .padding(start = 16.dp, end = 12.dp,
+                            top = if (layarPenuh) 12.dp else 6.dp, bottom = 3.dp),
+                        color = Putih, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     if (subMenempel)
                         BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_indonesia), true, uk, track = true) { }
                     else {
@@ -2960,7 +2987,7 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                                 namaBahasaSub(ctx, sub)),
                                 true, uk, track = true) { }
                         if (!subAdaId) Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_indonesia_belum_episode),
-                            Modifier.padding(start = 32.dp, top = 2.dp, bottom = 8.dp),
+                            Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
                             color = AbuPutar, fontSize = 12.sp)
                     }
                 }
@@ -2970,12 +2997,12 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal), Modifier.clickable { tutup(onBatal) }
                     .padding(horizontal = 20.dp,
-                        vertical = if (layarPenuh) 12.dp else 8.dp),
-                    color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        vertical = if (layarPenuh) 10.dp else 6.dp),
+                    color = Color(0xFF8A8A8A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.terapkan), Modifier.clickable { tutup { onTerapkan(dub, sub) } }
                     .padding(horizontal = 20.dp,
-                        vertical = if (layarPenuh) 12.dp else 8.dp),
-                    color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        vertical = if (layarPenuh) 10.dp else 6.dp),
+                    color = Putih, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
