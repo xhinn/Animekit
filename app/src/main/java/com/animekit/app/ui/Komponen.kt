@@ -272,7 +272,8 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
         pembangun.build()
     }
     val warnaDasar = remember(warnaPlaceholder) {
-        runCatching {
+        if (warnaPlaceholder.isBlank()) KremGelap
+        else runCatching {
             Color(android.graphics.Color.parseColor(warnaPlaceholder))
         }.getOrDefault(KremGelap)
     }

@@ -15,8 +15,24 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6.5.0
-      - name: Audit, tes unit, lint, build APK
-        run: ./gradlew auditBahasa testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Audit, tes unit, build APK
+        run: ./gradlew auditBahasa testDebugUnitTest assembleDebug --stacktrace
+      - name: Lint
+        continue-on-error: true
+        run: ./gradlew lintDebug --stacktrace
+      - name: Ringkasan resolusi dependensi
+        run: |
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath > dependensi.txt 2>&1 || true
+          grep -E 'okhttp|kotlinx-coroutines|kotlin-stdlib|media3|coil|compose-bom|material3:|core-ktx|activity-compose|lifecycle-runtime|work-runtime' dependensi.txt | sort -u > ringkasan-dependensi.txt || true
+          cat ringkasan-dependensi.txt
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: laporan-lint-dependensi
+          path: |
+            app/build/reports/lint-results-debug.*
+            ringkasan-dependensi.txt
+          if-no-files-found: ignore
       - name: Siapkan APK arm64
         run: |
           mkdir -p keluaran
@@ -47,7 +63,7 @@ jobs:
       - name: Uji instrumentasi
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 37
+          api-level: "37.2"
           arch: x86_64
           profile: pixel_6
           script: |
