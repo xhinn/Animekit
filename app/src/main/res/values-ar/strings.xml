@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">اكتمل وتم التحقق %1$s، الصوت %2$s في مجلد التطبيق: %3$s</string>
     <string name="episode_jumlah">%1$d حلقة</string>
     <string name="galat_kualitas_pilih_lain_detail">جودة %1$dp غير متاحة لهذه الحلقة. احذفها واختر جودة أخرى. (%2$s)</string>
+    <string name="masuk_google_sibuk">جارٍ المعالجة…</string>
+    <string name="masuk_google_batal">تم إلغاء تسجيل الدخول.</string>
+    <string name="masuk_google_tidak_ada">لا يوجد حساب Google متاح على هذا الهاتف. أضف حساب Google في إعدادات الهاتف ثم حاول مرة أخرى.</string>
+    <string name="masuk_google_gagal">فشل تسجيل الدخول باستخدام Google. حاول مرة أخرى.</string>
+    <string name="masuk_google_jaringan">مشكلة في الشبكة. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="masuk_google_konfigurasi">تسجيل الدخول باستخدام Google غير مهيأ بالكامل لهذا التطبيق بعد. حاول مرة أخرى لاحقًا.</string>
+    <string name="keluar_akun">تسجيل الخروج</string>
+    <string name="keluar_akun_judul">تسجيل الخروج؟</string>
+    <string name="keluar_akun_ket">ستسجل الخروج من حساب Google في Animekit. ستبقى البيانات المحلية.</string>
+    <string name="akun_google">حساب Google</string>
 </resources>

@@ -374,4 +374,14 @@
     <string name="selesai_folder_aplikasi">Done and verified %1$s, audio %2$s in the app folder: %3$s</string>
     <string name="episode_jumlah">%1$d Episodes</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp quality is not available for this episode. Delete it and choose another quality. (%2$s)</string>
+    <string name="masuk_google_sibuk">Working…</string>
+    <string name="masuk_google_batal">Sign-in was cancelled.</string>
+    <string name="masuk_google_tidak_ada">No Google account is available on this phone. Add a Google account in phone settings, then try again.</string>
+    <string name="masuk_google_gagal">Google sign-in failed. Please try again.</string>
+    <string name="masuk_google_jaringan">Network problem. Check your connection and try again.</string>
+    <string name="masuk_google_konfigurasi">Google sign-in is not fully set up for this app yet. Please try again later.</string>
+    <string name="keluar_akun">Sign out</string>
+    <string name="keluar_akun_judul">Sign out?</string>
+    <string name="keluar_akun_ket">You will sign out of your Google account in Animekit. Local data will stay.</string>
+    <string name="akun_google">Google account</string>
 </resources>

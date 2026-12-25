@@ -13,6 +13,7 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         com.animekit.app.data.LaporanGalat.pasang(this)
+        runCatching { com.animekit.app.data.MasukGoogle.pastikan(this) }
     }
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

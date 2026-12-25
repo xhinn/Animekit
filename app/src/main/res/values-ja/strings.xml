@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">完了・検証済み %1$s、音声%2$s、アプリフォルダ内: %3$s</string>
     <string name="episode_jumlah">%1$d話</string>
     <string name="galat_kualitas_pilih_lain_detail">このエピソードでは%1$dpを利用できません。削除して別の画質を選んでください。（%2$s）</string>
+    <string name="masuk_google_sibuk">処理中…</string>
+    <string name="masuk_google_batal">ログインがキャンセルされました。</string>
+    <string name="masuk_google_tidak_ada">このスマートフォンで利用できるGoogleアカウントがありません。設定でGoogleアカウントを追加してから、もう一度お試しください。</string>
+    <string name="masuk_google_gagal">Googleログインに失敗しました。もう一度お試しください。</string>
+    <string name="masuk_google_jaringan">ネットワークの問題です。接続を確認して、もう一度お試しください。</string>
+    <string name="masuk_google_konfigurasi">このアプリのGoogleログイン設定はまだ完了していません。後でもう一度お試しください。</string>
+    <string name="keluar_akun">ログアウト</string>
+    <string name="keluar_akun_judul">ログアウトしますか？</string>
+    <string name="keluar_akun_ket">AnimekitのGoogleアカウントからログアウトします。ローカルデータは残ります。</string>
+    <string name="akun_google">Googleアカウント</string>
 </resources>

@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">已完成并验证 %1$s，音频 %2$s，位于应用文件夹：%3$s</string>
     <string name="episode_jumlah">%1$d 集</string>
     <string name="galat_kualitas_pilih_lain_detail">此集没有 %1$dp 画质。请删除后选择其他画质。（%2$s）</string>
+    <string name="masuk_google_sibuk">处理中…</string>
+    <string name="masuk_google_batal">登录已取消。</string>
+    <string name="masuk_google_tidak_ada">此手机上没有可用的 Google 账号。请在手机设置中添加 Google 账号后重试。</string>
+    <string name="masuk_google_gagal">Google 登录失败。请重试。</string>
+    <string name="masuk_google_jaringan">网络有问题。请检查连接后重试。</string>
+    <string name="masuk_google_konfigurasi">此应用的 Google 登录尚未完全设置好。请稍后重试。</string>
+    <string name="keluar_akun">退出登录</string>
+    <string name="keluar_akun_judul">退出登录？</string>
+    <string name="keluar_akun_ket">你将退出 Animekit 中的 Google 账号。本地数据会保留。</string>
+    <string name="akun_google">Google 账号</string>
 </resources>

@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">Terminé et vérifié %1$s, audio %2$s dans le dossier de l’app : %3$s</string>
     <string name="episode_jumlah">%1$d épisodes</string>
     <string name="galat_kualitas_pilih_lain_detail">La qualité %1$dp n’est pas disponible pour cet épisode. Supprimez-le et choisissez une autre qualité. (%2$s)</string>
+    <string name="masuk_google_sibuk">Traitement…</string>
+    <string name="masuk_google_batal">Connexion annulée.</string>
+    <string name="masuk_google_tidak_ada">Aucun compte Google n’est disponible sur ce téléphone. Ajoutez un compte Google dans les réglages, puis réessayez.</string>
+    <string name="masuk_google_gagal">Échec de la connexion avec Google. Veuillez réessayer.</string>
+    <string name="masuk_google_jaringan">Problème de réseau. Vérifiez votre connexion et réessayez.</string>
+    <string name="masuk_google_konfigurasi">La connexion Google n’est pas encore entièrement configurée pour cette application. Réessayez plus tard.</string>
+    <string name="keluar_akun">Se déconnecter</string>
+    <string name="keluar_akun_judul">Se déconnecter ?</string>
+    <string name="keluar_akun_ket">Vous vous déconnecterez de votre compte Google dans Animekit. Les données locales seront conservées.</string>
+    <string name="akun_google">Compte Google</string>
 </resources>

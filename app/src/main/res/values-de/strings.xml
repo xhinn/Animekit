@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">Fertig und geprüft %1$s, Audio %2$s im App-Ordner: %3$s</string>
     <string name="episode_jumlah">%1$d Episoden</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp ist für diese Episode nicht verfügbar. Lösche sie und wähle eine andere Qualität. (%2$s)</string>
+    <string name="masuk_google_sibuk">Wird verarbeitet…</string>
+    <string name="masuk_google_batal">Anmeldung abgebrochen.</string>
+    <string name="masuk_google_tidak_ada">Auf diesem Handy ist kein Google-Konto verfügbar. Füge in den Handy-Einstellungen ein Google-Konto hinzu und versuche es erneut.</string>
+    <string name="masuk_google_gagal">Anmeldung mit Google fehlgeschlagen. Bitte versuche es erneut.</string>
+    <string name="masuk_google_jaringan">Netzwerkproblem. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="masuk_google_konfigurasi">Die Google-Anmeldung ist für diese App noch nicht vollständig eingerichtet. Bitte versuche es später erneut.</string>
+    <string name="keluar_akun">Abmelden</string>
+    <string name="keluar_akun_judul">Abmelden?</string>
+    <string name="keluar_akun_ket">Du wirst von deinem Google-Konto in Animekit abgemeldet. Lokale Daten bleiben erhalten.</string>
+    <string name="akun_google">Google-Konto</string>
 </resources>

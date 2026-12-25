@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -102,6 +103,10 @@ import coil3.compose.AsyncImage
 import com.animekit.app.CekEpisode
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Simpanan
+import com.animekit.app.data.GalatMasukGoogle
+import com.animekit.app.data.MasukGoogle
+import com.animekit.app.data.MasukGoogleException
+import com.animekit.app.data.ProfilAkun
 import com.animekit.app.data.labelGenre
 import com.animekit.app.data.namaBahasaSub
 import androidx.compose.foundation.border
@@ -566,6 +571,57 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
 }
 
 // ---------- Akun ----------
+
+/**
+ * Satu jalur tombol Google untuk Akun dan layar sambutan:
+ * satu ketuk dulu, pemilih akun resmi sebagai cadangan di
+ * lapisan data. Batal/gagal tampil jelas, tidak crash.
+ */
+@Composable
+private fun aksiMasukGoogle(
+    onBerhasil: (ProfilAkun) -> Unit,
+): Pair<Boolean, () -> Unit> {
+    val ctx = LocalContext.current
+    val lingkup = rememberCoroutineScope()
+    var sibuk by remember { mutableStateOf(false) }
+    var galatRes by remember { mutableStateOf(0) }
+    if (galatRes != 0) AlertDialog(
+        onDismissRequest = { galatRes = 0 },
+        title = { Text(stringResource(R.string.lanjut_google)) },
+        text = { Text(stringResource(galatRes)) },
+        confirmButton = {
+            TextButton({ galatRes = 0 }) {
+                Text(stringResource(R.string.tutup))
+            }
+        })
+    val aksi: () -> Unit = {
+        if (!sibuk) lingkup.launch {
+            sibuk = true
+            try {
+                onBerhasil(MasukGoogle.masuk(ctx))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: MasukGoogleException) {
+                galatRes = when (e.galat) {
+                    GalatMasukGoogle.BATAL -> R.string.masuk_google_batal
+                    GalatMasukGoogle.TIDAK_ADA_AKUN ->
+                        R.string.masuk_google_tidak_ada
+                    GalatMasukGoogle.JARINGAN ->
+                        R.string.masuk_google_jaringan
+                    GalatMasukGoogle.KONFIGURASI ->
+                        R.string.masuk_google_konfigurasi
+                    GalatMasukGoogle.UMUM -> R.string.masuk_google_gagal
+                }
+            } catch (e: Exception) {
+                galatRes = R.string.masuk_google_gagal
+            } finally {
+                sibuk = false
+            }
+        }
+    }
+    return sibuk to aksi
+}
+
 @Composable
 fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
               onDaftar: (Int) -> Unit) {
@@ -573,6 +629,35 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     var halaman by halamanState
     var tentang by remember { mutableStateOf(false) }
     var segera by remember { mutableStateOf(false) }
+    var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
+    var konfirmasiKeluar by remember { mutableStateOf(false) }
+    val lingkupAkun = rememberCoroutineScope()
+    DisposableEffect(Unit) {
+        val lepas = MasukGoogle.amati(ctx) { profil = it }
+        onDispose { lepas() }
+    }
+    val (sibukGoogle, masukGoogle) = aksiMasukGoogle {
+        profil = it
+        halaman = ""
+    }
+    if (konfirmasiKeluar) AlertDialog(
+        onDismissRequest = { konfirmasiKeluar = false },
+        title = { Text(stringResource(R.string.keluar_akun_judul)) },
+        text = { Text(stringResource(R.string.keluar_akun_ket)) },
+        confirmButton = {
+            TextButton({
+                konfirmasiKeluar = false
+                lingkupAkun.launch {
+                    MasukGoogle.keluar(ctx)
+                    profil = null
+                }
+            }) { Text(stringResource(R.string.keluar_akun)) }
+        },
+        dismissButton = {
+            TextButton({ konfirmasiKeluar = false }) {
+                Text(stringResource(R.string.tutup))
+            }
+        })
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
     if (tentang) AlertDialog(
         onDismissRequest = { tentang = false },
@@ -590,23 +675,66 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         LayarUnduhanAkun(onKembali = { halaman = "" },
             onBukaDaftar = { halaman = ""; onDaftar(2) }); return }
     if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
-    if (halaman == "masuk") { LayarMasuk(onTutup = { halaman = "" }, onPilih = { segera = true }); return }
+    if (halaman == "masuk") {
+        LayarMasuk(
+            onTutup = { halaman = "" },
+            onSegera = { segera = true },
+            onGoogle = masukGoogle,
+            sibukGoogle = sibukGoogle,
+        )
+        return
+    }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
-            Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
-                .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                        modifier = Modifier.size(36.dp))
+            val akun = profil
+            if (akun == null) {
+                Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
+                    .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Person, null, tint = TintaLembut,
+                            modifier = Modifier.size(36.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.masuk), color = Putih,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
+                        modifier = Modifier.size(16.dp))
                 }
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.masuk), color = Putih, fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
-                    modifier = Modifier.size(16.dp))
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Person, null, tint = TintaLembut,
+                            modifier = Modifier.size(36.dp))
+                        if (akun.avatar.isNotBlank()) AsyncImage(
+                            model = akun.avatar,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            akun.nama.ifBlank {
+                                stringResource(R.string.akun_google)
+                            },
+                            color = Putih, fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (akun.email.isNotBlank()) Text(
+                            akun.email, color = TintaLembut,
+                            fontSize = 13.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
@@ -614,6 +742,16 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
         }
         item {
+            if (profil != null) {
+                BarisAkun(Icons.Filled.Logout,
+                    stringResource(R.string.keluar_akun)) {
+                    konfirmasiKeluar = true
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .height(1.dp).background(Garis))
+                Spacer(Modifier.height(12.dp))
+            }
             BarisAkun(Icons.Filled.Notifications, stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
             BarisAkun(Icons.Filled.Download, stringResource(R.string.unduhan),
                 com.animekit.app.data.formatUkuran(
@@ -974,8 +1112,14 @@ private fun VideoLatarMasuk() {
 }
 
 @Composable
-private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean = false,
-                       latar: List<Judul>? = null) {
+private fun LayarMasuk(
+    onTutup: () -> Unit,
+    onSegera: () -> Unit,
+    onGoogle: () -> Unit,
+    sibukGoogle: Boolean = false,
+    penuh: Boolean = false,
+    latar: List<Judul>? = null,
+) {
     // Latar: video campuran adegan memenuhi layar, makin gelap ke bawah
     // sampai hitam (pola etalase hidup); logo dan tombol diam di depan.
     Box(Modifier.fillMaxSize().background(Hitam)) {
@@ -992,7 +1136,7 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TombolMasuk(stringResource(R.string.lanjut_email), Kuning, Hitam, onPilih,
+            TombolMasuk(stringResource(R.string.lanjut_email), Kuning, Hitam, onSegera,
                 ikon = { Icon(Icons.Outlined.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -1003,10 +1147,20 @@ private fun LayarMasuk(onTutup: () -> Unit, onPilih: () -> Unit, penuh: Boolean 
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF3A3A3E)))
             }
             Spacer(Modifier.height(15.dp))
-            TombolMasuk(stringResource(R.string.lanjut_google), Color(0xFF2E2E2E), Putih, onPilih,
-                ikon = { androidx.compose.foundation.Image(IkonGoogle, null, Modifier.size(22.dp)) })
+            TombolMasuk(
+                stringResource(
+                    if (sibukGoogle) R.string.masuk_google_sibuk
+                    else R.string.lanjut_google,
+                ),
+                Color(0xFF2E2E2E), Putih, onGoogle,
+                ikon = {
+                    androidx.compose.foundation.Image(
+                        IkonGoogle, null, Modifier.size(22.dp))
+                },
+                aktif = !sibukGoogle,
+            )
             Spacer(Modifier.height(15.dp))
-            TombolMasuk(stringResource(R.string.lanjut_apple), Color(0xFF2E2E2E), Putih, onPilih,
+            TombolMasuk(stringResource(R.string.lanjut_apple), Color(0xFF2E2E2E), Putih, onSegera,
                 ikon = { androidx.compose.foundation.Image(IkonApple, null, Modifier.size(24.dp)) })
             Spacer(Modifier.height(20.dp))
             val garis = androidx.compose.ui.text.SpanStyle(
@@ -1034,14 +1188,29 @@ fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
         title = { Text(stringResource(R.string.segera_hadir)) },
         text = { Text(stringResource(R.string.fitur_disiapkan)) },
         confirmButton = { TextButton({ segera = false }) { Text(stringResource(R.string.tutup)) } })
-    LayarMasuk(onTutup = onTutup, onPilih = { segera = true }, penuh = true, latar = katalog)
+    val (sibukGoogle, masukGoogle) = aksiMasukGoogle { onTutup() }
+    LayarMasuk(
+        onTutup = onTutup,
+        onSegera = { segera = true },
+        onGoogle = masukGoogle,
+        sibukGoogle = sibukGoogle,
+        penuh = true,
+        latar = katalog,
+    )
 }
 
 @Composable
-private fun TombolMasuk(teks: String, latar: Color, tulisan: Color, onKlik: () -> Unit,
-                        ikon: @Composable () -> Unit = {}) {
+private fun TombolMasuk(
+    teks: String,
+    latar: Color,
+    tulisan: Color,
+    onKlik: () -> Unit,
+    ikon: @Composable () -> Unit = {},
+    aktif: Boolean = true,
+) {
     Box(Modifier.fillMaxWidth().height(45.dp).clip(RoundedCornerShape(8.dp))
-        .background(latar).clickable { onKlik() }) {
+        .background(latar)
+        .clickable(enabled = aktif) { onKlik() }) {
         Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
         Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp,
             modifier = Modifier.align(Alignment.Center))

@@ -374,4 +374,14 @@
     <string name="selesai_folder_aplikasi">Selesai terverifikasi %1$s, audio %2$s di folder aplikasi: %3$s</string>
     <string name="episode_jumlah">%1$d Episode</string>
     <string name="galat_kualitas_pilih_lain_detail">Kualitas %1$dp tidak tersedia untuk episode ini. Hapus lalu pilih kualitas lain. (%2$s)</string>
+    <string name="masuk_google_sibuk">Memproses…</string>
+    <string name="masuk_google_batal">Masuk dibatalkan.</string>
+    <string name="masuk_google_tidak_ada">Tidak ada akun Google yang bisa dipakai di HP ini. Tambahkan akun Google di pengaturan HP, lalu coba lagi.</string>
+    <string name="masuk_google_gagal">Gagal masuk dengan Google. Coba lagi ya.</string>
+    <string name="masuk_google_jaringan">Jaringan bermasalah. Periksa koneksi lalu coba lagi.</string>
+    <string name="masuk_google_konfigurasi">Masuk Google belum selesai disiapkan untuk aplikasi ini. Coba lagi nanti.</string>
+    <string name="keluar_akun">Keluar</string>
+    <string name="keluar_akun_judul">Keluar dari akun?</string>
+    <string name="keluar_akun_ket">Kamu akan keluar dari akun Google di Animekit. Data lokal tetap ada.</string>
+    <string name="akun_google">Akun Google</string>
 </resources>

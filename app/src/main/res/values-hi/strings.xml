@@ -373,4 +373,14 @@
     <string name="selesai_folder_aplikasi">पूरा और सत्यापित %1$s, ऑडियो %2$s ऐप फ़ोल्डर में: %3$s</string>
     <string name="episode_jumlah">%1$d एपिसोड</string>
     <string name="galat_kualitas_pilih_lain_detail">इस एपिसोड के लिए %1$dp गुणवत्ता उपलब्ध नहीं है। हटाकर दूसरी गुणवत्ता चुनें। (%2$s)</string>
+    <string name="masuk_google_sibuk">प्रोसेस हो रहा है…</string>
+    <string name="masuk_google_batal">साइन-इन रद्द कर दिया गया।</string>
+    <string name="masuk_google_tidak_ada">इस फ़ोन पर कोई Google खाता उपलब्ध नहीं है। फ़ोन सेटिंग में Google खाता जोड़कर फिर कोशिश करें।</string>
+    <string name="masuk_google_gagal">Google साइन-इन विफल रहा। फिर कोशिश करें।</string>
+    <string name="masuk_google_jaringan">नेटवर्क समस्या है। अपना कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="masuk_google_konfigurasi">इस ऐप के लिए Google साइन-इन अभी पूरी तरह सेट नहीं है। बाद में फिर कोशिश करें।</string>
+    <string name="keluar_akun">साइन आउट</string>
+    <string name="keluar_akun_judul">साइन आउट करें?</string>
+    <string name="keluar_akun_ket">आप Animekit में अपने Google खाते से साइन आउट हो जाएँगे। स्थानीय डेटा बना रहेगा।</string>
+    <string name="akun_google">Google खाता</string>
 </resources>
