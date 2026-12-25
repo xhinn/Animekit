@@ -20,14 +20,14 @@ jobs:
         run: |
           mkdir -p keluaran
           ls -lh app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk keluaran/Animekit-1.0.0-release-32bit.apk
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.0.0-release-64bit.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk keluaran/Animekit-1.0.0-32bit.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.0.0-64bit.apk
       - name: Build universal ARM 32bit+64bit
         run: ./gradlew assembleRelease -PuniversalArm=true --stacktrace
       - name: Siapkan APK universal dan verifikasi tanda tangan
         run: |
           ls -lh app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.0.0-release-universal-arm.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.0.0-universal.apk
           ls -l keluaran/
           sha256sum keluaran/*.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -35,17 +35,17 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-32bit
-          path: keluaran/Animekit-1.0.0-release-32bit.apk
+          path: keluaran/Animekit-1.0.0-32bit.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-64bit
-          path: keluaran/Animekit-1.0.0-release-64bit.apk
+          path: keluaran/Animekit-1.0.0-64bit.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Animekit-release-universal-arm
-          path: keluaran/Animekit-1.0.0-release-universal-arm.apk
+          path: keluaran/Animekit-1.0.0-universal.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         if: always()
