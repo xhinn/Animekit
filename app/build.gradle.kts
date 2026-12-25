@@ -25,13 +25,23 @@ android {
         // emulator uji; tanpa split APK universal ~60 MB.
     }
 
+    // Satu run release menghasilkan split ARM 32-bit + 64-bit.
+    // x86_64 hanya untuk emulator CI. Universal ARM dibuat run yang
+    // sama lewat -PuniversalArm=true: hanya armeabi-v7a + arm64-v8a,
+    // tanpa x86/x86_64, supaya pilihan unduhan HP tidak membingungkan.
+    val universalArm = providers.gradleProperty("universalArm")
+        .map { it.toBoolean() }.getOrElse(false)
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "x86_64")
-            // Tanpa universal: tidak ada APK dua ABI lagi.
-            isUniversalApk = false
+            if (universalArm) {
+                include("armeabi-v7a", "arm64-v8a")
+                isUniversalApk = true
+            } else {
+                include("armeabi-v7a", "arm64-v8a", "x86_64")
+                isUniversalApk = false
+            }
         }
     }
 
