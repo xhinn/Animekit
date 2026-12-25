@@ -63,7 +63,7 @@ jobs:
       - name: Uji instrumentasi
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
-          api-level: "37.0"
+          api-level: 36
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 2
