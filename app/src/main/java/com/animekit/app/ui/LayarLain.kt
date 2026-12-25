@@ -212,7 +212,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             .padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, tint = Color(0xFFF7F7F7),
-                modifier = Modifier.size(20.dp))
+                modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(3.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (cari.isEmpty()) Text(stringResource(R.string.cari_placeholder), color = Color(0xFFABABAB),
@@ -228,7 +228,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             if (cari.isNotEmpty()) Box(Modifier.padding(end = 8.dp)
                 .clickable { cari = "" }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Close, stringResource(R.string.hapus), tint = Color(0xFFF7F7F7),
-                    modifier = Modifier.size(16.dp))
+                    modifier = Modifier.size(24.dp))
             }
         }
         // Tab genre pola REA Laftel: teks polos, garis bawah aktif 2dp.
@@ -238,7 +238,8 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 items(tabGenre) { (g, labelRes) ->
                     val aktif = g == genre
-                    Column(Modifier.fillMaxHeight().clickable { genre = g }) {
+                    Column(Modifier.fillMaxHeight().clickable(
+                        interactionSource = null, indication = null) { genre = g }) {
                         Text(if (labelRes != 0) stringResource(labelRes) else g,
                             color = if (aktif) Color(0xFFF7F7F7) else Color(0xFFABABAB),
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -296,7 +297,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                         genre = ""; format = ""; urut = "populer" },
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Close, stringResource(R.string.reset_filter), tint = Color(0xFFABABAB),
-                            modifier = Modifier.size(16.dp))
+                            modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                 }
@@ -324,7 +325,7 @@ private fun PilFilter(teks: String, aktif: Boolean, buka: Boolean, onKlik: () ->
         Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, maxLines = 1)
         Spacer(Modifier.width(7.dp))
         Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFABABAB),
-            modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = putar })
+            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = putar })
     }
 }
 
@@ -421,7 +422,8 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                 val aktif = i == pagerPustaka.currentPage
                 if (i > 0) Spacer(Modifier.width(24.dp))
                 Column(Modifier.fillMaxHeight().width(IntrinsicSize.Max)
-                    .clickable { lingkupPustaka.launch { pagerPustaka.animateScrollToPage(i) } }
+                    .clickable(interactionSource = null, indication = null) {
+                        lingkupPustaka.launch { pagerPustaka.animateScrollToPage(i) } }
                     .padding(top = 9.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(tabNama[i]), color = if (aktif) Putih else Color(0xFFABABAB),
@@ -527,8 +529,8 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             Icon(Icons.Filled.Info, stringResource(R.string.detail), tint = Putih,
-                modifier = Modifier.padding(start = 8.dp).size(24.dp)
-                    .clickable { onDetail() })
+                modifier = Modifier.size(48.dp)
+                    .clickable { onDetail() }.padding(12.dp))
         }
     }
 }
@@ -562,7 +564,7 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
         if (nilai != null) Row(Modifier.padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Star, null, tint = Kuning,
-                modifier = Modifier.size(12.dp))
+                modifier = Modifier.size(16.dp))
             Text(nilai.toString(), color = Kuning, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 4.dp))
@@ -695,7 +697,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                     Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                            modifier = Modifier.size(36.dp))
+                            modifier = Modifier.size(32.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.masuk), color = Putih,
@@ -710,7 +712,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                     Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                            modifier = Modifier.size(36.dp))
+                            modifier = Modifier.size(32.dp))
                         if (akun.avatar.isNotBlank()) AsyncImage(
                             model = akun.avatar,
                             contentDescription = null,
@@ -781,7 +783,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
+                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
             Text(stringResource(R.string.putar), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
@@ -816,7 +818,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
                 androidx.compose.ui.res.stringResource(R.string.kembali),
                 tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
+                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
             Text(androidx.compose.ui.res.stringResource(R.string.bahasa),
                 color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
@@ -1029,7 +1031,7 @@ private fun BarisPilihanBahasaAkun(teks: String, terpilih: Boolean,
         Text(teks, color = Putih, fontWeight = FontWeight.Bold,
             fontSize = 15.sp, modifier = Modifier.weight(1f))
         if (terpilih) Icon(Icons.Filled.Check, stringResource(R.string.terpilih), tint = Putih,
-            modifier = Modifier.size(20.dp))
+            modifier = Modifier.size(24.dp))
     }
 }
 
@@ -1130,7 +1132,7 @@ private fun LayarMasuk(
                 0.58f to Color(0xB3000000), 0.72f to Hitam, 1f to Hitam)))
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
             .size(48.dp).clip(CircleShape).clickable { onTutup() }, Alignment.Center) {
-            Icon(Icons.Filled.Close, stringResource(R.string.tutup), tint = Putih, modifier = Modifier.size(26.dp))
+            Icon(Icons.Filled.Close, stringResource(R.string.tutup), tint = Putih, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
@@ -1223,7 +1225,7 @@ private fun BarisAkun(ikon: ImageVector, teks: String, kanan: String? = null,
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, null, tint = Putih, modifier = Modifier.size(20.dp))
+        Icon(ikon, null, tint = Putih, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
@@ -1239,7 +1241,7 @@ private fun BarisSaklarAkun(ikon: ImageVector, teks: String, nilai: Boolean,
                             onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, null, tint = Putih, modifier = Modifier.size(26.dp))
+        Icon(ikon, null, tint = Putih, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             modifier = Modifier.weight(1f))
@@ -1272,7 +1274,7 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
                 modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 16.dp).size(24.dp).clickable { onKembali() })
+                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
             Text(stringResource(R.string.pengaturan_notifikasi), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, lineHeight = 24.sp,
                 modifier = Modifier.align(Alignment.Center))
@@ -1328,4 +1330,5 @@ private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
             uncheckedBorderColor = Garis))
     }
 }
+
 

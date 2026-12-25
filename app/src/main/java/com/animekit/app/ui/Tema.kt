@@ -1,6 +1,22 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.invalidateDraw
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Typography
@@ -53,6 +69,37 @@ private val bentuk = Shapes(
     extraLarge = RoundedCornerShape(8.dp),
 )
 
+// Saat ditekan isi sedikit meredup. Lapisan hitam tidak terlihat di latar
+// hitam, jadi tidak muncul kotak abu-abu.
+private object RedupSaatTekan : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        NodeRedup(interactionSource)
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = -1
+}
+
+private class NodeRedup(private val sumber: InteractionSource) :
+    Modifier.Node(), DrawModifierNode {
+    private var ditekan = false
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            sumber.interactions.filterIsInstance<PressInteraction>().collectLatest {
+                // Tahan sebentar supaya ketukan cepat tetap terlihat.
+                if (it !is PressInteraction.Press) delay(100)
+                ditekan = it is PressInteraction.Press
+                invalidateDraw()
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        if (ditekan) drawRect(Color.Black.copy(alpha = 0.3f))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TemaAnimekit(isi: @Composable () -> Unit) {
     // Semua peran diisi token gelap REA hitam-putih supaya
@@ -80,7 +127,14 @@ fun TemaAnimekit(isi: @Composable () -> Unit) {
         surfaceContainerHighest = Color(0xFF505050),
     )
     MaterialTheme(colorScheme = skema, typography = tipografi, shapes = bentuk) {
-        Surface(color = Hitam, contentColor = Putih, content = isi)
+        // Dipasang di dalam MaterialTheme supaya tidak tertimpa bawaannya.
+        // LocalIndication untuk clickable, LocalRippleConfiguration untuk komponen Material.
+        CompositionLocalProvider(
+            LocalIndication provides RedupSaatTekan,
+            LocalRippleConfiguration provides null,
+        ) {
+            Surface(color = Hitam, contentColor = Putih, content = isi)
+        }
     }
 }
 

@@ -209,7 +209,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
-                        modifier = Modifier.size(28.dp))
+                        modifier = Modifier.size(24.dp))
                     Text(if (progres != null)
                         androidx.compose.ui.res.stringResource(R.string.lanjut_episode, progres.episode)
                     else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
@@ -341,10 +341,10 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
             lineHeight = 19.5.sp, modifier = Modifier.weight(1f))
         // Ikon urut + unduh REA 14 jarak 4 di kepala episode.
         Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
-            modifier = Modifier.size(14.dp).clickable { terbalik = !terbalik })
+            modifier = Modifier.size(48.dp).clickable { terbalik = !terbalik }.padding(12.dp))
         Spacer(Modifier.width(4.dp))
         Icon(Icons.Filled.Download, stringResource(R.string.unduh_semua), tint = Putih,
-            modifier = Modifier.size(14.dp).clickable { onUnduh(eps) })
+            modifier = Modifier.size(48.dp).clickable { onUnduh(eps) }.padding(12.dp))
     }
     if (rentang.size > 1) {
         Spacer(Modifier.height(12.dp))

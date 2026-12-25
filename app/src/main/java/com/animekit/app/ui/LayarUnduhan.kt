@@ -207,7 +207,7 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                     .background(Color(0x99000000)),
                 Alignment.Center) {
                 Icon(Icons.Filled.PlayArrow, androidx.compose.ui.res.stringResource(R.string.putar_offline),
-                    tint = Putih, modifier = Modifier.size(22.dp))
+                    tint = Putih, modifier = Modifier.size(24.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -301,7 +301,7 @@ private fun AksiUnduhan(
 ) {
     Row(Modifier.clickable { onKlik() }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, label, tint = Putih, modifier = Modifier.size(18.dp))
+        Icon(ikon, label, tint = Putih, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, color = Putih, fontSize = 12.sp,
             fontWeight = FontWeight.Bold)
@@ -672,7 +672,7 @@ private fun BarisPilihUnduh(label: String, dipilih: Boolean,
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), Alignment.Center) {
             if (dipilih) Icon(Icons.Filled.Check, null, tint = Putih,
-                modifier = Modifier.size(18.dp))
+                modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(8.dp))
         Text(label, color = if (aktif) Putih else TintaLembut,

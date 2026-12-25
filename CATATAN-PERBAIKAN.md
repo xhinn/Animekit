@@ -6,6 +6,55 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #013 Kotak abu-abu di tab masih muncul
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: belum dipastikan (belum di-build)
+- Permintaan pengguna: Kotak abu-abu masih muncul di tab genre pada build baru
+- Perubahan:
+  - Tab genre (Cari) dan tab Pustaka: indication = null langsung di komponen, tanpa efek redup
+- File: app/src/main/java/com/animekit/app/ui/LayarLain.kt
+- Alasan: Efek global di tema (#010, #011) dilaporkan tidak berlaku; penyebabnya belum diketahui
+- Cara memeriksa: Tekan tab genre, tidak ada kotak. Pemutar harus tanpa panah kembali (penanda build terbaru)
+
+## #012 Seragamkan ukuran ikon
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Ukuran ikon diseragamkan
+- Perubahan:
+  - Ikon tombol/menu 24 dp; ikon kecil di samping teks 16 dp; avatar kosong 32 dp
+  - Info, urutkan, unduh semua, dan sebagian tombol kembali: area sentuh 48 dp
+- File: ui/Aplikasi.kt, ui/LayarDetail.kt, ui/LayarLain.kt, ui/LayarUnduhan.kt, pemutar/LayarPutar.kt
+- Alasan: Permintaan pengguna, patokan Material Design
+- Cara memeriksa: Buka Detail, Cari, Akun, Unduhan; pastikan tidak ada baris yang jadi terlalu renggang
+- Sengaja tidak diubah: Tombol pemutar, bintang berukuran dinamis, centang di kotak pilihan; area sentuh ikon di kolom cari
+
+## #011 Efek meredup saat ditekan
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Sedikit meredup saat ditekan
+- Perubahan:
+  - Area clickable meredup 30% saat ditekan (melengkapi #010, tanpa sorotan abu-abu)
+- File: app/src/main/java/com/animekit/app/ui/Tema.kt
+- Alasan: Permintaan pengguna
+- Cara memeriksa: Tekan tab genre atau poster: isinya meredup sebentar
+- Sengaja tidak diubah: Komponen dengan indication = null; komponen bawaan Material3 (tanpa efek)
+
+## #010 Hilangkan efek abu-abu saat ditekan di semua halaman
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Saat ditekan tanpa hitam transparan, konsisten di semua halaman
+- Perubahan:
+  - Ripple/sorotan sentuh dimatikan secara global di tema
+- File: app/src/main/java/com/animekit/app/ui/Tema.kt (TemaAnimekit)
+- Alasan: Permintaan pengguna
+- Cara memeriksa: Tekan tab genre, poster, tombol, menu bawah: tidak muncul kotak abu-abu
+- Jangan dibalik: Jangan pasang ripple() langsung di komponen
+
+
 ## #009 Ukuran ikon pemutar ikut patokan Material Design
 - Tanggal: 2026-12-25
 - Oleh: Claude
@@ -132,4 +181,5 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 - Alasan: Permintaan pengguna
 - Cara memeriksa: Tab ketiga di bilah bawah bertuliskan Cuplikan
 - Sengaja tidak diubah: Nama internal IkonIntip, LayarIntip, VideoIntip tetap, karena hanya label yang tampil ke pengguna
+
 

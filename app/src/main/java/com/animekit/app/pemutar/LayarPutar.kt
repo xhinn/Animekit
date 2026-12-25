@@ -2256,7 +2256,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.SkipNext, null, tint = Hitam,
-                        modifier = Modifier.size(28.dp))
+                        modifier = Modifier.size(24.dp))
                     Text(" " + androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), color = Hitam,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
@@ -2709,7 +2709,7 @@ private fun BarisPengaturan(teks: String, nilai: String, uk: UkPanel, onKlik: ()
         if (nilai.isNotEmpty()) Text(nilai, color = AbuPutar, fontSize = uk.nilai,
             fontWeight = FontWeight.Medium)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
-            modifier = Modifier.size(14.dp)) // REA arrow_right 14
+            modifier = Modifier.size(16.dp)) // REA arrow_right 14
     }
 }
 
@@ -2784,7 +2784,7 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                 verticalAlignment = Alignment.CenterVertically) {
                 if (halaman.isNotEmpty()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Putih,
-                        modifier = Modifier.size(24.dp).clickable { halaman = "" })
+                        modifier = Modifier.size(48.dp).clickable { halaman = "" }.padding(12.dp))
                     Text(when (halaman) {
                         "kualitas" -> androidx.compose.ui.res.stringResource(
                             com.animekit.app.R.string.kualitas)

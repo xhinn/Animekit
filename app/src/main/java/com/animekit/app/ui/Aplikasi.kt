@@ -825,8 +825,8 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Icon(Icons.Filled.Info, tDetail, tint = Putih,
-                                    modifier = Modifier.size(24.dp)
-                                        .clickable { onDetail(j) })
+                                    modifier = Modifier.size(48.dp)
+                                        .clickable { onDetail(j) }.padding(12.dp))
                             }
                         }
                     }
@@ -1136,7 +1136,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, null,
                             tint = warnaTulisanTonton,
-                            modifier = Modifier.size(18.dp))
+                            modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.tonton_sekarang), color = warnaTulisanTonton,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -1164,7 +1164,7 @@ private fun LencanaCuplikan(teks: String, bintang: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically) {
         if (bintang) {
             Icon(Icons.Filled.Star, null, tint = Putih,
-                modifier = Modifier.size(12.dp))
+                modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(2.dp))
         }
         Text(teks, color = Putih, fontSize = 10.sp, lineHeight = 15.sp,
