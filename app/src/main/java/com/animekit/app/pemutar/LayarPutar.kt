@@ -117,6 +117,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -203,7 +204,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -2541,8 +2542,15 @@ private fun KontrolPutar(
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
                     val pecah = geserSeek ?: pecahPosisi
-                    Slider(value = pecah,
-                        onValueChange = { geserSeek = it; onSentuh() },
+                    val keadaanSeek = rememberSliderState(
+                        value = pecahPosisi, trackRange = 0f..1f)
+                    LaunchedEffect(pecahPosisi, geserSeek) {
+                        if (geserSeek == null) keadaanSeek.value = pecahPosisi
+                    }
+                    Slider(state = keadaanSeek,
+                        onValueChange = {
+                            keadaanSeek.value = it; geserSeek = it; onSentuh()
+                        },
                         onValueChangeFinished = {
                             geserSeek?.let { onSeek(it) }
                             geserSeek = null

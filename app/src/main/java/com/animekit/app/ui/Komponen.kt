@@ -54,8 +54,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -281,9 +282,9 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
         onSuccess = { hasil ->
             // Ukuran asli gambar: hero/detail memakainya untuk
             // menolak banner ultra-lebar yang pasti buram di-crop.
-            val d = hasil.result.drawable
-            if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0)
-                onUkuran?.invoke(d.intrinsicWidth, d.intrinsicHeight)
+            val gambar = hasil.result.image
+            if (gambar.width > 0 && gambar.height > 0)
+                onUkuran?.invoke(gambar.width, gambar.height)
         },
         onError = {
             // Maju satu tahap rantai; tahap terakhir gagal =

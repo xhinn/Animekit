@@ -1,13 +1,15 @@
 package com.animekit.app
 
 import android.app.Application
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
-import java.io.File
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
+import okio.Path.Companion.toOkioPath
 
-class AnimekitApp : Application(), ImageLoaderFactory {
+class AnimekitApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         com.animekit.app.data.LaporanGalat.pasang(this)
@@ -24,18 +26,17 @@ class AnimekitApp : Application(), ImageLoaderFactory {
     // ke jaringan tiap aplikasi dibuka — itu yang membuat banner
     // Unggulan lama tampil walau sudah pernah dimuat. Buka berikutnya
     // gambar langsung dari disk HP tanpa jaringan.
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
             .crossfade(true)
-            .respectCacheHeaders(false)
             .memoryCache {
-                MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.25)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(File(cacheDir, "image_cache"))
+                    .directory(cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }

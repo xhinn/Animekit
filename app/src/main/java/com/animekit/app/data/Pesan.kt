@@ -37,7 +37,7 @@ object Pesan {
         val id = ctx.resources.getIdentifier(kunci, "string",
             ctx.packageName)
         if (id == 0) return tersimpan
-        val args = bagian.drop(1).filter { it.isNotEmpty() }.map { a ->
+        val args: List<Any> = bagian.drop(1).filter { it.isNotEmpty() }.map { a ->
             when {
                 a.startsWith("i:") ->
                     a.removePrefix("i:").toLongOrNull() ?: 0L
