@@ -6,6 +6,56 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #009 Ukuran ikon pemutar ikut patokan Material Design
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Samakan dengan ukuran app besar
+- Perubahan:
+  - Potret: area sentuh ikon 40 -> 48 dp, ikon 22 -> 24 dp, area mundur/maju 44 -> 48 dp, teks waktu 11 -> 12 sp
+  - Ikon layar penuh di kedua mode: 24 dp
+- File: app/src/main/java/com/animekit/app/pemutar/LayarPutar.kt (UkPotret, KontrolPutar)
+- Alasan: Patokan Material Design (sentuh 48 dp, ikon 24 dp); ukuran resmi YouTube/Netflix tidak diterbitkan
+- Cara memeriksa: Potret: ikon pinggir sedikit lebih besar dan mudah diketuk
+- Sengaja tidak diubah: Tombol putar, ikon mundur/maju, bulatan seek bar
+
+## #008 Hapus panah kembali di pemutar
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Panah < di pemutar dihapus
+- Perubahan:
+  - Panah kembali di bilah atas dihapus (potret dan layar penuh); judul rata kiri
+- File: app/src/main/java/com/animekit/app/pemutar/LayarPutar.kt (KontrolPutar)
+- Alasan: Permintaan pengguna
+- Cara memeriksa: Tidak ada panah; tombol/gestur kembali HP tetap keluar dari layar penuh, lalu dari pemutar
+- Sengaja tidak diubah: Tombol X di layar galat dan BackHandler
+
+## #007 Judul anime di bilah atas pemutar potret
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Bagian episode di potret konsisten dengan lanskap, lengkap dengan nama judul
+- Perubahan:
+  - Potret menampilkan judul (tebal 16) dan nomor episode (13, putih redup), sama seperti layar penuh
+- File: app/src/main/java/com/animekit/app/pemutar/LayarPutar.kt (KontrolPutar)
+- Alasan: Permintaan pengguna
+- Cara memeriksa: Mode potret: judul di atas "Episode 1"
+- Jangan dibalik: Tampilan judul sama di kedua mode adalah keputusan pengguna
+
+## #006 Hapus tombol lanjut di baris seek bar pemutar
+- Tanggal: 2026-12-25
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Di media player, tombol >| lanjut dihapus
+- Perubahan:
+  - Ikon >| di sebelah waktu (mode potret) dihapus; seek bar jadi lebih panjang
+  - Posisi kotak pratinjau seek disesuaikan
+- File: app/src/main/java/com/animekit/app/pemutar/LayarPutar.kt (KontrolPutar)
+- Alasan: Permintaan pengguna
+- Cara memeriksa: Mode potret: baris bawah hanya seek bar, waktu, dan layar penuh
+- Sengaja tidak diubah: Tombol besar Next Episode di bawah video, menu Episode Berikutnya di layar penuh, hitung mundur episode berikut
+
 ## #005 Ikon aplikasi: huruf A dengan titik kuning
 - Tanggal: 2026-12-20
 - Oleh: Claude

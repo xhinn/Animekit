@@ -2391,9 +2391,9 @@ private class UkPutar(
 
 private val UkPotret = UkPutar(
     pad = 12.dp, padAtas = 4.dp, padBawah = 2.dp,
-    judul = 14.sp, teks = 11.sp,
-    kotakIkon = 40.dp, ikonAtas = 22.dp,
-    kotakSeek10 = 44.dp, ikonSeek10 = 32.dp,
+    judul = 14.sp, teks = 12.sp,
+    kotakIkon = 48.dp, ikonAtas = 24.dp,
+    kotakSeek10 = 48.dp, ikonSeek10 = 32.dp,
     tinggiJeda = 30.dp, jarakTengah = 48.dp, thumb = 12.dp,
     ikonMenu = 16.dp, teksMenu = 11.sp, padMenuV = 6.dp, jarakMenu = 8.dp,
     gradBawah = 100.dp, lewatiBawah = 74.dp, teksLewati = 12.sp,
@@ -2509,15 +2509,13 @@ private fun KontrolPutar(
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .padding(horizontal = tepi, vertical = uk.padAtas),
                 verticalAlignment = Alignment.CenterVertically) {
-                IkonDatar(Icons.AutoMirrored.Filled.ArrowBack, uk.kotakIkon, uk.ikonAtas) { onTutup() }
-                // Potret cukup nomor episode: judul seri sudah ada di bawah video.
+                // Potret dan layar penuh sama: judul seri, lalu nomor episode.
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    if (layarPenuh) Text(judulBar.substringBeforeLast("  ·  "), color = Putih,
+                    Text(judulBar.substringBeforeLast("  ·  "), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Text(judulBar.substringAfterLast("  ·  "),
-                        color = if (layarPenuh) Color(0xB3FFFFFF) else Putih,
-                        fontSize = 13.sp, maxLines = 1)
+                        color = Color(0xB3FFFFFF), fontSize = 13.sp, maxLines = 1)
                 }
                 IkonDatar(Icons.Filled.MoreVert, uk.kotakIkon, uk.ikonAtas) { onMenu() }
             }
@@ -2573,11 +2571,8 @@ private fun KontrolPutar(
                     Text(if (durasi > 0) waktu(durasi - (pecah * durasi).toLong()) else "--:--",
                         Modifier.padding(start = 12.dp, end = 4.dp), color = Putih,
                         fontSize = uk.teks, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    // Potret: ikon di baris seek bar supaya subtitel punya ruang.
-                    if (!layarPenuh && adaBerikut) IkonDatar(Icons.Rounded.IkonBerikut,
-                        uk.kotakIkon, uk.ikonAtas + 4.dp) { onBerikut() }
                     IkonDatar(if (layarPenuh) Icons.Rounded.IkonKecil else Icons.Rounded.IkonPenuh,
-                        uk.kotakIkon, uk.ikonAtas + 4.dp) { onLayarPenuh() }
+                        uk.kotakIkon, uk.ikonAtas) { onLayarPenuh() }
                 }
             }
         }
@@ -2590,8 +2585,7 @@ private fun KontrolPutar(
                 val lebarKotak = if (layarPenuh) 154.dp else 120.dp
                 val tinggiKotak = lebarKotak * 9f / 16f
                 val kiriArea = uk.pad
-                val lebarArea = maxWidth - uk.pad - 70.dp -
-                    uk.kotakIkon * (if (!layarPenuh && adaBerikut) 2 else 1)
+                val lebarArea = maxWidth - uk.pad - 70.dp - uk.kotakIkon
                 val xKotak = (kiriArea + lebarArea * pecahGeser - lebarKotak / 2)
                     .coerceIn(8.dp, maxWidth - lebarKotak - 8.dp)
                 Box(Modifier.align(Alignment.BottomStart)
