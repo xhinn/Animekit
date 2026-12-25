@@ -66,6 +66,10 @@ android {
             testProguardFiles("proguard-rules.pro")
         }
         release {
+            // Release ukur/uji: tanda tangan keystore debug tetap yang
+            // sama agar bisa pasang menimpa APK debug dan data aman.
+            // Ini BUKAN kunci distribusi resmi.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -335,3 +339,4 @@ tasks.matching { it.name == "assembleDebug" }.configureEach {
                 "${tujuan.length()} byte")
     }
 }
+
