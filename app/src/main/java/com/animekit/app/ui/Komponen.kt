@@ -166,7 +166,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
         // Sedang Tren: angka berdiri sejajar dasar poster,
         // terpisah 6dp dari poster, tidak tumpang tindih.
         val tinggiPoster = (lebarSkala * 176f / 124f).dp
-        val angka = rememberAngka(peringkat, 80.dp * (lebarSkala / 132f))
+        val angka = rememberAngka(peringkat, 52.dp * (lebarSkala / 132f))
         val geser = angka.lebar + 6.dp
         Box(Modifier.clickable { onKlik() }) {
             Canvas(Modifier.size(angka.lebar, tinggiPoster)) {
@@ -182,8 +182,6 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                         idJudul = judul.id, gambarVersi = judul.gambarVersi,
                         warnaPlaceholder = judul.warna,
                         lebarPx = lebarPx, tinggiPx = tinggiPx)
-                    if (lencana != null) Lencana(lencana,
-                        Modifier.align(Alignment.TopStart).padding(4.dp))
                 }
                 TeksKartu(judul)
             }
@@ -199,8 +197,6 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 idJudul = judul.id, gambarVersi = judul.gambarVersi,
                 warnaPlaceholder = judul.warna,
                 lebarPx = lebarPx, tinggiPx = tinggiPx)
-            if (lencana != null) Lencana(lencana,
-                Modifier.align(Alignment.TopStart).padding(4.dp))
         }
         TeksKartu(judul)
     }

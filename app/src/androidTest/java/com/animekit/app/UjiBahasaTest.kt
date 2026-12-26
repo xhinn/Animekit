@@ -123,8 +123,7 @@ class UjiBahasaTest {
             id.getString(R.string.cari_placeholder))
         assertEquals("Search titles, tags",
             en.getString(R.string.cari_placeholder))
-        assertEquals("Keine passenden Titel. " +
-            "Versuche ein anderes Wort.",
+        assertEquals("Keine Ergebnisse.",
             de.getString(R.string.tidak_ada_judul_cocok))
     }
 

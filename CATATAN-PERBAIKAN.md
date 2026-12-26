@@ -6,7 +6,7 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
-## #016 Header Detail tidak berkedip berganti gambar
+## #019 Header Detail tidak berkedip berganti gambar
 - Tanggal: 2026-12-26
 - Status: selesai (menunggu bukti HP)
 - Permintaan pengguna: Banner halaman Detail juga berkedip berganti poster?
@@ -17,6 +17,36 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
   - Pra-ambil hero, kartu, dan Cuplikan memakai alamat + kunci cache persis gambar yang ditampilkan
 - File: ui/LayarDetail.kt, ui/Aplikasi.kt, ui/Komponen.kt, data/AniList.kt, UjiHeroTest.kt
 - Cara memeriksa: Buka Detail judul berbanner ultra-lebar; gambar pertama yang tampil adalah gambar final, tidak berganti
+
+## #018 Teks aplikasi diringkas (Indonesia dan Inggris)
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Teks konsisten ringkas dan profesional di seluruh aplikasi
+- Perubahan:
+  - 61 teks panjang diringkas; sapaan Indonesia memakai "Anda"
+  - Lanjutan: 9 bahasa lain ikut diringkas
+- File: res/values*/strings.xml
+
+## #017 Teks kosong halaman Pustaka diringkas
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Teks di halaman Library ringkas dan profesional
+- Perubahan:
+  - Empat teks keadaan kosong (riwayat, daftar, unduhan, dinilai) jadi satu kalimat pendek, 11 bahasa
+- File: res/values*/strings.xml
+
+## #016 Angka peringkat diperkecil, label NEW/EP di poster dihapus
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Angka 1 2 3 diperkecil; NEW dan angka episode di poster dihapus
+- Perubahan:
+  - Tinggi angka peringkat 80 -> 52 dp
+  - Label NEW dan EP tidak lagi digambar di KartuPoster
+- File: ui/Komponen.kt
+- Jangan dibalik: Poster tanpa label adalah keputusan pengguna
 
 ## #015 Perbaikan empat bug alur tonton, Pustaka, dan Cari
 - Tanggal: 2026-12-26
