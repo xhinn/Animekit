@@ -57,7 +57,8 @@ object Subtitel {
      * rapi ala fansub di SEMUA jalur: sub server terjemahan,
      * Indonesia asli, ambil langsung gudang, dan cache lama.
      * ? ! elipsis …/... dan ♪ dipertahankan; inisial satu
-     * huruf kapital (A.) dan titik tengah kalimat tetap.
+     * huruf pun dibuang titiknya (F. -> F) supaya titik akhir
+     * benar-benar 0; titik tengah kalimat tetap.
      */
     fun rapiTeks(teks: String): String =
         teks.lines().joinToString("\n") { baris ->
@@ -74,10 +75,6 @@ object Subtitel {
             }
             val tanpa = inti.dropLast(1).trim()
             if (tanpa.isEmpty() || tanpa.endsWith(".")) {
-                return@joinToString baris.trim()
-            }
-            val kata = tanpa.split(Regex("\\s+")).lastOrNull() ?: ""
-            if (kata.length == 1 && kata[0].isUpperCase()) {
                 return@joinToString baris.trim()
             }
             if (penutup.startsWith("♪") || penutup.startsWith("♫")) {

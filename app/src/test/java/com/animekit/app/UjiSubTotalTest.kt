@@ -152,6 +152,7 @@ class UjiSubTotalTest {
         assertEquals("Tunggu...", Subtitel.rapiTeks("Tunggu..."))
         assertEquals("Dia Monkey D. Luffy",
             Subtitel.rapiTeks("Dia Monkey D. Luffy."))
+        assertEquals("Cup F", Subtitel.rapiTeks("Cup F."))
         assertEquals("Bersinarlah ♪",
             Subtitel.rapiTeks("Bersinarlah. ♪"))
         // Lewat parser VTT dan gabung terjemah (cache lama).
