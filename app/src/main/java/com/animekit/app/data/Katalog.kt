@@ -158,20 +158,27 @@ fun normalisasiBahasaDasar(kode: String): String {
 }
 
 object Katalog {
-    /** Satu-satunya basis server APK (keputusan pengguna
-     *  2026-12-24): API lewat Cloudflare Tunnel. Tidak ada
-     *  fallback domain Altare/Node/Pages; jaringan gagal =
-     *  cache katalog sehat terakhir di disk HP yang dipakai. */
+    /** Basis utama APK: domain API resmi. Layanan kedua
+     *  (replica baca-saja, kontrak sama) hanya dipakai
+     *  failover otomatis di InterceptorJalur sesudah kegagalan
+     *  utama terkonfirmasi; alamatnya tertanam samar, tidak
+     *  tampil di layar, dan aturan jarak jauh tidak bisa
+     *  mengubahnya. Cache katalog sehat di disk tetap dipakai
+     *  dan versi lebih tua dari layanan kedua tidak menimpa
+     *  mundur (bolehTimpa/delta versi mundur). */
     const val API_UTAMA = "https://api.animekit.my.id"
     /** ServerGO resmi (Animekit Go): rute eksternal
      *  {host}/api/{katalog.ringkas,aturan.json,katalog-status,
      *  stream/...,sub-terjemah,gambar/...}. */
     const val JALUR_API = "/api"
     val basisUtama = API_UTAMA + JALUR_API
-    /** Basis penyiap Go: satu saja, API. */
+    /** Basis penyiap yang terlihat kode: utama saja; failover
+     *  ke layanan kedua terjadi di lapisan HTTP, bukan daftar
+     *  ini, supaya tidak ada alamat cadangan di UI/aturan. */
     val penyiapBawaan = listOf(basisUtama)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
-    /** Basis Go aktif: selalu basis API satu-satunya. */
+    /** Basis Go aktif untuk membangun URL: utama; interceptor
+     *  mengalihkan ke layanan kedua saat failover aktif. */
     @Volatile var basisAktif: String? = null
         private set
 
@@ -183,19 +190,28 @@ object Katalog {
         basisAktif?.takeIf { it in daftarPenyiap }
             ?: daftarPenyiap.firstOrNull() ?: basisUtama
 
-    /** Urutan coba basis Go: satu basis API saja. */
+    /** Urutan coba basis Go: utama saja di permukaan kode. */
     fun urutanBasis(): List<String> =
         (listOfNotNull(basisAktif) + daftarPenyiap).distinct()
 
     /**
      * Daftar penyiap dari aturan jarak jauh TIDAK mengubah
      * basis APK: apa pun isi aturan (domain lama, cadangan
-     * pihak ketiga, kosong), basis tetap API satu-satunya.
+     * pihak ketiga, kosong), basis tetap utama dan failover
+     * hanya ke layanan kedua tertanam di build.
      */
     fun normalisasiPenyiap(daftar: List<String>): List<String> =
         penyiapBawaan
 
+    /** Failover layanan utama -> layanan kedua; satu mesin
+     *  bersama semua turunan klien di bawah (newBuilder
+     *  mewarisi interceptor), jadi katalog/delta/detail/
+     *  stream/sub berpindah dan kembali bersama. */
+    val jalurLayanan = InterceptorJalur(
+        hostUtama = java.net.URI(API_UTAMA).host)
+
     val http: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(jalurLayanan)
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         // Satu kolam bersama katalog+validasi+pra-ambil+pemutar
@@ -238,7 +254,7 @@ object Katalog {
 
     private fun terapkanAturan(o: JSONObject) {
         // Isi penyiap aturan/cache lama diabaikan total:
-        // basis APK tetap API satu-satunya.
+        // basis APK tetap utama; failover tertanam saja.
         val p = o.optJSONArray("penyiap")
         if (p != null) {
             daftarPenyiap = normalisasiPenyiap(
@@ -254,9 +270,10 @@ object Katalog {
     }
 
     private suspend fun segarkanAturan(ctx: Context) {
-        // Aturan ServerGO dari API saja (/api/aturan.json
-        // versi 16). Gagal jaringan: aturan cache disk tetap
-        // dipakai, tanpa server cadangan.
+        // Aturan dari basis utama (/api/aturan.json); saat
+        // failover aktif interceptor mengalihkannya ke layanan
+        // kedua berkontrak sama. Gagal total: aturan cache
+        // disk tetap dipakai.
         val cepat = http.newBuilder()
             .callTimeout(8, TimeUnit.SECONDS).build()
         for (basis in urutanBasis()) {
@@ -429,13 +446,15 @@ object Katalog {
     }
 
     /**
-     * Ambil katalog segar dari API saja: ringkas Go dengan
+     * Ambil katalog segar dari basis utama (failover lapisan
+     * HTTP ke layanan kedua bila utama gagal terkonfirmasi):
+     * ringkas Go dengan
      * If-None-Match ETag tersimpan (304 = cache masih persis);
      * hasil ringkas diubah Ringkas.keTeksPenuh ke format penuh
      * lama supaya cache/diff/anti-turun satu jalur. Gagal
      * jaringan mengembalikan teks null dan pemanggil memakai
-     * cache katalog sehat terakhir di disk HP (bukan server
-     * cadangan). katalog.json Go TIDAK dipakai: handler itu
+     * cache katalog sehat terakhir di disk HP. katalog.json
+     * Go TIDAK dipakai: handler itu
      * membuang masukPada/urutanMasuk/bahasaDasar/sinopsisDasar.
      */
     private suspend fun ambilKatalogSegar(
@@ -1006,7 +1025,7 @@ object Katalog {
     /**
      * GET {basis}/gambar/{id} saat gambar katalog gagal dimuat:
      * kandidat berikutnya tanpa membebani katalog bulk.
-     * Basis API saja; gagal diam-diam
+     * Basis utama/failover; gagal diam-diam
      * (null) supaya placeholder tetap tampil, bukan galat.
      * Hasil di-cache seumur proses per id.
      */
