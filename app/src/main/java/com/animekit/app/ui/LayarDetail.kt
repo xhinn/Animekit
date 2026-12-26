@@ -94,16 +94,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
             com.animekit.app.data.SinopsisPrefetch.cache(judul.id)) }
     LaunchedEffect(judul.id) {
         com.animekit.app.data.SinopsisPrefetch.antre(judul)
-        com.animekit.app.data.Katalog.detailJudul(judul.id)?.let {
-            infoTayang = it.infoTayang
+        fun terapkan(d: com.animekit.app.data.Katalog.DetailJudul) {
+            infoTayang = d.infoTayang
             // Detail segar episode/status selalu dipakai;
             // sinopsis hanya menimpa bila terbukti ada.
-            if (it.sinopsis != null) {
-                sinopsisDetail = it.sinopsis
+            if (d.sinopsis != null) {
+                sinopsisDetail = d.sinopsis
                 com.animekit.app.data.SinopsisPrefetch
-                    .catat(judul.id, it.sinopsis)
+                    .catat(judul.id, d.sinopsis)
             }
         }
+        // Cache HP tampil seketika, lalu disegarkan.
+        com.animekit.app.data.Katalog.detailCache(judul.id)
+            ?.let { terapkan(it) }
+        com.animekit.app.data.Katalog.detailJudul(judul.id)
+            ?.let { terapkan(it) }
     }
     val judulEfektif = remember(judul, infoTayang) {
         infoTayang?.let { judul.terapkanInfoTayang(it) } ?: judul }
@@ -113,7 +118,6 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         if (!judul.bisaDitonton) return@LaunchedEffect
         val ep = judul.episodeLayak(
             Simpanan.progresJudul(ctx, judul.id)?.episode ?: judul.episodePertama)
-        Sumber.hangatkanServer(judul.id, ep)
         Sumber.praAmbil(judul.id, ep, judul.cadanganId, judul.cadanganRute,
             bersihTambahan = judul.bersihTambahan,
             tolakPenyedia = judul.tolakPenyedia,

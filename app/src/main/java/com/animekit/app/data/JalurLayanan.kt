@@ -1,9 +1,33 @@
 package com.animekit.app.data
 
 import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** Batas probe failover: total, termasuk DNS dan TLS. */
+const val BATAS_PROBE_MS = 2_000L
+
+/** Jeda sebelum probe konfirmasi kedua dan ketiga, supaya
+ *  gangguan sesaat tidak langsung memindahkan jalur. */
+val JEDA_ANTAR_PROBE_MS = longArrayOf(500L, 1_000L)
+
+internal val klienProbe: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .callTimeout(BATAS_PROBE_MS, TimeUnit.MILLISECONDS)
+        .build()
+}
+
+/** true = layanan menjawab sehat dalam batas probe. */
+internal fun probeStatusCepat(url: String): Boolean = try {
+    klienProbe.newCall(Request.Builder().url(url)
+        .header("Cache-Control", "no-cache").build())
+        .execute().use { it.code < 500 && it.code != 408 && it.code != 429 }
+} catch (e: IOException) {
+    false
+}
 
 /**
  * Jalur layanan bertingkat: utama, cadangan pertama, lalu
@@ -28,12 +52,12 @@ import java.io.IOException
  *   tingkat berikut di panggilan yang sama, jadi penonton
  *   tidak menunggu siklus sinkron berikutnya. Kegagalan
  *   cepat pertama dikonfirmasi seketika dengan probe status
- *   ringan pada tingkat yang sama (maks dua, satu rangkaian
- *   pada satu waktu, jeda sesudah terbukti hidup): status
- *   sehat berarti galat khusus episode/endpoint, bukan
- *   layanan mati, dan tidak pindah. Kegagalan lambat
- *   (timeout) tidak diprobe tambahan; ia terhitung dan
- *   percobaan ulang pemanggil yang menggenapkan ambang.
+ *   ringan pada tingkat yang sama (maks dua, berbatas
+ *   [BATAS_PROBE_MS], berjeda [JEDA_ANTAR_PROBE_MS], satu
+ *   rangkaian pada satu waktu): status sehat berarti galat
+ *   khusus episode/endpoint, bukan layanan mati, dan tidak
+ *   pindah. Kegagalan lambat (timeout) juga dikonfirmasi.
+ *   Permintaan yang dibatalkan aplikasi tidak dihitung.
  *   Tingkat terakhir tidak punya tingkat berikut: kegagalan
  *   diteruskan apa adanya, tanpa probe tambahan. Cache
  *   katalog sehat di disk tetap dipakai apa adanya; versi
@@ -126,6 +150,12 @@ class MesinJalur {
             // jeda pendek, permintaan lain tetap tingkat aktif.
             probeBerikutMs = sekarangMs + JEDA_PROBE_SUKSES_MS
         }
+    }
+
+    /** Probe dibatalkan aplikasi: lepas klaim tanpa vonis. */
+    @Synchronized
+    fun batalProbe() {
+        probeBerjalan = false
     }
 
     /**
@@ -223,6 +253,9 @@ class InterceptorJalur(
     private val hostKetiga: String = hostCadanganKedua(),
     val mesin: MesinJalur = MesinJalur(),
     private val jam: () -> Long = System::currentTimeMillis,
+    /** Probe status berbatas total; null = lewat rantai. */
+    private val probeCepat: ((String) -> Boolean)? = null,
+    private val tidur: (Long) -> Unit = { Thread.sleep(it) },
 ) : Interceptor {
 
     private val hostTingkat = listOf(hostUtama, hostKedua, hostKetiga)
@@ -247,11 +280,19 @@ class InterceptorJalur(
         tingkat: Int, probe: Boolean,
     ): Response {
         val mulaiMs = jam()
+        // Probe pulih ke tingkat sebelumnya: server mati tidak
+        // boleh menahan penonton lebih lama dari batas probe.
+        val rantai = if (probe) chain.withConnectTimeout(
+            BATAS_PROBE_MS.toInt(), TimeUnit.MILLISECONDS) else chain
         val jawaban = try {
-            chain.proceed(keTingkat(permintaan, tingkat))
+            rantai.proceed(keTingkat(permintaan, tingkat))
         } catch (e: IOException) {
+            if (dibatalkanAplikasi(chain, mulaiMs)) {
+                if (probe) mesin.batalProbe()
+                throw e
+            }
             val tujuan = konfirmasiAtauPindah(
-                chain, permintaan, tingkat, probe, mulaiMs)
+                chain, permintaan, tingkat, probe)
             if (tujuan != null) {
                 // Ulangan lewat jalur yang sama: bila tingkat
                 // tujuan ikut mati, kegagalannya terkonfirmasi
@@ -263,7 +304,7 @@ class InterceptorJalur(
         }
         if (mesin.kodeGagal(jawaban.code)) {
             val tujuan = konfirmasiAtauPindah(
-                chain, permintaan, tingkat, probe, mulaiMs)
+                chain, permintaan, tingkat, probe)
             if (tujuan != null) {
                 jawaban.close()
                 return lewatTingkat(chain, permintaan, tujuan,
@@ -287,7 +328,7 @@ class InterceptorJalur(
      */
     private fun konfirmasiAtauPindah(
         chain: Interceptor.Chain, permintaan: Request,
-        tingkat: Int, probe: Boolean, mulaiMs: Long,
+        tingkat: Int, probe: Boolean,
     ): Int? {
         if (!bisaDiulang(permintaan)) {
             // Badan sekali-pakai tidak diulang ke host lain;
@@ -298,20 +339,14 @@ class InterceptorJalur(
         if (mesin.catatGagal(jam(), probe)) {
             return if (probe) mesin.tingkatAktif else tingkat + 1
         }
-        if (jam() - mulaiMs > 6_000L ||
-            !mesin.klaimKonfirmasi(jam())) return null
+        if (!mesin.klaimKonfirmasi(jam())) return null
         var hidup = false
+        var ke = 0
         try {
             while (mesin.tingkatAktif == tingkat) {
-                val statusHidup = try {
-                    chain.proceed(Request.Builder()
-                        .url("https://${hostTingkat[tingkat]}" +
-                            "/api/katalog-status")
-                        .header("Cache-Control", "no-cache")
-                        .build()).use { !mesin.kodeGagal(it.code) }
-                } catch (e: IOException) {
-                    false
-                }
+                tidur(JEDA_ANTAR_PROBE_MS[
+                    minOf(ke++, JEDA_ANTAR_PROBE_MS.size - 1)])
+                val statusHidup = probeTingkat(chain, tingkat)
                 if (statusHidup) {
                     hidup = true
                     mesin.catatSukses(jam(), probe = false)
@@ -325,6 +360,34 @@ class InterceptorJalur(
         } finally {
             mesin.selesaiKonfirmasi(jam(), hidup)
         }
+    }
+
+    private fun probeTingkat(chain: Interceptor.Chain, tingkat: Int): Boolean {
+        val url = "https://${hostTingkat[tingkat]}/api/katalog-status"
+        probeCepat?.let { return it(url) }
+        val batas = BATAS_PROBE_MS.toInt()
+        return try {
+            chain.withConnectTimeout(batas, TimeUnit.MILLISECONDS)
+                .withReadTimeout(batas, TimeUnit.MILLISECONDS)
+                .withWriteTimeout(batas, TimeUnit.MILLISECONDS)
+                .proceed(Request.Builder().url(url)
+                    .header("Cache-Control", "no-cache")
+                    .build())
+                .use { !mesin.kodeGagal(it.code) }
+        } catch (e: IOException) {
+            false
+        }
+    }
+
+    /** Batal karena layar ditinggal/antre dihentikan, bukan
+     *  karena callTimeout pemanggil habis (itu tetap gagal). */
+    private fun dibatalkanAplikasi(
+        chain: Interceptor.Chain, mulaiMs: Long,
+    ): Boolean {
+        val panggilan = chain.call()
+        if (!panggilan.isCanceled()) return false
+        val batasMs = panggilan.timeout().timeoutNanos() / 1_000_000L
+        return batasMs == 0L || jam() - mulaiMs < batasMs - 100L
     }
 
     /** Badan sekali-pakai tidak diulang ke host lain. */

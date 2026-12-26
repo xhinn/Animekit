@@ -209,7 +209,8 @@ object Katalog {
      *  mewarisi interceptor), jadi katalog/delta/detail/
      *  stream/sub berpindah dan kembali bersama. */
     val jalurLayanan = InterceptorJalur(
-        hostUtama = java.net.URI(API_UTAMA).host)
+        hostUtama = java.net.URI(API_UTAMA).host,
+        probeCepat = ::probeStatusCepat)
 
     val http: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(jalurLayanan)
@@ -515,6 +516,13 @@ object Katalog {
         konteks = ctx.applicationContext
         muatAturanCache(ctx)
         runCatching {
+            // Cache terlalu tua tidak tampil seketika: muat()
+            // mencoba jaringan dulu (luring tetap memakainya).
+            val ubah = maxOf(File(ctx.filesDir, "katalog.json").lastModified(),
+                berkasOverlay(ctx).lastModified())
+            if (kesegaran(ubah, System.currentTimeMillis(),
+                    maksMs = KATALOG_INSTAN_MAKS_MS) ==
+                Kesegaran.KEDALUWARSA) return@runCatching null
             val teks = File(ctx.filesDir, "katalog.json").readText()
             val versiDasar = versiDariTeks(teks)
             val overlay = bacaOverlay(ctx)
@@ -953,9 +961,9 @@ object Katalog {
     )
 
     private val cacheDetailJudul =
-        object : LinkedHashMap<Int, DetailJudul>(64, 0.75f, true) {
+        object : LinkedHashMap<Int, Pair<Long, DetailJudul>>(64, 0.75f, true) {
             override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<Int, DetailJudul>?,
+                eldest: MutableMap.MutableEntry<Int, Pair<Long, DetailJudul>>?,
             ) = size > 64
         }
 
@@ -964,38 +972,70 @@ object Katalog {
     suspend fun sinopsisDetail(id: Int): String? =
         detailJudul(id)?.sinopsis
 
+    private fun cacheDisk(): CacheDetail? =
+        konteks?.let { CacheDetail(File(it.filesDir, "detail-cache")) }
+
+    private fun uraiDetail(teks: String): DetailJudul {
+        val o = JSONObject(teks)
+        val d = o.optJSONObject("data") ?: o
+        // English saja: penanda payload bukan "en" atau teks
+        // jelas Indonesia/non-Latin ditolak, placeholder tampil.
+        return DetailJudul(
+            sinopsis = sinopsisDetailEnglish(
+                d.optString("synopsis")
+                    .ifBlank { d.optString("sinopsis") },
+                d.optString("synopsisLanguage")
+                    .ifBlank { d.optString("bahasaDasar") }
+                    .ifBlank { d.optString("language") }),
+            infoTayang = uraiInfoTayang(d))
+    }
+
+    private fun bacaDetail(id: Int): Pair<Long, DetailJudul>? {
+        synchronized(cacheDetailJudul) {
+            cacheDetailJudul[id]?.let { return it }
+        }
+        val simpan = cacheDisk()?.baca(id) ?: return null
+        val urai = runCatching { uraiDetail(simpan.isi) }.getOrNull()
+            ?: return null
+        return (simpan.padaMs to urai).also {
+            synchronized(cacheDetailJudul) { cacheDetailJudul[id] = it }
+        }
+    }
+
+    /** Detail dari cache HP (tanpa jaringan) selama belum
+     *  kedaluwarsa (24 jam); tampil dulu, detailJudul menyegarkan. */
+    suspend fun detailCache(id: Int): DetailJudul? =
+        withContext(Dispatchers.IO) {
+            bacaDetail(id)?.takeIf {
+                kesegaran(it.first, System.currentTimeMillis()) !=
+                    Kesegaran.KEDALUWARSA
+            }?.second
+        }
+
     /** Detail satu judul: sinopsis English + status tayang/
      *  episode berikutnya/jumlah tersedia bila server
      *  membawanya. Daftar episode katalog yang terbukti
-     *  tetap dipakai; info ini tidak mengarang episode. */
+     *  tetap dipakai; info ini tidak mengarang episode.
+     *  Cache masih segar (10 menit) dipakai tanpa jaringan;
+     *  gagal jaringan memakai cache yang belum kedaluwarsa. */
     suspend fun detailJudul(id: Int): DetailJudul? =
         withContext(Dispatchers.IO) {
             if (id <= 0) return@withContext null
-            synchronized(cacheDetailJudul) {
-                cacheDetailJudul[id]?.let { return@withContext it }
-            }
+            val lama = bacaDetail(id)
+            val umur = lama?.let {
+                kesegaran(it.first, System.currentTimeMillis()) }
+            if (umur == Kesegaran.SEGAR) return@withContext lama?.second
             val cepat = http.newBuilder()
                 .callTimeout(8, TimeUnit.SECONDS).build()
             for (basis in urutanBasis()) {
+                var mentah = ""
                 val hasil = runCatching {
                     cepat.newCall(Request.Builder()
                         .url("$basis/detail/$id").build())
                         .execute().use { r ->
                             if (!r.isSuccessful) return@use null
-                            val o = JSONObject(r.body?.string() ?: "")
-                            val d = o.optJSONObject("data") ?: o
-                            // English saja: penanda payload
-                            // bukan "en" atau teks jelas
-                            // Indonesia/non-Latin ditolak,
-                            // placeholder yang tampil.
-                            DetailJudul(
-                                sinopsis = sinopsisDetailEnglish(
-                                    d.optString("synopsis")
-                                        .ifBlank { d.optString("sinopsis") },
-                                    d.optString("synopsisLanguage")
-                                        .ifBlank { d.optString("bahasaDasar") }
-                                        .ifBlank { d.optString("language") }),
-                                infoTayang = uraiInfoTayang(d))
+                            mentah = r.body?.string() ?: ""
+                            uraiDetail(mentah)
                         }
                 }.getOrNull()
                 if (hasil != null) {
@@ -1007,14 +1047,16 @@ object Katalog {
                         info.status.isNotBlank() ||
                         info.episodeBerikutPadaMs > 0 ||
                         info.episodeTersedia >= 0) {
+                        val kini = System.currentTimeMillis()
                         synchronized(cacheDetailJudul) {
-                            cacheDetailJudul[id] = hasil
+                            cacheDetailJudul[id] = kini to hasil
                         }
+                        cacheDisk()?.tulis(id, mentah, kini)
                     }
                     return@withContext hasil
                 }
             }
-            null
+            if (umur == Kesegaran.BASI) lama?.second else null
         }
 
     /** Kandidat gambar berikutnya dari Go untuk satu judul. */

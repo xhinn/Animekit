@@ -785,6 +785,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             }
         }
     }
+    DisposableEffect(Unit) { onDispose { Sumber.batalPraAntre() } }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
     LaunchedEffect(Unit) {
         delay(2000)

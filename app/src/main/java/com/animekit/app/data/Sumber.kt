@@ -28,6 +28,8 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -890,27 +892,6 @@ object Sumber {
         }.getOrNull()
     }
 
-    /** Hangatkan basis Go pertama yang sehat (aktif, atau
-     *  utama) untuk episode ini + berikutnya selagi penonton
-     *  di Detail. Satu basis saja: menghangatkan dua basis
-     *  menggandakan beban provider untuk cache yang sama.
-     *  Lepas-tangan. */
-    fun hangatkanServer(id: Int, episode: Int) {
-        val basis = Katalog.basisAktifAtauUtama()
-        for (ep in listOf(episode, episode + 1)) {
-            lingkupBersama.launch(Dispatchers.IO) {
-                runCatching {
-                    Katalog.http.newBuilder()
-                        .callTimeout(20, TimeUnit.SECONDS).build()
-                        .newCall(Request.Builder()
-                            .url("$basis/stream/$id-$ep?source=miruro")
-                            .header("User-Agent", UA).build())
-                        .execute().use { it.body?.string() }
-                }
-            }
-        }
-    }
-
     /**
      * Urai calon server pola Only!: data.streams dari SEMUA
      * penyedia yang server kirim. Daftar putih lama
@@ -1307,6 +1288,11 @@ object Sumber {
         }
     }
 
+    /** Layar asal antre ditinggal: hentikan pra-ambil Beranda. */
+    fun batalPraAntre() {
+        antrePra?.cancel()
+    }
+
     /** Pra-ambil saat Detail dibuka: calon tersimpan di cache calon +
      *  dua segmen pertama varian <=720p calon teratas disimpan ke cache
      *  segmen HP, jadi ketuk Putar langsung frame dari lokal, bukan
@@ -1323,10 +1309,14 @@ object Sumber {
         // antre spekulatif Beranda.
         if (!dariAntre) antrePra?.cancel()
         if (ctx != null) { konteks = ctx.applicationContext; siapkanCache(ctx) }
-        // Sub Indonesia + calon dicari paralel selagi penonton di
-        // Detail: sub tidak memblokir pintu cepat.
-        val lingkupPra = CoroutineScope(Dispatchers.IO + SupervisorJob() + LaporanGalat.penangkap)
-        lingkupPra.async { runCatching { Katalog.subIndonesia(id, episode) } }
+        // Semua pekerjaan hangat adalah anak pemanggil: layar
+        // ditinggal = panggilan jaringannya ikut dibatalkan.
+        // Pencarian calon() tetap bersama (dipakai tombol Putar).
+        coroutineScope {
+        val induk = this
+        // Potongan video hanya di jaringan longgar (tak terukur).
+        val bolehSegmen = segmenPertama && konteks?.let {
+            HematData.kebijakan(it).praEpisodeBerikut } == true
         // Hangatkan playlist+segmen sejak calon bersih+selaras
         // pertama tiba, jangan tunggu daftar penuh calon()
         // (balapan+validasi bisa 2,5 dtk sesudah calon pertama):
@@ -1338,9 +1328,9 @@ object Sumber {
             withContext(Dispatchers.IO) {
             runCatching {
                 val klien = Katalog.http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
-                fun teks(url: String): String =
+                suspend fun teks(url: String): String =
                     klien.newCall(permintaan(teratas, url))
-                        .execute().use { bukaPlaylist(
+                        .batalBisa { bukaPlaylist(
                         it.body?.string() ?: "", teratas.kunciPlaylist) }
                         // Playlist (sudah dibuka XOR-nya) disimpan singkat
                         // di memori: pemutar memakainya sekali, tanpa
@@ -1348,8 +1338,9 @@ object Sumber {
                         .also { CachePlaylist.simpan(url, it) }
                 if (teratas.subMenempel) {
                     // Berkas MP4: hangatkan Range awal saja, bukan playlist.
-                    klien.newCall(permintaan(teratas, teratas.url, range = true))
-                        .execute().use { it.body?.bytes() }
+                    if (bolehSegmen)
+                        klien.newCall(permintaan(teratas, teratas.url, range = true))
+                            .batalBisa { it.body?.bytes() }
                     return@runCatching
                 }
                 val master = teks(teratas.url)
@@ -1381,7 +1372,7 @@ object Sumber {
                 // cache (span parsial SimpleCache). Ketuk Putar
                 // lalu frame dari lokal, bukan menunggu jaringan.
                 val cache = cacheSegmen
-                if (segmenPertama && cache != null &&
+                if (bolehSegmen && cache != null &&
                     (tinggiVarian in 1..720 || varian == null)) {
                     val seg1 = daftar.lines().map { it.trim() }
                         .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
@@ -1406,10 +1397,16 @@ object Sumber {
                             .setFlags(
                                 CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                             .createDataSource() as CacheDataSource
-                        CacheWriter(sumberCache,
+                        val penulis = CacheWriter(sumberCache,
                             DataSpec.Builder().setUri(Uri.parse(urlSeg))
                                 .setLength(2_000_000).build(),
-                            null, null).cache()
+                            null, null)
+                        val penjaga = this@withContext.launch(
+                            start = CoroutineStart.UNDISPATCHED) {
+                            try { awaitCancellation() }
+                            finally { penulis.cancel() }
+                        }
+                        try { penulis.cache() } finally { penjaga.cancel() }
                     }
                 }
             }
@@ -1421,9 +1418,10 @@ object Sumber {
             donghua = donghua, dariPraAmbil = true,
             onPertama = { daftar ->
                 daftar.firstOrNull()?.let { c ->
-                    lingkupPra.launch { hangatkanCalon(c) } }
-            }).firstOrNull() }.getOrNull() ?: return
+                    induk.launch { hangatkanCalon(c) } }
+            }).firstOrNull() }.getOrNull() ?: return@coroutineScope
         hangatkanCalon(teratas)
+        }
     }
 
 }
