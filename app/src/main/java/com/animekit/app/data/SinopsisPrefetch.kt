@@ -177,7 +177,7 @@ object SinopsisPrefetch {
             val berkas = berkasDisk() ?: return@launch
             runCatching {
                 val entri = JSONObject()
-                for ((id, teks) in siap.entries.takeLast(MAKS_DISK)) {
+                for ((id, teks) in siap.entries.toList().takeLast(MAKS_DISK)) {
                     entri.put(id.toString(), teks)
                 }
                 val isi = JSONObject()
