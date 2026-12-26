@@ -723,6 +723,19 @@ internal fun susunBeranda(
         daftarTema)
 }
 
+/**
+ * Pasangkan rail tema dengan judulnya dari snapshot yang
+ * sama. Judul tema yang belum ada (daftar judul lebih pendek
+ * dari daftar tema, mis. data async baru tiba) membuat rail
+ * itu dilewati, bukan crash indeks 0 (AK-1227-040639).
+ */
+internal fun pasangTemaBeranda(
+    tema: List<Pair<Int, List<Judul>>>, judulTema: List<String>,
+): List<Pair<String, List<Judul>>> =
+    tema.mapIndexedNotNull { i, (_, isi) ->
+        judulTema.getOrNull(i)?.let { it to isi }
+    }
+
 // Disimpan di luar layar: Beranda dibongkar saat pindah halaman. Tanpa
 // ini baris tambahan dan banner HD kosong sesaat ketika kembali, daftar
 // memendek dan posisi gulir loncat ke bagian lain.
@@ -770,7 +783,14 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     val tPutar = stringResource(R.string.putar)
     val tDetail = stringResource(R.string.detail)
     val tTema = data.tema.map { stringResource(it.first) }
-    val unggulan = data.unggulan
+    // Snapshot satu komposisi: lambda LazyColumn bisa jalan
+    // sesudah state data berganti (data async tiba), jadi isi
+    // lambda wajib membaca snapshot yang sama dengan tTema.
+    // Membaca data.tema segar di dalam lambda memasangkan
+    // tema baru dengan tTema lama kosong -> tTema[0] crash
+    // Index 0 length 0 (AK-1227-040639).
+    val dataBeranda = data
+    val unggulan = dataBeranda.unggulan
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
     // ditunda 2 detik supaya tidak merebut bandwidth banner pertama.
@@ -912,20 +932,21 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         // Lencana diff di barisan mana pun judul itu tampil:
         // EP n bila episodenya naik, BARU bila judul baru masuk.
         fun lencanaDiff(j: Judul): String? {
-            val ep = data.lencanaBaru[j.id] ?: return null
+            val ep = dataBeranda.lencanaBaru[j.id] ?: return null
             return if (ep > 0) ctx.getString(R.string.ep_nomor, ep)
                 else tLencanaBaru
         }
-        baris(tTren, data.tren, peringkat = true)
-        baris(tRilisan, data.rilisan,
+        baris(tTren, dataBeranda.tren, peringkat = true)
+        baris(tRilisan, dataBeranda.rilisan,
             lencanaPer = { j -> lencanaDiff(j) ?: tLencanaBaru })
-        baris(tEpisodeTerbaru, data.episodeTerbaru,
-            lencanaPer = { j -> data.nomorEpisodeTerbaru[j.id]
+        baris(tEpisodeTerbaru, dataBeranda.episodeTerbaru,
+            lencanaPer = { j -> dataBeranda.nomorEpisodeTerbaru[j.id]
                 ?.let { ctx.getString(R.string.ep_nomor, it) }
                 ?: lencanaDiff(j) })
-        baris(tDonghua, data.donghua, lencanaPer = { lencanaDiff(it) })
-        data.tema.forEachIndexed { i, (_, isi) ->
-            baris(tTema[i], isi, lencanaPer = { lencanaDiff(it) }) }
+        baris(tDonghua, dataBeranda.donghua,
+            lencanaPer = { lencanaDiff(it) })
+        pasangTemaBeranda(dataBeranda.tema, tTema).forEach { (judul, isi) ->
+            baris(judul, isi, lencanaPer = { lencanaDiff(it) }) }
     }
 }
 
@@ -987,7 +1008,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     Box(Modifier.fillMaxWidth().height(530.dp).background(Hitam)) {
         HorizontalPager(status, Modifier.fillMaxSize(),
             beyondViewportPageCount = 1) { i ->
-            val j = unggulan[i]
+            // Daftar bisa menyusut saat pager masih meminta
+            // halaman lama: halaman di luar daftar dikosongkan.
+            val j = unggulan.getOrNull(i) ?: return@HorizontalPager
             // URL hero diputuskan sekali dari katalog sebelum
             // muat dan tidak pernah diganti sesudah tampil:
             // jalur lama mengganti banner katalog -> banner HD
@@ -1110,7 +1133,11 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
         }
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
-    val status = rememberPagerState(pageCount = { isi.size })
+    // Snapshot satu komposisi untuk pager: isi async bisa
+    // berganti di tengah jalan, halaman pager dan jumlah
+    // halaman wajib dari daftar yang sama.
+    val isiTampil = isi
+    val status = rememberPagerState(pageCount = { isiTampil.size })
     // Jendela pra-ambil 7 pola REA: sebelum, aktif, 5 sesudah;
     // poster+banner masuk cache sebelum digeser.
     LaunchedEffect(status.currentPage) {
@@ -1166,7 +1193,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
             pagerSnapDistance = PagerSnapDistance.atMost(1),
             snapAnimationSpec = spring(dampingRatio = 0.949f, stiffness = 250f),
             snapPositionalThreshold = 0.25f)) { i ->
-        val j = isi[i]
+        val j = isiTampil.getOrNull(i) ?: return@VerticalPager
         val aktif = status.currentPage == i
         val siap = kotlin.math.abs(status.currentPage - i) <= 1
         var sinopsisTerbuka by remember(j.id) { mutableStateOf(false) }
@@ -1597,7 +1624,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             } ?: continue
             mulaiKlip = mulai
             cues = jendelaCue.mapIndexed { i, cue ->
-                cue.copy(teks = terjemah[i]) }
+                cue.copy(teks = terjemah.getOrNull(i) ?: cue.teks) }
             if (aktif && player.currentPosition !in
                     mulai until mulai + 60_000L)
                 player.seekTo(mulai + 500L)

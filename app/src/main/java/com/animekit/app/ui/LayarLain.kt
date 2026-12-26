@@ -916,10 +916,11 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             namaAplikasi.firstOrNull { it.first == aplikasi }?.second
                 ?: ikutiSistem) { buka = "aplikasi" }
         BarisRingkas(stringResource(R.string.subtitel_bawaan),
-            namaSub.first { it.first == sub }.second) { buka = "sub" }
+            namaSub.firstOrNull { it.first == sub }?.second
+                ?: namaSub.firstOrNull()?.second.orEmpty()) { buka = "sub" }
         BarisRingkas(stringResource(R.string.audio_bawaan),
             namaAudio.firstOrNull { it.first == audio }?.second
-                ?: namaAudio.first().second) { buka = "audio" }
+                ?: namaAudio.firstOrNull()?.second.orEmpty()) { buka = "audio" }
         Spacer(Modifier.height(24.dp))
     }
 }

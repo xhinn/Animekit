@@ -50,7 +50,8 @@ fun LayarJadwal(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit) {
     }
     // Nama hari/jam mengikuti locale Bahasa Aplikasi, bukan
     // dipaksa Indonesia.
-    val lokal = LocalContext.current.resources.configuration.locales[0]
+    val lokal = LocalContext.current.resources.configuration.locales
+        .let { if (it.isEmpty) null else it[0] }
         ?: Locale.getDefault()
     val hari = SimpleDateFormat("EEE d", lokal)
     val jam = SimpleDateFormat("HH.mm", lokal)
@@ -65,7 +66,9 @@ fun LayarJadwal(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit) {
                     aktif = aktif, ukuran = 14, sudut = 20, padH = 16, padV = 9) { dipilih = i }
             }
         }
-        val isi = semua?.filter { it.waktu >= batas[dipilih] && it.waktu < batas[dipilih + 1] }
+        val hariDipilih = dipilih.coerceIn(0, 6)
+        val isi = semua?.filter { it.waktu >= batas[hariDipilih] &&
+            it.waktu < batas[hariDipilih + 1] }
         val pesan = when {
             memuat -> null
             isi == null -> stringResource(R.string.jadwal_gagal)
