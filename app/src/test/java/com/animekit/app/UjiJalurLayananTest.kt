@@ -8,13 +8,7 @@ import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.hostCadangan
 import com.animekit.app.data.pilihKatalogAman
 import com.animekit.app.data.terapkanDelta
-import okhttp3.Call
-import okhttp3.Connection
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
+import okhttp3.*
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,10 +160,11 @@ class UjiJalurLayananTest {
         private val permintaan: Request,
         private val tangani: (Request) -> Response,
     ) : Interceptor.Chain {
+        private val klien = OkHttpClient()
         override fun request(): Request = permintaan
         override fun proceed(request: Request): Response = tangani(request)
         override fun connection(): Connection? = null
-        override fun call(): Call = OkHttpClient().newCall(permintaan)
+        override fun call(): Call = klien.newCall(permintaan)
         override fun connectTimeoutMillis(): Int = 0
         override fun withConnectTimeout(
             timeout: Int, unit: java.util.concurrent.TimeUnit,
@@ -182,6 +177,74 @@ class UjiJalurLayananTest {
         override fun withWriteTimeout(
             timeout: Int, unit: java.util.concurrent.TimeUnit,
         ): Interceptor.Chain = this
+        // Sisa anggota Chain OkHttp 5: nilai bawaan klien asli,
+        // pengubahnya tidak dipakai interceptor yang diuji.
+        override val followSslRedirects: Boolean
+            get() = klien.followSslRedirects
+        override val followRedirects: Boolean
+            get() = klien.followRedirects
+        override val dns: Dns get() = klien.dns
+        override fun withDns(dns: Dns): Interceptor.Chain = this
+        override val socketFactory: javax.net.SocketFactory
+            get() = klien.socketFactory
+        override fun withSocketFactory(
+            socketFactory: javax.net.SocketFactory,
+        ): Interceptor.Chain = this
+        override val retryOnConnectionFailure: Boolean
+            get() = klien.retryOnConnectionFailure
+        override fun withRetryOnConnectionFailure(
+            retryOnConnectionFailure: Boolean,
+        ): Interceptor.Chain = this
+        override val authenticator: Authenticator
+            get() = klien.authenticator
+        override fun withAuthenticator(
+            authenticator: Authenticator,
+        ): Interceptor.Chain = this
+        override val cookieJar: CookieJar get() = klien.cookieJar
+        override fun withCookieJar(
+            cookieJar: CookieJar,
+        ): Interceptor.Chain = this
+        override val cache: Cache? get() = klien.cache
+        override fun withCache(cache: Cache?): Interceptor.Chain = this
+        override val proxy: java.net.Proxy? get() = klien.proxy
+        override fun withProxy(
+            proxy: java.net.Proxy?,
+        ): Interceptor.Chain = this
+        override val proxySelector: java.net.ProxySelector
+            get() = klien.proxySelector
+        override fun withProxySelector(
+            proxySelector: java.net.ProxySelector,
+        ): Interceptor.Chain = this
+        override val proxyAuthenticator: Authenticator
+            get() = klien.proxyAuthenticator
+        override fun withProxyAuthenticator(
+            proxyAuthenticator: Authenticator,
+        ): Interceptor.Chain = this
+        override val sslSocketFactoryOrNull:
+            javax.net.ssl.SSLSocketFactory? get() = klien.sslSocketFactory
+        override val x509TrustManagerOrNull:
+            javax.net.ssl.X509TrustManager? get() = klien.x509TrustManager
+        override fun withSslSocketFactory(
+            sslSocketFactory: javax.net.ssl.SSLSocketFactory?,
+            x509TrustManager: javax.net.ssl.X509TrustManager?,
+        ): Interceptor.Chain = this
+        override val hostnameVerifier: javax.net.ssl.HostnameVerifier
+            get() = klien.hostnameVerifier
+        override fun withHostnameVerifier(
+            hostnameVerifier: javax.net.ssl.HostnameVerifier,
+        ): Interceptor.Chain = this
+        override val certificatePinner: CertificatePinner
+            get() = klien.certificatePinner
+        override fun withCertificatePinner(
+            certificatePinner: CertificatePinner,
+        ): Interceptor.Chain = this
+        override val connectionPool: ConnectionPool
+            get() = klien.connectionPool
+        override fun withConnectionPool(
+            connectionPool: ConnectionPool,
+        ): Interceptor.Chain = this
+        override val eventListener: EventListener
+            get() = object : EventListener() {}
     }
 
     private fun jawaban(req: Request, kode: Int, isi: String = "{}") =
