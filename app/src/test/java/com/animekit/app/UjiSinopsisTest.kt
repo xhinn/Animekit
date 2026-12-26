@@ -9,6 +9,7 @@ import com.animekit.app.data.sinopsisEnglish
 import com.animekit.app.data.teksSinopsisJelasIndonesia
 import com.animekit.app.data.teksSinopsisNonLatin
 import com.animekit.app.data.uraiRingkas2
+import com.animekit.app.data.uraiSinopsisBatch
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +52,14 @@ class UjiSinopsisTest {
             "Dan and Di are two friends who travel through " +
                 "the city together with their family and find " +
                 "a new life beyond the school."))
+        // Campuran Indonesia-Inggris ditolak (Lupin vs Conan).
+        assertTrue(teksSinopsisJelasIndonesia(
+            "Mereka mengatakan dibutuhkan seorang pencuri untuk " +
+                "menangkap seorang pencuri, tetapi detektif " +
+                "terhebat di dunia berpendapat berbeda! In this " +
+                "sequel, Lupin once again faces off against the " +
+                "tiny genius Conan, and the stakes have never " +
+                "been higher for the family."))
         assertFalse(teksSinopsisJelasIndonesia(""))
         assertTrue(teksSinopsisNonLatin(
             "これはテストのあらすじです。主人公の物語です。"))
@@ -147,5 +156,23 @@ class UjiSinopsisTest {
         assertNull(sinopsisDetailEnglish("", "en"))
         assertNull(sinopsisDetailEnglish(
             "これはテストのあらすじです。主人公の物語です。", "en"))
+    }
+
+    @Test
+    fun uraiBatchPrefetch() {
+        val sah = "{\"status\":true,\"data\":{\"bahasa\":\"en\"," +
+            "\"versi\":587,\"sinopsis\":{\"1\":" +
+            JSONObject.quote(teksEN) + ",\"2\":" +
+            JSONObject.quote(teksID) + ",\"99\":" +
+            JSONObject.quote(teksEN) + "}}}"
+        val hasil = uraiSinopsisBatch(sah, listOf(1, 2))
+        assertTrue(hasil != null)
+        assertEquals(587, hasil!!.second)
+        assertEquals(mapOf(1 to teksEN), hasil.first)
+        assertNull(uraiSinopsisBatch(
+            sah.replace("\"en\"", "\"id\""), listOf(1)))
+        assertNull(uraiSinopsisBatch(
+            sah.replace("true", "false"), listOf(1)))
+        assertNull(uraiSinopsisBatch("bukan json", listOf(1)))
     }
 }

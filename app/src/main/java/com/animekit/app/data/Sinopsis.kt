@@ -74,7 +74,7 @@ without woman world would years young
 
 private class NilaiSinopsis(
     val kuat: Int, val lemah: Int, val english: Int,
-    val kata: Int, val nonLatin: Int,
+    val kata: Int, val nonLatin: Int, val kuatUnik: Int,
 )
 
 private fun nilaiBahasaSinopsis(teks: String): NilaiSinopsis {
@@ -88,14 +88,20 @@ private fun nilaiBahasaSinopsis(teks: String): NilaiSinopsis {
         kuat = kata.count { it in kataIndonesiaKuat },
         lemah = kata.count { it in kataIndonesiaLemah },
         english = kata.count { it in kataEnglishSinopsis },
-        kata = kata.size, nonLatin = nonLatin)
+        kata = kata.size, nonLatin = nonLatin,
+        kuatUnik = kata.filter { it in kataIndonesiaKuat }
+            .toSet().size)
 }
 
 /** Teks pasti Indonesia, apa pun penanda bahasanya. */
 fun teksSinopsisJelasIndonesia(teks: String): Boolean {
     val n = nilaiBahasaSinopsis(teks)
     val id = n.kuat + n.lemah
-    return (n.kuat >= 2 && id > n.english) ||
+    // Campuran Indonesia-Inggris: kata fungsi Indonesia
+    // banyak+beragam tidak muncul di English asli (sama
+    // persis aturan server, terukur katalog v585).
+    return (n.kuat >= 4 && n.kuatUnik >= 3) ||
+        (n.kuat >= 2 && id > n.english) ||
         (n.kuat >= 1 && n.english == 0 && n.kata >= 3) ||
         (id >= 3 && id > n.english + 1)
 }
@@ -150,4 +156,25 @@ fun sinopsisDetailEnglish(teks: String, bahasa: String): String? {
             !teksSinopsisJelasIndonesia(it) &&
             !teksSinopsisNonLatin(it)
     }
+}
+
+/** Urai jawaban batch prefetch sinopsis: hanya status
+ *  benar + penanda "en", tiap teks lolos gerbang isi,
+ *  ID di luar permintaan dibuang. Hasil: peta ID->teks
+ *  dan versi katalog jawaban (0 bila absen). */
+fun uraiSinopsisBatch(
+    teks: String, diminta: Collection<Int>,
+): Pair<Map<Int, String>, Int>? {
+    val o = runCatching { org.json.JSONObject(teks) }
+        .getOrNull() ?: return null
+    if (!o.optBoolean("status")) return null
+    val d = o.optJSONObject("data") ?: return null
+    if (d.optString("bahasa") != "en") return null
+    val sinopsis = d.optJSONObject("sinopsis") ?: return null
+    val hasil = HashMap<Int, String>()
+    for (id in diminta) {
+        sinopsisDetailEnglish(sinopsis.optString(id.toString()), "en")
+            ?.let { hasil[id] = it }
+    }
+    return hasil to d.optInt("versi")
 }

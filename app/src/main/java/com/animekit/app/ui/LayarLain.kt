@@ -373,6 +373,9 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
 /** Kartu hasil Cari: poster 2:3, lencana skor, judul 2 baris, tahun + format. */
 @Composable
 private fun KartuCari(j: Judul, onKlik: () -> Unit) {
+    LaunchedEffect(j.id) {
+        com.animekit.app.data.SinopsisPrefetch.antre(j)
+    }
     val lebarLayar = androidx.compose.ui.platform.LocalConfiguration
         .current.screenWidthDp
     val kerapatan = androidx.compose.ui.platform.LocalDensity.current.density

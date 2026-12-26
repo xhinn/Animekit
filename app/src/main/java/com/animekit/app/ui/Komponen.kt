@@ -157,6 +157,10 @@ private fun rememberAngka(nomor: Int, tinggi: Dp): AngkaPeringkat {
 @Composable
 fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 lencana: String? = null, onKlik: () -> Unit) {
+    // Prefetch sinopsis English kartu terlihat (batch maks 20).
+    LaunchedEffect(judul.id) {
+        com.animekit.app.data.SinopsisPrefetch.antre(judul)
+    }
     // Pola REA Laftel: poster rail dasar 124x176 diskalakan dari
     // lebar layar 360 (layar 384 -> 132x188). Grid lebar lain tetap.
     val lebarLayar = LocalConfiguration.current.screenWidthDp

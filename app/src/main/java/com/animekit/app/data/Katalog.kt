@@ -231,6 +231,9 @@ object Katalog {
     // walau katalog masih segar (akar Apothecary 2026-12-21: cache
     // katalog segar 10 menit dulu kembali tanpa mengambil aturan).
     @Volatile private var konteks: Context? = null
+
+    /** Konteks aplikasi untuk cache disk prefetch sinopsis. */
+    fun konteksAplikasi(): Context? = konteks
     @Volatile var versiKatalog: Int = 0
         private set
     /** Batch diff katalog terakhir; diintegrasikan ke barisan

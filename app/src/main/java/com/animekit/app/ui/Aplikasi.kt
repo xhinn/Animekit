@@ -972,8 +972,12 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                 fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Satu baris pendek di bawah judul, seperti tagline di Laftel.
-            val kutip = com.animekit.app.data.sinopsisEnglish(sekarang) ?: ""
-                .substringBefore(". ").trim()
+            LaunchedEffect(sekarang.id) {
+                com.animekit.app.data.SinopsisPrefetch.antre(sekarang)
+            }
+            val kutip = (com.animekit.app.data.sinopsisEnglish(sekarang)
+                ?: com.animekit.app.data.SinopsisPrefetch.siap[sekarang.id]
+                ?: "").substringBefore(". ").trim()
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(kutip, color = Color(0xFFE2E2E2), textAlign = TextAlign.Center,
@@ -1163,8 +1167,12 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                             Text(stringResource(R.string.ep_nomor, j.episodePertama), color = Putih,
                                 fontSize = 10.sp, lineHeight = 15.sp)
                         }
-                        val sinopsis = com.animekit.app.data.sinopsisEnglish(j) ?: ""
-                            .replace(Regex("<[^>]*>"), "").trim()
+                        LaunchedEffect(j.id) {
+                            com.animekit.app.data.SinopsisPrefetch.antre(j)
+                        }
+                        val sinopsis = (com.animekit.app.data.sinopsisEnglish(j)
+                            ?: com.animekit.app.data.SinopsisPrefetch.siap[j.id]
+                            ?: "").replace(Regex("<[^>]*>"), "").trim()
                         if (sinopsis.isNotBlank()) {
                             Text(sinopsis, color = Color(0xFFABABAB),
                                 fontSize = 11.sp, lineHeight = 16.5.sp,

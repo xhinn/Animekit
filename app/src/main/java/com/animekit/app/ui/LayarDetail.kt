@@ -90,11 +90,19 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     var infoTayang by remember(judul.id) {
         mutableStateOf<InfoTayang?>(null) }
     var sinopsisDetail by remember(judul.id) {
-        mutableStateOf<String?>(null) }
+        mutableStateOf(
+            com.animekit.app.data.SinopsisPrefetch.cache(judul.id)) }
     LaunchedEffect(judul.id) {
+        com.animekit.app.data.SinopsisPrefetch.antre(judul)
         com.animekit.app.data.Katalog.detailJudul(judul.id)?.let {
             infoTayang = it.infoTayang
-            sinopsisDetail = it.sinopsis
+            // Detail segar episode/status selalu dipakai;
+            // sinopsis hanya menimpa bila terbukti ada.
+            if (it.sinopsis != null) {
+                sinopsisDetail = it.sinopsis
+                com.animekit.app.data.SinopsisPrefetch
+                    .catat(judul.id, it.sinopsis)
+            }
         }
     }
     val judulEfektif = remember(judul, infoTayang) {
