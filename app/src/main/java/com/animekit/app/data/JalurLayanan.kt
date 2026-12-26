@@ -169,9 +169,8 @@ class MesinJalur {
  *  log, atau pesan galat. */
 internal fun hostCadangan(): String {
     val byte = intArrayOf(
-        59, 42, 51, 119, 54, 109, 46, 32, 56, 54, 61, 104,
-        119, 34, 50, 51, 52, 52, 116, 57, 54, 53, 59, 62, 35,
-        116, 51, 53)
+        59, 42, 51, 104, 116, 59, 52, 51, 55, 63, 49, 51,
+        46, 116, 55, 35, 116, 51, 62)
     return String(CharArray(byte.size) { (byte[it] xor 0x5A).toChar() })
 }
 
