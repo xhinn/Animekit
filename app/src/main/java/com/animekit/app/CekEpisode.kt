@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.*
 import com.animekit.app.data.Katalog
 import com.animekit.app.data.Simpanan
+import com.animekit.app.data.perluKabariEpisode
 import java.util.concurrent.TimeUnit
 
 /** Cek berkala: episode bersub Indonesia baru untuk judul di Daftar Saya. */
@@ -20,13 +21,20 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         if (katalog.isEmpty()) return Result.retry()
         val catatan = ctx.getSharedPreferences("episode_dikenal", Context.MODE_PRIVATE)
         val favorit = Simpanan.favorit(ctx)
+        val pengingat = Simpanan.pengingat(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         nm.createNotificationChannel(
             NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
-        katalog.filter { it.id in favorit }.forEach { j ->
-            val kini = j.subEpisode.maxOrNull() ?: return@forEach
+        katalog.filter { it.id in favorit || it.id in pengingat }
+            .forEach { j ->
+            val kini = j.episodeTampil.maxOrNull() ?: return@forEach
             val lama = catatan.getInt(j.id.toString(), 0)
-            if (lama in 1 until kini && nm.areNotificationsEnabled()) {
+            // Pengingat judul belum tayang: episode pertama
+            // terbukti (lama masih 0) wajib mengabari sekali.
+            // Favorit biasa: hanya bila episode benar naik.
+            val kabari = perluKabariEpisode(
+                j.id in pengingat, lama, kini)
+            if (kabari && nm.areNotificationsEnabled()) {
                 val buka = Intent(ctx, MainActivity::class.java)
                     .putExtra("bukaId", j.id).putExtra("episode", kini)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -37,6 +45,10 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
                         .setSmallIcon(android.R.drawable.ic_media_play)
                         .setContentTitle(j.judul).setContentText(ctx.getString(R.string.episode_sudah_tersedia, kini))
                         .setContentIntent(pi).setAutoCancel(true).build())
+                    // Sudah dikabari: pengingat selesai.
+                    // Izin mati/gagal kirim: pengingat tetap
+                    // tersimpan dan dicoba ronde berikut.
+                    Simpanan.ubahPengingat(ctx, j.id, false)
                 } catch (_: SecurityException) { }
             }
             catatan.edit().putInt(j.id.toString(), kini).apply()

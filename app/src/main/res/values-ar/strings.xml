@@ -124,6 +124,11 @@
     <string name="status_tayang">يُعرض الآن</string>
     <string name="status_belum_tayang">لم يُعرض بعد</string>
     <string name="status_dibatalkan">ملغي</string>
+    <string name="status_hiatus">متوقف مؤقتًا</string>
+    <string name="episode_bisa_ditonton">%1$d حلقة متاحة للمشاهدة</string>
+    <string name="episode_berikutnya_tanggal">الحلقة التالية %1$d · %2$s</string>
+    <string name="ingatkan_saya">ذكّرني</string>
+    <string name="pengingat_aktif">التذكير مفعّل</string>
     <string name="genre_aksi">أكشن</string>
     <string name="genre_petualangan">مغامرة</string>
     <string name="genre_komedi">كوميديا</string>

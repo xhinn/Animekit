@@ -70,7 +70,10 @@ fun uraiMasukPadaMs(nilai: Any?): Long {
 fun diffBaru(lama: List<Judul>, baru: List<Judul>): List<EntriBaru> {
     if (lama.isEmpty() || baru.isEmpty()) return emptyList()
     val lamaPerId = lama.associateBy { it.id }
-    fun tertinggi(j: Judul) = maxOf(j.episode, j.subEpisode.maxOrNull() ?: 0)
+    // Episode tertinggi TERBUKTI tampil, bukan angka
+    // metadata rencana: metadata naik tanpa episode
+    // terbukti bukan episode baru di Episode Terbaru.
+    fun tertinggi(j: Judul) = j.episodeTampil.maxOrNull() ?: 0
     val hasil = mutableListOf<EntriBaru>()
     for (j in baru) {
         // Judul sembunyi tidak pernah jadi entri tampil.
@@ -917,30 +920,41 @@ object Katalog {
         return null
     }
 
-    // Cache sinopsis Detail terbatas 64 judul seumur proses:
-    // katalog ringan tidak membawa sinopsis, Detail mengambil
-    // sinopsis English judul itu saja saat dibuka.
-    private val cacheSinopsisDetail =
-        object : LinkedHashMap<Int, String>(64, 0.75f, true) {
+    // Cache Detail terbatas 64 judul seumur proses:
+    // katalog ringan tidak membawa sinopsis/status tayang,
+    // Detail mengambil sinopsis English + info tayang
+    // judul itu saja saat dibuka, satu permintaan.
+    data class DetailJudul(
+        val sinopsis: String? = null,
+        val infoTayang: InfoTayang = InfoTayang(),
+    )
+
+    private val cacheDetailJudul =
+        object : LinkedHashMap<Int, DetailJudul>(64, 0.75f, true) {
             override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<Int, String>?,
+                eldest: MutableMap.MutableEntry<Int, DetailJudul>?,
             ) = size > 64
         }
 
     /** Sinopsis English dari Detail terpisah; null bila gagal/
-     *  kosong, placeholder UI tetap tampil. Episode tidak
-     *  diambil dari sini: daftar episode katalog yang terbukti
-     *  sub Indonesianya yang tetap dipakai. */
+     *  kosong, placeholder UI tetap tampil. */
     suspend fun sinopsisDetail(id: Int): String? =
+        detailJudul(id)?.sinopsis
+
+    /** Detail satu judul: sinopsis English + status tayang/
+     *  episode berikutnya/jumlah tersedia bila server
+     *  membawanya. Daftar episode katalog yang terbukti
+     *  tetap dipakai; info ini tidak mengarang episode. */
+    suspend fun detailJudul(id: Int): DetailJudul? =
         withContext(Dispatchers.IO) {
             if (id <= 0) return@withContext null
-            synchronized(cacheSinopsisDetail) {
-                cacheSinopsisDetail[id]?.let { return@withContext it }
+            synchronized(cacheDetailJudul) {
+                cacheDetailJudul[id]?.let { return@withContext it }
             }
             val cepat = http.newBuilder()
                 .callTimeout(8, TimeUnit.SECONDS).build()
             for (basis in urutanBasis()) {
-                val teks = runCatching {
+                val hasil = runCatching {
                     cepat.newCall(Request.Builder()
                         .url("$basis/detail/$id").build())
                         .execute().use { r ->
@@ -951,20 +965,30 @@ object Katalog {
                             // bukan "en" atau teks jelas
                             // Indonesia/non-Latin ditolak,
                             // placeholder yang tampil.
-                            sinopsisDetailEnglish(
-                                d.optString("synopsis")
-                                    .ifBlank { d.optString("sinopsis") },
-                                d.optString("synopsisLanguage")
-                                    .ifBlank { d.optString("bahasaDasar") }
-                                    .ifBlank { d.optString("language") })
+                            DetailJudul(
+                                sinopsis = sinopsisDetailEnglish(
+                                    d.optString("synopsis")
+                                        .ifBlank { d.optString("sinopsis") },
+                                    d.optString("synopsisLanguage")
+                                        .ifBlank { d.optString("bahasaDasar") }
+                                        .ifBlank { d.optString("language") }),
+                                infoTayang = uraiInfoTayang(d))
                         }
                 }.getOrNull()
-                if (teks != null) {
+                if (hasil != null) {
                     catatBasisAktif(basis)
-                    synchronized(cacheSinopsisDetail) {
-                        cacheSinopsisDetail[id] = teks
+                    // Cache hanya hasil yang membawa bukti;
+                    // kosong total boleh dicoba lagi nanti.
+                    val info = hasil.infoTayang
+                    if (hasil.sinopsis != null ||
+                        info.status.isNotBlank() ||
+                        info.episodeBerikutPadaMs > 0 ||
+                        info.episodeTersedia >= 0) {
+                        synchronized(cacheDetailJudul) {
+                            cacheDetailJudul[id] = hasil
+                        }
                     }
-                    return@withContext teks
+                    return@withContext hasil
                 }
             }
             null

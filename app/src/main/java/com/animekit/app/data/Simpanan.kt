@@ -24,6 +24,31 @@ object Simpanan {
         return masuk
     }
 
+    /** Judul yang diminta diingatkan saat episode pertamanya
+     *  terbukti tersedia (Ingatkan Saya di Detail). Tersimpan
+     *  lokal; pekerja cek episode berkala yang mengabari. */
+    fun pengingat(ctx: Context): Set<Int> =
+        prefs(ctx).getStringSet("pengingat", emptySet())
+            ?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
+
+    /** Pasang/lepas pengingat; mengembalikan keadaan akhir.
+     *  Memasang juga memasukkan judul ke Daftar Saya supaya
+     *  cek episode berkala existing ikut memeriksanya;
+     *  melepas pengingat tidak menghapus Daftar Saya. */
+    fun ubahPengingat(ctx: Context, id: Int, aktif: Boolean): Boolean {
+        val kini = pengingat(ctx).toMutableSet()
+        if (aktif) kini.add(id) else kini.remove(id)
+        val sunting = prefs(ctx).edit()
+            .putStringSet("pengingat", kini.map { it.toString() }.toSet())
+        if (aktif) {
+            val fav = favorit(ctx).toMutableSet()
+            if (fav.add(id)) sunting.putStringSet(
+                "favorit", fav.map { it.toString() }.toSet())
+        }
+        sunting.apply()
+        return aktif
+    }
+
     // Naik tiap progres disimpan, supaya layar tujuan membaca ulang
     // walau pemutar baru menyimpan sesudah layar itu tersusun.
     var versiProgres by androidx.compose.runtime.mutableIntStateOf(0)

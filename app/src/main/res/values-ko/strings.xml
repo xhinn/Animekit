@@ -124,6 +124,11 @@
     <string name="status_tayang">방영 중</string>
     <string name="status_belum_tayang">미방영</string>
     <string name="status_dibatalkan">취소됨</string>
+    <string name="status_hiatus">휴재 중</string>
+    <string name="episode_bisa_ditonton">시청 가능한 에피소드 %1$d화</string>
+    <string name="episode_berikutnya_tanggal">다음 에피소드 %1$d화 · %2$s</string>
+    <string name="ingatkan_saya">알림 받기</string>
+    <string name="pengingat_aktif">알림 켜짐</string>
     <string name="genre_aksi">액션</string>
     <string name="genre_petualangan">모험</string>
     <string name="genre_komedi">코미디</string>

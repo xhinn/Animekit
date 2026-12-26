@@ -124,6 +124,11 @@
     <string name="status_tayang">放送中</string>
     <string name="status_belum_tayang">未放送</string>
     <string name="status_dibatalkan">中止</string>
+    <string name="status_hiatus">休止中</string>
+    <string name="episode_bisa_ditonton">視聴できるエピソード %1$d話</string>
+    <string name="episode_berikutnya_tanggal">次回 第%1$d話 · %2$s</string>
+    <string name="ingatkan_saya">リマインドする</string>
+    <string name="pengingat_aktif">リマインダー有効</string>
     <string name="genre_aksi">アクション</string>
     <string name="genre_petualangan">冒険</string>
     <string name="genre_komedi">コメディ</string>

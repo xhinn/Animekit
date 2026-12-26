@@ -236,6 +236,8 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
             .ifBlank { o.optString("sinopsis") },
         if (bahasaMentah.isBlank() && bahasaBawaan != null)
             bahasaBawaan else normalisasiBahasaDasar(bahasaMentah))
+    val statusTayang = normalisasiStatus(o.optString("status"))
+    val tersedia = uraiEpisodeTersedia(o)
     return Judul(
         id = o.optInt("id"), judul = o.optString("judul"),
         romaji = o.optString("romaji"),
@@ -246,7 +248,7 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         skor = o.optDouble("skor", 0.0).takeIf { it.isFinite() } ?: 0.0,
         tahun = o.optInt("tahun"), episode = o.optInt("episode"),
         genre = daftarString("genre"),
-        status = o.optString("status"), format = o.optString("format"),
+        status = statusTayang, format = o.optString("format"),
         sinopsisDasar = sinopsisBersih,
         bahasaDasar = bahasaBersih,
         baris = daftarString("baris"),
@@ -254,10 +256,17 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         // di katalog ringan: katalog terbukti subEpisode selalu
         // 1..episode, jadi rentang itu yang dipakai. Detail
         // terpisah hanya untuk sinopsis, bukan mengarang episode.
+        // Pengecualian jujur: status belum tayang atau server
+        // menyatakan available_episodes=0 berarti episode
+        // metadata adalah rencana, bukan bukti bisa ditonton,
+        // jadi rentang tidak disintesis. Daftar eksplisit
+        // server tetap menang apa adanya.
         subEpisode = when {
             o.optJSONArray("subEpisode") != null ->
                 daftarInt("subEpisode")
             o.has("subEpisode") -> Ringkas.subEpisode(o.opt("subEpisode"))
+            statusTayang == "not_yet_released" ||
+                tersedia == 0 -> emptyList()
             o.optInt("episode") in 1..100_000 ->
                 (1..o.optInt("episode")).toList()
             else -> emptyList()
@@ -277,8 +286,80 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         posterCadangan = o.optString("posterCadangan"),
         bannerCadangan = o.optString("bannerCadangan"),
         kompiSlug = o.optString("kompiSlug"),
+        episodeBerikut = uraiEpisodeBerikut(o),
+        episodeBerikutPadaMs = uraiWaktuBerikut(o),
+        episodeTersedia = tersedia,
     )
 }
+
+/** available_episodes server (beberapa ejaan field
+ *  diterima); absen/rusak/negatif = -1. */
+internal fun uraiEpisodeTersedia(o: JSONObject): Int {
+    for (kunci in listOf("available_episodes",
+            "availableEpisodes", "episodeTersedia")) {
+        if (!o.has(kunci) || o.isNull(kunci)) continue
+        val nilai = when (val v = o.opt(kunci)) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull()
+            else -> null
+        }
+        // Negatif (termasuk -1 simpanan cache lama) =
+        // absen, bukan pernyataan nol tersedia.
+        if (nilai != null && nilai >= 0) return nilai
+    }
+    return -1
+}
+
+/** Nomor episode berikutnya eksplisit; absen = 0. */
+internal fun uraiEpisodeBerikut(o: JSONObject): Int {
+    for (kunci in listOf("next_episode", "nextEpisode",
+            "episodeBerikut")) {
+        if (!o.has(kunci) || o.isNull(kunci)) continue
+        val nilai = when (val v = o.opt(kunci)) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull()
+            else -> null
+        }
+        if (nilai != null && nilai > 0) return nilai
+    }
+    // Bentuk bersarang next_episode: {episode, airing_at}.
+    val bersarang = o.optJSONObject("next_episode")
+        ?: o.optJSONObject("nextEpisode")
+    return bersarang?.optInt("episode", 0)
+        ?.takeIf { it > 0 } ?: 0
+}
+
+/** Waktu episode berikutnya: ISO-8601, epoch detik/ms
+ *  angka atau teks, termasuk bentuk bersarang. Gagal
+ *  urai = 0, tanggal tidak dikarang. */
+internal fun uraiWaktuBerikut(o: JSONObject): Long {
+    for (kunci in listOf("next_episode_at", "nextEpisodeAt",
+            "episodeBerikutPada", "episodeBerikutPadaMs")) {
+        if (!o.has(kunci) || o.isNull(kunci)) continue
+        val nilai = uraiMasukPadaMs(o.opt(kunci))
+        if (nilai > 0) return nilai
+    }
+    val bersarang = o.optJSONObject("next_episode")
+        ?: o.optJSONObject("nextEpisode") ?: return 0
+    for (kunci in listOf("airing_at", "airingAt", "at",
+            "next_episode_at")) {
+        if (!bersarang.has(kunci) || bersarang.isNull(kunci))
+            continue
+        val nilai = uraiMasukPadaMs(bersarang.opt(kunci))
+        if (nilai > 0) return nilai
+    }
+    return 0
+}
+
+/** Info tayang dari objek Detail server (data sudah
+ *  dibuka pemanggil); field absen tetap tidak terbukti. */
+internal fun uraiInfoTayang(o: JSONObject): InfoTayang =
+    InfoTayang(
+        status = normalisasiStatus(o.optString("status")),
+        episodeBerikut = uraiEpisodeBerikut(o),
+        episodeBerikutPadaMs = uraiWaktuBerikut(o),
+        episodeTersedia = uraiEpisodeTersedia(o),
+    )
 
 /** Saringan tampil yang sama dengan katalog penuh. */
 internal fun Judul.layakTampil(): Boolean =
@@ -315,6 +396,9 @@ internal fun judulKeJson(j: Judul): JSONObject = JSONObject()
             .put("posterCadangan", j.posterCadangan)
             .put("bannerCadangan", j.bannerCadangan)
             .put("kompiSlug", j.kompiSlug)
+            .put("next_episode", j.episodeBerikut)
+            .put("next_episode_at", j.episodeBerikutPadaMs)
+            .put("available_episodes", j.episodeTersedia)
 
 fun teksKatalog(daftar: List<Judul>, versi: Int): String {
     val arr = JSONArray(daftar.map { judulKeJson(it) })
@@ -380,6 +464,15 @@ fun gabungJudulBaru(lama: Judul?, baru: Judul): Judul {
         bannerCadangan = baru.bannerCadangan
             .ifBlank { lama.bannerCadangan },
         kompiSlug = baru.kompiSlug.ifBlank { lama.kompiSlug },
+        // Info tayang absen di item baru tidak menghapus
+        // info cache; nilai baru terbukti selalu menang,
+        // termasuk available_episodes=0 yang eksplisit.
+        episodeBerikut = if (baru.episodeBerikut > 0)
+            baru.episodeBerikut else lama.episodeBerikut,
+        episodeBerikutPadaMs = if (baru.episodeBerikutPadaMs > 0)
+            baru.episodeBerikutPadaMs else lama.episodeBerikutPadaMs,
+        episodeTersedia = if (baru.episodeTersedia >= 0)
+            baru.episodeTersedia else lama.episodeTersedia,
     )
 }
 

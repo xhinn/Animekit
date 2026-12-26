@@ -124,6 +124,11 @@
     <string name="status_tayang">连载中</string>
     <string name="status_belum_tayang">未播出</string>
     <string name="status_dibatalkan">已取消</string>
+    <string name="status_hiatus">休更中</string>
+    <string name="episode_bisa_ditonton">可观看 %1$d 集</string>
+    <string name="episode_berikutnya_tanggal">下一集 第 %1$d 集 · %2$s</string>
+    <string name="ingatkan_saya">提醒我</string>
+    <string name="pengingat_aktif">提醒已开启</string>
     <string name="genre_aksi">动作</string>
     <string name="genre_petualangan">冒险</string>
     <string name="genre_komedi">喜剧</string>

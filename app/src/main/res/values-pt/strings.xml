@@ -124,6 +124,11 @@
     <string name="status_tayang">Em exibição</string>
     <string name="status_belum_tayang">Ainda não exibido</string>
     <string name="status_dibatalkan">Cancelado</string>
+    <string name="status_hiatus">Em hiato</string>
+    <string name="episode_bisa_ditonton">%1$d episódios disponíveis para assistir</string>
+    <string name="episode_berikutnya_tanggal">Próximo episódio %1$d · %2$s</string>
+    <string name="ingatkan_saya">Lembrar-me</string>
+    <string name="pengingat_aktif">Lembrete ativado</string>
     <string name="genre_aksi">Ação</string>
     <string name="genre_petualangan">Aventura</string>
     <string name="genre_komedi">Comédia</string>

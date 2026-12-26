@@ -61,6 +61,20 @@ data class Judul(
     // Slug sumber donghua per judul dari katalog Go; kosong =
     // tidak ada pengecualian rute khusus judul ini.
     val kompiSlug: String = "",
+    // Status tayang ternormalisasi server: airing, finished,
+    // not_yet_released, hiatus, cancelled, atau kosong =
+    // tidak terbukti (chip tidak tampil, tidak dikarang).
+    // Field status di atas membawa nilai ini; status lama
+    // RELEASING/FINISHED/dll dinormalisasi saat diurai.
+    // Episode berikutnya terbukti server; 0 = tidak ada.
+    val episodeBerikut: Int = 0,
+    // Waktu episode berikutnya epoch ms; 0 = tidak ada.
+    val episodeBerikutPadaMs: Long = 0,
+    // Jumlah episode tersedia menurut server; -1 = field
+    // absen (katalog/cache lama), 0 = server menyatakan
+    // belum ada yang tersedia. Tidak pernah menaikkan
+    // jumlah tampil melewati episodeTampil terbukti.
+    val episodeTersedia: Int = -1,
 ) {
     /** Alias lama: teks sinopsis dasar apa adanya. */
     val sinopsis: String get() = sinopsisDasar
@@ -71,9 +85,58 @@ data class Judul(
     // subEpisode (mis. mulai dari episode 2), jadi Detail,
     // episode pertama, dan Next Episode mengikuti daftar
     // ini apa adanya, bukan rentang 1..episode.
+    // Kosong berarti belum ada episode terbukti bisa
+    // ditonton: jangan dikarang episode 1 (judul belum
+    // tayang/metadata saja wajib Ingatkan Saya, bukan
+    // Tonton Sekarang). Katalog tampil menyaring judul
+    // begini, Detail tetap aman bila judulnya dibuka.
     val episodeTampil: List<Int>
         get() = subEpisode.filter { it > 0 }.distinct().sorted()
-            .ifEmpty { listOf(1) }
+
+    /** Ada episode terbukti yang bisa diputar sekarang. */
+    val bisaDitonton: Boolean get() = episodeTampil.isNotEmpty()
+
+    /** Jumlah yang benar-benar bisa ditonton: daftar
+     *  terbukti adalah langit-langitnya. Angka server
+     *  yang lebih kecil dipakai, yang lebih besar/absen/
+     *  nol bertentangan daftar eksplisit tidak menaikkan
+     *  atau menghapus bukti daftar itu. */
+    val jumlahBisaDitonton: Int
+        get() = when {
+            episodeTampil.isEmpty() -> 0
+            episodeTersedia > 0 ->
+                minOf(episodeTersedia, episodeTampil.size)
+            else -> episodeTampil.size
+        }
+
+    /** Episode berikutnya + waktunya, hanya untuk status
+     *  sedang tayang dengan tanggal masa depan terbukti.
+     *  Nomor eksplisit server menang; tanpa nomor, nomor
+     *  berikutnya adalah sesudah episode terbukti terakhir
+     *  (aritmetika daftar, bukan tanggal karangan).
+     *  Tanggal lewat/absen/status lain = null. */
+    fun episodeBerikutnya(sekarangMs: Long): Pair<Int, Long>? {
+        if (normalisasiStatus(status) != "airing") return null
+        if (episodeBerikutPadaMs <= sekarangMs) return null
+        val nomor = when {
+            episodeBerikut > 0 -> episodeBerikut
+            episodeTampil.isNotEmpty() -> episodeTampil.max() + 1
+            else -> return null
+        }
+        return nomor to episodeBerikutPadaMs
+    }
+
+    /** Terapkan info tayang Detail segar di atas katalog:
+     *  field kosong/absen tidak menghapus data katalog. */
+    fun terapkanInfoTayang(info: InfoTayang): Judul = copy(
+        status = info.status.ifBlank { status },
+        episodeBerikut = if (info.episodeBerikut > 0)
+            info.episodeBerikut else episodeBerikut,
+        episodeBerikutPadaMs = if (info.episodeBerikutPadaMs > 0)
+            info.episodeBerikutPadaMs else episodeBerikutPadaMs,
+        episodeTersedia = if (info.episodeTersedia >= 0)
+            info.episodeTersedia else episodeTersedia,
+    )
     val episodePertama: Int get() = episodeTampil.minOrNull() ?: 1
     fun episodeSesudah(ep: Int): Int? = episodeTampil.filter { it > ep }.minOrNull()
 
@@ -142,6 +205,51 @@ data class Calon(
     val urlAudioLokal: String = "",
 )
 
+/** Info tayang satu judul dari Detail server; bawaan
+ *  kosong/-1 = tidak terbukti, tidak menimpa katalog. */
+data class InfoTayang(
+    val status: String = "",
+    val episodeBerikut: Int = 0,
+    val episodeBerikutPadaMs: Long = 0,
+    val episodeTersedia: Int = -1,
+)
+
+/** Normalisasi status server lama dan baru ke satu enum
+ *  teks; tidak dikenal/unknown = kosong (tanpa chip). */
+fun normalisasiStatus(s: String): String =
+    when (s.trim().lowercase().replace("-", "_").replace(" ", "_")) {
+        "airing", "releasing", "currently_airing", "ongoing" -> "airing"
+        "finished", "completed", "complete" -> "finished"
+        "not_yet_released", "not_yet_aired", "upcoming",
+            "belum_tayang" -> "not_yet_released"
+        "hiatus", "on_hiatus", "paused" -> "hiatus"
+        "cancelled", "canceled" -> "cancelled"
+        else -> ""
+    }
+
+/** Format waktu episode berikutnya mengikuti locale
+ *  Bahasa Aplikasi dan zona waktu perangkat penonton. */
+fun formatWaktuBerikut(
+    padaMs: Long,
+    locale: java.util.Locale,
+    zona: java.util.TimeZone,
+): String {
+    val format = java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.MEDIUM,
+        java.text.DateFormat.SHORT, locale)
+    format.timeZone = zona
+    return format.format(java.util.Date(padaMs))
+}
+
+/** Pengingat judul yang belum bisa ditonton wajib
+ *  mengabari saat episode pertama terbukti tersedia,
+ *  walau catatan lama masih 0; judul favorit biasa
+ *  hanya dikabari bila episodenya benar naik. */
+fun perluKabariEpisode(
+    pengingat: Boolean, dikenal: Int, kini: Int,
+): Boolean = kini > 0 &&
+    (pengingat || dikenal in 1 until kini)
+
 /** Label genre mengikuti Bahasa Aplikasi; kunci genre katalog
  *  (Inggris) adalah data pembanding, bukan teks tampil. Genre tak
  *  dikenal tampil "Lainnya" dalam bahasa aplikasi, tidak mentah. */
@@ -199,13 +307,17 @@ fun labelFormat(ctx: Context, f: String): String = when (f.uppercase()) {
     else -> f.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
 }
 
-fun labelStatus(ctx: Context, s: String): String = when (s.uppercase()) {
-    "FINISHED" -> ctx.getString(R.string.status_selesai)
-    "RELEASING" -> ctx.getString(R.string.status_tayang)
-    "NOT_YET_RELEASED" -> ctx.getString(R.string.status_belum_tayang)
-    "CANCELLED" -> ctx.getString(R.string.status_dibatalkan)
-    else -> s.lowercase().replaceFirstChar { it.uppercase() }
-}
+fun labelStatus(ctx: Context, s: String): String =
+    when (normalisasiStatus(s)) {
+        "finished" -> ctx.getString(R.string.status_selesai)
+        "airing" -> ctx.getString(R.string.status_tayang)
+        "not_yet_released" ->
+            ctx.getString(R.string.status_belum_tayang)
+        "hiatus" -> ctx.getString(R.string.status_hiatus)
+        "cancelled" -> ctx.getString(R.string.status_dibatalkan)
+        // Unknown/tidak terbukti: tanpa chip palsu.
+        else -> ""
+    }
 
 
 

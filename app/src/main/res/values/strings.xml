@@ -121,10 +121,15 @@
     <string name="format_spesial">Spesial</string>
     <string name="format_tv_pendek">TV Pendek</string>
     <string name="format_musik">Musik</string>
-    <string name="status_selesai">Selesai</string>
+    <string name="status_selesai">Tamat</string>
     <string name="status_tayang">Sedang Tayang</string>
     <string name="status_belum_tayang">Belum Tayang</string>
     <string name="status_dibatalkan">Dibatalkan</string>
+    <string name="status_hiatus">Hiatus</string>
+    <string name="episode_bisa_ditonton">%1$d episode bisa ditonton</string>
+    <string name="episode_berikutnya_tanggal">Episode berikutnya %1$d · %2$s</string>
+    <string name="ingatkan_saya">Ingatkan Saya</string>
+    <string name="pengingat_aktif">Pengingat aktif</string>
     <string name="genre_aksi">Aksi</string>
     <string name="genre_petualangan">Petualangan</string>
     <string name="genre_komedi">Komedi</string>

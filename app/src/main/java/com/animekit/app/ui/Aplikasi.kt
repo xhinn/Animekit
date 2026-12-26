@@ -303,6 +303,15 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 val suksesSebelum = Katalog.sinkronSuksesTerakhirMs
                 val segar = Katalog.muat(ctx, paksa = paksa && ronde == 0)
                 if (segar.isNotEmpty() || katalog == null) katalog = segar
+                // Detail terbuka ikut segar tanpa pasang ulang:
+                // status/jumlah tersedia/episode berikutnya
+                // dan daftar episode mengikuti katalog terbaru
+                // judul yang sama. Judul hilang dari katalog
+                // segar tidak diganti judul lain.
+                detail?.let { lama ->
+                    segar.firstOrNull { it.id == lama.id }
+                        ?.let { detail = it }
+                }
                 baruMasuk = Katalog.baruMasuk
                 bukaNotifikasi()
                 if (Katalog.sinkronSuksesTerakhirMs != suksesSebelum) return
@@ -320,8 +329,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     // Kembali dari latar: sinkron sekarang juga. Throttle 60
     // dtk HANYA bila sinkron terakhir terbukti berhasil sama/
     // baru; cek pertama dan cek sesudah gagal tidak ditahan.
-    // Detail/pemutar terbuka tidak diganggu karena objek
-    // judulnya tidak diganti.
+    // Pemutar terbuka tidak diganggu; Detail terbuka
+    // diganti objek judul segar id sama di sinkronKatalog.
     DisposableEffect(ctx) {
         val pemilik = ctx as? androidx.activity.ComponentActivity
         val pengamat = androidx.lifecycle.LifecycleEventObserver { _, peristiwa ->

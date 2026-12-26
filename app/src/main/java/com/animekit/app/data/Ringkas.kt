@@ -33,6 +33,13 @@ import org.json.JSONObject
  *   belum English). bd="id"/"und" tidak ditampilkan
  *   sebagai sinopsis English dan teksnya dibuang.
  * - Field kosong dibuang server, jadi absen = bawaan kosong/0.
+ * - Status tayang: t kode kamus status atau string utuh
+ *   (enum baru airing/finished/not_yet_released/hiatus/
+ *   unknown dan status lama sama-sama diterima, unknown
+ *   jadi kosong). Episode berikutnya/tersedia diterima
+ *   sebagai field utuh next_episode_at/next_episode/
+ *   available_episodes maupun alias ringkas na/ne/av;
+ *   absen = tidak terbukti, tidak dikarang.
  *
  * Null bila dokumen bukan v2, baris kosong, atau tidak ada satu
  * pun baris sah: pemanggil jatuh ke basis/katalog cadangan,
@@ -86,7 +93,24 @@ object Ringkas {
             keluar.put("episode", episode)
             totalEpisode += episode.coerceAtLeast(0)
             keluar.put("genre", JSONArray(kodeDaftar(o.opt("g"), kamusGenre)))
-            keluar.put("status", kodeTunggal(o.opt("t"), kamusStatus))
+            keluar.put("status", normalisasiStatus(
+                kodeTunggal(o.opt("t"), kamusStatus)
+                    .ifBlank { o.optString("status") }))
+            // Info tayang diteruskan apa adanya ke format
+            // penuh; uraiJudul yang menafsirkan nilainya.
+            for ((alias, utuh) in listOf(
+                    "na" to "next_episode_at",
+                    "next_episode_at" to "next_episode_at",
+                    "nextEpisodeAt" to "next_episode_at",
+                    "ne" to "next_episode",
+                    "next_episode" to "next_episode",
+                    "nextEpisode" to "next_episode",
+                    "av" to "available_episodes",
+                    "available_episodes" to "available_episodes",
+                    "availableEpisodes" to "available_episodes")) {
+                if (o.has(alias) && !o.isNull(alias) &&
+                    !keluar.has(utuh)) keluar.put(utuh, o.opt(alias))
+            }
             keluar.put("format", kodeTunggal(o.opt("f"), kamusFormat))
             // sd (sinopsisDasar) menang atas s (sinopsis); bd
             // absen hanya berarti English bila teksnya tidak

@@ -124,6 +124,11 @@
     <string name="status_tayang">प्रसारित हो रहा है</string>
     <string name="status_belum_tayang">अभी प्रसारित नहीं</string>
     <string name="status_dibatalkan">रद्द</string>
+    <string name="status_hiatus">विराम पर</string>
+    <string name="episode_bisa_ditonton">देखने के लिए %1$d एपिसोड उपलब्ध</string>
+    <string name="episode_berikutnya_tanggal">अगला एपिसोड %1$d · %2$s</string>
+    <string name="ingatkan_saya">मुझे याद दिलाएँ</string>
+    <string name="pengingat_aktif">रिमाइंडर चालू</string>
     <string name="genre_aksi">एक्शन</string>
     <string name="genre_petualangan">रोमांच</string>
     <string name="genre_komedi">कॉमेडी</string>

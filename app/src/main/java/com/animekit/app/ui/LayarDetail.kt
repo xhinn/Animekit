@@ -30,7 +30,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Notifications
+import androidx.core.content.ContextCompat
+import com.animekit.app.CekEpisode
+import com.animekit.app.data.InfoTayang
+import com.animekit.app.data.formatWaktuBerikut
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -73,8 +83,26 @@ private const val PER_RENTANG = 30
 @Composable
 fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     val ctx = LocalContext.current
-    // Pra-ambil calon + segmen pertama selagi penonton membaca detail.
+    // Info tayang + sinopsis Detail segar satu permintaan:
+    // status/jumlah tersedia/episode berikutnya dari server
+    // menimpa katalog bila terbukti, katalog tampil duluan
+    // tanpa menunggu jaringan.
+    var infoTayang by remember(judul.id) {
+        mutableStateOf<InfoTayang?>(null) }
+    var sinopsisDetail by remember(judul.id) {
+        mutableStateOf<String?>(null) }
     LaunchedEffect(judul.id) {
+        com.animekit.app.data.Katalog.detailJudul(judul.id)?.let {
+            infoTayang = it.infoTayang
+            sinopsisDetail = it.sinopsis
+        }
+    }
+    val judulEfektif = remember(judul, infoTayang) {
+        infoTayang?.let { judul.terapkanInfoTayang(it) } ?: judul }
+    // Pra-ambil calon + segmen pertama selagi penonton membaca
+    // detail, hanya bila ada episode terbukti bisa ditonton.
+    LaunchedEffect(judul.id, judul.bisaDitonton) {
+        if (!judul.bisaDitonton) return@LaunchedEffect
         val ep = judul.episodeLayak(
             Simpanan.progresJudul(ctx, judul.id)?.episode ?: judul.episodePertama)
         Sumber.hangatkanServer(judul.id, ep)
@@ -107,7 +135,36 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     // kosong). Jalur lama menampilkan banner katalog, lalu
     // menggantinya banner HD async, lalu poster sesudah rasio
     // terbaca: berkedip/berganti sesudah tampil.
-    var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
+    var favorit by remember(judul.id) {
+        mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
+    var pengingat by remember(judul.id) {
+        mutableStateOf(judul.id in Simpanan.pengingat(ctx)) }
+    val izinNotifikasi = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()) {
+        // Pengingat sudah tersimpan apa pun jawabannya;
+        // notifikasi terkirim sesudah izin diberikan.
+    }
+    fun ubahPengingatDetail() {
+        if (pengingat) {
+            pengingat = Simpanan.ubahPengingat(ctx, judul.id, false)
+            return
+        }
+        pengingat = Simpanan.ubahPengingat(ctx, judul.id, true)
+        favorit = true
+        // Mekanisme existing: Daftar Saya + cek episode
+        // berkala 6 jam yang sama dengan pengaturan
+        // notifikasi; memasang pengingat adalah izin
+        // menyalakannya untuk judul ini.
+        Simpanan.ubahPengaturan(ctx, "notif", true)
+        CekEpisode.atur(ctx, true)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx,
+                Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED) {
+            izinNotifikasi.launch(
+                Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
     var unduhEpisode by remember { mutableStateOf<List<Int>?>(null) }
     var pesanUnduh by remember { mutableStateOf("") }
@@ -173,8 +230,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
                     if (judul.format.isNotBlank())
                         LencanaDetail(labelFormat(ctx, judul.format))
-                    if (judul.status.isNotBlank())
-                        LencanaDetail(labelStatus(ctx, judul.status))
+                    // Urutan chip: nilai, tipe, status.
+                    // Status tidak terbukti = tanpa chip.
+                    val labelSt = labelStatus(ctx, judulEfektif.status)
+                    if (labelSt.isNotBlank()) LencanaDetail(labelSt)
                 }
                 Text(judul.judul, color = Putih, fontWeight = FontWeight.Bold,
                     fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
@@ -185,10 +244,35 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 if (judul.genre.isNotEmpty()) {
                     Text(judul.genre.take(2).joinToString(" · ") { labelGenre(ctx, it) },
                         color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 20.dp))
-                } else Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth().height(52.dp)
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                // Di bawah tahun/genre: jumlah episode yang
+                // benar-benar bisa ditonton. Nol/tidak
+                // terbukti tidak ditampilkan bisa ditonton.
+                if (judulEfektif.jumlahBisaDitonton > 0) Text(
+                    stringResource(R.string.episode_bisa_ditonton,
+                        judulEfektif.jumlahBisaDitonton),
+                    color = Color(0xFFABABAB), fontSize = 13.sp,
+                    lineHeight = 19.5.sp)
+                // Sedang tayang: episode berikutnya + tanggal
+                // terbukti, zona perangkat, bahasa aplikasi.
+                judulEfektif.episodeBerikutnya(
+                    System.currentTimeMillis())?.let { (nomor, pada) ->
+                    Text(stringResource(
+                        R.string.episode_berikutnya_tanggal, nomor,
+                        formatWaktuBerikut(pada,
+                            Simpanan.localeAplikasi(ctx),
+                            java.util.TimeZone.getDefault())),
+                        color = Color(0xFFABABAB), fontSize = 13.sp,
+                        lineHeight = 19.5.sp)
+                }
+                Spacer(Modifier.height(20.dp))
+                // Sudah bisa ditonton (sedang tayang maupun
+                // tamat): Tonton Sekarang/Lanjut aktif. Belum
+                // tayang/tidak ada episode terbukti: Ingatkan
+                // Saya, bukan tombol putar palsu.
+                if (judulEfektif.bisaDitonton) Row(
+                    Modifier.fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(4.dp)).background(Putih)
                     .clickable { DebugWaktu.ketuk(); onPutar(epAktif) }, // DEBUG-WAKTU
                     horizontalArrangement = Arrangement.Center,
@@ -199,6 +283,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                         androidx.compose.ui.res.stringResource(R.string.lanjut_episode, epAktif)
                     else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
                         color = Hitam, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                } else Row(
+                    Modifier.fillMaxWidth().height(52.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(Putih)
+                    .clickable { ubahPengingatDetail() },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (pengingat) Icons.Filled.Check
+                        else Icons.Filled.Notifications,
+                        null, tint = Hitam,
+                        modifier = Modifier.size(24.dp))
+                    Text(stringResource(if (pengingat)
+                        R.string.pengingat_aktif
+                        else R.string.ingatkan_saya),
+                        color = Hitam, fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(),
@@ -228,18 +327,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 val sinopsisKatalog = remember(judul.id,
                     judul.sinopsisDasar, judul.bahasaDasar) {
                     com.animekit.app.data.sinopsisEnglish(judul) }
-                // Katalog ringan tidak membawa sinopsis: ambil
-                // sinopsis English judul ini saja dari Detail
-                // terpisah (cache terbatas di Katalog). Gagal =
-                // placeholder yang sama seperti sebelumnya.
-                var sinopsisDetail by remember(judul.id) {
-                    mutableStateOf<String?>(null) }
-                LaunchedEffect(judul.id, sinopsisKatalog) {
-                    if (sinopsisKatalog == null) {
-                        sinopsisDetail = com.animekit.app.data.Katalog
-                            .sinopsisDetail(judul.id)
-                    }
-                }
+                // Sinopsis Detail diambil bersama info tayang
+                // di atas (satu permintaan, cache terbatas).
                 val sinopsis = sinopsisKatalog ?: sinopsisDetail
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.padding(bottom = 13.dp)) {
@@ -272,7 +361,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                         color = Color(0xFFABABAB),
                         fontSize = 12.sp, lineHeight = 18.sp)
                 }
-                DaftarEpisode(judul, epAktif, { unduhEpisode = it },
+                DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
@@ -316,6 +405,11 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
         mutableIntStateOf(rentang.indexOfFirst { aktif in it }.coerceAtLeast(0))
     }
     var terbalik by rememberSaveable { mutableStateOf(false) }
+    // Belum ada episode terbukti: daftar kosong tidak
+    // ditampilkan dan tidak mengarang episode 1. Semua
+    // remember di atas tetap jalan supaya transisi
+    // kosong -> terbukti tidak merusak komposisi.
+    if (eps.isEmpty()) return
     Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.episode_jumlah, eps.size), color = Putih, fontSize = 13.sp,
