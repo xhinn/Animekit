@@ -571,16 +571,9 @@ private suspend fun ambilBarisBeranda(
  *  crop potret hanya mengambil tengahnya (logo raksasa, buram), jadi
  *  pakai "original" 16:9 yang fokusnya utuh. Bila original tidak ada
  *  (404), Gambar otomatis jatuh ke URL katalog lewat parameter cadangan. */
-private fun gambarUnggulan(url: String): String = when {
-    "image.tmdb.org/t/p/" in url ->
-        url.replace(Regex("""/t/p/(original|w\d+)/"""), "/t/p/original/")
-    "media.kitsu.app/anime/cover_images/" in url && url.endsWith("/large.jpg") ->
-        url.removeSuffix("/large.jpg") + "/original.jpg"
-    "cdn.myanimelist.net" in url && url.endsWith(".jpg") ->
-        url.removeSuffix(".jpg") + "l.jpg"
-    "s4.anilist.co" in url -> url.replace("/medium/", "/extraLarge/")
-    else -> url
-}
+private fun gambarUnggulan(url: String): String =
+    com.animekit.app.data.GambarHD.kandidat(url, penuh = true)
+        .firstOrNull() ?: url
 
 /** Disusun sekali per katalog (bukan tiap recomposition).
  *  Satu judul satu kartu di seluruh Beranda: tiap bagian mengambil
@@ -1585,6 +1578,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 

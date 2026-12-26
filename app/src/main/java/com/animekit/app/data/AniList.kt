@@ -130,8 +130,10 @@ object AniList {
                     val masuk = akar.optJSONArray("included")
                     if (masuk != null) for (n in 0 until masuk.length()) {
                         val a = masuk.getJSONObject(n)
-                        val besar = a.optJSONObject("attributes")
-                            ?.optJSONObject("posterImage")?.optString("large") ?: ""
+                        val pi = a.optJSONObject("attributes")
+                            ?.optJSONObject("posterImage")
+                        val besar = pi?.optString("original")
+                            ?.ifBlank { pi.optString("large") } ?: ""
                         if (besar.isNotBlank()) posterKitsu[a.getString("id")] = besar
                     }
                     val data = akar.optJSONArray("data")
@@ -156,5 +158,6 @@ object AniList {
     suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
         lewati(id, episode, durasiMs).first
 }
+
 
 

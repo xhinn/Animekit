@@ -156,12 +156,11 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     // lebar layar 360 (layar 384 -> 132x188). Grid lebar lain tetap.
     val lebarLayar = LocalConfiguration.current.screenWidthDp
     val lebarSkala = if (lebar == 124) lebar * lebarLayar / 360f else lebar.toFloat()
-    val ctxKartu = LocalContext.current
     val kerapatan = LocalDensity.current.density
-    // Decode tepat ukuran kartu; jaringan hemat dua pertiganya.
-    val lebarPx = (lebarSkala * kerapatan *
-        com.animekit.app.data.HematData.kebijakan(ctxKartu)
-            .faktorPoster).toInt().coerceAtLeast(1)
+    // Decode tepat ukuran kartu dalam piksel layar; cara lama
+    // menurunkan decode di bawah ukuran tampil (buram saat
+    // jaringan terukur) dibuang total.
+    val lebarPx = (lebarSkala * kerapatan).toInt().coerceAtLeast(1)
     val tinggiPx = lebarPx * 176 / 124
     if (peringkat > 0) {
         // Sedang Tren: angka berdiri sejajar dasar poster,
@@ -244,8 +243,12 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
     var kandidatGo by remember(url, cadangan, idJudul) {
         mutableStateOf<List<String>>(emptyList()) }
     var goDiminta by remember(url, cadangan, idJudul) { mutableStateOf(false) }
-    val rantaiKatalog = remember(url, cadangan) {
-        listOf(url, cadangan).filter { it.isNotBlank() }.distinct()
+    // Varian terbesar dulu + alamat bersih (GambarHD); URL
+    // katalog asal hanya cadangan bila varian terbesar 404.
+    val rantaiKatalog = remember(url, cadangan, jenisBanner) {
+        (com.animekit.app.data.GambarHD.kandidat(url, jenisBanner) +
+            com.animekit.app.data.GambarHD.kandidat(cadangan, jenisBanner))
+            .distinct()
     }
     val rantai = (rantaiKatalog + kandidatGo).distinct()
     // URL utama kosong: langsung minta kandidat Go.
@@ -264,7 +267,8 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
     }
     val aktif = rantai.getOrNull(tahap) ?: rantai.lastOrNull() ?: ""
     val permintaan = remember(aktif, gambarVersi, lebarPx, tinggiPx) {
-        val kunci = if (gambarVersi > 0) "$aktif|gv$gambarVersi" else aktif
+        val kunci = com.animekit.app.data.GambarHD.kunciCache(
+            aktif, gambarVersi, lebarPx, tinggiPx)
         val pembangun = ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
             .diskCacheKey(kunci).memoryCacheKey(kunci)
             .crossfade(300)
@@ -370,6 +374,7 @@ fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
         }
     }
 }
+
 
 
 

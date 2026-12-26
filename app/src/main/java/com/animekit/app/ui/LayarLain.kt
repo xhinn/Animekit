@@ -367,15 +367,13 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
 /** Kartu hasil Cari: poster 2:3, lencana skor, judul 2 baris, tahun + format. */
 @Composable
 private fun KartuCari(j: Judul, onKlik: () -> Unit) {
-    val ctxKartu = LocalContext.current
     val lebarLayar = androidx.compose.ui.platform.LocalConfiguration
         .current.screenWidthDp
     val kerapatan = androidx.compose.ui.platform.LocalDensity.current.density
     // Grid 3 kolom bantalan 16+16 jarak 8+8: lebar kartu tepat,
-    // decode poster sebesar kartu (hemat data: dua pertiga).
-    val lebarPx = ((lebarLayar - 48) / 3f * kerapatan *
-        com.animekit.app.data.HematData.kebijakan(ctxKartu)
-            .faktorPoster).toInt().coerceAtLeast(1)
+    // decode tepat piksel tampil (cara lama dua pertiga dibuang).
+    val lebarPx = ((lebarLayar - 48) / 3f * kerapatan)
+        .toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
             .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
@@ -1330,5 +1328,6 @@ private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
             uncheckedBorderColor = Garis))
     }
 }
+
 
 

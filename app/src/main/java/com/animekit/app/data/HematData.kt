@@ -11,7 +11,7 @@ import android.os.PowerManager
  * mode hemat baterai, atau seluler lemah (tautan turun
  * <= 1,5 Mbps menurut sistem) = hemat. Wi-Fi/ethernet tidak
  * terukur = longgar. Kebijakan hanya mengatur pra-ambil dan
- * ukuran poster pra-ambil/decode kartu; pilihan kualitas
+ * jumlah poster/banner pra-ambil; pilihan kualitas
  * manual penonton dan kualitas Otomatis adaptif pemutar
  * tidak diubah kebijakan ini.
  */
@@ -29,8 +29,6 @@ data class KebijakanJaringan(
     val maksPraVideo: Int,
     /** Episode berikut boleh disiapkan di Detail. */
     val praEpisodeBerikut: Boolean,
-    /** Faktor ukuran decode poster kartu (1 = tepat ukuran kartu). */
-    val faktorPoster: Float,
 )
 
 fun kebijakanJaringan(
@@ -41,16 +39,16 @@ fun kebijakanJaringan(
     val hemat = terukur || dataSaver || hematBaterai || selulerLemah
     return if (hemat) KebijakanJaringan(
         hemat = true, wifi = wifi,
-        maksPraPoster = 8, lebarPraPoster = 248, tinggiPraPoster = 352,
-        maksPraBanner = 3, ukuranPraBanner = 720,
+        // Ukuran pra-ambil sama ukuran tampil kartu/banner:
+        // hemat hanya jumlahnya, bukan ketajamannya.
+        maksPraPoster = 8, lebarPraPoster = 372, tinggiPraPoster = 528,
+        maksPraBanner = 3, ukuranPraBanner = 1080,
         maksPraVideo = 1, praEpisodeBerikut = false,
-        faktorPoster = 0.66f,
     ) else KebijakanJaringan(
         hemat = false, wifi = wifi,
         maksPraPoster = 24, lebarPraPoster = 372, tinggiPraPoster = 528,
         maksPraBanner = 10, ukuranPraBanner = 1080,
         maksPraVideo = 5, praEpisodeBerikut = true,
-        faktorPoster = 1f,
     )
 }
 
@@ -89,3 +87,4 @@ object HematData {
         return hasil
     }
 }
+

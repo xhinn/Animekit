@@ -1,0 +1,87 @@
+package com.animekit.app
+
+import com.animekit.app.data.GambarHD
+import com.animekit.app.data.kebijakanJaringan
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Poster/banner HD: varian terbesar dulu, alamat bersih
+ *  tanpa token kedaluwarsa, cache berversi+ukuran, dan
+ *  kebijakan jaringan tidak menurunkan ketajaman. */
+class UjiGambarHDTest {
+
+    @Test fun bannerOriginalDidahulukan() {
+        val k = GambarHD.kandidat(
+            "https://media.kitsu.app/anime/cover_images/3936/large.jpg",
+            penuh = true)
+        assertEquals(
+            "https://media.kitsu.app/anime/cover_images/3936/original.jpg",
+            k.first())
+        assertEquals(2, k.size)
+    }
+
+    @Test fun posterKartuTetapVarianKatalog() {
+        // 550x780 sudah melebihi kartu; original PNG +-1 MB
+        // tidak diambil untuk kartu.
+        val k = GambarHD.kandidat(
+            "https://media.kitsu.app/anime/poster_images/3936/large.jpg",
+            penuh = false)
+        assertEquals(listOf(
+            "https://media.kitsu.app/anime/poster_images/3936/large.jpg"), k)
+    }
+
+    @Test fun posterPenuhOriginalDidahulukan() {
+        val k = GambarHD.kandidat(
+            "https://media.kitsu.app/anime/poster_images/3936/large.jpg",
+            penuh = true)
+        assertEquals(
+            "https://media.kitsu.app/anime/poster_images/3936/original.png",
+            k.first())
+    }
+
+    @Test fun coverAniListExtraLarge() {
+        val k = GambarHD.kandidat(
+            "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-a.jpg",
+            penuh = false)
+        assertTrue(k.first().contains("/cover/extraLarge/"))
+    }
+
+    @Test fun alamatBertandaTanganDibersihkan() {
+        val k = GambarHD.kandidat(
+            "https://kitsu-production-media.s3.us-west-002.backblazeb2.com" +
+                "/anime/50497/poster_image/abc.jpg?X-Amz-Expires=900&X-Amz-Signature=x",
+            penuh = false)
+        assertEquals(listOf(
+            "https://media.kitsu.app/anime/50497/poster_image/abc.jpg"), k)
+        assertFalse(k.first().contains("?"))
+    }
+
+    @Test fun queryHostStabilDibuang() {
+        assertEquals(
+            "https://media.kitsu.app/anime/1/poster_image/a.jpg",
+            GambarHD.bersihkan(
+                "https://media.kitsu.app/anime/1/poster_image/a.jpg?token=x"))
+    }
+
+    @Test fun kunciCacheBerversiDanUkuran() {
+        val kecil = GambarHD.kunciCache("u", 0, 226, 321)
+        val besar = GambarHD.kunciCache("u", 0, 343, 487)
+        assertTrue(kecil.startsWith(GambarHD.VERSI_CACHE))
+        assertFalse(kecil == besar)
+    }
+
+    @Test fun hematTidakMenurunkanUkuranGambar() {
+        val hemat = kebijakanJaringan(
+            wifi = false, terukur = true, dataSaver = false,
+            hematBaterai = false, turunKbps = 0)
+        val longgar = kebijakanJaringan(
+            wifi = true, terukur = false, dataSaver = false,
+            hematBaterai = false, turunKbps = 0)
+        assertEquals(longgar.lebarPraPoster, hemat.lebarPraPoster)
+        assertEquals(longgar.tinggiPraPoster, hemat.tinggiPraPoster)
+        assertEquals(longgar.ukuranPraBanner, hemat.ukuranPraBanner)
+        assertTrue(hemat.maksPraPoster < longgar.maksPraPoster)
+    }
+}

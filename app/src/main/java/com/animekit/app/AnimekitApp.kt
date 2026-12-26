@@ -27,9 +27,14 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
     // ke jaringan tiap aplikasi dibuka — itu yang membuat banner
     // Unggulan lama tampil walau sudah pernah dimuat. Buka berikutnya
     // gambar langsung dari disk HP tanpa jaringan.
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        // Cara lama dibuang: cache gambar lama bisa menyajikan
+        // versi buram; folder baru + folder lama dihapus sekali.
+        runCatching { cacheDir.resolve("image_cache").deleteRecursively() }
+        return ImageLoader.Builder(context)
             .crossfade(true)
+            // Coil 3 mengabaikan header Cache-Control secara
+            // bawaan: alamat gambar stabil, kunci cache berversi.
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.25)
@@ -37,9 +42,11 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache").toOkioPath())
+                    .directory(cacheDir.resolve("image_cache_hd").toOkioPath())
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }
             .build()
+    }
 }
+
