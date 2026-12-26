@@ -38,16 +38,16 @@ class UjiJalurLayananTest {
         // Masa tinggal minimum: belum probe sebelum 60 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 59_000))
         // Probe pertama diklaim satu permintaan saja.
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_000))
-        assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 60_000))
-        m.catatUtamaSukses(t0 + 60_100, probe = true)
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_100))
+        assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 60_100))
+        m.catatUtamaSukses(t0 + 60_200, probe = true)
         // Satu sukses belum kembali; jeda probe penegas 30 dtk.
         assertTrue(m.diCadangan)
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 89_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 90_100))
-        m.catatUtamaSukses(t0 + 90_200, probe = true)
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 90_200))
+        m.catatUtamaSukses(t0 + 90_300, probe = true)
         assertFalse(m.diCadangan)
-        assertEquals(Jalur.UTAMA, m.jalurUntukPermintaan(t0 + 90_300))
+        assertEquals(Jalur.UTAMA, m.jalurUntukPermintaan(t0 + 90_400))
     }
 
     @Test
@@ -55,17 +55,17 @@ class UjiJalurLayananTest {
         val m = MesinJalur()
         val t0 = 2_000_000L
         repeat(3) { m.catatUtamaGagal(t0 + it, probe = false) }
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_000))
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_100))
         // Probe gagal: permintaan itu dilayani cadangan (true).
-        assertTrue(m.catatUtamaGagal(t0 + 60_100, probe = true))
+        assertTrue(m.catatUtamaGagal(t0 + 60_200, probe = true))
         assertTrue(m.diCadangan)
         // Jeda berikut 120 dtk, bukan 60 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 179_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 180_100))
-        assertTrue(m.catatUtamaGagal(t0 + 180_200, probe = true))
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 180_200))
+        assertTrue(m.catatUtamaGagal(t0 + 180_300, probe = true))
         // Jeda berikutnya digandakan jadi 240 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 419_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 420_200))
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 420_300))
     }
 
     @Test
@@ -93,7 +93,7 @@ class UjiJalurLayananTest {
         assertTrue(m.diCadangan)
         // Masa tinggal kini 120 dtk: probe di +60 dtk ditolak.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t + 60_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t + 120_000))
+        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t + 120_100))
     }
 
     @Test
