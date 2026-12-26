@@ -106,6 +106,9 @@ import com.animekit.app.data.Sumber
 import com.animekit.app.R
 import com.animekit.app.data.EntriBaru
 import com.animekit.app.data.labelGenre
+import com.animekit.app.data.judulDasar
+import com.animekit.app.data.kunciPoster
+import com.animekit.app.data.tanpaKartuSama
 import com.animekit.app.pemutar.CueSub
 import com.animekit.app.pemutar.LayarPutar
 import com.animekit.app.pemutar.PenambahResolusi
@@ -597,9 +600,26 @@ internal fun susunBeranda(
     val tren = daftar.filter { "tren" in it.baris }
     val populer = daftar.filter { "populer" in it.baris }
     val dipakai = lanjutId.toMutableSet()
+    // Satu kartu per waralaba/poster di seluruh Beranda: musim
+    // berbeda berposter seri sama (mis. Attack on Titan Final
+    // Season dan Part 2) tidak tampil dua kartu berdampingan.
+    val dipakaiPoster = HashSet<String>()
+    val dipakaiDasar = HashSet<String>()
+    daftar.filter { it.id in lanjutId }.forEach {
+        if (it.kunciPoster().isNotEmpty()) dipakaiPoster += it.kunciPoster()
+        dipakaiDasar += judulDasar(it.judul)
+    }
     fun ambil(sumber: List<Judul>, maks: Int): List<Judul> {
-        val isi = sumber.filter { it.id !in dipakai }.distinctBy { it.id }.take(maks)
-        isi.forEach { dipakai += it.id }
+        val isi = sumber.filter {
+            it.id !in dipakai &&
+                (it.kunciPoster().isEmpty() || it.kunciPoster() !in dipakaiPoster) &&
+                judulDasar(it.judul) !in dipakaiDasar
+        }.tanpaKartuSama().take(maks)
+        isi.forEach {
+            dipakai += it.id
+            if (it.kunciPoster().isNotEmpty()) dipakaiPoster += it.kunciPoster()
+            dipakaiDasar += judulDasar(it.judul)
+        }
         return isi
     }
     // Unggulan hanya banner resolusi tinggi; poster kecil tidak dipaksa
@@ -1052,7 +1072,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     val isi = remember(daftar) {
         (daftar.filter { "tren" in it.baris } + daftar.filter { "donghua" in it.baris } +
             daftar.filter { "populer" in it.baris } + daftar)
-            .distinctBy { it.id }.take(24)
+            .tanpaKartuSama().take(24)
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })

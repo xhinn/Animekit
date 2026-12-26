@@ -322,3 +322,51 @@ fun labelStatus(ctx: Context, s: String): String =
 
 
 
+
+/** Judul dasar tanpa penanda musim/bagian: "Attack on Titan
+ *  Final Season Part 2" dan "Attack on Titan Season 3" sama-sama
+ *  "attack on titan". Dipakai supaya satu waralaba tidak tampil
+ *  dua kartu berposter sama di Beranda/Cuplikan. */
+fun judulDasar(judul: String): String {
+    var t = judul.lowercase()
+        .replace(Regex("[^a-z0-9 ]"), " ")
+        .replace(Regex("\\s+"), " ").trim()
+    val pola = listOf(
+        Regex(" (the )?final (season|chapters?)( part \\d+)?$"),
+        Regex(" season \\d+( part \\d+)?$"),
+        Regex(" part \\d+$"),
+        Regex(" cour \\d+$"),
+        Regex(" (2nd|3rd|4th|5th|6th) season$"),
+        Regex(" s\\d+$"),
+    )
+    var berubah = true
+    while (berubah) {
+        berubah = false
+        for (p in pola) {
+            val baru = p.replace(t, "")
+            if (baru != t && baru.isNotBlank()) { t = baru.trim(); berubah = true }
+        }
+    }
+    return t
+}
+
+/** Kunci kartu: poster persis sama = kartu sama, walau ID musim
+ *  berbeda (poster seri dipakai ulang semua musim). */
+fun Judul.kunciPoster(): String =
+    poster.substringBefore('?').trim().lowercase()
+
+/** Buang kartu sama: ID sama, poster sama, atau judul dasar
+ *  (waralaba/musim) sama. Urutan asal dipertahankan. */
+fun List<Judul>.tanpaKartuSama(): List<Judul> {
+    val id = HashSet<Int>(); val poster = HashSet<String>()
+    val dasar = HashSet<String>(); val keluar = ArrayList<Judul>()
+    for (j in this) {
+        val p = j.kunciPoster(); val d = judulDasar(j.judul)
+        if (j.id in id || (p.isNotEmpty() && p in poster) ||
+            (d.isNotEmpty() && d in dasar)) continue
+        id += j.id; if (p.isNotEmpty()) poster += p
+        if (d.isNotEmpty()) dasar += d
+        keluar += j
+    }
+    return keluar
+}

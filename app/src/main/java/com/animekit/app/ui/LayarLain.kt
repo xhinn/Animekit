@@ -198,7 +198,12 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             cocokGenre(it) &&
                 (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
                 (kueri.isBlank() || teksIndeks[it.id]?.contains(kueri) == true)
-        }
+        }.distinctBy { it.id }
+            // Entri katalog ganda persis (judul+tahun+format sama)
+            // tampil satu; musim berbeda tetap tampil semua.
+            .distinctBy {
+                it.judul.lowercase() + "|" + it.tahun + "|" + it.format
+            }
     }
     val filterAktif = genre.isNotEmpty() || format.isNotEmpty() || urut != "populer"
     val labelUrut = mapOf("populer" to R.string.label_populer,
