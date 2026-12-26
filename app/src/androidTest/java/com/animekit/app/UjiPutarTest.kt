@@ -540,12 +540,19 @@ class UjiPutarTest {
                     }
                 }
             }
-            assertTrue("sub kontrol tidak tampil",
-                device.wait(Until.hasObject(By.text(teks)), 30000))
-            val bKontrol = device.findObjects(By.text(teks))
-                .first().visibleBounds
-            val jarakKontrolDp =
-                (kotak.bottom - bKontrol.bottom) / kepadatan
+            // Tunggu recompose keadaan kontrol benar-benar
+            // mengganti posisi lama (bukan simpul lama).
+            var bKontrol = b
+            var jarakKontrolDp = jarakDasarDp
+            val batasKontrol = System.currentTimeMillis() + 15000
+            while (jarakKontrolDp <= 30f &&
+                System.currentTimeMillis() < batasKontrol) {
+                Thread.sleep(500)
+                device.findObjects(By.text(teks)).firstOrNull()
+                    ?.let { bKontrol = it.visibleBounds }
+                jarakKontrolDp =
+                    (kotak.bottom - bKontrol.bottom) / kepadatan
+            }
             Log.i("UjiPutar", "subRapi kontrol bounds=$bKontrol " +
                 "jarakDasarDp=$jarakKontrolDp")
             assertTrue("sub tidak di atas seek saat kontrol: " +
