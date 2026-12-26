@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 /** Cek berkala: episode bersub Indonesia baru untuk judul di Daftar Saya. */
 class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result {
-        val ctx = applicationContext
+        val ctx = Simpanan.konteksBahasa(applicationContext)
         val katalog = Katalog.muat(ctx)
         if (katalog.isEmpty()) return Result.retry()
         val catatan = ctx.getSharedPreferences("episode_dikenal", Context.MODE_PRIVATE)

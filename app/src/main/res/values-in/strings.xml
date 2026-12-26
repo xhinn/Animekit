@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Penanda bahwa Bahasa Indonesia didukung, supaya Android tidak
+     mendahulukan English. Teks lainnya diambil dari values/. -->
+<resources>
+    <string name="ikuti_sistem">Ikuti Sistem</string>
+</resources>

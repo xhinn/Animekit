@@ -29,6 +29,11 @@ import kotlinx.coroutines.launch
 class LayananUnduhan : Service() {
     private val lingkup = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+    // Notifikasi ikut Bahasa Aplikasi, juga di bawah Android 13.
+    override fun attachBaseContext(baru: android.content.Context) {
+        super.attachBaseContext(Simpanan.konteksBahasa(baru))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {

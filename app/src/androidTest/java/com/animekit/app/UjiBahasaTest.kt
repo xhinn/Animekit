@@ -123,7 +123,7 @@ class UjiBahasaTest {
             id.getString(R.string.cari_placeholder))
         assertEquals("Search titles, tags",
             en.getString(R.string.cari_placeholder))
-        assertEquals("Keine Ergebnisse.",
+        assertEquals("Keine Ergebnisse",
             de.getString(R.string.tidak_ada_judul_cocok))
     }
 
@@ -148,9 +148,9 @@ class UjiBahasaTest {
         val tersimpan = GalatUnduh(
             "galat_tautan_kedaluwarsa", 403).tersimpan()
         assertEquals(
-            "Tautan video sudah kedaluwarsa (HTTP 403).",
+            "Tautan video sudah kedaluwarsa (HTTP 403)",
             Pesan.tampil(konteks("id"), tersimpan))
-        assertEquals("The video link has expired (HTTP 403).",
+        assertEquals("The video link has expired (HTTP 403)",
             Pesan.tampil(konteks("en"), tersimpan))
         // Angka ikut locale Arab (٤٠٣), teksnya Arab.
         assertTrue(Pesan.tampil(konteks("ar"), tersimpan)

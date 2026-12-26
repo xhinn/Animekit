@@ -6,6 +6,65 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #032 Video lebih cepat tampil
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Video tampil 1 detik, optimalkan
+- Perubahan: mulai putar sesudah 0,5 detik terkumpul (sebelumnya 0,8); potongan awal episode berikut disimpan (maks 2 MB, tidak di jaringan hemat)
+- File: pemutar/LayarPutar.kt
+
+## #031 Pemutar tahan sinyal putus
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Video lancar dan stabil
+- Perubahan: saat HP tanpa jaringan, tunggu maksimal 60 detik lalu lanjut di sumber yang sama; buffer sesudah tersendat 3 -> 5 detik
+- File: pemutar/LayarPutar.kt
+
+## #030 Video tidak lagi dianggap gagal saat aplikasi di latar
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Perbaiki bug media player
+- Perubahan: penghitung tanpa frame berhenti saat aplikasi di latar, sehingga sumber sehat tidak dilewati atau dicatat mati
+- File: pemutar/LayarPutar.kt
+
+## #029 Teks ringkas tanpa titik, muat ulang katalog
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Lebih ringkas dan tanpa titik setara aplikasi besar
+- Perubahan: titik akhir dihapus di semua bahasa; pesan katalog gagal diringkas; Coba Lagi menampilkan kerangka Beranda; tombol putih
+- File: ui/Aplikasi.kt, res/values*/strings.xml
+- Jangan dibalik: teks UI tanpa titik di akhir
+
+## #028 Layar galat pemutar ringkas
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Rapikan media player, tulisan ringkas
+- Perubahan: ikon dan judul galat dihapus; sebab satu baris; tombol putih; chip kosong disaring
+- File: pemutar/LayarPutar.kt, res/values*/strings.xml
+
+## #027 Notifikasi ikut Bahasa Aplikasi
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Perubahan: notifikasi unduhan dan episode baru memakai konteks bahasa aplikasi
+- File: data/LayananUnduhan.kt, CekEpisode.kt
+
+## #026 Ikuti Sistem tetap Indonesia di HP berbahasa Indonesia
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: HP bahasa Indonesia, aplikasi tampil bahasa lain
+- Perubahan:
+  - Ikuti Sistem membaca daftar bahasa HP, bukan konfigurasi aplikasi
+  - Tambah res/values-in sebagai penanda dukungan Indonesia
+- File: data/Simpanan.kt, res/values-in/strings.xml, app/build.gradle.kts
+- Jangan dibalik: values-in jangan dihapus
+
 ## #025 Rapikan halaman Detail
 - Tanggal: 2026-12-26
 - Oleh: Claude (zip ringkas), digabung selektif

@@ -208,7 +208,6 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.material.icons.outlined.ErrorOutline
 
 /**
  * Kualitas OTOMATIS adaptif (perintah pengguna 2026-12-23:
@@ -273,6 +272,10 @@ internal fun kebijakanGalatPutar(): LoadErrorHandlingPolicy =
 /** Sisa di bawah 30 detik dianggap selesai: putar lagi dari awal. */
 internal fun tamat(posisi: Long, durasi: Long): Boolean =
     durasi > 0 && durasi - posisi < 30_000
+
+private fun tanpaJaringan(ctx: Context): Boolean =
+    ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        ?.let { it.activeNetwork == null } ?: false
 
 private fun Context.cariActivity(): Activity? {
     var c: Context? = this
@@ -535,7 +538,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // (0,8 dtk media dari irisan segmen pertama), sesudah
             // macet tidak berkedip. ABR menyesuaikan ember.
             .setLoadControl(DefaultLoadControl.Builder()
-                .setBufferDurationsMs(40_000, 60_000, 800, 3_000)
+                .setBufferDurationsMs(40_000, 60_000, 500, 5_000)
                 // Utamakan durasi buffer daripada ukuran byte: di 4G
                 // naik-turun kualitas varian berubah, target waktu
                 // buffer tetap tercapai (fitur Media3 terbuka).
@@ -1474,6 +1477,27 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 if (offline) { gagal = true; memuat = false; return }
+                // HP kehilangan jaringan: sumbernya tidak salah. Tunggu
+                // jaringan lalu lanjutkan sumber dan posisi yang sama,
+                // jangan menghabiskan antrean calon.
+                if (galatJaringanLokal && tanpaJaringan(ctx)) {
+                    galatJaringanLokal = false
+                    memuat = true
+                    scope.launch {
+                        val pulih = withTimeoutOrNull(60_000) {
+                            while (tanpaJaringan(ctx)) delay(1_000)
+                        } != null
+                        // Sudah diganti/dicoba ulang dari tempat lain.
+                        if (player.playbackState != Player.STATE_IDLE) return@launch
+                        memuat = false
+                        if (pulih) player.prepare()
+                        else {
+                            sebabGagalRes = com.animekit.app.R.string.video_gagal_ket
+                            gagal = true
+                        }
+                    }
+                    return
+                }
                 gantiCalon(indeks + 1)
                 galatJaringanLokal = false
             }
@@ -1518,7 +1542,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 tolakPenyedia = judul.tolakPenyedia,
                 cadanganEpisode = judul.cadanganEpisode,
                 judulTeks = judul.judul, donghua = "donghua" in judul.baris,
-                ctx = ctx)
+                ctx = ctx,
+                // Potongan awal ikut disimpan supaya Episode Berikutnya
+                // cepat tampil; tidak di jaringan hemat.
+                segmenPertama = com.animekit.app.data.HematData
+                    .kebijakan(ctx).praEpisodeBerikut)
         }
     }
 
@@ -1796,7 +1824,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // tanpa frame pernah tampil membuat watchdog lama
             // tidak pernah jalan dan layar 0:00 sampai tenggat
             // total 45 dtk (Solo S2 ep1, pengguna 2026-12-18).
-            if (!offline && !bingkai && calon.isNotEmpty() &&
+            // Di latar layar video dilepas, frame tidak mungkin tampil:
+            // penghitung macet tidak boleh jalan.
+            val terlihat = siklus?.currentState
+                ?.isAtLeast(Lifecycle.State.STARTED) != false
+            if (terlihat && !offline && !bingkai && calon.isNotEmpty() &&
                 !gagal && !memuat) {
                 // Buffer masih maju = segmen 4G lambat sedang tiba,
                 // jangan dibunuh watchdog (semua calon habis
@@ -1827,7 +1859,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // gagal + Coba lagi, jangan stuck Memuat ber menit-menit
             // (Black Clover ep1 2026-12-17). Pencarian latar yang
             // akhirnya berhasil tetap memulihkan layar lewat frame.
-            if (!bingkai && !gagal && calon.isNotEmpty()) {
+            if (terlihat && !bingkai && !gagal && calon.isNotEmpty()) {
                 totalTanpaBingkai += 500
                 if (totalTanpaBingkai >= 45000) {
                     totalTanpaBingkai = 0
@@ -2244,12 +2276,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_nomor, episode), color = TintaLembut, fontSize = 15.sp)
             Spacer(Modifier.height(12.dp))
             val meta = remember(judul) {
-                buildList {
+                buildList<String> {
                     if (judul.skor > 0) add("\u2605 %.1f".format(judul.skor))
                     if (judul.tahun > 0) add(judul.tahun.toString())
                     if (judul.format.isNotBlank()) add(labelFormat(ctx, judul.format))
                     if (judul.status.isNotBlank()) add(labelStatus(ctx, judul.status))
-                }
+                }.filter { it.isNotBlank() }
             }
             val genre = remember(judul) { judul.genre.take(3).map { labelGenre(ctx, it) } }
             if (meta.isNotEmpty() || genre.isNotEmpty())
@@ -2636,7 +2668,7 @@ private fun KontrolPutar(
     }
 }
 
-/** Layar galat: ikon info abu-abu, dua baris teks, tombol coba lagi bergaris. */
+/** Layar galat ringkas: satu baris sebab dan tombol coba lagi. */
 @Composable
 private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
                        sebabRes: Int =
@@ -2655,18 +2687,14 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
         }
         Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.ErrorOutline, null, tint = AbuPutar,
-                modifier = Modifier.size(uk.ikonGalat))
-            Spacer(Modifier.height(14.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.video_gagal_judul), color = Putih,
-                fontSize = uk.teksGalat, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
             Text(androidx.compose.ui.res.stringResource(sebabRes), color = Putih,
                 fontSize = uk.teksGalatKecil, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(18.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi), Modifier.border(1.dp, Putih).clickable { onCoba() }
-                .padding(horizontal = uk.padLewatiH + 8.dp, vertical = uk.padLewatiV + 2.dp),
-                color = Putih, fontSize = uk.teksLewati)
+            Spacer(Modifier.height(12.dp))
+            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi),
+                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                    .background(Putih).clickable { onCoba() }
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                color = Color.Black, fontWeight = FontWeight.Bold, fontSize = uk.teksLewati)
         }
     }
 }

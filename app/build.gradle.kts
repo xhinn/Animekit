@@ -97,9 +97,14 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // values-in sengaja hanya penanda; kelengkapan bahasa
+        // sudah diperiksa tugas auditBahasa.
+        disable += "MissingTranslation"
+    }
     androidResources {
         localeFilters += listOf(
-            "id", "en", "es", "pt", "fr", "de",
+            "id", "in", "en", "es", "pt", "fr", "de",
             "ja", "ko", "b+zh+Hans", "hi", "ar")
     }
     if (universalArm) {
@@ -216,6 +221,15 @@ val auditBahasa = tasks.register("auditBahasa") {
                     temuan += "$folder placeholder $kunci " +
                         "$placeholder != values $dasar"
             }
+        }
+        // Teks UI tanpa titik di akhir.
+        val polaTitik = Regex(
+            "<string name=\"([^\"]+)\">[^<]*(?<!\\.\\.)[.。।]</string>")
+        folderLocale.forEach { folder ->
+            polaTitik.findAll(file("src/main/res/$folder/strings.xml")
+                .readText()).forEach {
+                    temuan += "$folder titik di akhir ${it.groupValues[1]}"
+                }
         }
         // --- Berkas kode yang diaudit ---
         val akar = file("src/main/java/com/animekit/app")

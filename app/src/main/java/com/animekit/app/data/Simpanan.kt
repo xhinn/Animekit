@@ -154,10 +154,29 @@ object Simpanan {
         return if (sistem in BAHASA_GLOBAL) sistem else "en"
     }
 
+    /** Bahasa HP asli. Konfigurasi aplikasi tidak dipakai karena
+     *  Android bisa memindahkan bahasa cadangan (mis. English) ke
+     *  urutan pertama. Android 13+: pilihan bahasa per-aplikasi di
+     *  pengaturan HP tetap dihormati. */
+    private fun bahasaHp(ctx: Context): String {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val manajer = ctx.getSystemService(
+                android.app.LocaleManager::class.java)
+            if (manajer != null) {
+                val perAplikasi = manajer.applicationLocales
+                val daftar = if (perAplikasi.isEmpty) manajer.systemLocales
+                    else perAplikasi
+                if (!daftar.isEmpty) return daftar[0].language
+            }
+        }
+        return android.content.res.Resources.getSystem()
+            .configuration.locales[0].language
+    }
+
     /** Locale efektif aplikasi sesudah fallback English. */
     fun localeAplikasi(ctx: Context): Locale =
         Locale.forLanguageTag(kodeLocaleAplikasi(
-            bahasaAplikasi(ctx), ctx.resources.configuration.locales[0].language))
+            bahasaAplikasi(ctx), bahasaHp(ctx)))
 
     /** Bungkus konteks dengan locale pilihan (Android lama). */
     fun konteksBahasa(ctx: Context): Context {

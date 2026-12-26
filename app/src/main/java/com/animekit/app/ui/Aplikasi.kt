@@ -403,8 +403,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                             Text(stringResource(R.string.katalog_gagal),
                                 style = MaterialTheme.typography.bodyMedium, color = Putih)
                             Spacer(Modifier.height(16.dp))
-                            Button(onClick = { ulang++ },
-                                colors = ButtonDefaults.buttonColors(containerColor = Kuning)) {
+                            Button(onClick = { katalog = null; ulang++ },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Putih)) {
                                 Text(stringResource(R.string.coba_lagi), color = Hitam, fontWeight = FontWeight.Bold)
                             }
                         }
