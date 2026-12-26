@@ -1005,7 +1005,7 @@ object MuxMp4 {
                 val waktuMs = waktuUs / 1000
                 if (teksBerjalan.isNotBlank() &&
                     waktuMs > mulaiBerjalan) {
-                    cues += CueSub(mulaiBerjalan, waktuMs, teksBerjalan)
+                    cues += CueSub(mulaiBerjalan, waktuMs, Subtitel.rapiTeks(teksBerjalan))
                 }
                 teksBerjalan = teks
                 mulaiBerjalan = waktuMs
@@ -1013,7 +1013,7 @@ object MuxMp4 {
             }
             if (teksBerjalan.isNotBlank())
                 cues += CueSub(mulaiBerjalan, mulaiBerjalan + 2000,
-                    teksBerjalan)
+                    Subtitel.rapiTeks(teksBerjalan))
             cues
         } catch (e: Exception) {
             emptyList()

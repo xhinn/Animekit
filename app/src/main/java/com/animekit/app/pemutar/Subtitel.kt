@@ -44,13 +44,48 @@ object Subtitel {
                 .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&quot;", "\"").replace("&#39;", "'")
                 .trim()
-            if (bersih.isNotEmpty() && selesai > mulai) hasil += CueSub(mulai, selesai, bersih)
+            if (bersih.isNotEmpty() && selesai > mulai) hasil += CueSub(mulai, selesai, rapiTeks(bersih))
         }
         return hasil
     }
 
     fun cuePada(cues: List<CueSub>, posisiMs: Long): CueSub? =
         cues.firstOrNull { posisiMs in it.mulaiMs until it.selesaiMs }
+
+    /**
+     * Buang titik akhir kalimat tiap baris cue supaya tampil
+     * rapi ala fansub di SEMUA jalur: sub server terjemahan,
+     * Indonesia asli, ambil langsung gudang, dan cache lama.
+     * ? ! elipsis …/... dan ♪ dipertahankan; inisial satu
+     * huruf kapital (A.) dan titik tengah kalimat tetap.
+     */
+    fun rapiTeks(teks: String): String =
+        teks.lines().joinToString("\n") { baris ->
+            var inti = baris.trim()
+            var penutup = ""
+            while (inti.isNotEmpty() &&
+                inti.last() in listOf('"', '\'', '”', '’', ')', ']', '♪', '♫')) {
+                penutup = inti.last() + penutup
+                inti = inti.dropLast(1).trim()
+            }
+            if (inti.endsWith("...") || inti.endsWith("…") ||
+                !(inti.endsWith(".") || inti.endsWith("。"))) {
+                return@joinToString baris.trim()
+            }
+            val tanpa = inti.dropLast(1).trim()
+            if (tanpa.isEmpty() || tanpa.endsWith(".")) {
+                return@joinToString baris.trim()
+            }
+            val kata = tanpa.split(Regex("\\s+")).lastOrNull() ?: ""
+            if (kata.length == 1 && kata[0].isUpperCase()) {
+                return@joinToString baris.trim()
+            }
+            if (penutup.startsWith("♪") || penutup.startsWith("♫")) {
+                "$tanpa $penutup"
+            } else {
+                tanpa + penutup
+            }
+        }
 
     /**
      * Urai berkas sub apa pun dari gudang langsung: VTT, SRT, atau
@@ -96,7 +131,7 @@ object Subtitel {
                             .replace("\\h", " ", true).trim()
                         if (mulai != null && selesai != null &&
                             selesai > mulai && teks.isNotEmpty())
-                            hasil += CueSub(mulai, selesai, teks)
+                            hasil += CueSub(mulai, selesai, rapiTeks(teks))
                     }
                 }
             }
@@ -272,7 +307,7 @@ object Subtitel {
         if (terisi * 2 < cues.size) return null
         return cues.mapIndexed { i, cue ->
             val teks = hasil.getOrNull(i)?.trim()
-            if (teks.isNullOrEmpty()) cue else cue.copy(teks = teks)
+            if (teks.isNullOrEmpty()) cue.copy(teks = rapiTeks(cue.teks)) else cue.copy(teks = rapiTeks(teks))
         }
     }
 }

@@ -142,4 +142,27 @@ class UjiSubTotalTest {
             cues.take(4), listOf("Satu", null, null, null)))
         assertNull(Subtitel.gabungTerjemah(emptyList(), emptyList()))
     }
+
+    @Test
+    fun titikAkhirDibuangSemuaJalur() {
+        // Indonesia asli (kasus Even the Student Council ep1).
+        assertEquals("tolong lebih santun, dong",
+            Subtitel.rapiTeks("tolong lebih santun, dong."))
+        assertEquals("Siapa?", Subtitel.rapiTeks("Siapa?"))
+        assertEquals("Tunggu...", Subtitel.rapiTeks("Tunggu..."))
+        assertEquals("Dia Monkey D. Luffy",
+            Subtitel.rapiTeks("Dia Monkey D. Luffy."))
+        assertEquals("Bersinarlah ♪",
+            Subtitel.rapiTeks("Bersinarlah. ♪"))
+        // Lewat parser VTT dan gabung terjemah (cache lama).
+        val cues = Subtitel.parse(
+            "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nAku pergi.\n")
+        assertEquals("Aku pergi", cues.single().teks)
+        val gabung = Subtitel.gabungTerjemah(
+            listOf(CueSub(0, 1_000, "I go."),
+                CueSub(1_000, 2_000, "Wait.")),
+            listOf("Aku pergi.", null))
+        assertEquals(listOf("Aku pergi", "Wait"),
+            gabung?.map { it.teks })
+    }
 }
