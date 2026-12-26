@@ -2214,7 +2214,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     audioManual = true
                     pilihanDub = dub
                     Simpanan.ubahBahasaAudio(ctx, if (dub) "en" else "ja")
-                    Simpanan.ubahBahasaSub(ctx, sub)
+                    // Hanya bila penonton memang mengganti subtitel.
+                    if (sub != pilihanSub) Simpanan.ubahBahasaSub(ctx, sub)
                     val dubAktif = calon.getOrNull(indeks)?.dub == true
                     val i = indeksAudioTerbaik(calon, dub)
                     if (dub != dubAktif && i >= 0) {

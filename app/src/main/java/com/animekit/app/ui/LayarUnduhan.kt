@@ -401,8 +401,6 @@ fun BarisFolderUnduhan() {
             Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan), color = Putih, fontSize = 13.sp)
             Text(nama, color = TintaLembut, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(androidx.compose.ui.res.stringResource(R.string.folder_ket),
-                color = TintaLembut, fontSize = 12.sp)
         }
         TextButton(onClick = { pemilih.launch(null) }) {
             Text(if (Simpanan.folderUnduhanUri(ctx).isBlank())

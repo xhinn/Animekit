@@ -6,6 +6,33 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #021 Gaya ringkas di semua pengaturan, subtitel Ikuti Sistem
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Sub bawaan sistem; konsisten ringkas di semua aplikasi
+- Perubahan:
+  - Bahasa (3 baris) dan Unduhan (3 baris) memakai baris nilai + daftar pilihan
+  - Keterangan di Unduhan, Notifikasi, dan folder unduhan dihapus beserta string-nya (382 -> 371 kunci per bahasa)
+  - Tombol Terapkan pemutar tidak lagi menyimpan subtitel yang tidak diganti
+  - Simpanan "id" lama dikembalikan sekali ke Ikuti Sistem
+  - Sub Ikuti Sistem membaca bahasa HP, bukan bahasa aplikasi
+- File: ui/LayarLain.kt, ui/LayarUnduhan.kt, pemutar/LayarPutar.kt, data/Simpanan.kt, res/values*/strings.xml
+- Cara memeriksa: Buka Akun > Bahasa, Unduhan, Notifikasi; ganti audio di pemutar lalu cek subtitel bawaan tetap Ikuti Sistem
+- Sengaja tidak diubah: #015 alur tonton/pustaka/cari, #016 angka peringkat 52 dp tanpa label poster, #017-#018 teks ringkas, #019 header Detail stabil
+
+## #020 Layar Bahasa diringkas
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Desain ringkas; tulisan yang tidak perlu jangan ditampilkan
+- Perubahan:
+  - Bahasa Aplikasi jadi satu baris; 11 bahasa tampil setelah diketuk
+  - Tiga teks keterangan di layar Bahasa dihapus beserta string-nya
+  - Ikuti Sistem membaca bahasa konteks dasar, bukan Locale default yang sudah ditimpa
+- File: ui/LayarLain.kt, data/Simpanan.kt, res/values*/strings.xml
+- Cara memeriksa: Akun > Bahasa; ketuk Bahasa Aplikasi, pilih bahasa, lalu pilih Ikuti Sistem lagi
+
 ## #019 Header Detail tidak berkedip berganti gambar
 - Tanggal: 2026-12-26
 - Status: selesai (menunggu bukti HP)

@@ -132,7 +132,7 @@ object Simpanan {
     /** Locale efektif aplikasi sesudah fallback English. */
     fun localeAplikasi(ctx: Context): Locale =
         Locale.forLanguageTag(kodeLocaleAplikasi(
-            bahasaAplikasi(ctx), Locale.getDefault().language))
+            bahasaAplikasi(ctx), ctx.resources.configuration.locales[0].language))
 
     /** Bungkus konteks dengan locale pilihan (Android lama). */
     fun konteksBahasa(ctx: Context): Context {
@@ -150,6 +150,14 @@ object Simpanan {
      * dihormati persis ("id"/"en"/"off"/kode lain).
      */
     fun pilihanBahasaSub(ctx: Context): String {
+        // Sekali saja: "id" lama kebanyakan ditulis otomatis oleh
+        // tombol Terapkan pemutar, kembalikan ke Ikuti Sistem.
+        val p = prefs(ctx)
+        if (!p.getBoolean("subMigrasiSistem", false)) {
+            val e = p.edit().putBoolean("subMigrasiSistem", true)
+            if (p.getString("bahasaSub", null) == "id") e.remove("bahasaSub")
+            e.apply()
+        }
         if (!prefs(ctx).contains("bahasaSub")) return "sistem"
         val tersimpan = prefs(ctx).getString("bahasaSub", "id") ?: "id"
         return if (tersimpan == "off") "off"
@@ -164,7 +172,8 @@ object Simpanan {
      */
     fun bahasaSub(ctx: Context): String =
         bahasaSubEfektif(pilihanBahasaSub(ctx),
-            Locale.getDefault().language)
+            android.content.res.Resources.getSystem()
+                .configuration.locales[0].language)
 
     /** Sub efektif dari pilihan + bahasa sistem. */
     fun bahasaSubEfektif(pilihan: String,
@@ -173,7 +182,8 @@ object Simpanan {
         else if (bahasaSistem == "en") "en" else "id"
 
     fun ubahBahasaSub(ctx: Context, kode: String) =
-        prefs(ctx).edit().putString("bahasaSub",
+        prefs(ctx).edit().putBoolean("subMigrasiSistem", true)
+            .putString("bahasaSub",
             when (kode) {
                 "sistem" -> "sistem"
                 "off" -> "off"

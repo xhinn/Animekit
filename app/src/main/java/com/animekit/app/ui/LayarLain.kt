@@ -819,43 +819,42 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     var sub by remember {
         mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
     var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
-    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
-        .verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                androidx.compose.ui.res.stringResource(R.string.kembali),
-                tint = Putih,
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
-            Text(androidx.compose.ui.res.stringResource(R.string.bahasa),
-                color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 16.sp, lineHeight = 24.sp,
-                modifier = Modifier.align(Alignment.Center))
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        Spacer(Modifier.height(16.dp))
-        TajukBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.bahasa_aplikasi))
-        // Set standar global ringkas, nama bahasa dalam
-        // bahasanya sendiri. Bukan 63 bahasa CloudStream.
-        listOf(
-            "sistem" to null,
-            "en" to "English",
-            "id" to "Bahasa Indonesia",
-            "es" to "Español",
-            "pt" to "Português",
-            "fr" to "Français",
-            "de" to "Deutsch",
-            "ja" to "日本語",
-            "ko" to "한국어",
-            "zh-Hans" to "中文（简体）",
-            "hi" to "हिन्दी",
-            "ar" to "العربية",
-        ).forEach { (kode, namaSendiri) ->
-            BarisPilihanBahasaAkun(
-                namaSendiri ?: androidx.compose.ui.res
-                    .stringResource(R.string.ikuti_sistem),
-                aplikasi == kode) {
+    // "aplikasi", "sub", "audio", atau kosong.
+    var buka by remember { mutableStateOf("") }
+    val gulir = rememberScrollState()
+    // Nama bahasa dalam bahasanya sendiri; null = Ikuti Sistem.
+    val bahasaTersedia = listOf(
+        "sistem" to null,
+        "en" to "English",
+        "id" to "Bahasa Indonesia",
+        "es" to "Español",
+        "pt" to "Português",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "zh-Hans" to "中文（简体）",
+        "hi" to "हिन्दी",
+        "ar" to "العربية",
+    )
+    val ikutiSistem = stringResource(R.string.ikuti_sistem)
+    val namaAplikasi = bahasaTersedia.map { it.first to (it.second ?: ikutiSistem) }
+    val namaSub = listOf(
+        "sistem" to ikutiSistem,
+        "id" to stringResource(R.string.bahasa_indonesia),
+        "en" to stringResource(R.string.inggris),
+        "off" to stringResource(R.string.mati),
+    ).let { if (it.any { o -> o.first == sub }) it
+        else it + (sub to namaBahasaSub(ctx, sub)) }
+    val namaAudio = listOf(
+        "ja" to stringResource(R.string.jepang),
+        "en" to stringResource(R.string.inggris),
+    )
+    val tutup = { buka = "" }
+    when (buka) {
+        "aplikasi" -> {
+            LayarPilihan(stringResource(R.string.bahasa_aplikasi),
+                namaAplikasi, aplikasi, tutup) { kode ->
                 if (aplikasi != kode) {
                     aplikasi = kode
                     Simpanan.ubahBahasaAplikasi(ctx, kode)
@@ -863,52 +862,85 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
                     (ctx as? android.app.Activity)?.recreate()
                 }
             }
+            return
         }
-        Text(androidx.compose.ui.res
-            .stringResource(R.string.bahasa_aplikasi_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.subtitel_bawaan))
-        BarisPilihanBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.ikuti_sistem), sub == "sistem") {
-            sub = "sistem"; Simpanan.ubahBahasaSub(ctx, "sistem")
+        "sub" -> {
+            LayarPilihan(stringResource(R.string.subtitel_bawaan),
+                namaSub, sub, tutup) {
+                sub = it; Simpanan.ubahBahasaSub(ctx, it)
+            }
+            return
         }
-        listOf("id", "en", "off").forEach { kode ->
-            BarisPilihanBahasaAkun(
-                when (kode) {
-                    "id" -> androidx.compose.ui.res
-                        .stringResource(R.string.bahasa_indonesia)
-                    "en" -> androidx.compose.ui.res
-                        .stringResource(R.string.inggris)
-                    else -> androidx.compose.ui.res
-                        .stringResource(R.string.mati)
-                }, sub == kode) {
-                sub = kode; Simpanan.ubahBahasaSub(ctx, kode)
+        "audio" -> {
+            LayarPilihan(stringResource(R.string.audio_bawaan),
+                namaAudio, audio, tutup) {
+                audio = it; Simpanan.ubahBahasaAudio(ctx, it)
+            }
+            return
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(gulir)) {
+        KepalaPengaturan(stringResource(R.string.bahasa), onKembali)
+        Spacer(Modifier.height(8.dp))
+        BarisRingkas(stringResource(R.string.bahasa_aplikasi),
+            namaAplikasi.firstOrNull { it.first == aplikasi }?.second
+                ?: ikutiSistem) { buka = "aplikasi" }
+        BarisRingkas(stringResource(R.string.subtitel_bawaan),
+            namaSub.first { it.first == sub }.second) { buka = "sub" }
+        BarisRingkas(stringResource(R.string.audio_bawaan),
+            namaAudio.firstOrNull { it.first == audio }?.second
+                ?: namaAudio.first().second) { buka = "audio" }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun KepalaPengaturan(judul: String, onKembali: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+            stringResource(R.string.kembali), tint = Putih,
+            modifier = Modifier.align(Alignment.CenterStart)
+                .padding(start = 4.dp).size(48.dp)
+                .clickable { onKembali() }.padding(12.dp))
+        Text(judul, color = Putih, fontWeight = FontWeight.Bold,
+            fontSize = 16.sp, lineHeight = 24.sp,
+            modifier = Modifier.align(Alignment.Center))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+}
+
+/** Satu baris pengaturan: judul, nilai terpilih, panah. */
+@Composable
+private fun BarisRingkas(judul: String, nilai: String, onKlik: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onKlik() }
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(judul, color = Putih, fontWeight = FontWeight.Bold,
+            fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(nilai, color = Color(0xFFABABAB), fontSize = 15.sp,
+            modifier = Modifier.padding(start = 12.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+            tint = Color(0xFFABABAB),
+            modifier = Modifier.padding(start = 4.dp).size(24.dp))
+    }
+}
+
+/** Daftar pilihan penuh; memilih satu langsung kembali. */
+@Composable
+private fun <T> LayarPilihan(judul: String, opsi: List<Pair<T, String>>,
+                             terpilih: T, onKembali: () -> Unit,
+                             onPilih: (T) -> Unit) {
+    BackHandler { onKembali() }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(rememberScrollState())) {
+        KepalaPengaturan(judul, onKembali)
+        Spacer(Modifier.height(8.dp))
+        opsi.forEach { (kode, nama) ->
+            BarisPilihanBahasaAkun(nama, kode == terpilih) {
+                onKembali(); onPilih(kode)
             }
         }
-        if (sub !in listOf("sistem", "id", "en", "off"))
-            BarisPilihanBahasaAkun(namaBahasaSub(ctx, sub), true) { }
-        Text(androidx.compose.ui.res
-            .stringResource(R.string.subtitel_bawaan_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.audio_bawaan))
-        BarisPilihanBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.jepang), audio == "ja") {
-            audio = "ja"; Simpanan.ubahBahasaAudio(ctx, "ja")
-        }
-        BarisPilihanBahasaAkun(androidx.compose.ui.res
-            .stringResource(R.string.inggris), audio == "en") {
-            audio = "en"; Simpanan.ubahBahasaAudio(ctx, "en")
-        }
-        Text(androidx.compose.ui.res
-            .stringResource(R.string.audio_bawaan_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -929,8 +961,40 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, true)) }
     var batasSeluler by remember {
         mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, false)) }
+    var buka by remember { mutableStateOf("") }
+    val gulir = rememberScrollState()
+    val tanpaBatas = stringResource(R.string.tanpa_batas)
+    fun namaKualitas(k: Int) = if (k == 0) tanpaBatas else "${k}p"
+    val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
+    val tutup = { buka = "" }
+    when (buka) {
+        "kualitas" -> {
+            LayarPilihan(stringResource(R.string.kualitas_unduhan_bawaan),
+                listOf(1080, 720, 480).map { it to namaKualitas(it) },
+                kualitas, tutup) {
+                kualitas = it; Simpanan.ubahKualitasUnduhan(ctx, it)
+            }
+            return
+        }
+        "wifi" -> {
+            LayarPilihan(stringResource(R.string.batas_wifi),
+                opsiBatas, batasWifi, tutup) {
+                batasWifi = it
+                Simpanan.ubahBatasKualitasJaringan(ctx, true, it)
+            }
+            return
+        }
+        "seluler" -> {
+            LayarPilihan(stringResource(R.string.batas_seluler),
+                opsiBatas, batasSeluler, tutup) {
+                batasSeluler = it
+                Simpanan.ubahBatasKualitasJaringan(ctx, false, it)
+            }
+            return
+        }
+    }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
-        .verticalScroll(rememberScrollState())) {
+        .verticalScroll(gulir)) {
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali),
                 tint = Putih,
@@ -955,50 +1019,17 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                         .lanjut(ctx, it.kunci)
                 }
         }
-        Text(stringResource(R.string.wifi_jeda_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun(stringResource(R.string.kualitas_unduhan_bawaan))
-        listOf(1080, 720, 480).forEach { k ->
-            BarisPilihanBahasaAkun("${k}p", kualitas == k) {
-                kualitas = k
-                Simpanan.ubahKualitasUnduhan(ctx, k)
-            }
-        }
-        Text(stringResource(R.string.kualitas_unduhan_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Spacer(Modifier.height(20.dp))
+        BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
+            namaKualitas(kualitas)) { buka = "kualitas" }
+        Spacer(Modifier.height(12.dp))
         // Batas kualitas Otomatis per jaringan: manual di
         // pemutar tetap persis, batas ini hanya plafon
         // adaptif. Bawaan tanpa batas.
         TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
-        Text(stringResource(R.string.batas_wifi),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        listOf(0, 1080, 720, 480).forEach { k ->
-            BarisPilihanBahasaAkun(
-                if (k == 0) stringResource(R.string.tanpa_batas)
-                else "${k}p", batasWifi == k) {
-                batasWifi = k
-                Simpanan.ubahBatasKualitasJaringan(ctx, true, k)
-            }
-        }
-        Text(stringResource(R.string.batas_seluler),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        listOf(0, 1080, 720, 480).forEach { k ->
-            BarisPilihanBahasaAkun(
-                if (k == 0) stringResource(R.string.tanpa_batas)
-                else "${k}p", batasSeluler == k) {
-                batasSeluler = k
-                Simpanan.ubahBatasKualitasJaringan(ctx, false, k)
-            }
-        }
-        Text(stringResource(R.string.batas_kualitas_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        BarisRingkas(stringResource(R.string.batas_wifi),
+            namaKualitas(batasWifi)) { buka = "wifi" }
+        BarisRingkas(stringResource(R.string.batas_seluler),
+            namaKualitas(batasSeluler)) { buka = "seluler" }
         Spacer(Modifier.height(20.dp))
         TajukBahasaAkun(stringResource(R.string.penyimpanan))
         Text(stringResource(R.string.terpakai_ruang,
@@ -1007,9 +1038,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                 com.animekit.app.data.formatUkuran(
                     com.animekit.app.data.PengelolaUnduhan.ruangKosong(ctx))),
             color = Putih, fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Text(stringResource(R.string.tanpa_folder_ket),
-            color = Color(0xFFABABAB), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Spacer(Modifier.height(8.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -1292,9 +1320,6 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
             Spacer(Modifier.height(26.dp))
             Text(stringResource(R.string.izinkan_notifikasi_judul),
                 color = Putih, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.izinkan_notifikasi_ket),
-                color = Color(0xFFC9C9CE), fontSize = 15.sp)
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(8.dp))
                 .background(Kuning).clickable {
@@ -1306,15 +1331,13 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
                     fontSize = 17.sp)
             }
             Spacer(Modifier.height(30.dp))
-            BarisNotif(stringResource(R.string.pembaruan_konten),
-                stringResource(R.string.pembaruan_konten_ket), notif) {
+            BarisNotif(stringResource(R.string.pembaruan_konten), notif) {
                 if (it && Build.VERSION.SDK_INT >= 33)
                     izin.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else aturNotif(it)
             }
             Spacer(Modifier.height(26.dp))
-            BarisNotif(stringResource(R.string.acara_manfaat),
-                stringResource(R.string.acara_manfaat_ket), acara) {
+            BarisNotif(stringResource(R.string.acara_manfaat), acara) {
                 acara = it; Simpanan.ubahPengaturan(ctx, "notifAcara", it)
             }
         }
@@ -1322,14 +1345,12 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
 }
 
 @Composable
-private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
+private fun BarisNotif(judul: String, nilai: Boolean,
                        onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(judul, color = Color(0xFFC9C9CE), fontWeight = FontWeight.Bold,
                 fontSize = 17.sp)
-            Spacer(Modifier.height(5.dp))
-            Text(ket, color = Color(0xFF9A9AA1), fontSize = 14.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.width(16.dp))
         Switch(nilai, onUbah, colors = SwitchDefaults.colors(
