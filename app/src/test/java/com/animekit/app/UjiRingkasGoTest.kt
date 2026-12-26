@@ -133,7 +133,8 @@ class UjiRingkasGoTest {
             a.optString("posterCadangan"))
         assertEquals("https://cdn.contoh/bc.jpg",
             a.optString("bannerCadangan"))
-        assertEquals("RELEASING", a.optString("status"))
+        // Status lama dinormalisasi ke enum tayang baru.
+        assertEquals("airing", a.optString("status"))
         assertTrue(a.optBoolean("sembunyi"))
         assertEquals(listOf(1, 3),
             List(a.getJSONArray("subEpisode").length()) {
