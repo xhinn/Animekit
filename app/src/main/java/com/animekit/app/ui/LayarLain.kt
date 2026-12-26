@@ -78,8 +78,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -785,8 +783,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         }
         item {
             if (profil != null) {
-                BarisAkun(Icons.Filled.Logout,
-                    stringResource(R.string.keluar_akun)) {
+                BarisAkun(stringResource(R.string.keluar_akun)) {
                     konfirmasiKeluar = true
                 }
                 Spacer(Modifier.height(12.dp))
@@ -794,22 +791,22 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                     .height(1.dp).background(Garis))
                 Spacer(Modifier.height(12.dp))
             }
-            BarisAkun(Icons.Filled.Notifications, stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
-            BarisAkun(Icons.Filled.Download, stringResource(R.string.unduhan),
+            BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
+            BarisAkun(stringResource(R.string.unduhan),
                 com.animekit.app.data.formatUkuran(
                     com.animekit.app.data.PengelolaUnduhan
                         .totalTerpakai(ctx))) { halaman = "unduhan" }
-            BarisAkun(Icons.Outlined.PlayCircleOutline, stringResource(R.string.putar)) { halaman = "putar" }
-            BarisAkun(Icons.Filled.Language, stringResource(R.string.bahasa),
+            BarisAkun(stringResource(R.string.putar)) { halaman = "putar" }
+            BarisAkun(stringResource(R.string.bahasa),
                 namaBahasaSub(ctx, Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
             Spacer(Modifier.height(12.dp))
-            BarisAkun(Icons.Outlined.HelpOutline, stringResource(R.string.pusat_bantuan)) { tentang = true }
-            BarisAkun(Icons.Outlined.HeadsetMic, stringResource(R.string.hubungi_kami)) { tentang = true }
-            BarisAkun(Icons.Outlined.Description, stringResource(R.string.lisensi)) { tentang = true }
-            BarisAkun(Icons.Outlined.PhoneAndroid, stringResource(R.string.versi), "1.0.0") { tentang = true }
+            BarisAkun(stringResource(R.string.pusat_bantuan)) { tentang = true }
+            BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
+            BarisAkun(stringResource(R.string.lisensi)) { tentang = true }
+            BarisAkun(stringResource(R.string.versi), "1.0.0") { tentang = true }
         }
     }
 }
@@ -822,9 +819,9 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.putar))
         Spacer(Modifier.height(8.dp))
-        BarisSaklarAkun(Icons.Filled.PlayArrow, stringResource(R.string.putar_otomatis_berikut),
+        BarisSaklarAkun(stringResource(R.string.putar_otomatis_berikut),
             otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
-        BarisSaklarAkun(Icons.Filled.PlayArrow, stringResource(R.string.lewati_pembuka_otomatis), lewati) {
+        BarisSaklarAkun(stringResource(R.string.lewati_pembuka_otomatis), lewati) {
             lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
     }
 }
@@ -939,12 +936,12 @@ private fun BarisRingkas(judul: String, nilai: String, onKlik: () -> Unit) {
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(judul, color = Putih, fontWeight = FontWeight.Bold,
-            fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text(nilai, color = Color(0xFFABABAB), fontSize = 15.sp,
+            fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(nilai, color = Color(0xFFABABAB), fontSize = 14.sp,
             modifier = Modifier.padding(start = 12.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
             tint = Color(0xFFABABAB),
-            modifier = Modifier.padding(start = 4.dp).size(24.dp))
+            modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
 }
 
@@ -1021,8 +1018,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         .verticalScroll(gulir)) {
         KepalaHalaman(stringResource(R.string.unduhan))
         Spacer(Modifier.height(8.dp))
-        BarisSaklarAkun(Icons.Filled.Download,
-            stringResource(R.string.unduh_wifi_saja_judul), wifiSaja) { v ->
+        BarisSaklarAkun(stringResource(R.string.unduh_wifi_saja_judul), wifiSaja) { v ->
             wifiSaja = v
             Simpanan.ubahWifiSajaUnduhan(ctx, v)
             if (!v) com.animekit.app.data.PengelolaUnduhan.daftar.value
@@ -1058,7 +1054,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
             BarisFolderUnduhan()
         }
         Spacer(Modifier.height(16.dp))
-        BarisAkun(Icons.Filled.Download, stringResource(R.string.lihat_daftar_unduhan)) {
+        BarisAkun(stringResource(R.string.lihat_daftar_unduhan)) {
             onBukaDaftar()
         }
         Spacer(Modifier.height(24.dp))
@@ -1270,13 +1266,11 @@ private fun TombolMasuk(
 }
 
 @Composable
-private fun BarisAkun(ikon: ImageVector, teks: String, kanan: String? = null,
+private fun BarisAkun(teks: String, kanan: String? = null,
                       onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, null, tint = Putih, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
@@ -1287,18 +1281,13 @@ private fun BarisAkun(ikon: ImageVector, teks: String, kanan: String? = null,
 }
 
 @Composable
-private fun BarisSaklarAkun(ikon: ImageVector, teks: String, nilai: Boolean,
+private fun BarisSaklarAkun(teks: String, nilai: Boolean,
                             onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, null, tint = Putih, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-            modifier = Modifier.weight(1f))
-        Switch(nilai, onUbah, colors = SwitchDefaults.colors(
-            checkedThumbColor = Hitam, checkedTrackColor = Putih,
-            uncheckedThumbColor = TintaLembut, uncheckedTrackColor = KremGelap,
-            uncheckedBorderColor = Garis))
+        Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.weight(1f).padding(end = 12.dp))
+        SaklarApp(nilai, onUbah)
     }
 }
 
@@ -1323,26 +1312,26 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(20.dp))
             Text(stringResource(R.string.izinkan_notifikasi_judul),
-                color = Putih, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
-            Spacer(Modifier.height(18.dp))
-            Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(8.dp))
+                color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(4.dp))
                 .background(Kuning).clickable {
                     if (Build.VERSION.SDK_INT >= 33 && !notif)
                         izin.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else bukaPengaturan()
-                }, Alignment.Center) {
+                }.padding(horizontal = 16.dp), Alignment.Center) {
                 Text(stringResource(R.string.ke_pengaturan), color = Hitam, fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp)
+                    fontSize = 12.sp)
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(24.dp))
             BarisNotif(stringResource(R.string.pembaruan_konten), notif) {
                 if (it && Build.VERSION.SDK_INT >= 33)
                     izin.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else aturNotif(it)
             }
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
             BarisNotif(stringResource(R.string.acara_manfaat), acara) {
                 acara = it; Simpanan.ubahPengaturan(ctx, "notifAcara", it)
             }
@@ -1355,14 +1344,11 @@ private fun BarisNotif(judul: String, nilai: Boolean,
                        onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(judul, color = Color(0xFFC9C9CE), fontWeight = FontWeight.Bold,
-                fontSize = 17.sp)
+            Text(judul, color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 14.sp)
         }
         Spacer(Modifier.width(16.dp))
-        Switch(nilai, onUbah, colors = SwitchDefaults.colors(
-            checkedThumbColor = Hitam, checkedTrackColor = Putih,
-            uncheckedThumbColor = TintaLembut, uncheckedTrackColor = KremGelap,
-            uncheckedBorderColor = Garis))
+        SaklarApp(nilai, onUbah)
     }
 }
 

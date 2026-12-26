@@ -98,7 +98,7 @@
     <string name="tema_romantis">Tak Bisa Menyembunyikan Perasaanku Padamu</string>
     <string name="tema_sekolah">Masa Sekolah, Kenangan Berharga</string>
     <string name="tema_olahraga">Persaingan Sengit dalam Pertandingan</string>
-    <string name="katalog_gagal">Gagal memuat</string>
+    <string name="katalog_gagal">Periksa koneksi internet, lalu coba lagi</string>
     <string name="coba_lagi">Coba Lagi</string>
     <string name="cuplikan_gagal">Cuplikan belum bisa diputar</string>
     <string name="musim_episode">Musim %1$s Episode %2$d</string>
@@ -252,7 +252,7 @@
     <string name="episode_berikut_dalam">Episode berikutnya dalam %1$d detik</string>
     <string name="ketuk_episode_berikut">Ketuk untuk episode berikutnya</string>
     <string name="sinopsis">Sinopsis</string>
-    <string name="video_gagal_ket">Periksa koneksi Anda</string>
+    <string name="video_gagal_ket">Periksa koneksi, lalu coba lagi</string>
     <string name="video_gagal_kosong">Sumber belum tersedia</string>
     <string name="video_gagal_jaringan">Server tidak merespons</string>
     <string name="video_gagal_semua_mati">Semua sumber gagal</string>
@@ -379,4 +379,7 @@
     <string name="akun_google">Akun Google</string>
     <string name="masuk_sekarang">Masuk sekarang</string>
     <string name="pustaka_ajakan_masuk">Masuk untuk melihat riwayatmu</string>
+    <string name="katalog_gagal_judul">Tidak dapat terhubung</string>
+    <string name="penyimpanan_ringkas">%1$s terpakai · %2$s tersedia</string>
+    <string name="video_gagal_judul">Video tidak dapat diputar</string>
 </resources>

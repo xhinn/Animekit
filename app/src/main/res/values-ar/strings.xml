@@ -97,7 +97,7 @@
     <string name="tema_romantis">لا أستطيع إخفاء مشاعري تجاهك</string>
     <string name="tema_sekolah">أيام المدرسة، ذكريات ثمينة</string>
     <string name="tema_olahraga">منافسة شرسة</string>
-    <string name="katalog_gagal">تعذر التحميل</string>
+    <string name="katalog_gagal">تحقق من اتصالك بالإنترنت ثم أعد المحاولة</string>
     <string name="coba_lagi">حاول مجددًا</string>
     <string name="cuplikan_gagal">لا يمكن تشغيل هذا المقطع بعد</string>
     <string name="musim_episode">الموسم %1$s الحلقة %2$d</string>
@@ -251,7 +251,7 @@
     <string name="episode_berikut_dalam">الحلقة التالية خلال %1$d ثانية</string>
     <string name="ketuk_episode_berikut">اضغط للحلقة التالية</string>
     <string name="sinopsis">الملخص</string>
-    <string name="video_gagal_ket">تحقق من اتصالك</string>
+    <string name="video_gagal_ket">تحقق من الاتصال وحاول مجددًا</string>
     <string name="video_gagal_kosong">لا يوجد مصدر بعد</string>
     <string name="video_gagal_jaringan">الخادم لا يستجيب</string>
     <string name="video_gagal_semua_mati">فشلت كل المصادر</string>
@@ -378,4 +378,7 @@
     <string name="akun_google">حساب Google</string>
     <string name="masuk_sekarang">سجّل الدخول الآن</string>
     <string name="pustaka_ajakan_masuk">سجّل الدخول لعرض سجلك</string>
+    <string name="katalog_gagal_judul">تعذّر الاتصال</string>
+    <string name="penyimpanan_ringkas">%1$s مستخدم · %2$s متاح</string>
+    <string name="video_gagal_judul">الفيديو غير متاح</string>
 </resources>

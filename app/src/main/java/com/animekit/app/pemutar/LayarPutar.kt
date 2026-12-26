@@ -208,6 +208,7 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.material.icons.outlined.ErrorOutline
 
 /**
  * Kualitas OTOMATIS adaptif (perintah pengguna 2026-12-23:
@@ -2679,7 +2680,7 @@ private fun KontrolPutar(
     }
 }
 
-/** Layar galat ringkas: satu baris sebab dan tombol coba lagi. */
+/** Layar galat: ikon info abu-abu, dua baris teks, tombol coba lagi bergaris. */
 @Composable
 private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
                        sebabRes: Int =
@@ -2698,14 +2699,18 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
         }
         Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Outlined.ErrorOutline, null, tint = AbuPutar,
+                modifier = Modifier.size(uk.ikonGalat))
+            Spacer(Modifier.height(14.dp))
+            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.video_gagal_judul), color = Putih,
+                fontSize = uk.teksGalat, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
             Text(androidx.compose.ui.res.stringResource(sebabRes), color = Putih,
                 fontSize = uk.teksGalatKecil, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi),
-                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                    .background(Putih).clickable { onCoba() }
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
-                color = Color.Black, fontWeight = FontWeight.Bold, fontSize = uk.teksLewati)
+            Spacer(Modifier.height(18.dp))
+            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi), Modifier.border(1.dp, Putih).clickable { onCoba() }
+                .padding(horizontal = uk.padLewatiH + 8.dp, vertical = uk.padLewatiV + 2.dp),
+                color = Putih, fontSize = uk.teksLewati)
         }
     }
 }

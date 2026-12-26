@@ -6,6 +6,60 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #031 Gabungan modern zip 53 ke HEAD segar
+- Tanggal: 2026-12-26
+- Status: digabung selektif, menunggu bukti HP
+- Perubahan: #026-#030 diambil; regresi basis lama zip ditolak
+  (Cronet, bahasa HP, buffer 0,5 detik, tahan jaringan, teks tanpa
+  titik akhir, values-in, audit bahasa dipertahankan dari HEAD)
+- File: ui/Aplikasi.kt, ui/Komponen.kt, ui/LayarLain.kt,
+  ui/LayarUnduhan.kt, pemutar/LayarPutar.kt, res/values*/strings.xml
+
+## #030 Halaman Akun tanpa ikon dan seragam
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Permintaan pengguna: Di Akun tanpa ikon dan buat konsisten
+- Perubahan: ikon baris menu dihapus; teks baris 14, panah 16; Notifikasi: judul 14, tombol Ke Pengaturan 32 sudut 4, lebar penuh tetap
+- File: ui/LayarLain.kt
+- Sengaja tidak diubah: foto profil
+
+## #029 Sakelar kecil bersudut
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Permintaan pengguna: Sakelar jangan bulat, konsisten, dan kecil
+- Perubahan: SaklarApp 36x20 sudut 4 menggantikan Switch Material di semua layar
+- File: ui/Komponen.kt, ui/LayarLain.kt, ui/LayarUnduhan.kt
+
+## #028 Ringkas tab Unduhan
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Permintaan pengguna: Ringkas dan setarakan dengan aplikasi besar
+- Perubahan: ringkasan penyimpanan satu baris; keadaan kosong ikon 24, teks 12
+- File: ui/LayarUnduhan.kt, res/values*/strings.xml
+
+## #027 Hapus sakelar Wi-Fi saja di tab Unduhan
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Permintaan pengguna: Hapus Wi-Fi saja di halaman ini
+- File: ui/LayarUnduhan.kt
+- Sengaja tidak diubah: pengaturan di Akun > Unduhan dan dialog unduh tetap ada
+
+## #026 Layar gagal muat baru
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Permintaan pengguna: Percantik tampilan gagal muat saja
+- Perubahan:
+  - Gaya sama dengan ajakan masuk Pustaka: ikon 32, teks 14 abu, tombol sudut 4; dibuat kecil, hanya tombol Coba Lagi
+  - Pustaka dan Akun tetap terbuka saat katalog kosong
+- File: ui/Aplikasi.kt, res/values*/strings.xml
+- Sengaja tidak diubah: Beranda, kartu, skeleton, navigasi bawah
+
+
 ## #032 Video lebih cepat tampil
 - Tanggal: 2026-12-26
 - Oleh: Claude

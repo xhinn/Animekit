@@ -97,7 +97,7 @@
     <string name="tema_romantis">너를 향한 마음을 숨길 수 없어</string>
     <string name="tema_sekolah">학교 시절, 소중한 추억</string>
     <string name="tema_olahraga">치열한 경기</string>
-    <string name="katalog_gagal">불러오지 못했습니다</string>
+    <string name="katalog_gagal">인터넷 연결을 확인한 후 다시 시도하세요</string>
     <string name="coba_lagi">다시 시도</string>
     <string name="cuplikan_gagal">이 클립은 아직 재생할 수 없습니다</string>
     <string name="musim_episode">시즌 %1$s %2$d화</string>
@@ -251,7 +251,7 @@
     <string name="episode_berikut_dalam">다음 에피소드까지 %1$d초</string>
     <string name="ketuk_episode_berikut">눌러서 다음 에피소드로</string>
     <string name="sinopsis">줄거리</string>
-    <string name="video_gagal_ket">연결을 확인하세요</string>
+    <string name="video_gagal_ket">연결을 확인하고 다시 시도하세요</string>
     <string name="video_gagal_kosong">소스가 없습니다</string>
     <string name="video_gagal_jaringan">서버 응답이 없습니다</string>
     <string name="video_gagal_semua_mati">모든 소스가 실패했습니다</string>
@@ -378,4 +378,7 @@
     <string name="akun_google">Google 계정</string>
     <string name="masuk_sekarang">지금 로그인</string>
     <string name="pustaka_ajakan_masuk">로그인하고 시청 기록을 확인하세요</string>
+    <string name="katalog_gagal_judul">연결할 수 없습니다</string>
+    <string name="penyimpanan_ringkas">%1$s 사용 · %2$s 남음</string>
+    <string name="video_gagal_judul">영상을 재생할 수 없음</string>
 </resources>

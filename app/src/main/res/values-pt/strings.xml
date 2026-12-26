@@ -97,7 +97,7 @@
     <string name="tema_romantis">Não consigo esconder meus sentimentos por você</string>
     <string name="tema_sekolah">Dias de escola, memórias preciosas</string>
     <string name="tema_olahraga">Competição acirrada</string>
-    <string name="katalog_gagal">Falha ao carregar</string>
+    <string name="katalog_gagal">Verifique sua conexão com a internet e tente de novo</string>
     <string name="coba_lagi">Tentar novamente</string>
     <string name="cuplikan_gagal">Este clipe ainda não pode ser reproduzido</string>
     <string name="musim_episode">Temporada %1$s Episódio %2$d</string>
@@ -251,7 +251,7 @@
     <string name="episode_berikut_dalam">Próximo episódio em %1$d segundos</string>
     <string name="ketuk_episode_berikut">Toque para o próximo episódio</string>
     <string name="sinopsis">Sinopse</string>
-    <string name="video_gagal_ket">Verifique sua conexão</string>
+    <string name="video_gagal_ket">Verifique a conexão e tente novamente</string>
     <string name="video_gagal_kosong">Sem fonte ainda</string>
     <string name="video_gagal_jaringan">Servidor sem resposta</string>
     <string name="video_gagal_semua_mati">Todas as fontes falharam</string>
@@ -378,4 +378,7 @@
     <string name="akun_google">Conta do Google</string>
     <string name="masuk_sekarang">Entrar agora</string>
     <string name="pustaka_ajakan_masuk">Entre para ver seu histórico</string>
+    <string name="katalog_gagal_judul">Não foi possível conectar</string>
+    <string name="penyimpanan_ringkas">%1$s usados · %2$s livres</string>
+    <string name="video_gagal_judul">Vídeo indisponível</string>
 </resources>

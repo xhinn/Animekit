@@ -39,8 +39,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,8 +85,6 @@ fun LayarUnduhan(daftar: List<Judul>,
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { PengelolaUnduhan.siapkan(ctx) }
     val items by PengelolaUnduhan.daftar.collectAsState()
-    var wifiSaja by remember {
-        mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
     var hapusItem by remember { mutableStateOf<ItemUnduhan?>(null) }
 
     hapusItem?.let { item ->
@@ -112,45 +108,24 @@ fun LayarUnduhan(daftar: List<Judul>,
     }
 
     Column(Modifier.fillMaxSize().background(Hitam)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,
-            vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(androidx.compose.ui.res.stringResource(
-                    R.string.unduhan_jumlah, items.size,
-                    formatUkuran(PengelolaUnduhan.totalTerpakai(ctx))),
-                    color = Putih, fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp)
-                Text(androidx.compose.ui.res.stringResource(
-                    R.string.ruang_kosong_tersimpan,
-                    formatUkuran(PengelolaUnduhan.ruangKosong(ctx))),
-                    color = TintaLembut, fontSize = 12.sp)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(androidx.compose.ui.res.stringResource(R.string.wifi_saja), color = Putih, fontSize = 12.sp)
-                Switch(checked = wifiSaja, onCheckedChange = { v ->
-                    wifiSaja = v
-                    Simpanan.ubahWifiSajaUnduhan(ctx, v)
-                    if (!v) items.filter {
-                        it.status == StatusUnduhan.TUNGGU_WIFI
-                    }.forEach { PengelolaUnduhan.lanjut(ctx, it.kunci) }
-                }, colors = SwitchDefaults.colors(
-                    checkedThumbColor = Hitam,
-                    checkedTrackColor = Putih,
-                    uncheckedThumbColor = TintaLembut,
-                    uncheckedTrackColor = KremGelap))
-            }
-        }
+        // Ringkasan penyimpanan satu baris.
+        Text(androidx.compose.ui.res.stringResource(
+            R.string.penyimpanan_ringkas,
+            formatUkuran(PengelolaUnduhan.totalTerpakai(ctx)),
+            formatUkuran(PengelolaUnduhan.ruangKosong(ctx))),
+            color = TintaLembut, fontSize = 12.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
         if (items.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Filled.Download, null, tint = TintaLembut,
-                    modifier = Modifier.size(32.dp))
-                Spacer(Modifier.height(8.dp))
+                    modifier = Modifier.size(24.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(androidx.compose.ui.res.stringResource(
                     R.string.belum_ada_unduhan),
-                    color = TintaLembut, fontSize = 13.sp,
-                    lineHeight = 19.5.sp)
+                    color = TintaLembut, fontSize = 12.sp,
+                    lineHeight = 18.sp)
             }
             return@Column
         }
@@ -605,13 +580,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                             else androidx.compose.ui.res.stringResource(R.string.hemat_kuota),
                                 color = TintaLembut, fontSize = 12.sp)
                         }
-                        Switch(checked = wifiSaja, onCheckedChange = {
-                            wifiSaja = it
-                        }, colors = SwitchDefaults.colors(
-                            checkedThumbColor = Hitam,
-                            checkedTrackColor = Putih,
-                            uncheckedThumbColor = TintaLembut,
-                            uncheckedTrackColor = KremGelap))
+                        SaklarApp(wifiSaja, { wifiSaja = it })
                     }
                     Spacer(Modifier.height(8.dp))
                     BarisFolderUnduhan()

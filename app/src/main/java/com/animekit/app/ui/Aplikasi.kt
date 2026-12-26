@@ -5,6 +5,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -399,18 +400,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
                 simpan.SaveableStateProvider("tab$tab") { when {
                     daftar == null -> KerangkaBeranda()
-                    daftar.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.katalog_gagal),
-                                style = MaterialTheme.typography.bodyMedium, color = Putih)
-                            Spacer(Modifier.height(16.dp))
-                            Button(onClick = { katalog = null; ulang++ },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Putih)) {
-                                Text(stringResource(R.string.coba_lagi), color = Hitam, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+                    daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
+                        onUlang = { katalog = null; ulang++ })
                     tab == 0 -> LayarBeranda(
                         daftarTampil, baruMasuk, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
@@ -1010,6 +1001,32 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                             else Color(0x66FFFFFF)))
                 }
             }
+        }
+    }
+}
+
+/** Server/jaringan gagal dan belum ada cache katalog. */
+@Composable
+private fun LayarGagalMuat(onUlang: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Outlined.CloudOff, null, tint = Color(0xFFABABAB),
+            modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.katalog_gagal_judul), color = Putih,
+            fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 21.sp,
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.katalog_gagal),
+            color = Color(0xFFABABAB), fontSize = 12.sp, lineHeight = 18.sp,
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.height(32.dp).clip(RoundedCornerShape(4.dp))
+            .background(Putih).clickable { onUlang() }
+            .padding(horizontal = 16.dp), Alignment.Center) {
+            Text(stringResource(R.string.coba_lagi), color = Hitam,
+                fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
     }
 }

@@ -97,7 +97,7 @@
     <string name="tema_romantis">तुम्हारे लिए अपनी भावनाएँ छिपा नहीं सकता</string>
     <string name="tema_sekolah">स्कूल के दिन, अनमोल यादें</string>
     <string name="tema_olahraga">कड़ी प्रतिस्पर्धा</string>
-    <string name="katalog_gagal">लोड नहीं हो सका</string>
+    <string name="katalog_gagal">इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें</string>
     <string name="coba_lagi">फिर कोशिश करें</string>
     <string name="cuplikan_gagal">यह क्लिप अभी नहीं चल सकती</string>
     <string name="musim_episode">सीज़न %1$s एपिसोड %2$d</string>
@@ -251,7 +251,7 @@
     <string name="episode_berikut_dalam">अगला एपिसोड %1$d सेकंड में</string>
     <string name="ketuk_episode_berikut">अगले एपिसोड के लिए दबाएँ</string>
     <string name="sinopsis">सारांश</string>
-    <string name="video_gagal_ket">अपना कनेक्शन जाँचें</string>
+    <string name="video_gagal_ket">कनेक्शन जाँचकर फिर कोशिश करें</string>
     <string name="video_gagal_kosong">अभी स्रोत नहीं</string>
     <string name="video_gagal_jaringan">सर्वर से जवाब नहीं</string>
     <string name="video_gagal_semua_mati">सभी स्रोत विफल</string>
@@ -378,4 +378,7 @@
     <string name="akun_google">Google खाता</string>
     <string name="masuk_sekarang">अभी लॉग इन करें</string>
     <string name="pustaka_ajakan_masuk">अपना इतिहास देखने के लिए लॉग इन करें</string>
+    <string name="katalog_gagal_judul">कनेक्ट नहीं हो सका</string>
+    <string name="penyimpanan_ringkas">%1$s उपयोग में · %2$s खाली</string>
+    <string name="video_gagal_judul">वीडियो उपलब्ध नहीं</string>
 </resources>

@@ -1,5 +1,10 @@
 package com.animekit.app.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+
 import com.animekit.app.R
 import android.graphics.Paint
 import android.graphics.Rect
@@ -377,3 +382,16 @@ fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
 
 
 
+
+/** Sakelar seragam aplikasi: kecil, sudut 4 seperti tombol lain. */
+@Composable
+fun SaklarApp(nilai: Boolean, onUbah: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val geser by animateDpAsState(if (nilai) 19.dp else 3.dp, label = "saklar")
+    Box(modifier.toggleable(value = nilai, role = Role.Switch, onValueChange = onUbah)
+        .size(36.dp, 20.dp).clip(RoundedCornerShape(4.dp))
+        .background(if (nilai) Putih else KremGelap)) {
+        Box(Modifier.align(Alignment.CenterStart).offset(x = geser).size(14.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(if (nilai) Hitam else TintaLembut))
+    }
+}
