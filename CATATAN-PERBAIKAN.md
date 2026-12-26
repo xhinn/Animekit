@@ -6,6 +6,20 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #015 Perbaikan empat bug alur tonton, Pustaka, dan Cari
+- Tanggal: 2026-12-26
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Perbaiki bug
+- Perubahan:
+  - Tombol putar hero dan Cuplikan memakai episodeLayak (tidak membuka episode yang sudah dicabut)
+  - Label "Lanjut episode" di Detail sama dengan episode yang benar-benar diputar
+  - Tombol kembali HP dari pemutar offline ikut mengosongkan putarLokal
+  - Terakhir Ditonton: judul di luar katalog tidak dihitung dan tidak jadi sel kosong
+  - Cari: ganti genre/urutan/kata kunci kembali ke atas daftar
+- File: ui/Aplikasi.kt, ui/LayarLain.kt, ui/LayarDetail.kt
+- Cara memeriksa: Unduhan -> putar -> kembali; ganti urutan setelah menggulir Cari
+
 ## #014 Menu titik tiga pemutar di dalam video
 - Tanggal: 2026-12-25
 - Oleh: Claude (zip menu-fix v10), digabung selektif

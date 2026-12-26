@@ -257,7 +257,14 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         // muncul lagi begitu digulir balik (quick return).
         var tinggiKepala by remember { mutableIntStateOf(0) }
         var geser by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(genre, urut, cari) { geser = 0f }
+        val kisi = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        // Disimpan supaya kembali dari Detail tidak melompat ke atas.
+        var tandaFilter by rememberSaveable { mutableStateOf("$genre|$format|$urut|$cari") }
+        LaunchedEffect(genre, format, urut, cari) {
+            geser = 0f
+            val tanda = "$genre|$format|$urut|$cari"
+            if (tanda != tandaFilter) { tandaFilter = tanda; kisi.scrollToItem(0) }
+        }
         val gulir = remember {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
                 override fun onPostScroll(
@@ -273,7 +280,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         val tinggiDp = with(androidx.compose.ui.platform.LocalDensity.current) { tinggiKepala.toDp() }
         // clipToBounds: baris hilang tepat di garis bawah tab genre.
         Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(gulir)) {
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(),
+            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), state = kisi,
                 contentPadding = PaddingValues(16.dp, tinggiDp, 16.dp, 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -437,17 +444,20 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         Column(Modifier.fillMaxSize()) {
         when (halamanTab) {
             0 -> {
-                Text(stringResource(R.string.seri_jumlah, progres.size), color = Color(0xFFABABAB), fontSize = 13.sp,
+                // Judul yang sudah hilang dari katalog tidak dihitung dan
+                // tidak meninggalkan sel kosong di kisi.
+                val riwayat = progres.mapNotNull { p ->
+                    daftar.firstOrNull { it.id == p.id }?.let { p to it } }
+                Text(stringResource(R.string.seri_jumlah, riwayat.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
-                if (progres.isEmpty())
+                if (riwayat.isEmpty())
                     Kosong(stringResource(R.string.belum_ada_tontonan))
                 LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, ruangBawah()),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(progres, key = { it.id }) { p ->
-                        val j = daftar.firstOrNull { it.id == p.id }
-                        if (j != null) KartuMendatar(j, j.episodeLayak(p.episode),
+                    items(riwayat, key = { it.first.id }) { (p, j) ->
+                        KartuMendatar(j, j.episodeLayak(p.episode),
                             if (p.durasi > 0) (p.posisi.toFloat() / p.durasi)
                                 .coerceIn(0f, 1f) else 0f,
                             onPutar = { onPutar(j, j.episodeLayak(p.episode)) },

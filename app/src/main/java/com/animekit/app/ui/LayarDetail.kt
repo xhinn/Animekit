@@ -211,7 +211,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
                         modifier = Modifier.size(24.dp))
                     Text(if (progres != null)
-                        androidx.compose.ui.res.stringResource(R.string.lanjut_episode, progres.episode)
+                        androidx.compose.ui.res.stringResource(R.string.lanjut_episode, epAktif)
                     else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
                         color = Hitam, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }

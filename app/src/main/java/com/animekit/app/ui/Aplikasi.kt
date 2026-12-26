@@ -337,7 +337,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     }
     BackHandler(putar != null || detail != null || tab != 0) {
         when {
-            putar != null -> putar = null
+            putar != null -> { putar = null; putarLokal = null }
             detail != null -> tutupDetail()
             else -> tab = 0
         }
@@ -958,7 +958,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
             Row(Modifier.width(116.dp).height(40.dp).clip(RoundedCornerShape(4.dp)) // tombol hero REA 116x40
                 .background(Putih).clickable {
-                    onPutar(sekarang, prog?.episode ?: sekarang.episodePertama) },
+                    onPutar(sekarang, sekarang.episodeLayak(
+                        prog?.episode ?: sekarang.episodePertama)) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
@@ -979,7 +980,7 @@ private fun HeroAnimekit(unggulan: List<Judul>,
 }
 
 private fun episodeLanjut(ctx: Context, j: Judul): Int =
-    Simpanan.progresJudul(ctx, j.id)?.episode ?: j.episodePertama
+    j.episodeLayak(Simpanan.progresJudul(ctx, j.id)?.episode ?: j.episodePertama)
 
 // Cuplikan ukuran REA Laftel 1.30.0 (bedah-laftel/cuplikan-CATATAN.md):
 // latar poster buram 10, judul 20 di atas video kotak 1:1 di tengah,
