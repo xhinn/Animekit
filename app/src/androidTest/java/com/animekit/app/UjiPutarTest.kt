@@ -485,7 +485,8 @@ class UjiPutarTest {
                         .semantics { contentDescription = "kotak-video" }
                         .background(Color(0xFF444444))) {
                         SubOverlay(teks, layarPenuh = false,
-                            Modifier.align(Alignment.BottomCenter))
+                            Modifier.align(Alignment.BottomCenter),
+                            kontrol = false)
                     }
                 }
             }
@@ -525,6 +526,31 @@ class UjiPutarTest {
             Log.i("UjiPutar", "subRapi screenshot=${berkas.absolutePath} " +
                 "ukuran=${berkas.length()}")
             assertTrue("screenshot sub kosong", berkas.length() > 0)
+            // Kontrol tampil: sub wajib naik di atas baris seek
+            // potret (28dp + pad bawah 2dp), tidak tertutup
+            // lapisan gelap/seek kontrol.
+            sk.onActivity { act ->
+                act.setContent {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        .semantics { contentDescription = "kotak-video" }
+                        .background(Color(0xFF444444))) {
+                        SubOverlay(teks, layarPenuh = false,
+                            Modifier.align(Alignment.BottomCenter),
+                            kontrol = true)
+                    }
+                }
+            }
+            assertTrue("sub kontrol tidak tampil",
+                device.wait(Until.hasObject(By.text(teks)), 30000))
+            val bKontrol = device.findObjects(By.text(teks))
+                .first().visibleBounds
+            val jarakKontrolDp =
+                (kotak.bottom - bKontrol.bottom) / kepadatan
+            Log.i("UjiPutar", "subRapi kontrol bounds=$bKontrol " +
+                "jarakDasarDp=$jarakKontrolDp")
+            assertTrue("sub tidak di atas seek saat kontrol: " +
+                "jarakDasarDp=$jarakKontrolDp",
+                jarakKontrolDp > 30f)
         }
     }
 
