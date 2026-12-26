@@ -6,6 +6,18 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #016 Header Detail tidak berkedip berganti gambar
+- Tanggal: 2026-12-26
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Banner halaman Detail juga berkedip berganti poster?
+- Perubahan:
+  - Alamat header Detail diputuskan sekali sebelum muat: poster original katalog, banner original hanya bila poster kosong
+  - Jalur banner katalog -> banner HD async -> poster sesudah rasio terbaca dibuang; pemanggil gambar HD async lama dihapus
+  - Tahap cadangan gambar dikunci rantai alamat bersih, data segar isi sama tidak mengulang/mengganti gambar tampil
+  - Pra-ambil hero, kartu, dan Cuplikan memakai alamat + kunci cache persis gambar yang ditampilkan
+- File: ui/LayarDetail.kt, ui/Aplikasi.kt, ui/Komponen.kt, data/AniList.kt, UjiHeroTest.kt
+- Cara memeriksa: Buka Detail judul berbanner ultra-lebar; gambar pertama yang tampil adalah gambar final, tidak berganti
+
 ## #015 Perbaikan empat bug alur tonton, Pustaka, dan Cari
 - Tanggal: 2026-12-26
 - Oleh: Claude

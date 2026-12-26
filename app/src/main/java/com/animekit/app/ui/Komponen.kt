@@ -239,10 +239,6 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            // ukurannya; 0 = Coil mengikuti ukuran layout.
            lebarPx: Int = 0, tinggiPx: Int = 0) {
     val ctx = LocalContext.current
-    var tahap by remember(url, cadangan, idJudul) { mutableStateOf(0) }
-    var kandidatGo by remember(url, cadangan, idJudul) {
-        mutableStateOf<List<String>>(emptyList()) }
-    var goDiminta by remember(url, cadangan, idJudul) { mutableStateOf(false) }
     // Varian terbesar dulu + alamat bersih (GambarHD); URL
     // katalog asal hanya cadangan bila varian terbesar 404.
     val rantaiKatalog = remember(url, cadangan, jenisBanner) {
@@ -250,9 +246,16 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             com.animekit.app.data.GambarHD.kandidat(cadangan, jenisBanner))
             .distinct()
     }
+    // Tahap dikunci rantai alamat bersih, bukan URL mentah:
+    // data segar isi sama (query/tanda tangan berubah) tidak
+    // mengulang tahap dan tidak mengganti gambar yang tampil.
+    var tahap by remember(rantaiKatalog, idJudul) { mutableStateOf(0) }
+    var kandidatGo by remember(rantaiKatalog, idJudul) {
+        mutableStateOf<List<String>>(emptyList()) }
+    var goDiminta by remember(rantaiKatalog, idJudul) { mutableStateOf(false) }
     val rantai = (rantaiKatalog + kandidatGo).distinct()
     // URL utama kosong: langsung minta kandidat Go.
-    LaunchedEffect(url, cadangan, idJudul, tahap) {
+    LaunchedEffect(rantaiKatalog, idJudul, tahap) {
         if (idJudul > 0 && !goDiminta && tahap >= rantaiKatalog.size) {
             goDiminta = true
             val g = Katalog.gambarCadangan(idJudul)

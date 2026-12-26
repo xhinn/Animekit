@@ -735,17 +735,32 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         (data.tren + data.rilisan + data.episodeTerbaru + data.donghua)
             .distinctBy { it.id }.take(kebijakan.maksPraPoster)
             .forEach { j ->
-                if (j.poster.isNotBlank()) ctx.imageLoader.enqueue(
-                    ImageRequest.Builder(ctx).data(j.poster)
-                        .size(kebijakan.lebarPraPoster,
-                            kebijakan.tinggiPraPoster).build())
+                // Alamat + kunci cache persis permintaan kartu:
+                // pra-ambil beda kunci tidak pernah kepakai.
+                val url = com.animekit.app.data.GambarHD
+                    .kandidat(j.poster, penuh = false).firstOrNull()
+                if (!url.isNullOrBlank()) {
+                    val kunci = com.animekit.app.data.GambarHD.kunciCache(
+                        url, j.gambarVersi, kebijakan.lebarPraPoster,
+                        kebijakan.tinggiPraPoster)
+                    ctx.imageLoader.enqueue(
+                        ImageRequest.Builder(ctx).data(url)
+                            .diskCacheKey(kunci).memoryCacheKey(kunci)
+                            .size(kebijakan.lebarPraPoster,
+                                kebijakan.tinggiPraPoster).build())
+                }
             }
         unggulan.take(kebijakan.maksPraBanner).forEach { j ->
             val url = urlHeroStabil(j)
-            if (url.isNotBlank()) ctx.imageLoader.enqueue(
-                ImageRequest.Builder(ctx).data(url)
-                    .size(kebijakan.ukuranPraBanner,
-                        kebijakan.ukuranPraBanner).build())
+            if (url.isNotBlank()) {
+                val kunci = com.animekit.app.data.GambarHD
+                    .kunciCache(url, j.gambarVersi, 0, 0)
+                ctx.imageLoader.enqueue(
+                    ImageRequest.Builder(ctx).data(url)
+                        .diskCacheKey(kunci).memoryCacheKey(kunci)
+                        .size(kebijakan.ukuranPraBanner,
+                            kebijakan.ukuranPraBanner).build())
+            }
         }
     }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
@@ -870,6 +885,15 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
  * ganti gambar di awal masuk. Banner hanya bila poster kosong.
  */
 internal fun urlHeroStabil(j: Judul): String =
+    gambarUnggulan(j.poster.ifBlank { j.banner })
+
+/**
+ * URL header Detail stabil: keputusan sama hero. Zona 360dp
+ * hampir kotak; banner ultra-lebar pasti buram di-crop, jadi
+ * poster original sejak awal adalah gambar finalnya, bukan
+ * pengganti sesudah banner tampil/rasio terbaca.
+ */
+internal fun urlDetailStabil(j: Judul): String =
     gambarUnggulan(j.poster.ifBlank { j.banner })
 
 /** Geser otomatis hanya sesudah gambar halaman aktif termuat. */
@@ -1027,10 +1051,20 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
         }
         ((i - 1)..(i + 5)).forEach { n ->
             isi.getOrNull(n)?.let { j ->
-                listOf(j.poster, gambarUnggulan(j.banner.ifBlank { j.poster }))
-                    .filter { it.isNotBlank() }.distinct().forEach { url ->
+                // Alamat + kunci persis latar dan poster kecil
+                // Cuplikan yang benar-benar ditampilkan.
+                listOf(
+                    com.animekit.app.data.GambarHD
+                        .kandidat(j.poster, penuh = false).firstOrNull(),
+                    gambarUnggulan(j.banner.ifBlank { j.poster }))
+                    .filterNotNull().filter { it.isNotBlank() }
+                    .distinct().forEach { url ->
+                        val kunci = com.animekit.app.data.GambarHD
+                            .kunciCache(url, j.gambarVersi, 0, 0)
                         ctx.imageLoader.enqueue(
-                            ImageRequest.Builder(ctx).data(url).size(720, 720).build())
+                            ImageRequest.Builder(ctx).data(url)
+                                .diskCacheKey(kunci).memoryCacheKey(kunci)
+                                .size(720, 720).build())
                     }
             }
         }

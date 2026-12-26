@@ -2,6 +2,7 @@ package com.animekit.app
 
 import com.animekit.app.data.Judul
 import com.animekit.app.ui.bolehGeserOtomatisHero
+import com.animekit.app.ui.urlDetailStabil
 import com.animekit.app.ui.urlHeroStabil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,27 @@ class UjiHeroTest {
         assertEquals(
             "https://media.kitsu.app/anime/cover_images/3936/original.jpg",
             urlHeroStabil(j))
+    }
+
+    @Test fun urlDetailPosterOriginalSejakAwalDanStabil() {
+        val j = judul(
+            "https://media.kitsu.app/anime/poster_images/3936/large.jpg",
+            "https://media.kitsu.app/anime/cover_images/3936/large.jpg")
+        assertEquals(
+            "https://media.kitsu.app/anime/poster_images/3936/original.png",
+            urlDetailStabil(j))
+        // Data segar isi sama: keputusan tidak berubah.
+        val segar = j.copy()
+        assertEquals(urlDetailStabil(j), urlDetailStabil(segar))
+        assertEquals(urlDetailStabil(j), urlDetailStabil(j))
+    }
+
+    @Test fun urlDetailBannerHanyaBilaPosterKosong() {
+        val j = judul("",
+            "https://media.kitsu.app/anime/cover_images/3936/large.jpg")
+        assertEquals(
+            "https://media.kitsu.app/anime/cover_images/3936/original.jpg",
+            urlDetailStabil(j))
     }
 
     @Test fun timerTidakJalanSebelumGambarTermuat() {

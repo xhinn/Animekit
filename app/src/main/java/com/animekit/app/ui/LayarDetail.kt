@@ -104,17 +104,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 donghua = "donghua" in judul.baris, ctx = ctx)
         }
     }
-    // Banner katalog 960px (kadang 960x202) buram di zona 360dp;
-    // ambil banner asli AniList, katalog tetap cadangan.
-    var bannerHD by remember(judul.id) {
-        mutableStateOf(com.animekit.app.data.AniList.GambarHD()) }
-    // Banner ultra-lebar (rasio >2) di-crop zona kotak 360dp
-    // pasti buram; beralih ke poster besar begitu terbaca.
-    var pakaiPoster by remember(judul.id) { mutableStateOf(false) }
-    LaunchedEffect(judul.id) {
-        bannerHD = com.animekit.app.data.AniList.gambarHD(listOf(judul.id))[judul.id]
-            ?: com.animekit.app.data.AniList.GambarHD()
-    }
+    // Header Detail: alamat gambar diputuskan sekali sebelum
+    // muat (poster original katalog, banner hanya bila poster
+    // kosong). Jalur lama menampilkan banner katalog, lalu
+    // menggantinya banner HD async, lalu poster sesudah rasio
+    // terbaca: berkedip/berganti sesudah tampil.
     var favorit by remember { mutableStateOf(judul.id in Simpanan.favorit(ctx)) }
     var nilai by remember { mutableIntStateOf(Simpanan.nilai(ctx, judul.id)) }
     var unduhEpisode by remember { mutableStateOf<List<Int>?>(null) }
@@ -160,20 +154,13 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         // Banner tetap 360; gradasi bawah 171, gradasi atas 71 opacity 0,5.
         Column(Modifier.fillMaxSize().verticalScroll(gulirDetail)) {
             Box(Modifier.fillMaxWidth().height(360.dp).background(KremGelap)) {
-                Gambar(if (pakaiPoster)
-                        bannerHD.poster.ifBlank { judul.poster }
-                    else bannerHD.banner.ifBlank { judul.banner.ifBlank { judul.poster } },
+                Gambar(urlDetailStabil(judul),
                     judul.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = if (pakaiPoster)
-                        judul.posterCadangan.ifBlank { judul.poster }
-                        else judul.bannerCadangan
-                            .ifBlank { judul.banner.ifBlank { judul.poster } },
+                    cadangan = judul.posterCadangan.ifBlank {
+                        judul.bannerCadangan.ifBlank { judul.banner } },
                     idJudul = judul.id, gambarVersi = judul.gambarVersi,
-                    warnaPlaceholder = judul.warna, jenisBanner = !pakaiPoster,
-                    onUkuran = { w, h ->
-                        if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
-                    })
+                    warnaPlaceholder = judul.warna, jenisBanner = false)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
                     .background(Brush.verticalGradient(
                         0f to Color(0x80000000), 1f to Color.Transparent)))
