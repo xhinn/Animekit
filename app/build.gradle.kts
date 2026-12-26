@@ -157,6 +157,10 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    // Cronet Play Services untuk segmen video saja (HTTP/2,
+    // QUIC/HTTP/3); tanpa embedded, APK hanya naik kecil dan
+    // perangkat tanpa Play Services jatuh ke OkHttp.
+    implementation("androidx.media3:media3-datasource-cronet:$media3")
     implementation("androidx.media3:media3-database:$media3")
 
 

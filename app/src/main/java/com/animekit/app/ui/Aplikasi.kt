@@ -110,6 +110,7 @@ import com.animekit.app.pemutar.LayarPutar
 import com.animekit.app.pemutar.PenambahResolusi
 import com.animekit.app.pemutar.PlaylistLangsung
 import com.animekit.app.pemutar.Subtitel
+import com.animekit.app.pemutar.TransportSegmen
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -1547,9 +1548,16 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 "(KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36")
             .setDefaultRequestProperties(
                 c.headers.ifEmpty { mapOf("Referer" to c.referer) })
+        // Cuplikan sama dengan pemutar utama: segmen Cronet
+        // bila siap, playlist OkHttp, gagal = OkHttp.
+        val pabrikTransport = TransportSegmen.pabrik(
+            ctx, pabrik,
+            c.headers.ifEmpty { mapOf("Referer" to c.referer) },
+            urlPlaylist = if (mp4) "" else c.url)
         player.setMediaSource(
             DefaultMediaSourceFactory(Sumber.pabrikCache(
-                Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)))
+                Sumber.pabrikPlaylist(
+                    pabrikTransport, c.kunciPlaylist)))
                 .createMediaSource(item), mulaiKlip)
         player.prepare()
         player.playWhenReady = aktif && !jedaManual && diDepan

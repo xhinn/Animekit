@@ -653,11 +653,22 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36")
             .setDefaultRequestProperties(c.headers.ifEmpty { mapOf("Referer" to c.referer) })
+        // Segmen media lewat Cronet Play Services bila siap
+        // (HTTP/2, QUIC/HTTP/3), playlist tetap OkHttp persis
+        // di atas (cache pra-ambil + RESOLUTION + XOR utuh).
+        // Cronet tidak tersedia/gagal membuka segmen = OkHttp
+        // untuk permintaan yang sama, tanpa ganti calon.
+        val pabrikTransport = TransportSegmen.pabrik(
+            ctx, pabrik,
+            c.headers.ifEmpty { mapOf("Referer" to c.referer) },
+            urlPlaylist = if (mp4) "" else c.url,
+            pendengar = Sumber.meterBandwidth(ctx).transferListener)
         // Playlist ter-XOR sumber keenam dibuka lapisan DataSource;
         // calon lain kunci kosong = pabrik apa adanya.
-        val pabrikPlaylist = Sumber.pabrikPlaylist(pabrik, c.kunciPlaylist)
+        val pabrikPlaylist = Sumber.pabrikPlaylist(
+            pabrikTransport, c.kunciPlaylist)
         // Berkas lokal wajib lewat DefaultDataSource (file://),
-        // OkHttp hanya bisa http. Streaming tetap OkHttp persis.
+        // transport jaringan hanya bisa http.
         val pabrikSumber: androidx.media3.datasource.DataSource.Factory =
             if (lokal) DefaultDataSource.Factory(ctx)
             else Sumber.pabrikCache(pabrikPlaylist)

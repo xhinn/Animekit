@@ -14,6 +14,11 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         com.animekit.app.data.LaporanGalat.pasang(this)
         runCatching { com.animekit.app.data.MasukGoogle.pastikan(this) }
+        // Mesin segmen video disiapkan sejak awal di latar
+        // supaya siap sebelum Putar; gagal = OkHttp saja.
+        runCatching {
+            com.animekit.app.pemutar.TransportSegmen.siapkan(this)
+        }
     }
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

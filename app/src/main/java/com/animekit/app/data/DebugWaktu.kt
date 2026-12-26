@@ -73,6 +73,7 @@ object DebugWaktu {
     @Volatile private var segAwalInfo = "-"
     @Volatile private var segAkhirInfo = "-"
     @Volatile private var throughputInfo = "-"
+    @Volatile private var transportInfo = "-"
 
     private fun sekarang() = System.currentTimeMillis()
     private fun sentuh() { versi.intValue++ }
@@ -110,6 +111,12 @@ object DebugWaktu {
             "lambat=${lambatKbps} ttfb=${ttfbMs}ms " +
             "meter=${estimasiKbps}kbps $keputusan"
         sentuh()
+    }
+
+    /** Transport segmen aktif: cronet-siap/okhttp-saja/dst. */
+    fun transport(status: String) {
+        if (!AKTIF || status == transportInfo) return
+        transportInfo = status; sentuh()
     }
 
     /** Hasil muat sub overlay: pilihan, jumlah cue, kode HTTP, jalur. */
@@ -236,6 +243,7 @@ object DebugWaktu {
                 " ${if (kualitas > 0) "${kualitas}p" else "-"} ep$episode",
             "segAwal $segAwalInfo segAkhir $segAkhirInfo",
             "throughput $throughputInfo",
+            "transport $transportInfo",
             "sub $subInfo",
         )
     }
