@@ -161,6 +161,11 @@ dependencies {
     // QUIC/HTTP/3); tanpa embedded, APK hanya naik kecil dan
     // perangkat tanpa Play Services jatuh ke OkHttp.
     implementation("androidx.media3:media3-datasource-cronet:$media3")
+    // Penyedia Cronet Play Services: transitif runtime saja
+    // dari modul di atas, dinyatakan eksplisit supaya kelas
+    // pemasangnya terlihat saat kompilasi. Artefak sama,
+    // ukuran APK tidak berubah dari transitifnya.
+    implementation("com.google.android.gms:play-services-cronet:18.0.1")
     implementation("androidx.media3:media3-database:$media3")
 
 
