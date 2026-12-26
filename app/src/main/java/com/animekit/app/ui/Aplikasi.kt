@@ -605,20 +605,33 @@ internal fun susunBeranda(
     // Season dan Part 2) tidak tampil dua kartu berdampingan.
     val dipakaiPoster = HashSet<String>()
     val dipakaiDasar = HashSet<String>()
+    // Kunci poster/judul dasar dihitung sekali per judul;
+    // ambil() menyaring katalog penuh berkali-kali dan tidak
+    // boleh menghitung ulang tiap saringan (ANR AK-1227-035202).
+    val posterPerId = HashMap<Int, String>(daftar.size)
+    val dasarPerId = HashMap<Int, String>(daftar.size)
+    for (j in daftar) {
+        posterPerId[j.id] = j.kunciPoster()
+        dasarPerId[j.id] = judulDasar(j.judul)
+    }
     daftar.filter { it.id in lanjutId }.forEach {
-        if (it.kunciPoster().isNotEmpty()) dipakaiPoster += it.kunciPoster()
-        dipakaiDasar += judulDasar(it.judul)
+        val p = posterPerId[it.id].orEmpty()
+        if (p.isNotEmpty()) dipakaiPoster += p
+        dipakaiDasar += dasarPerId[it.id].orEmpty()
     }
     fun ambil(sumber: List<Judul>, maks: Int): List<Judul> {
         val isi = sumber.filter {
+            val p = posterPerId[it.id] ?: it.kunciPoster()
+            val d = dasarPerId[it.id] ?: judulDasar(it.judul)
             it.id !in dipakai &&
-                (it.kunciPoster().isEmpty() || it.kunciPoster() !in dipakaiPoster) &&
-                judulDasar(it.judul) !in dipakaiDasar
+                (p.isEmpty() || p !in dipakaiPoster) &&
+                d !in dipakaiDasar
         }.tanpaKartuSama().take(maks)
         isi.forEach {
             dipakai += it.id
-            if (it.kunciPoster().isNotEmpty()) dipakaiPoster += it.kunciPoster()
-            dipakaiDasar += judulDasar(it.judul)
+            val p = posterPerId[it.id] ?: it.kunciPoster()
+            if (p.isNotEmpty()) dipakaiPoster += p
+            dipakaiDasar += dasarPerId[it.id] ?: judulDasar(it.judul)
         }
         return isi
     }
@@ -729,9 +742,22 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     LaunchedEffect(daftar) {
         barisTambahan = ambilBarisBeranda(ctx, daftar).also { barisTersimpan = it }
     }
-    val data = remember(daftar, lanjut, barisTambahan, entriBaru) {
-        susunBeranda(daftar, lanjut.map { it.id }.toSet(),
-            barisTambahan.first, barisTambahan.second, entriBaru)
+    // Susun Beranda menyaring katalog ±10 ribu judul berkali-kali:
+    // wajib di latar, bukan remember{} thread utama (ANR
+    // AK-1227-035202, regex replaceAll >4 detik). Data lama
+    // tetap tampil selama susunan baru dihitung.
+    var data by remember {
+        mutableStateOf(DataBeranda(emptyList(), emptyMap(),
+            emptyList(), emptyList(), emptyList(), emptyMap(),
+            emptyList(), emptyList()))
+    }
+    var dataSiap by remember { mutableStateOf(false) }
+    LaunchedEffect(daftar, lanjut, barisTambahan, entriBaru) {
+        data = withContext(Dispatchers.Default) {
+            susunBeranda(daftar, lanjut.map { it.id }.toSet(),
+                barisTambahan.first, barisTambahan.second, entriBaru)
+        }
+        dataSiap = true
     }
     // Judul bagian diselesaikan di konteks composable; lambda
     // LazyColumn bukan composable.
@@ -748,7 +774,8 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // Banner Unggulan masuk cache disk HP duluan (10 judul, WebP ringan)
     // supaya putaran hero tidak menunggu jaringan; pra-ambil video
     // ditunda 2 detik supaya tidak merebut bandwidth banner pertama.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(dataSiap) {
+        if (!dataSiap) return@LaunchedEffect
         // Pra-ambil poster rail yang akan terlihat (pola REA:
         // tetangga siap sebelum digeser/digulir). Jaringan
         // hemat: lebih sedikit dan lebih kecil, sisanya dimuat
@@ -787,7 +814,8 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     }
     DisposableEffect(Unit) { onDispose { Sumber.batalPraAntre() } }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(dataSiap) {
+        if (!dataSiap) return@LaunchedEffect
         delay(2000)
         val sasaran = mutableListOf<Sumber.PraSiap>()
         fun tambah(j: Judul, ep: Int) {
@@ -1070,10 +1098,16 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
     val daftar = daftarMentah.filter { !it.sembunyi }
     val ctx = LocalContext.current
-    val isi = remember(daftar) {
-        (daftar.filter { "tren" in it.baris } + daftar.filter { "donghua" in it.baris } +
-            daftar.filter { "populer" in it.baris } + daftar)
-            .tanpaKartuSama().take(24)
+    // Saringan katalog penuh + dedupe di latar, bukan thread
+    // utama (kelas ANR yang sama AK-1227-035202).
+    var isi by remember { mutableStateOf(emptyList<Judul>()) }
+    LaunchedEffect(daftarMentah) {
+        isi = withContext(Dispatchers.Default) {
+            (daftar.filter { "tren" in it.baris } +
+                daftar.filter { "donghua" in it.baris } +
+                daftar.filter { "populer" in it.baris } + daftar)
+                .tanpaKartuSama().take(24)
+        }
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     val status = rememberPagerState(pageCount = { isi.size })

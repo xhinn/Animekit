@@ -14,6 +14,35 @@ class UjiDedupeKartuTest {
         assertEquals("frieren beyond journey s end",
             judulDasar("Frieren: Beyond Journey's End Season 2"))
     }
+    @Test fun judulDasarVarianAkhiran() {
+        assertEquals("attack on titan",
+            judulDasar("Attack on Titan The Final Season"))
+        assertEquals("attack on titan",
+            judulDasar("Attack on Titan Final Chapters Part 2"))
+        assertEquals("jujutsu kaisen", judulDasar("Jujutsu Kaisen 2nd Season"))
+        assertEquals("spy x family", judulDasar("SPY x FAMILY Cour 2"))
+        assertEquals("one piece", judulDasar("One Piece S21"))
+        assertEquals("dandadan", judulDasar("Dandadan"))
+        assertEquals("", judulDasar("!!!"))
+    }
+    // Regresi ANR AK-1227-035202: judulDasar dulu mengompilasi
+    // 8 regex baru tiap panggilan di thread utama Beranda.
+    // Kini tanpa regex, masukan dibatasi 512, hasil di-cache.
+    @Test fun judulDasarMasukanRaksasaTerbatas() {
+        val raksasa = "A".repeat(100_000) + " Season 9"
+        val hasil = judulDasar(raksasa)
+        assertEquals(512, hasil.length)
+        assertEquals(hasil, judulDasar(raksasa))
+    }
+    @Test fun dedupeKatalogBesar() {
+        val daftar = (1..10_000).map {
+            Judul(it, "Judul $it Season ${it % 5 + 1}",
+                poster = "https://x/$it.jpg")
+        }
+        val hasil = daftar.tanpaKartuSama()
+        assertEquals(10_000, hasil.size)
+        assertEquals(hasil.map { it.id }, hasil.map { it.id }.distinct())
+    }
     @Test fun tanpaKartuSama() {
         val p = "https://x/poster.jpg"
         val daftar = listOf(

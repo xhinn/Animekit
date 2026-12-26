@@ -327,27 +327,101 @@ fun labelStatus(ctx: Context, s: String): String =
  *  Final Season Part 2" dan "Attack on Titan Season 3" sama-sama
  *  "attack on titan". Dipakai supaya satu waralaba tidak tampil
  *  dua kartu berposter sama di Beranda/Cuplikan. */
-fun judulDasar(judul: String): String {
-    var t = judul.lowercase()
-        .replace(Regex("[^a-z0-9 ]"), " ")
-        .replace(Regex("\\s+"), " ").trim()
-    val pola = listOf(
-        Regex(" (the )?final (season|chapters?)( part \\d+)?$"),
-        Regex(" season \\d+( part \\d+)?$"),
-        Regex(" part \\d+$"),
-        Regex(" cour \\d+$"),
-        Regex(" (2nd|3rd|4th|5th|6th) season$"),
-        Regex(" s\\d+$"),
-    )
+/** Cache judul dasar terbatas: Beranda menyaring katalog
+ *  ±10 ribu judul berkali-kali; tanpa cache + regex baru tiap
+ *  panggilan, thread utama macet >4 detik (ANR AK-1227-035202).
+ *  Fungsi ini kini tanpa regex sama sekali, masukan dibatasi,
+ *  hasil di-cache. Penyusunan Beranda sendiri juga dipindah
+ *  ke Dispatchers.Default di Aplikasi.kt. */
+private val cacheJudulDasar = object :
+    LinkedHashMap<String, String>(512, 0.75f, true) {
+    override fun removeEldestEntry(
+        eldest: MutableMap.MutableEntry<String, String>?,
+    ): Boolean = size > 4096
+}
+
+/** Buang akhiran " <kata> <angka>" (mis. " season 3",
+ *  " part 2", " cour 1"); null bila tidak cocok/kosong. */
+private fun buangAkhiranAngka(t: String, kata: String): String? {
+    var i = t.length
+    while (i > 0 && t[i - 1] in '0'..'9') i--
+    if (i == t.length) return null
+    val awalan = " $kata "
+    if (!t.regionMatches(i - awalan.length, awalan, 0, awalan.length))
+        return null
+    val sisa = t.substring(0, i - awalan.length)
+    return sisa.ifBlank { null }
+}
+
+private fun hitungJudulDasar(judul: String): String {
+    // Batas masukan: judul katalog wajar jauh di bawah ini;
+    // teks raksasa tidak boleh membuat penyaringan lambat.
+    val sumber = if (judul.length > 512) judul.substring(0, 512)
+        else judul
+    val sb = StringBuilder(sumber.length)
+    var spasi = true
+    for (c in sumber) {
+        val k = when {
+            c in 'a'..'z' || c in '0'..'9' -> c
+            c in 'A'..'Z' -> c.lowercaseChar()
+            else -> ' '
+        }
+        if (k == ' ') {
+            if (!spasi) { sb.append(' '); spasi = true }
+        } else { sb.append(k); spasi = false }
+    }
+    var t = sb.toString().trim()
     var berubah = true
-    while (berubah) {
+    while (berubah && t.isNotEmpty()) {
         berubah = false
-        for (p in pola) {
-            val baru = p.replace(t, "")
-            if (baru != t && baru.isNotBlank()) { t = baru.trim(); berubah = true }
+        // "… final season/chapter(s) [part N]" dan
+        // "… the final season/chapter(s) [part N]".
+        val tanpaPart = buangAkhiranAngka(t, "part") ?: t
+        for (akhiran in arrayOf(
+            " the final season", " the final chapters",
+            " the final chapter", " final season",
+            " final chapters", " final chapter",
+        )) {
+            if (tanpaPart.endsWith(akhiran) &&
+                tanpaPart.length > akhiran.length) {
+                t = tanpaPart.dropLast(akhiran.length).trim()
+                berubah = true; break
+            }
+        }
+        if (berubah) continue
+        for (kata in arrayOf("season", "part", "cour")) {
+            val baru = buangAkhiranAngka(t, kata)
+            if (baru != null) { t = baru.trim(); berubah = true; break }
+        }
+        if (berubah) continue
+        for (akhiran in arrayOf(
+            " 2nd season", " 3rd season", " 4th season",
+            " 5th season", " 6th season",
+        )) {
+            if (t.endsWith(akhiran) && t.length > akhiran.length) {
+                t = t.dropLast(akhiran.length).trim()
+                berubah = true; break
+            }
+        }
+        if (berubah) continue
+        // Akhiran " s<angka>" (mis. "… s2").
+        var i = t.length
+        while (i > 0 && t[i - 1] in '0'..'9') i--
+        if (i < t.length && i >= 2 && t[i - 1] == 's' &&
+            t[i - 2] == ' ' && i > 2) {
+            t = t.substring(0, i - 2).trim(); berubah = true
         }
     }
     return t
+}
+
+fun judulDasar(judul: String): String {
+    synchronized(cacheJudulDasar) {
+        cacheJudulDasar[judul]?.let { return it }
+    }
+    val hasil = hitungJudulDasar(judul)
+    synchronized(cacheJudulDasar) { cacheJudulDasar[judul] = hasil }
+    return hasil
 }
 
 /** Kunci kartu: poster persis sama = kartu sama, walau ID musim
