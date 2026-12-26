@@ -6,50 +6,61 @@ import okhttp3.Response
 import java.io.IOException
 
 /**
- * Jalur layanan utama + layanan kedua (replica baca-saja,
- * kontrak API sama persis). Alamat layanan kedua tertanam
- * samar dan tidak pernah tampil di layar; aturan jarak jauh
- * tidak bisa mengubahnya (normalisasiPenyiap tetap membuang
- * daftar dari server), jadi hanya build ini yang menentukan
- * ke mana failover pergi.
+ * Jalur layanan bertingkat: utama, cadangan pertama, lalu
+ * cadangan kedua (replica baca-saja, kontrak API sama
+ * persis). Alamat cadangan tertanam samar dan tidak pernah
+ * tampil di layar; aturan jarak jauh tidak bisa mengubahnya
+ * (normalisasiPenyiap tetap membuang daftar dari server),
+ * jadi hanya build ini yang menentukan ke mana failover
+ * pergi.
  *
  * Aturan pindah (histeresis, anti-loop):
- * - Utama hanya ditinggalkan sesudah [AMBANG_GAGAL] kegagalan
- *   beruntun berupa galat jaringan atau HTTP 5xx/408/429 pada
- *   permintaan API nyata (katalog/delta/detail/stream/sub).
- *   404 episode dan 4xx lain membuktikan layanan utama hidup:
- *   bukan kegagalan, hitungan beruntun direset.
+ * - Tingkat aktif hanya ditinggalkan sesudah [AMBANG_GAGAL]
+ *   kegagalan beruntun berupa galat jaringan atau HTTP
+ *   5xx/408/429 pada permintaan API nyata
+ *   (katalog/delta/detail/stream/sub). 404 episode dan 4xx
+ *   lain membuktikan tingkat itu hidup: bukan kegagalan,
+ *   hitungan beruntun direset. Jadi urutannya utama ->
+ *   cadangan pertama -> cadangan kedua, tidak pernah
+ *   melompat tingkat dan tidak pernah pindah karena satu
+ *   galat.
  * - Permintaan yang menggenapkan ambang langsung diulang ke
- *   layanan kedua di panggilan yang sama, jadi penonton tidak
- *   menunggu siklus sinkron berikutnya. Kegagalan cepat
- *   pertama dikonfirmasi seketika dengan probe status ringan
- *   (maks dua, satu rangkaian pada satu waktu, jeda sesudah
- *   terbukti hidup): status sehat berarti galat khusus
- *   episode/endpoint, bukan layanan mati, dan tidak pindah.
- *   Kegagalan lambat (timeout) tidak diprobe tambahan; ia
- *   terhitung dan percobaan ulang pemanggil yang menggenapkan
- *   ambang. Cache katalog sehat
- *   di disk tetap dipakai apa adanya; versi katalog layanan
- *   kedua yang lebih tua tidak menimpa mundur (bolehTimpa /
- *   delta versi mundur sudah menolak di jalur katalog).
- * - Selama di layanan kedua semua permintaan API dialihkan ke
- *   sana. Layanan utama diprobe hemat: hanya satu permintaan
- *   nyata pertama sesudah jeda yang lewat jalur utama, tanpa
- *   timer latar. Probe gagal = permintaan itu tetap dilayani
- *   layanan kedua dan jeda probe berikutnya digandakan
- *   (maks [JEDA_PROBE_MAKS_MS]). Kembali ke utama hanya
- *   sesudah [AMBANG_PULIH] probe sukses beruntun dan masa
- *   tinggal minimum di layanan kedua lewat; pindah berulang
- *   dalam jendela singkat menggandakan masa tinggal minimum
- *   supaya layanan yang berkedip tidak membuat bolak-balik.
+ *   tingkat berikut di panggilan yang sama, jadi penonton
+ *   tidak menunggu siklus sinkron berikutnya. Kegagalan
+ *   cepat pertama dikonfirmasi seketika dengan probe status
+ *   ringan pada tingkat yang sama (maks dua, satu rangkaian
+ *   pada satu waktu, jeda sesudah terbukti hidup): status
+ *   sehat berarti galat khusus episode/endpoint, bukan
+ *   layanan mati, dan tidak pindah. Kegagalan lambat
+ *   (timeout) tidak diprobe tambahan; ia terhitung dan
+ *   percobaan ulang pemanggil yang menggenapkan ambang.
+ *   Tingkat terakhir tidak punya tingkat berikut: kegagalan
+ *   diteruskan apa adanya, tanpa probe tambahan. Cache
+ *   katalog sehat di disk tetap dipakai apa adanya; versi
+ *   katalog cadangan yang lebih tua tidak menimpa mundur
+ *   (bolehTimpa / delta versi mundur sudah menolak di jalur
+ *   katalog).
+ * - Selama di cadangan semua permintaan API dialihkan ke
+ *   tingkat aktif. Tingkat sebelumnya diprobe hemat: hanya
+ *   satu permintaan nyata pertama sesudah jeda yang lewat
+ *   sana, tanpa timer latar. Probe gagal = permintaan itu
+ *   tetap dilayani tingkat aktif dan jeda probe berikutnya
+ *   digandakan (maks [JEDA_PROBE_MAKS_MS]). Naik satu
+ *   tingkat hanya sesudah [AMBANG_PULIH] probe sukses
+ *   beruntun dan masa tinggal minimum lewat, jadi kembali
+ *   ke utama berjalan bertahap cadangan kedua -> cadangan
+ *   pertama -> utama; pindah turun berulang dalam jendela
+ *   singkat menggandakan masa tinggal minimum supaya
+ *   layanan yang berkedip tidak membuat bolak-balik.
  */
-enum class Jalur { UTAMA, CADANGAN, PROBE_UTAMA }
+enum class Jalur { UTAMA, CADANGAN, CADANGAN_KEDUA, PROBE_SEBELUMNYA }
 
 /** Mesin keadaan failover murni; jam disuntik pemanggil. */
 class MesinJalur {
     companion object {
         const val AMBANG_GAGAL = 3
         const val AMBANG_PULIH = 2
+        const val TINGKAT_MAKS = 2
         const val TINGGAL_MIN_MS = 60_000L
         const val JEDA_PROBE_SUKSES_MS = 30_000L
         const val JEDA_PROBE_GAGAL_AWAL_MS = 120_000L
@@ -58,61 +69,75 @@ class MesinJalur {
         const val TINGGAL_MAKS_MS = 8L * 60_000L
     }
 
-    @Volatile var diCadangan: Boolean = false
+    /** Tingkat aktif: 0 utama, 1 cadangan pertama,
+     *  2 cadangan kedua. */
+    @Volatile var tingkatAktif: Int = 0
         private set
+
+    val diCadangan: Boolean get() = tingkatAktif > 0
 
     private var gagalBeruntun = 0
     private var suksesProbeBeruntun = 0
     private var probeBerjalan = false
     private var probeBerikutMs = 0L
     private var jedaProbeGagalMs = JEDA_PROBE_GAGAL_AWAL_MS
-    private var masukCadanganMs = 0L
+    private var masukTingkatMs = 0L
     private var tinggalMinMs = TINGGAL_MIN_MS
-    private var pindahTerakhirMs = 0L
+    private var pindahTurunTerakhirMs = 0L
     private var konfirmasiBerjalan = false
     private var konfirmasiBerikutMs = 0L
 
     /** Jalur permintaan API berikutnya. Probe hanya diklaim
-     *  satu permintaan pada satu waktu; sisanya tetap cadangan
-     *  selagi probe berjalan. */
+     *  satu permintaan pada satu waktu; sisanya tetap di
+     *  tingkat aktif selagi probe berjalan. */
     @Synchronized
     fun jalurUntukPermintaan(sekarangMs: Long): Jalur {
-        if (!diCadangan) return Jalur.UTAMA
+        if (tingkatAktif == 0) return Jalur.UTAMA
         if (!probeBerjalan && sekarangMs >= probeBerikutMs) {
             probeBerjalan = true
-            return Jalur.PROBE_UTAMA
+            return Jalur.PROBE_SEBELUMNYA
         }
-        return Jalur.CADANGAN
+        return if (tingkatAktif == 1) Jalur.CADANGAN
+        else Jalur.CADANGAN_KEDUA
     }
 
-    /** Layanan utama menjawab bukan-5xx (termasuk 404):
-     *  hidup. Probe sukses dihitung menuju ambang pulih. */
+    /** Tingkat yang dicoba menjawab bukan-5xx (termasuk
+     *  404): hidup. Probe sukses dihitung menuju ambang
+     *  pulih; genap + masa tinggal lewat = naik satu
+     *  tingkat. */
     @Synchronized
-    fun catatUtamaSukses(sekarangMs: Long, probe: Boolean) {
+    fun catatSukses(sekarangMs: Long, probe: Boolean) {
         gagalBeruntun = 0
         if (!probe) return
         probeBerjalan = false
         suksesProbeBeruntun++
         if (suksesProbeBeruntun >= AMBANG_PULIH &&
-            sekarangMs - masukCadanganMs >= tinggalMinMs) {
-            diCadangan = false
+            sekarangMs - masukTingkatMs >= tinggalMinMs) {
+            tingkatAktif--
             suksesProbeBeruntun = 0
             jedaProbeGagalMs = JEDA_PROBE_GAGAL_AWAL_MS
+            masukTingkatMs = sekarangMs
+            // Masih di cadangan: probe tingkat sebelumnya
+            // lagi sesudah jeda pendek; probe penegasnya
+            // jatuh sesudah masa tinggal minimum tingkat ini.
+            probeBerikutMs = sekarangMs + JEDA_PROBE_SUKSES_MS
         } else {
             // Satu sukses belum cukup: probe penegas sesudah
-            // jeda pendek, permintaan lain tetap cadangan.
+            // jeda pendek, permintaan lain tetap tingkat aktif.
             probeBerikutMs = sekarangMs + JEDA_PROBE_SUKSES_MS
         }
     }
 
     /**
-     * Layanan utama gagal jaringan/5xx. Mengembalikan true
-     * bila permintaan ini harus langsung dilayani layanan
-     * kedua: ambang gagal genap (baru pindah), atau probe
-     * gagal (tetap di cadangan, penonton tidak kena gagal).
+     * Tingkat yang dicoba gagal jaringan/5xx. Mengembalikan
+     * true bila permintaan ini harus langsung dilayani
+     * tingkat lain: ambang gagal genap (baru turun satu
+     * tingkat), atau probe gagal (tetap di tingkat aktif,
+     * penonton tidak kena gagal). Di tingkat terakhir tidak
+     * ada tingkat berikut, jadi selalu false.
      */
     @Synchronized
-    fun catatUtamaGagal(sekarangMs: Long, probe: Boolean): Boolean {
+    fun catatGagal(sekarangMs: Long, probe: Boolean): Boolean {
         if (probe) {
             probeBerjalan = false
             suksesProbeBeruntun = 0
@@ -121,18 +146,18 @@ class MesinJalur {
                 jedaProbeGagalMs * 2, JEDA_PROBE_MAKS_MS)
             return true
         }
-        if (diCadangan) return true
+        if (tingkatAktif >= TINGKAT_MAKS) return false
         gagalBeruntun++
         if (gagalBeruntun < AMBANG_GAGAL) return false
-        // Berkedip: pindah lagi tidak lama sesudah pindah
+        // Berkedip: turun lagi tidak lama sesudah turun
         // sebelumnya = masa tinggal minimum digandakan.
-        tinggalMinMs = if (pindahTerakhirMs > 0 &&
-            sekarangMs - pindahTerakhirMs < JENDELA_BERKEDIP_MS) {
+        tinggalMinMs = if (pindahTurunTerakhirMs > 0 &&
+            sekarangMs - pindahTurunTerakhirMs < JENDELA_BERKEDIP_MS) {
             minOf(tinggalMinMs * 2, TINGGAL_MAKS_MS)
         } else TINGGAL_MIN_MS
-        pindahTerakhirMs = sekarangMs
-        masukCadanganMs = sekarangMs
-        diCadangan = true
+        pindahTurunTerakhirMs = sekarangMs
+        masukTingkatMs = sekarangMs
+        tingkatAktif++
         gagalBeruntun = 0
         suksesProbeBeruntun = 0
         jedaProbeGagalMs = JEDA_PROBE_GAGAL_AWAL_MS
@@ -142,34 +167,44 @@ class MesinJalur {
 
     /** Klaim rangkaian probe konfirmasi sesudah kegagalan
      *  cepat pertama: satu rangkaian pada satu waktu dan
-     *  tidak diulang dalam jeda sesudah utama terbukti hidup,
-     *  supaya galat endpoint beruntun tidak membanjiri probe. */
+     *  tidak diulang dalam jeda sesudah tingkat terbukti
+     *  hidup, supaya galat endpoint beruntun tidak
+     *  membanjiri probe. Tingkat terakhir tidak diprobe:
+     *  tidak ada tingkat berikut untuk pindah. */
     @Synchronized
     fun klaimKonfirmasi(sekarangMs: Long): Boolean {
-        if (diCadangan || konfirmasiBerjalan ||
+        if (tingkatAktif >= TINGKAT_MAKS || konfirmasiBerjalan ||
             sekarangMs < konfirmasiBerikutMs) return false
         konfirmasiBerjalan = true
         return true
     }
 
     @Synchronized
-    fun selesaiKonfirmasi(sekarangMs: Long, utamaHidup: Boolean) {
+    fun selesaiKonfirmasi(sekarangMs: Long, tingkatHidup: Boolean) {
         konfirmasiBerjalan = false
-        if (utamaHidup) konfirmasiBerikutMs = sekarangMs + 30_000L
+        if (tingkatHidup) konfirmasiBerikutMs = sekarangMs + 30_000L
     }
 
-    /** Kode HTTP yang berarti layanan utama tidak sehat.
+    /** Kode HTTP yang berarti layanan tidak sehat.
      *  404/4xx lain = layanan hidup, bukan pemicu pindah. */
     fun kodeGagal(kode: Int): Boolean =
         kode >= 500 || kode == 408 || kode == 429
 }
 
-/** Alamat layanan kedua, tersamar sebagai byte; didekode
+/** Alamat cadangan pertama, tersamar sebagai byte; didekode
  *  hanya saat interceptor dibangun. Tidak tampil di UI,
  *  log, atau pesan galat. */
 internal fun hostCadangan(): String {
     val byte = intArrayOf(
         59, 42, 51, 104, 116, 59, 52, 51, 55, 63, 49, 51,
+        46, 116, 55, 35, 116, 51, 62)
+    return String(CharArray(byte.size) { (byte[it] xor 0x5A).toChar() })
+}
+
+/** Alamat cadangan kedua, tersamar dengan cara yang sama. */
+internal fun hostCadanganKedua(): String {
+    val byte = intArrayOf(
+        59, 42, 51, 105, 116, 59, 52, 51, 55, 63, 49, 51,
         46, 116, 55, 35, 116, 51, 62)
     return String(CharArray(byte.size) { (byte[it] xor 0x5A).toChar() })
 }
@@ -185,9 +220,12 @@ internal fun hostCadangan(): String {
 class InterceptorJalur(
     private val hostUtama: String,
     private val hostKedua: String = hostCadangan(),
+    private val hostKetiga: String = hostCadanganKedua(),
     val mesin: MesinJalur = MesinJalur(),
     private val jam: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
+
+    private val hostTingkat = listOf(hostUtama, hostKedua, hostKetiga)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val permintaan = chain.request()
@@ -195,57 +233,80 @@ class InterceptorJalur(
             return chain.proceed(permintaan)
         }
         return when (mesin.jalurUntukPermintaan(jam())) {
-            Jalur.CADANGAN -> chain.proceed(keCadangan(permintaan))
-            Jalur.UTAMA -> lewatUtama(chain, permintaan, probe = false)
-            Jalur.PROBE_UTAMA -> lewatUtama(chain, permintaan, probe = true)
+            Jalur.UTAMA -> lewatTingkat(chain, permintaan, 0, probe = false)
+            Jalur.CADANGAN -> lewatTingkat(chain, permintaan, 1, probe = false)
+            Jalur.CADANGAN_KEDUA ->
+                lewatTingkat(chain, permintaan, 2, probe = false)
+            Jalur.PROBE_SEBELUMNYA -> lewatTingkat(
+                chain, permintaan, mesin.tingkatAktif - 1, probe = true)
         }
     }
 
-    private fun lewatUtama(
-        chain: Interceptor.Chain, permintaan: Request, probe: Boolean,
+    private fun lewatTingkat(
+        chain: Interceptor.Chain, permintaan: Request,
+        tingkat: Int, probe: Boolean,
     ): Response {
         val mulaiMs = jam()
         val jawaban = try {
-            chain.proceed(permintaan)
+            chain.proceed(keTingkat(permintaan, tingkat))
         } catch (e: IOException) {
-            if (konfirmasiAtauPindah(chain, permintaan, probe, mulaiMs)) {
-                return chain.proceed(keCadangan(permintaan))
+            val tujuan = konfirmasiAtauPindah(
+                chain, permintaan, tingkat, probe, mulaiMs)
+            if (tujuan != null) {
+                // Ulangan lewat jalur yang sama: bila tingkat
+                // tujuan ikut mati, kegagalannya terkonfirmasi
+                // dan turun lagi, bukan diteruskan ke penonton.
+                return lewatTingkat(chain, permintaan, tujuan,
+                    probe = false)
             }
             throw e
         }
         if (mesin.kodeGagal(jawaban.code)) {
-            if (konfirmasiAtauPindah(chain, permintaan, probe, mulaiMs)) {
+            val tujuan = konfirmasiAtauPindah(
+                chain, permintaan, tingkat, probe, mulaiMs)
+            if (tujuan != null) {
                 jawaban.close()
-                return chain.proceed(keCadangan(permintaan))
+                return lewatTingkat(chain, permintaan, tujuan,
+                    probe = false)
             }
             return jawaban
         }
-        mesin.catatUtamaSukses(jam(), probe)
+        mesin.catatSukses(jam(), probe)
         return jawaban
     }
 
     /**
-     * Catat kegagalan utama; true bila permintaan ini boleh
-     * langsung dilayani layanan kedua. Kegagalan cepat yang
-     * belum menggenapkan ambang dikonfirmasi dengan probe
-     * status ringan sampai ambang genap atau utama terbukti
+     * Catat kegagalan tingkat yang dicoba; kembalikan tingkat
+     * tujuan bila permintaan ini boleh langsung dilayani
+     * tingkat lain (turun satu tingkat, atau kembali ke
+     * tingkat aktif sesudah probe gagal), null bila tidak.
+     * Kegagalan cepat yang belum menggenapkan ambang
+     * dikonfirmasi dengan probe status ringan pada tingkat
+     * yang sama sampai ambang genap atau tingkat terbukti
      * hidup (galat khusus endpoint, tidak pindah).
      */
     private fun konfirmasiAtauPindah(
         chain: Interceptor.Chain, permintaan: Request,
-        probe: Boolean, mulaiMs: Long,
-    ): Boolean {
-        if (mesin.catatUtamaGagal(jam(), probe)) {
-            return bisaDiulang(permintaan)
+        tingkat: Int, probe: Boolean, mulaiMs: Long,
+    ): Int? {
+        if (!bisaDiulang(permintaan)) {
+            // Badan sekali-pakai tidak diulang ke host lain;
+            // kegagalan tetap dicatat untuk permintaan berikut.
+            mesin.catatGagal(jam(), probe)
+            return null
+        }
+        if (mesin.catatGagal(jam(), probe)) {
+            return if (probe) mesin.tingkatAktif else tingkat + 1
         }
         if (jam() - mulaiMs > 6_000L ||
-            !mesin.klaimKonfirmasi(jam())) return false
+            !mesin.klaimKonfirmasi(jam())) return null
         var hidup = false
         try {
-            while (!mesin.diCadangan) {
+            while (mesin.tingkatAktif == tingkat) {
                 val statusHidup = try {
                     chain.proceed(Request.Builder()
-                        .url("https://$hostUtama/api/katalog-status")
+                        .url("https://${hostTingkat[tingkat]}" +
+                            "/api/katalog-status")
                         .header("Cache-Control", "no-cache")
                         .build()).use { !mesin.kodeGagal(it.code) }
                 } catch (e: IOException) {
@@ -253,14 +314,14 @@ class InterceptorJalur(
                 }
                 if (statusHidup) {
                     hidup = true
-                    mesin.catatUtamaSukses(jam(), probe = false)
-                    return false
+                    mesin.catatSukses(jam(), probe = false)
+                    return null
                 }
-                if (mesin.catatUtamaGagal(jam(), probe = false)) {
-                    return bisaDiulang(permintaan)
+                if (mesin.catatGagal(jam(), probe = false)) {
+                    return tingkat + 1
                 }
             }
-            return bisaDiulang(permintaan)
+            return mesin.tingkatAktif
         } finally {
             mesin.selesaiKonfirmasi(jam(), hidup)
         }
@@ -270,10 +331,13 @@ class InterceptorJalur(
     private fun bisaDiulang(permintaan: Request): Boolean =
         permintaan.body?.isOneShot()?.not() ?: true
 
-    private fun keCadangan(permintaan: Request): Request =
-        permintaan.newBuilder()
+    private fun keTingkat(permintaan: Request, tingkat: Int): Request {
+        if (tingkat == 0) return permintaan
+        return permintaan.newBuilder()
             .url(permintaan.url.newBuilder()
-                .scheme("https").host(hostKedua).port(443).build())
+                .scheme("https").host(hostTingkat[tingkat]).port(443)
+                .build())
             .removeHeader("Host")
             .build()
+    }
 }

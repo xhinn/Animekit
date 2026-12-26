@@ -158,14 +158,15 @@ fun normalisasiBahasaDasar(kode: String): String {
 }
 
 object Katalog {
-    /** Basis utama APK: domain API resmi. Layanan kedua
-     *  (replica baca-saja, kontrak sama) hanya dipakai
-     *  failover otomatis di InterceptorJalur sesudah kegagalan
-     *  utama terkonfirmasi; alamatnya tertanam samar, tidak
-     *  tampil di layar, dan aturan jarak jauh tidak bisa
-     *  mengubahnya. Cache katalog sehat di disk tetap dipakai
-     *  dan versi lebih tua dari layanan kedua tidak menimpa
-     *  mundur (bolehTimpa/delta versi mundur). */
+    /** Basis utama APK: domain API resmi. Layanan cadangan
+     *  bertingkat (replica baca-saja, kontrak sama) hanya
+     *  dipakai failover otomatis di InterceptorJalur sesudah
+     *  kegagalan tingkat aktif terkonfirmasi; alamatnya
+     *  tertanam samar, tidak tampil di layar, dan aturan
+     *  jarak jauh tidak bisa mengubahnya. Cache katalog sehat
+     *  di disk tetap dipakai dan versi lebih tua dari
+     *  cadangan tidak menimpa mundur (bolehTimpa/delta versi
+     *  mundur). */
     const val API_UTAMA = "https://api.animekit.my.id"
     /** ServerGO resmi (Animekit Go): rute eksternal
      *  {host}/api/{katalog.ringkas,aturan.json,katalog-status,
@@ -173,12 +174,12 @@ object Katalog {
     const val JALUR_API = "/api"
     val basisUtama = API_UTAMA + JALUR_API
     /** Basis penyiap yang terlihat kode: utama saja; failover
-     *  ke layanan kedua terjadi di lapisan HTTP, bukan daftar
+     *  ke cadangan terjadi di lapisan HTTP, bukan daftar
      *  ini, supaya tidak ada alamat cadangan di UI/aturan. */
     val penyiapBawaan = listOf(basisUtama)
     @Volatile var daftarPenyiap: List<String> = penyiapBawaan
     /** Basis Go aktif untuk membangun URL: utama; interceptor
-     *  mengalihkan ke layanan kedua saat failover aktif. */
+     *  mengalihkan ke cadangan saat failover aktif. */
     @Volatile var basisAktif: String? = null
         private set
 
@@ -198,12 +199,12 @@ object Katalog {
      * Daftar penyiap dari aturan jarak jauh TIDAK mengubah
      * basis APK: apa pun isi aturan (domain lama, cadangan
      * pihak ketiga, kosong), basis tetap utama dan failover
-     * hanya ke layanan kedua tertanam di build.
+     * hanya ke cadangan tertanam di build.
      */
     fun normalisasiPenyiap(daftar: List<String>): List<String> =
         penyiapBawaan
 
-    /** Failover layanan utama -> layanan kedua; satu mesin
+    /** Failover bertingkat dari layanan utama; satu mesin
      *  bersama semua turunan klien di bawah (newBuilder
      *  mewarisi interceptor), jadi katalog/delta/detail/
      *  stream/sub berpindah dan kembali bersama. */

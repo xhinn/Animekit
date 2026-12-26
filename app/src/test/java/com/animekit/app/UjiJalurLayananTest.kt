@@ -6,6 +6,7 @@ import com.animekit.app.data.Judul
 import com.animekit.app.data.MesinJalur
 import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.hostCadangan
+import com.animekit.app.data.hostCadanganKedua
 import com.animekit.app.data.pilihKatalogAman
 import com.animekit.app.data.terapkanDelta
 import okhttp3.*
@@ -18,10 +19,11 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * Failover layanan utama -> layanan kedua: pindah hanya
- * sesudah kegagalan terkonfirmasi, kembali hanya sesudah
- * probe pulih terkonfirmasi, anti-loop, dan katalog versi
- * mundur dari layanan kedua tidak menimpa cache HP.
+ * Failover bertingkat utama -> cadangan pertama -> cadangan
+ * kedua: pindah hanya sesudah kegagalan terkonfirmasi,
+ * kembali bertahap hanya sesudah probe pulih terkonfirmasi,
+ * anti-loop, dan katalog versi mundur dari cadangan tidak
+ * menimpa cache HP.
  */
 class UjiJalurLayananTest {
 
@@ -30,22 +32,22 @@ class UjiJalurLayananTest {
         val m = MesinJalur()
         val t0 = 1_000_000L
         assertEquals(Jalur.UTAMA, m.jalurUntukPermintaan(t0))
-        assertFalse(m.catatUtamaGagal(t0, probe = false))
-        assertFalse(m.catatUtamaGagal(t0 + 1, probe = false))
+        assertFalse(m.catatGagal(t0, probe = false))
+        assertFalse(m.catatGagal(t0 + 1, probe = false))
         assertFalse(m.diCadangan)
-        assertTrue(m.catatUtamaGagal(t0 + 2, probe = false))
+        assertTrue(m.catatGagal(t0 + 2, probe = false))
         assertTrue(m.diCadangan)
         // Masa tinggal minimum: belum probe sebelum 60 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 59_000))
         // Probe pertama diklaim satu permintaan saja.
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_100))
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t0 + 60_100))
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 60_100))
-        m.catatUtamaSukses(t0 + 60_200, probe = true)
+        m.catatSukses(t0 + 60_200, probe = true)
         // Satu sukses belum kembali; jeda probe penegas 30 dtk.
         assertTrue(m.diCadangan)
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 89_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 90_200))
-        m.catatUtamaSukses(t0 + 90_300, probe = true)
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t0 + 90_200))
+        m.catatSukses(t0 + 90_300, probe = true)
         assertFalse(m.diCadangan)
         assertEquals(Jalur.UTAMA, m.jalurUntukPermintaan(t0 + 90_400))
     }
@@ -54,18 +56,18 @@ class UjiJalurLayananTest {
     fun probeGagalTetapCadanganDanJedaDigandakan() {
         val m = MesinJalur()
         val t0 = 2_000_000L
-        repeat(3) { m.catatUtamaGagal(t0 + it, probe = false) }
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 60_100))
+        repeat(3) { m.catatGagal(t0 + it, probe = false) }
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t0 + 60_100))
         // Probe gagal: permintaan itu dilayani cadangan (true).
-        assertTrue(m.catatUtamaGagal(t0 + 60_200, probe = true))
+        assertTrue(m.catatGagal(t0 + 60_200, probe = true))
         assertTrue(m.diCadangan)
         // Jeda berikut 120 dtk, bukan 60 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 179_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 180_200))
-        assertTrue(m.catatUtamaGagal(t0 + 180_300, probe = true))
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t0 + 180_200))
+        assertTrue(m.catatGagal(t0 + 180_300, probe = true))
         // Jeda berikutnya digandakan jadi 240 dtk.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t0 + 419_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t0 + 420_300))
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t0 + 420_300))
     }
 
     @Test
@@ -73,14 +75,14 @@ class UjiJalurLayananTest {
         val m = MesinJalur()
         var t = 3_000_000L
         fun pindahDanKembali() {
-            repeat(3) { m.catatUtamaGagal(t + it, probe = false) }
+            repeat(3) { m.catatGagal(t + it, probe = false) }
             assertTrue(m.diCadangan)
             // Probe sampai kembali; jeda mengikuti masa tinggal.
             var langkah = 0
             while (m.diCadangan && langkah < 10) {
                 t += 30_000L
-                if (m.jalurUntukPermintaan(t) == Jalur.PROBE_UTAMA) {
-                    m.catatUtamaSukses(t, probe = true)
+                if (m.jalurUntukPermintaan(t) == Jalur.PROBE_SEBELUMNYA) {
+                    m.catatSukses(t, probe = true)
                 }
                 langkah++
             }
@@ -89,11 +91,11 @@ class UjiJalurLayananTest {
         pindahDanKembali()
         // Pindah lagi dalam jendela berkedip 15 menit.
         t += 60_000L
-        repeat(3) { m.catatUtamaGagal(t + it, probe = false) }
+        repeat(3) { m.catatGagal(t + it, probe = false) }
         assertTrue(m.diCadangan)
         // Masa tinggal kini 120 dtk: probe di +60 dtk ditolak.
         assertEquals(Jalur.CADANGAN, m.jalurUntukPermintaan(t + 60_000))
-        assertEquals(Jalur.PROBE_UTAMA, m.jalurUntukPermintaan(t + 120_100))
+        assertEquals(Jalur.PROBE_SEBELUMNYA, m.jalurUntukPermintaan(t + 120_100))
     }
 
     @Test
@@ -114,12 +116,12 @@ class UjiJalurLayananTest {
     fun suksesMerisetHitunganGagalBeruntun() {
         val m = MesinJalur()
         val t0 = 4_000_000L
-        m.catatUtamaGagal(t0, probe = false)
-        m.catatUtamaGagal(t0 + 1, probe = false)
+        m.catatGagal(t0, probe = false)
+        m.catatGagal(t0 + 1, probe = false)
         // 404 episode / jawaban sehat: utama hidup, hitungan nol.
-        m.catatUtamaSukses(t0 + 2, probe = false)
-        assertFalse(m.catatUtamaGagal(t0 + 3, probe = false))
-        assertFalse(m.catatUtamaGagal(t0 + 4, probe = false))
+        m.catatSukses(t0 + 2, probe = false)
+        assertFalse(m.catatGagal(t0 + 3, probe = false))
+        assertFalse(m.catatGagal(t0 + 4, probe = false))
         assertFalse(m.diCadangan)
     }
 
@@ -147,11 +149,51 @@ class UjiJalurLayananTest {
 
     @Test
     fun alamatCadanganTertanamSamarDanSah() {
-        val host = hostCadangan()
-        assertTrue(host.contains('.'))
-        assertFalse(host.contains(' '))
-        assertFalse(host.contains('/'))
-        assertTrue(host != "api.animekit.my.id")
+        for (host in listOf(hostCadangan(), hostCadanganKedua())) {
+            assertTrue(host.contains('.'))
+            assertFalse(host.contains(' '))
+            assertFalse(host.contains('/'))
+            assertTrue(host != "api.animekit.my.id")
+        }
+        assertTrue(hostCadangan() != hostCadanganKedua())
+    }
+
+    @Test
+    fun mesinTurunBertahapKeCadanganKeduaLaluNaikSampaiUtama() {
+        val m = MesinJalur()
+        var t = 8_000_000L
+        // Utama mati: 3 gagal terkonfirmasi -> cadangan pertama.
+        assertFalse(m.catatGagal(t, probe = false))
+        assertFalse(m.catatGagal(t + 1, probe = false))
+        assertTrue(m.catatGagal(t + 2, probe = false))
+        assertEquals(1, m.tingkatAktif)
+        // Cadangan pertama ikut mati: 3 gagal lagi -> kedua.
+        // (Probe ke utama belum jatuh, jadi ini gagal tingkat
+        // aktif, bukan probe.)
+        t += 1_000L
+        assertFalse(m.catatGagal(t, probe = false))
+        assertFalse(m.catatGagal(t + 1, probe = false))
+        assertEquals(1, m.tingkatAktif)
+        assertTrue(m.catatGagal(t + 2, probe = false))
+        assertEquals(2, m.tingkatAktif)
+        assertEquals(Jalur.CADANGAN_KEDUA, m.jalurUntukPermintaan(t + 3))
+        // Tingkat terakhir: gagal diteruskan, tidak ada turun lagi.
+        assertFalse(m.catatGagal(t + 4, probe = false))
+        assertEquals(2, m.tingkatAktif)
+        // Naik bertahap: probe cadangan pertama 2x sukses
+        // (masa tinggal berkedip 120 dtk karena turun dua
+        // kali berdekatan), lalu probe utama 2x sukses.
+        var langkah = 0
+        while (m.tingkatAktif > 0 && langkah < 40) {
+            t += 30_000L
+            if (m.jalurUntukPermintaan(t) == Jalur.PROBE_SEBELUMNYA) {
+                m.catatSukses(t, probe = true)
+            }
+            langkah++
+        }
+        assertEquals(0, m.tingkatAktif)
+        assertFalse(m.diCadangan)
+        assertEquals(Jalur.UTAMA, m.jalurUntukPermintaan(t + 1))
     }
 
     // --- Simulasi interceptor: primer mati terkendali ---
@@ -258,6 +300,7 @@ class UjiJalurLayananTest {
         val kunjungan = mutableListOf<String>()
         val interceptor = InterceptorJalur(
             hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
             jam = { sekarang })
         fun minta(jalur: String): Response {
             val req = Request.Builder()
@@ -323,6 +366,7 @@ class UjiJalurLayananTest {
         val kunjungan = mutableListOf<String>()
         val interceptor = InterceptorJalur(
             hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
             jam = { sekarang })
         fun minta(jalur: String, kodeUtama: Int): Response {
             val req = Request.Builder()
@@ -356,9 +400,119 @@ class UjiJalurLayananTest {
     }
 
     @Test
+    fun simulasiPrimerDanCadanganPertamaMatiPindahKeCadanganKeduaLaluKembali() {
+        var sekarang = 9_000_000L
+        val hidup = mutableSetOf("ketiga.contoh")
+        val kunjungan = mutableListOf<String>()
+        val interceptor = InterceptorJalur(
+            hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
+            jam = { sekarang })
+        fun minta(jalur: String): Response {
+            val req = Request.Builder()
+                .url("https://utama.contoh$jalur").build()
+            return interceptor.intercept(RantaiPalsu(req) { r ->
+                kunjungan += r.url.host + r.url.encodedPath
+                if (r.url.host !in hidup) {
+                    throw IOException("mati (simulasi)")
+                }
+                jawaban(r, 200, "{\"status\":true}")
+            })
+        }
+        // Primer mati: gagal + 2 probe status primer gagal,
+        // lalu cadangan pertama juga mati (gagal + 2 probe
+        // statusnya), permintaan yang sama akhirnya dilayani
+        // cadangan kedua. Tidak melompat, tidak menyerah.
+        minta("/api/katalog.json?ringkas=2").use {
+            assertEquals(200, it.code) }
+        assertEquals(
+            listOf(
+                "utama.contoh/api/katalog.json",
+                "utama.contoh/api/katalog-status",
+                "utama.contoh/api/katalog-status",
+                "kedua.contoh/api/katalog.json",
+                "kedua.contoh/api/katalog-status",
+                "kedua.contoh/api/katalog-status",
+                "ketiga.contoh/api/katalog.json"),
+            kunjungan)
+        assertEquals(2, interceptor.mesin.tingkatAktif)
+        // Stream/sub/detail/delta langsung cadangan kedua.
+        kunjungan.clear()
+        minta("/api/stream/966-1?source=miruro").close()
+        minta("/api/sub-terjemah?u=x&tl=id").close()
+        minta("/api/detail/966").close()
+        minta("/api/katalog-delta?dari=571").close()
+        assertEquals(
+            listOf(
+                "ketiga.contoh/api/stream/966-1",
+                "ketiga.contoh/api/sub-terjemah",
+                "ketiga.contoh/api/detail/966",
+                "ketiga.contoh/api/katalog-delta"),
+            kunjungan)
+        // Primer + cadangan pertama pulih: naik bertahap
+        // lewat probe permintaan nyata sampai kembali utama.
+        hidup += "utama.contoh"
+        hidup += "kedua.contoh"
+        var langkah = 0
+        while (interceptor.mesin.tingkatAktif > 0 && langkah < 40) {
+            sekarang += 30_000L
+            minta("/api/detail/966").close()
+            langkah++
+        }
+        assertEquals(0, interceptor.mesin.tingkatAktif)
+        kunjungan.clear()
+        minta("/api/stream/966-2?source=miruro").close()
+        assertEquals(
+            listOf("utama.contoh/api/stream/966-2"), kunjungan)
+    }
+
+    @Test
+    fun simulasi404DanGalatEndpointDiCadanganPertamaTidakTurunKeKedua() {
+        var sekarang = 10_000_000L
+        val kunjungan = mutableListOf<String>()
+        val interceptor = InterceptorJalur(
+            hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
+            jam = { sekarang })
+        // Primer mati total, cadangan pertama hidup.
+        fun minta(jalur: String, kodeKedua: Int): Response {
+            val req = Request.Builder()
+                .url("https://utama.contoh$jalur").build()
+            return interceptor.intercept(RantaiPalsu(req) { r ->
+                kunjungan += r.url.host + r.url.encodedPath
+                when {
+                    r.url.host == "utama.contoh" ->
+                        throw IOException("primer mati (simulasi)")
+                    r.url.encodedPath == "/api/katalog-status" ->
+                        jawaban(r, 200)
+                    else -> jawaban(r, kodeKedua)
+                }
+            })
+        }
+        minta("/api/katalog.json", 200).close()
+        assertEquals(1, interceptor.mesin.tingkatAktif)
+        // 404 episode di cadangan pertama: apa adanya.
+        kunjungan.clear()
+        minta("/api/stream/1-99", 404).use { assertEquals(404, it.code) }
+        assertEquals(listOf("kedua.contoh/api/stream/1-99"), kunjungan)
+        assertEquals(1, interceptor.mesin.tingkatAktif)
+        // 502 khusus endpoint, status cadangan pertama sehat:
+        // tidak turun ke cadangan kedua.
+        kunjungan.clear()
+        minta("/api/stream/966-1", 502).use { assertEquals(502, it.code) }
+        assertEquals(
+            listOf(
+                "kedua.contoh/api/stream/966-1",
+                "kedua.contoh/api/katalog-status"),
+            kunjungan)
+        assertEquals(1, interceptor.mesin.tingkatAktif)
+    }
+
+    @Test
     fun hostLainTidakDisentuh() {
         val interceptor = InterceptorJalur(
             hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
             jam = { 7_000_000L })
         val req = Request.Builder()
             .url("https://video.contoh/segmen.ts").build()
