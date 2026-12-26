@@ -106,10 +106,10 @@ class UjiBahasaTest {
             id.getString(R.string.episode_terbaru))
         assertEquals("Latest Episodes",
             en.getString(R.string.episode_terbaru))
-        assertTrue(id.getString(R.string.video_gagal_kosong)
-            .contains("bersubtitel Indonesia"))
-        assertTrue(en.getString(R.string.video_gagal_semua_mati)
-            .contains("fresh links"))
+        assertEquals("Sumber belum tersedia",
+            id.getString(R.string.video_gagal_kosong))
+        assertEquals("All sources failed",
+            en.getString(R.string.video_gagal_semua_mati))
         assertEquals("Lanjut Menonton",
             id.getString(R.string.lanjut_menonton))
         assertEquals("Continue Watching",
@@ -365,12 +365,10 @@ class UjiBahasaTest {
             com.animekit.app.data.normalisasiBahasaDasar("en-US"))
         // Placeholder mengikuti Bahasa Aplikasi, bukan teks
         // sinopsis Indonesia.
-        assertTrue(konteks("id").getString(
-            R.string.sinopsis_menyiapkan)
-            .contains("Sinopsis English"))
-        assertTrue(konteks("en").getString(
-            R.string.sinopsis_menyiapkan)
-            .contains("English synopsis"))
+        assertEquals("Menyiapkan sinopsis…",
+            konteks("id").getString(R.string.sinopsis_menyiapkan))
+        assertEquals("Preparing synopsis…",
+            konteks("en").getString(R.string.sinopsis_menyiapkan))
         val arab = konteks("ar").getString(
             R.string.sinopsis_menyiapkan)
         assertTrue(Regex("[\\u0600-\\u06FF]")
