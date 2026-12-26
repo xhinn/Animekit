@@ -269,7 +269,7 @@ class InterceptorJalur(
 
     /** Badan sekali-pakai tidak diulang ke host lain. */
     private fun bisaDiulang(permintaan: Request): Boolean =
-        permintaan.body?.isRepeatable() ?: true
+        permintaan.body?.isOneShot()?.not() ?: true
 
     private fun keCadangan(permintaan: Request): Request =
         permintaan.newBuilder()
