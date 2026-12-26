@@ -1,53 +1,34 @@
-# Animekit — R8 perkecil APK, aturan keep untuk jalur reflection.
+# Animekit — R8 perkecil APK, aturan keep jalur reflection.
 # JEBAKAN TERBUKTI: R8 membuang kelas HLS Media3 yang dimuat lewat
 # reflection (DefaultMediaSourceFactory) -> aplikasi keluar saat putar.
-# Seluruh Media3 dipertahankan; yang menyusut besar adalah ikon
-# Material extended + Compose + pustaka lain yang tak terpakai.
+# Seluruh Media3 dipertahankan; yang menyusut adalah ikon Material
+# extended + Compose + pustaka lain yang tak terpakai.
 -keep class androidx.media3.** { *; }
 -keep interface androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
-
-# WorkManager membuat Worker lewat reflection dari nama kelas tersimpan.
--keep class com.animekit.app.notifikasi.PemeriksaKabarWorker { *; }
+# WorkManager membuat Worker lewat reflection dari nama kelas
+# tersimpan di DB; nama + konstruktor wajib stabil antar-update.
+# (Aturan lama menunjuk kelas yang tidak ada; Worker nyata
+# adalah com.animekit.app.CekEpisode.)
+-keep class com.animekit.app.CekEpisode { *; }
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Nama exception credentials dicocokkan lewat endsWith nama kelas;
+# enum status unduhan disimpan sebagai name/valueOf.
+-keepnames class androidx.credentials.exceptions.** { *; }
+-keepclassmembers enum com.animekit.app.data.StatusUnduhan { *; }
 
 # OkHttp/Coil/coroutines membawa consumer rules sendiri; jaga tanda
 # tangan generik yang dibaca reflection.
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -dontwarn okhttp3.**
 -dontwarn okio.**
-
-# APK instrumentasi ikut diminify; anotasi errorprone hanya compile-time.
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.checkerframework.**
--keep class com.animekit.app.UjiPutarTest { *; }
-
-# APK uji diminify terpisah dan merujuk nama kelas aplikasi apa adanya;
-# nama dipertahankan (penyusutan tetap jalan, pengaburan nama dilepas).
--keepnames class com.animekit.app.** { *; }
--keepnames class kotlin.** { *; }
--keepnames class kotlinx.** { *; }
--keepnames class androidx.** { *; }
-
-# Metode yang hanya dipanggil uji instrumentasi jangan dibuang R8.
--keep class com.animekit.app.** { *; }
--keep class kotlinx.coroutines.** { *; }
-
-# APK uji instrumentasi merujuk metode stdlib Kotlin yang tidak dipakai
-# aplikasi (mis. SequencesKt.take di kode diagnostik uji): keepnames saja
-# tidak mencegah R8 MEMBUANG metodenya -> NoSuchMethodError saat uji panel
-# pengaturan (terbukti logcat 1.0.13). Seluruh stdlib dipertahankan.
--keep class kotlin.** { *; }
-
 
 # JEBAKAN TERBUKTI 2026-12-23: crash delegate state null di pemutar
-# (AK-1223-133450 MutableLongState, AK-1223-134605 MutableState,
-# loop posisi subtitle 100 ms tepat saat pemutar mulai) sesudah
-# pemutar membesar pola Laftel. Kelas aplikasi sudah -keep, jadi
-# yang tersisa adalah optimasi badan metode R8. Matikan optimasi;
-# penyusutan + pengaburan nama tetap jalan, ukuran APK nyaris sama.
+# sesudah pemutar membesar. Kelas aplikasi tidak lagi -keep di
+# release, tetapi optimasi badan metode tetap dimatikan;
+# penyusutan + pengaburan nama tetap jalan.
 -dontoptimize

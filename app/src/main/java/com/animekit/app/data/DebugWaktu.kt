@@ -24,14 +24,16 @@ import androidx.compose.ui.unit.sp
  * mengukur tahap ketuk Putar -> frame pertama tampil di HP ini,
  * supaya penyebab belum-1-detik terlihat angka, bukan tebakan.
  *
- * CARA MENCABUT SAAT RILIS: ubah AKTIF=false di bawah (panel dan
- * pencatatan mati), atau hapus berkas ini + semua baris berpenanda
+ * AKTIF mengikuti BuildConfig.DEBUG: panel hidup di debug,
+ * mati di release/perkecil. Cabut total: hapus berkas ini + baris berpenanda
  * "DEBUG-WAKTU" di LayarPutar/LayarDetail/Sumber. Tidak ada URL,
  * token, atau alamat server yang ditampilkan; nama penyedia hanya
  * di panel debug ini atas permintaan pengguna sendiri.
  */
 object DebugWaktu {
-    const val AKTIF = true
+    // Panel DEBUG hidup di build debug, mati di build
+    // perkecil/release; kode tetap di repo.
+    val AKTIF: Boolean = com.animekit.app.BuildConfig.DEBUG
 
     // Naik tiap pencatatan supaya panel Compose menggambar ulang.
     private val versi = mutableIntStateOf(0)
@@ -255,4 +257,5 @@ fun PanelDebugWaktu(modifier: Modifier = Modifier) {
             lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }
+
 

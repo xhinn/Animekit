@@ -693,7 +693,6 @@ internal fun susunBeranda(
 // memendek dan posisi gulir loncat ke bagian lain.
 private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
     emptyList<Pair<Int, Int>>() to emptyList<Int>()
-private var gambarTersimpan: Map<Int, com.animekit.app.data.AniList.GambarHD> = emptyMap()
 
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
@@ -742,7 +741,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                             kebijakan.tinggiPraPoster).build())
             }
         unggulan.take(kebijakan.maksPraBanner).forEach { j ->
-            val url = gambarUnggulan(j.banner.ifBlank { j.poster })
+            val url = urlHeroStabil(j)
             if (url.isNotBlank()) ctx.imageLoader.enqueue(
                 ImageRequest.Builder(ctx).data(url)
                     .size(kebijakan.ukuranPraBanner,
@@ -864,6 +863,20 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     }
 }
 
+/**
+ * URL hero stabil: poster original katalog sejak awal.
+ * Hero potret 530dp memang berakhir di poster untuk banner
+ * ultra-lebar; memutuskannya sebelum muat menghapus kedip
+ * ganti gambar di awal masuk. Banner hanya bila poster kosong.
+ */
+internal fun urlHeroStabil(j: Judul): String =
+    gambarUnggulan(j.poster.ifBlank { j.banner })
+
+/** Geser otomatis hanya sesudah gambar halaman aktif termuat. */
+internal fun bolehGeserOtomatisHero(
+    jumlah: Int, ditarik: Boolean, gambarTermuat: Boolean,
+): Boolean = jumlah >= 2 && !ditarik && gambarTermuat
+
 @Composable
 private fun HeroAnimekit(unggulan: List<Judul>,
                          lanjut: List<com.animekit.app.data.Progres>,
@@ -872,45 +885,49 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     if (unggulan.isEmpty()) return
     val status = rememberPagerState(pageCount = { unggulan.size })
     val ditarik by status.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(status.settledPage, ditarik, unggulan.size) {
-        if (unggulan.size < 2 || ditarik) return@LaunchedEffect
+    // Halaman yang gambarnya benar sudah termuat; timer geser
+    // otomatis hanya jalan sesudah itu (bukan sejak komposisi).
+    var termuat by remember { mutableStateOf(emptySet<Int>()) }
+    val idAktif = unggulan[status.settledPage
+        .coerceIn(0, unggulan.lastIndex)].id
+    LaunchedEffect(status.settledPage, ditarik, unggulan.map { it.id },
+        idAktif in termuat) {
+        if (!bolehGeserOtomatisHero(unggulan.size, ditarik,
+                idAktif in termuat)) return@LaunchedEffect
         delay(7000)
         status.animateScrollToPage((status.settledPage + 1) % unggulan.size,
             animationSpec = tween(500))
     }
-    // Banner katalog 960px buram di hero 530dp; ambil banner asli
-    // AniList (±1900px) untuk 10 unggulan, katalog jadi cadangan.
-    var gambarHD by remember { mutableStateOf(gambarTersimpan) }
-    LaunchedEffect(unggulan.map { it.id }) {
-        gambarHD = com.animekit.app.data.AniList.gambarHD(unggulan.map { it.id })
-            .also { gambarTersimpan = it }
+    // Gambar gagal termuat tidak mengunci hero selamanya:
+    // sesudah batas wajar halaman tetap bergeser dengan slide.
+    LaunchedEffect(status.settledPage, ditarik, unggulan.map { it.id }) {
+        if (unggulan.size < 2 || ditarik) return@LaunchedEffect
+        delay(15000)
+        if (idAktif !in termuat)
+            status.animateScrollToPage(
+                (status.settledPage + 1) % unggulan.size,
+                animationSpec = tween(500))
     }
     // Tinggi hero REA 530; crop potret fokus tengah tetap utuh.
     Box(Modifier.fillMaxWidth().height(530.dp).background(Hitam)) {
         HorizontalPager(status, Modifier.fillMaxSize(),
             beyondViewportPageCount = 1) { i ->
             val j = unggulan[i]
-            // Banner ultra-lebar (rasio >2, mis. 960x202) di-crop
-            // potret 530dp pasti buram walau versi besarnya ada:
-            // begitu ukuran aslinya terbaca terlalu lebar, hero
-            // beralih ke poster besar 550x780 yang jauh lebih tajam.
-            var pakaiPoster by remember(j.id) { mutableStateOf(false) }
-            val hd = gambarHD[j.id]
-            val urlHero = if (pakaiPoster)
-                hd?.poster?.ifBlank { j.poster } ?: j.poster
-            else hd?.banner?.ifBlank { gambarUnggulan(j.banner.ifBlank { j.poster }) }
-                ?: gambarUnggulan(j.banner.ifBlank { j.poster })
+            // URL hero diputuskan sekali dari katalog sebelum
+            // muat dan tidak pernah diganti sesudah tampil:
+            // jalur lama mengganti banner katalog -> banner HD
+            // async -> poster sesudah rasio terbaca, sehingga
+            // unggulan pertama berkedip/berganti tanpa slide.
+            val urlHero = urlHeroStabil(j)
             Box(Modifier.fillMaxSize().clickable { onDetail(j) }) {
                 Gambar(urlHero, j.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = if (pakaiPoster)
-                        j.posterCadangan.ifBlank { j.poster }
-                        else j.bannerCadangan
-                            .ifBlank { j.banner.ifBlank { j.poster } },
+                    cadangan = j.posterCadangan.ifBlank {
+                        j.bannerCadangan.ifBlank { j.banner } },
                     idJudul = j.id, gambarVersi = j.gambarVersi,
-                    warnaPlaceholder = j.warna, jenisBanner = !pakaiPoster,
-                    onUkuran = { w, h ->
-                        if (!pakaiPoster && h > 0 && w > h * 2) pakaiPoster = true
+                    warnaPlaceholder = j.warna, jenisBanner = false,
+                    onUkuran = { _, _ ->
+                        if (j.id !in termuat) termuat = termuat + j.id
                     })
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     0f to Color(0x99000000), 0.2f to Color.Transparent,
@@ -1578,6 +1595,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
     }
 }
+
 
 
 

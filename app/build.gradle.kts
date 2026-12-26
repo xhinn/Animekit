@@ -73,7 +73,7 @@ android {
                 "proguard-rules.pro"
             )
             // APK instrumentasi ikut diminify; aturan yang sama berlaku.
-            testProguardFiles("proguard-rules.pro")
+            testProguardFiles("test-proguard-rules.pro")
         }
         release {
             // Release ukur/uji: tanda tangan keystore debug tetap yang
@@ -121,13 +121,15 @@ android {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
-    implementation("androidx.core:core-ktx:1.20.0")
+    // core-ktx dicabut: ekstensi ktx-nya 0 pemakaian,
+    // kelas androidx.core tetap transitif.
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    // lifecycle-runtime-ktx dicabut: lifecycleScope/
+    // repeatOnLifecycle 0 pemakaian, runtime transitif.
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
@@ -357,4 +359,5 @@ tasks.matching { it.name == "assembleDebug" }.configureEach {
                 "${tujuan.length()} byte")
     }
 }
+
 
