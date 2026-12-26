@@ -173,5 +173,107 @@ object Subtitel {
         return "$basis/sub-terjemah?u=" +
             java.net.URLEncoder.encode(asli, "UTF-8") + "&tl=id&sl=auto"
     }
+
+    /** Hasil ambil sub hanya layak bila HTTP sukses DAN ada cue.
+     *  200 berisi NOTE saja (cue 0) adalah kegagalan: pemanggil
+     *  wajib lanjut calon/layanan berikut, bukan memasang kosong. */
+    fun hasilLayak(kode: Int, cues: List<CueSub>): Boolean =
+        kode in 200..299 && cues.isNotEmpty()
+
+    /** Jeda antar putaran coba lagi sub sesudah antrean habis:
+     *  15, 30, lalu 60 dtk tetap. Layar yang masih terbuka tidak
+     *  pernah menyerah kosong seumur layar (86 Part 2 ep1: semua
+     *  calon 502 di putaran pertama, cache server bisa hangat
+     *  belakangan), tetapi juga tidak menghajar server. */
+    fun jedaCobaLagiMs(putaran: Int): Long = when {
+        putaran <= 0 -> 15_000L
+        putaran == 1 -> 30_000L
+        else -> 60_000L
+    }
+
+    /** Ulangi [coba] berkala sampai ada hasil atau putaran habis.
+     *  Produksi memakai putaran tak terbatas (dibatalkan kunci
+     *  efek saat pilihan/episode berubah); tes memakai batas. */
+    suspend fun <T> ulangiSampaiAda(
+        maksPutaran: Int,
+        coba: suspend (Int) -> T?,
+        tidur: suspend (Long) -> Unit,
+    ): T? {
+        var putaran = 0
+        while (putaran < maksPutaran) {
+            coba(putaran)?.let { return it }
+            if (putaran + 1 < maksPutaran) tidur(jedaCobaLagiMs(putaran))
+            putaran++
+        }
+        return null
+    }
+
+    /** Kunci muat sub yang stabil: hanya pilihan + URL utama +
+     *  keadaan menempel/offline. Daftar calon yang berubah
+     *  (probe kualitas, sumber lengkap menyusul) TIDAK mengubah
+     *  kunci selama URL utama sama, jadi muat yang sedang jalan
+     *  tidak dibatalkan di tengah; pool terbaru dibaca ulang
+     *  tiap putaran coba lagi. */
+    fun kunciMuat(pilihan: String, utama: String?,
+                  menempel: Boolean, offline: Boolean): String =
+        "$pilihan|${utama ?: ""}|$menempel|$offline"
+
+    /** Origin sah dari Referer: skema + host (+port), tanpa path. */
+    fun originDari(referer: String): String? {
+        val m = Regex("""^(https?://[^/]+)""").find(referer.trim())
+            ?: return null
+        return m.groupValues[1]
+    }
+
+    /** Header ambil langsung berkas asli dari gudang: header
+     *  pemilik trek apa adanya (Referer bila kosong), Origin
+     *  ditambah bila belum ada. Tanpa Origin berkas ASS samaran
+     *  .jpeg ditolak gudang; server pun gagal mengambilnya. */
+    fun headerLangsung(headers: Map<String, String>,
+                       referer: String): Map<String, String> {
+        val hasil = (headers.ifEmpty {
+            if (referer.isBlank()) emptyMap()
+            else mapOf("Referer" to referer)
+        }).toMutableMap()
+        if (hasil.keys.none { it.equals("Origin", true) }) {
+            val sumber = hasil.entries
+                .firstOrNull { it.key.equals("Referer", true) }
+                ?.value ?: referer
+            originDari(sumber)?.let { hasil["Origin"] = it }
+        }
+        return hasil
+    }
+
+    /** Jarak bawah overlay sub (dp): saat kontrol tampil sub
+     *  naik di atas baris seek potret/lanskap, saat kontrol
+     *  hilang kembali dekat tepi bawah. Param kontrol wajib
+     *  dipakai, bukan diabaikan. */
+    fun jarakBawahDp(layarPenuh: Boolean, kontrol: Boolean): Int =
+        when {
+            layarPenuh && kontrol -> 72
+            layarPenuh -> 24
+            kontrol -> 44
+            else -> 12
+        }
+
+    /** Potong cue jadi batch terjemah; waktu cue tidak diubah. */
+    fun potongBatch(cues: List<CueSub>, ukuran: Int = 40):
+            List<List<CueSub>> =
+        if (cues.isEmpty()) emptyList() else cues.chunked(ukuran)
+
+    /** Pasang hasil terjemah batch ke cue asal. Diterima hanya
+     *  bila minimal separuh cue terisi; cue yang kosong memakai
+     *  teks asal supaya dialog tidak hilang. Di bawah separuh =
+     *  batch gagal, pemanggil lanjut calon berikut. */
+    fun gabungTerjemah(cues: List<CueSub>,
+                       hasil: List<String?>): List<CueSub>? {
+        if (cues.isEmpty()) return null
+        val terisi = hasil.count { !it.isNullOrBlank() }
+        if (terisi * 2 < cues.size) return null
+        return cues.mapIndexed { i, cue ->
+            val teks = hasil.getOrNull(i)?.trim()
+            if (teks.isNullOrEmpty()) cue else cue.copy(teks = teks)
+        }
+    }
 }
 

@@ -128,6 +128,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1239,16 +1240,39 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
     }
 
-    // Overlay subtitle: ambil VTT terpilih, gambar cue mengikuti posisi.
-    // Akar sub kosong 2026-12-23: satu kali coba ambil URL Indonesia
-    // server; URL itu http port nonstandar dan sumber dalamnya sering
-    // .jpeg samaran yang server gagal ambil (502) -> cues kosong
-    // selamanya walau video jalan. Sekarang: pintu https resmi,
-    // cadangan terjemah dari trek .vtt asli satu paket, coba ulang
-    // URL utama sekali, dan hasil jadi di-cache per URL utama.
-    LaunchedEffect(pilihanSub, subId, indeks, calon) {
-        // Calon sub menempel: overlay mati, cue tidak dimuat sama sekali.
-        if (calon.getOrNull(indeks)?.subMenempel == true) {
+    // Overlay subtitle: ambil sub terpilih, gambar cue mengikuti
+    // posisi. Akar sub kosong berulang: antrean sekali jalan
+    // habis (utama+cadangan 502 / 200 cue kosong) lalu cues
+    // kosong seumur layar, pemutar utama tidak punya jalur
+    // ambil langsung seperti Cuplikan, dan kunci efek seluruh
+    // daftar calon membatalkan muat saat probe/sumber lengkap
+    // menyusul. Sekarang: kunci stabil pilihan+URL utama saja,
+    // antrean utama -> cadangan server -> langsung dari gudang
+    // (header pemilik + Origin, parseSemua ASS samaran .jpeg,
+    // terjemah batch ke Indonesia) -> utama ulang -> utama
+    // jeda, dan seluruh antrean diulang berkala 15/30/60 dtk
+    // selama layar terbuka sampai cue benar-benar ada. 200 cue
+    // kosong (NOTE saja) dan 502 sama-sama kegagalan: lanjut
+    // calon berikut, dan di lapisan layanan dihitung menuju
+    // failover tingkat berikut.
+    val calonTerbaru by rememberUpdatedState(calon)
+    val indeksTerbaru by rememberUpdatedState(indeks)
+    val subIdTerbaru by rememberUpdatedState(subId)
+    val menempelKini = calon.getOrNull(indeks)?.subMenempel == true
+    val subEfektifKini = if (pilihanSub != "id" && calon.isNotEmpty() &&
+        calon.none { c -> c.subs.any { it.lang == pilihanSub } })
+        "id" else pilihanSub
+    val utamaKini = (when (subEfektifKini) {
+        "id" -> calon.getOrNull(indeks)?.subs
+            ?.firstOrNull { it.lang == "id" }?.url ?: subId
+        else -> calon.getOrNull(indeks)?.subs
+            ?.firstOrNull { it.lang == subEfektifKini }?.url
+    })?.let { Subtitel.normalisasiUrl(it) }
+    val kunciMuatSub = Subtitel.kunciMuat(
+        pilihanSub, utamaKini, menempelKini, offline)
+    LaunchedEffect(kunciMuatSub) {
+        // Calon sub menempel: overlay mati, cue tidak dimuat.
+        if (menempelKini) {
             cues = emptyList(); return@LaunchedEffect
         }
         if (pilihanSub == "off") {
@@ -1256,115 +1280,176 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             DebugWaktu.sub(pilihanSub, 0, 0, "mati") // DEBUG-WAKTU
             return@LaunchedEffect
         }
-        // Pilihan sub tersimpan tidak punya trek di episode ini:
-        // tampilkan Bahasa Indonesia untuk episode ini saja,
-        // pilihan tersimpan tidak dihapus.
-        val subEfektif = if (pilihanSub != "id" && calon.isNotEmpty() &&
-            calon.none { c -> c.subs.any { it.lang == pilihanSub } })
-            "id" else pilihanSub
-        val utama = (when (subEfektif) {
-            // Pola Only!: sub Indonesia satu paket calon, cue
-            // ikut jam video. Bukan sub katalog lama, bukan
-            // Inggris cadangan.
-            "id" -> calon.getOrNull(indeks)?.subs
-                ?.firstOrNull { it.lang == "id" }?.url ?: subId
-            else -> calon.getOrNull(indeks)?.subs
-                ?.firstOrNull { it.lang == subEfektif }?.url
-        })?.let { Subtitel.normalisasiUrl(it) }
-        if (utama == null) {
-            if (calon.isNotEmpty()) {
-                cues = emptyList()
-                DebugWaktu.sub(pilihanSub, 0, 0, "tanpa-url") // DEBUG-WAKTU
-            }
-            return@LaunchedEffect
-        }
-        val kunci = "$pilihanSub|$utama"
-        cacheCues[kunci]?.takeIf { it.isNotEmpty() }?.let {
-            kunciCues = kunci; cues = it; return@LaunchedEffect
-        }
-        if (kunciCues != kunci) { kunciCues = kunci; cues = emptyList() }
-        // Antrean coba: utama, cadangan, utama sekali lagi.
-        // Cadangan Indonesia = trek .vtt asli mana pun dari semua
-        // calon (Inggris didahulukan) diterjemahkan server ke
-        // Indonesia, cue tetap persis. Bahasa lain = trek sebahasa
-        // berikutnya. Maks 3 cadangan supaya tidak menunggu lama.
-        val cadangan = if (offline) emptyList()
-        else if (subEfektif == "id") {
-            calon.flatMap { it.subs }
-                .sortedBy { if (it.lang == "en") 0 else 1 }
-                .mapNotNull { Subtitel.urlTerjemahId(it.url) }
-                .distinct().filter { it != utama }.take(3)
-        } else {
-            calon.flatMap { it.subs }
-                .filter { it.lang == subEfektif }
-                .map { Subtitel.normalisasiUrl(it.url) }
-                .distinct().filter { it != utama }.take(3)
-        }
-        // Terjemahan pertama server bisa melewati batas ingress
-        // tunnel +-10 dtk (502) walau pekerjaan latar server
-        // lanjut dan menghangatkan cache (Mushoku Cour2 ep1
-        // 2026-12-24). Coba terakhir dijeda 40 dtk supaya cache
-        // terjemahan sempat jadi, bukan menyerah kosong selamanya.
-        val antrean = (listOf(utama to "utama") +
-            cadangan.map { it to "cadangan-vtt" } +
-            listOf(utama to "utama-ulang") +
-            listOf(utama to "utama-jeda"))
         var kodeTerakhir = 0
-        for ((url, jalur) in antrean) {
-            val (kode, hasil) = withContext(Dispatchers.IO) {
-                runCatching {
-                    if (url.startsWith("file:")) {
-                        val teks = java.io.File(
-                            url.removePrefix("file://")).readText()
-                        return@runCatching 200 to Subtitel.parseSemua(teks)
-                    }
-                    if (url.startsWith("tanam:")) {
-                        val bahasa = url.removePrefix("tanam://")
-                        val alamatVideo = calon.getOrNull(indeks)
-                            ?.url ?: ""
-                        val hasil = com.animekit.app.data.MuxMp4
-                            .bacaSubTertanam(ctx, alamatVideo, bahasa)
-                        return@runCatching 200 to hasil
-                    }
-                    if (url.startsWith("content:")) {
-                        // Sub di folder pilihan SAF dibaca lewat
-                        // izin URI dokumennya.
-                        val teks = ctx.contentResolver
-                            .openInputStream(android.net.Uri.parse(url))
-                            ?.use { it.readBytes()
-                                .toString(Charsets.UTF_8) } ?: ""
-                        return@runCatching 200 to
-                            Subtitel.parseSemua(teks)
-                    }
-                    // Terjemahan pertama server bisa +-10 dtk;
-                    // batas panggil 30 dtk, header UA persis pemutar.
-                    Katalog.http.newBuilder()
-                        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                        .build()
-                        .newCall(Request.Builder().url(url)
+        Subtitel.ulangiSampaiAda(Int.MAX_VALUE, coba = { putaran ->
+            // Pool terbaru tiap putaran: sumber yang lengkap
+            // menyusul ikut antrean tanpa membatalkan muat ini.
+            val pool = calonTerbaru
+            val idx = indeksTerbaru
+            if (pool.getOrNull(idx)?.subMenempel == true)
+                return@coba null
+            // Pilihan tersimpan tanpa trek di episode ini:
+            // Bahasa Indonesia untuk episode ini saja.
+            val subEfektif = if (pilihanSub != "id" &&
+                pool.isNotEmpty() &&
+                pool.none { c -> c.subs.any { it.lang == pilihanSub } })
+                "id" else pilihanSub
+            val utama = (when (subEfektif) {
+                // Sub Indonesia satu paket calon, cue ikut jam
+                // video; bukan Inggris cadangan apa adanya.
+                "id" -> pool.getOrNull(idx)?.subs
+                    ?.firstOrNull { it.lang == "id" }?.url
+                    ?: subIdTerbaru
+                else -> pool.getOrNull(idx)?.subs
+                    ?.firstOrNull { it.lang == subEfektif }?.url
+            })?.let { Subtitel.normalisasiUrl(it) }
+            if (utama == null) {
+                if (pool.isNotEmpty() && putaran == 0) {
+                    cues = emptyList()
+                    DebugWaktu.sub(pilihanSub, 0, 0, "tanpa-url") // DEBUG-WAKTU
+                }
+                // Calon/trek bisa lengkap menyusul: coba lagi
+                // berkala, jangan menyerah kosong seumur layar.
+                return@coba null
+            }
+            val kunci = "$pilihanSub|$utama"
+            cacheCues[kunci]?.takeIf { it.isNotEmpty() }?.let {
+                kunciCues = kunci; cues = it; return@coba it
+            }
+            if (kunciCues != kunci) {
+                kunciCues = kunci; cues = emptyList()
+            }
+            // Cadangan server: trek .vtt asli mana pun dari
+            // semua calon diterjemahkan server ke Indonesia
+            // (Inggris didahulukan), bahasa lain = trek
+            // sebahasa berikutnya. Maks 3.
+            val cadangan = if (offline) emptyList()
+            else if (subEfektif == "id") {
+                pool.flatMap { it.subs }
+                    .sortedBy { if (it.lang == "en") 0 else 1 }
+                    .mapNotNull { Subtitel.urlTerjemahId(it.url) }
+                    .distinct().filter { it != utama }.take(3)
+            } else {
+                pool.flatMap { it.subs }
+                    .filter { it.lang == subEfektif }
+                    .map { Subtitel.normalisasiUrl(it.url) }
+                    .distinct().filter { it != utama }.take(3)
+            }
+            // Langsung dari gudang seperti Cuplikan: berkas asli
+            // di dalam URL server (ASS samaran .jpeg yang server
+            // gagal ambil 502) diambil HP dengan header pemilik
+            // + Origin, diurai parseSemua, lalu diterjemahkan
+            // batch ke Indonesia bila treknya bukan Indonesia.
+            // Bahasa pilihan lain: hanya trek sebahasa, tanpa
+            // terjemah. Maks 4 trek, Inggris didahulukan.
+            val langsung = if (offline) emptyList()
+            else pool.flatMap { pemilik ->
+                pemilik.subs.map { pemilik to it } }
+                .filter { (_, trek) -> subEfektif == "id" ||
+                    trek.lang == subEfektif }
+                .sortedBy { (_, trek) -> when (trek.lang) {
+                    "en" -> 0; "id" -> 1; else -> 2 } }
+                .mapNotNull { (pemilik, trek) ->
+                    val dalam = Subtitel.sumberDalam(trek.url)
+                        ?: trek.url.takeIf {
+                            it.startsWith("http") &&
+                                !it.contains("sub-terjemah") &&
+                                !it.contains("altare.global") }
+                        ?: return@mapNotNull null
+                    Triple(pemilik, trek.lang, dalam)
+                }.distinctBy { it.third }
+                .filter { Subtitel.normalisasiUrl(it.third) != utama }
+                .take(4)
+            // Terjemahan pertama server bisa melewati batas
+            // ingress tunnel +-10 dtk (502) walau pekerjaan latar
+            // server lanjut dan menghangatkan cache: coba utama
+            // lagi sesudah jeda 40 dtk di putaran pertama.
+            val antrean = listOf(EntriAntreanSub(utama, "utama")) +
+                cadangan.map { EntriAntreanSub(it, "cadangan-vtt") } +
+                langsung.map { (pemilik, lang, url) ->
+                    EntriAntreanSub(url, "langsung",
+                        Subtitel.headerLangsung(
+                            pemilik.headers, pemilik.referer), lang)
+                } +
+                listOf(EntriAntreanSub(utama, "utama-ulang")) +
+                if (putaran == 0)
+                    listOf(EntriAntreanSub(utama, "utama-jeda"))
+                else emptyList()
+            for (entri in antrean) {
+                val (kode, mentah) = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val url = entri.url
+                        if (url.startsWith("file:")) {
+                            val teks = java.io.File(
+                                url.removePrefix("file://")).readText()
+                            return@runCatching 200 to
+                                Subtitel.parseSemua(teks)
+                        }
+                        if (url.startsWith("tanam:")) {
+                            val bahasa = url.removePrefix("tanam://")
+                            val alamatVideo = pool.getOrNull(idx)
+                                ?.url ?: ""
+                            val hasil = com.animekit.app.data.MuxMp4
+                                .bacaSubTertanam(ctx, alamatVideo, bahasa)
+                            return@runCatching 200 to hasil
+                        }
+                        if (url.startsWith("content:")) {
+                            // Sub folder pilihan SAF dibaca lewat
+                            // izin URI dokumennya.
+                            val teks = ctx.contentResolver
+                                .openInputStream(android.net.Uri.parse(url))
+                                ?.use { it.readBytes()
+                                    .toString(Charsets.UTF_8) } ?: ""
+                            return@runCatching 200 to
+                                Subtitel.parseSemua(teks)
+                        }
+                        // Batas panggil 30 dtk, header UA persis
+                        // pemutar + header pemilik trek langsung.
+                        val req = Request.Builder().url(url)
                             .header("User-Agent",
                                 "Mozilla/5.0 (Linux; Android 14) " +
                                 "AppleWebKit/537.36 (KHTML, like Gecko) " +
                                 "Chrome/149.0.0.0 Mobile Safari/537.36")
-                            .build()).execute().use { r ->
-                            r.code to if (r.isSuccessful)
-                                Subtitel.parse(r.body?.string() ?: "")
-                            else emptyList()
-                        }
-                }.getOrDefault(0 to emptyList())
+                        entri.headers.forEach { (k, v) ->
+                            req.header(k, v) }
+                        Katalog.http.newBuilder()
+                            .callTimeout(30,
+                                java.util.concurrent.TimeUnit.SECONDS)
+                            .build().newCall(req.build()).execute()
+                            .use { r ->
+                                r.code to if (r.isSuccessful)
+                                    Subtitel.parseSemua(
+                                        r.body?.string() ?: "")
+                                else emptyList()
+                            }
+                    }.getOrDefault(0 to emptyList())
+                }
+                kodeTerakhir = kode
+                var hasil = mentah
+                if (hasil.isNotEmpty() &&
+                    entri.langLangsung != null &&
+                    subEfektif == "id" &&
+                    entri.langLangsung != "id") {
+                    hasil = terjemahBatchId(hasil) ?: emptyList()
+                }
+                if (Subtitel.hasilLayak(kode, hasil)) {
+                    cacheCues[kunci] = hasil
+                    cues = hasil
+                    DebugWaktu.sub(pilihanSub, hasil.size, kode,
+                        entri.jalur) // DEBUG-WAKTU
+                    return@coba hasil
+                }
+                // 502 / 200 cue kosong / terjemah gagal: lanjut
+                // calon berikut, bukan pasang kosong.
+                if (entri.jalur == "utama" && cadangan.isEmpty() &&
+                    langsung.isEmpty()) delay(1500)
+                if (entri.jalur == "utama-ulang" && putaran == 0)
+                    delay(40000)
             }
-            kodeTerakhir = kode
-            if (hasil.isNotEmpty()) {
-                cacheCues[kunci] = hasil
-                cues = hasil
-                DebugWaktu.sub(pilihanSub, hasil.size, kode, jalur) // DEBUG-WAKTU
-                return@LaunchedEffect
-            }
-            if (jalur == "utama" && cadangan.isEmpty()) delay(1500)
-            if (jalur == "utama-ulang") delay(40000)
-        }
-        cues = emptyList()
-        DebugWaktu.sub(pilihanSub, 0, kodeTerakhir, "gagal") // DEBUG-WAKTU
+            cues = emptyList()
+            DebugWaktu.sub(pilihanSub, 0, kodeTerakhir, "gagal") // DEBUG-WAKTU
+            null
+        }, tidur = { delay(it) })
     }
 
     // Home / pindah aplikasi: jeda dan simpan posisi.
@@ -2043,18 +2128,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 sebabRes = sebabGagalRes,
                 onTutup = onKembali, onCoba = { cobaLagi() },
                 modifier = Modifier.fillMaxSize())
-            // Overlay hanya di stream bersih; stream bersub menempel tidak
-            // ditimpa overlay (sub ganda, laporan Your Name 1:12).
-            if (calon.getOrNull(indeks)?.let { !it.subMenempel } == true)
-                // Cue Indonesia digeser mengikuti timeline calon terpilih;
-                // cue Inggris milik calon itu sendiri tidak digeser.
-                OverlaySubJalan(
-                    player = player, cues = cues,
-                    geserMs = if (pilihanSub == "id")
-                        (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L,
-                    layarPenuh = layarPenuh, kontrol = kontrolTampil,
-                    latarPekat = calon.getOrNull(indeks)?.bersih == false,
-                    modifier = Modifier.align(Alignment.BottomCenter))
             // Kontrol: muncul saat ketuk, hilang sendiri 3,5 dtk saat video
             // main; selalu tampil saat jeda/memuat.
             // Animasi seek ketuk ganda pola REA: kotak 60 (potret 44),
@@ -2134,6 +2207,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onKunci = { terkunci = true; tampil = false },
                 modifier = Modifier.fillMaxSize()
                     .alpha(aKontrol))
+            // Overlay sub SESUDAH kontrol: lapisan gelap + seek
+            // kontrol tidak boleh menutup cue (potret terutama).
+            // Panel sesudah ini tetap di atas sub. Hanya stream
+            // tidak menempel; menempel tidak ditimpa (sub ganda).
+            if (calon.getOrNull(indeks)?.let { !it.subMenempel } == true)
+                // Cue Indonesia digeser mengikuti timeline calon
+                // terpilih; cue bahasa lain milik calon itu
+                // sendiri tidak digeser.
+                OverlaySubJalan(
+                    player = player, cues = cues,
+                    geserMs = if (pilihanSub == "id")
+                        (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L,
+                    layarPenuh = layarPenuh, kontrol = kontrolTampil,
+                    latarPekat = calon.getOrNull(indeks)?.bersih == false,
+                    modifier = Modifier.align(Alignment.BottomCenter))
             // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
             // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
             // seek bar saat kontrol tampil), hilang sendiri sesudah
@@ -2362,6 +2450,92 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
 }
 
+/** Satu entri antrean coba sub pemutar utama. */
+private data class EntriAntreanSub(
+    val url: String, val jalur: String,
+    val headers: Map<String, String> = emptyMap(),
+    val langLangsung: String? = null)
+
+/**
+ * Terjemahkan seluruh cue trek langsung ke Indonesia per batch
+ * (pola Cuplikan, diperluas satu episode): pintu clients5 dulu,
+ * cadangan gtx dua host, cue/waktu tidak diubah. Batch yang
+ * terisi di bawah separuh = gagal (null), pemanggil lanjut
+ * calon berikut; tidak ada Inggris apa adanya yang dipasang
+ * sebagai sub Indonesia.
+ */
+private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
+    val keluar = mutableListOf<CueSub>()
+    for (batch in Subtitel.potongBatch(cues)) {
+        val hasil = withContext(Dispatchers.IO) {
+            runCatching {
+                var terjemah: List<String?>? = null
+                runCatching {
+                    val q = batch.joinToString("&") { cue ->
+                        "q=" + java.net.URLEncoder.encode(
+                            cue.teks.replace("\n", " "), "UTF-8") }
+                    val u = "https://clients5.google.com/translate_a/t?" +
+                        "client=dict-chrome-ex&sl=auto&tl=id&" + q
+                    val teks = Katalog.http.newBuilder().callTimeout(15,
+                        java.util.concurrent.TimeUnit.SECONDS).build()
+                        .newCall(Request.Builder().url(u)
+                            .header("User-Agent", "Mozilla/5.0")
+                            .build()).execute().use { r ->
+                            if (r.isSuccessful) r.body?.string()
+                            else null }
+                    if (teks != null) {
+                        val larik = org.json.JSONArray(teks)
+                        terjemah = batch.mapIndexed { i, _ ->
+                            larik.optString(i).trim()
+                                .takeIf { it.isNotEmpty() } }
+                    }
+                }
+                if (terjemah == null ||
+                    terjemah!!.count { !it.isNullOrBlank() } * 2 <
+                        batch.size) {
+                    val gabung = batch.joinToString("\n@@@\n") {
+                        it.teks.replace("\n", " ") }
+                    for (basis in listOf(
+                        "https://translate.googleapis.com/translate_a/single?client=gtx",
+                        "https://translate.google.co.id/translate_a/single?client=gtx")) {
+                        val u = basis + "&sl=auto&tl=id&dt=t&q=" +
+                            java.net.URLEncoder.encode(gabung, "UTF-8")
+                        val teks = runCatching {
+                            Katalog.http.newBuilder().callTimeout(15,
+                                java.util.concurrent.TimeUnit.SECONDS)
+                                .build()
+                                .newCall(Request.Builder().url(u)
+                                    .header("User-Agent", "Mozilla/5.0")
+                                    .build()).execute().use { r ->
+                                    if (r.isSuccessful) r.body?.string()
+                                    else null }
+                        }.getOrNull() ?: continue
+                        val segmen = org.json.JSONArray(teks)
+                            .optJSONArray(0) ?: continue
+                        val gabungHasil = buildString {
+                            for (i in 0 until segmen.length())
+                                append(segmen.optJSONArray(i)
+                                    ?.optString(0) ?: "")
+                        }
+                        val bagian = gabungHasil
+                            .split(Regex("""\n?@@@\n?"""))
+                        terjemah = batch.mapIndexed { i, _ ->
+                            bagian.getOrNull(i)?.trim()
+                                ?.takeIf { it.isNotEmpty() } }
+                        if (terjemah!!.count {
+                                !it.isNullOrBlank() } * 2 >=
+                            batch.size) break
+                    }
+                }
+                terjemah
+            }.getOrNull()
+        } ?: return null
+        keluar += Subtitel.gabungTerjemah(batch, hasil)
+            ?: return null
+    }
+    return keluar.takeIf { it.isNotEmpty() }
+}
+
 /**
  * Overlay sub yang jalan sendiri: state posisi + loop 100 ms +
  * gambar cue, SEMUA di composable kecil ini. Sengaja dipisah dari
@@ -2390,13 +2564,13 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Posisi tetap di dekat tepi bawah video, ada atau tidak ada kontrol.
+ * Digambar sesudah kontrol; saat kontrol tampil sub naik di
+ * atas baris seek, saat hilang kembali ke tepi bawah.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
-    // Posisi tetap: tidak naik-turun mengikuti kontrol.
-    val bawah = if (layarPenuh) 24.dp else 12.dp
+    val bawah = Subtitel.jarakBawahDp(layarPenuh, kontrol).dp
     val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
     val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()

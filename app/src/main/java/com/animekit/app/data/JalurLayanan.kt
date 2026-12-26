@@ -79,6 +79,22 @@ internal fun probeStatusCepat(url: String): Boolean = try {
  */
 enum class Jalur { UTAMA, CADANGAN, CADANGAN_KEDUA, PROBE_SEBELUMNYA }
 
+/** Permintaan sub layanan sendiri. Galatnya (502/cue kosong)
+ *  TIDAK boleh dinolkan probe katalog yang sehat: katalog bisa
+ *  sehat sementara jalur sub tingkat itu gagal terus (86 Part 2
+ *  ep1 semua calon 502), dan probe sehat lama mereset hitungan
+ *  gagal tiap kali sehingga failover sub tidak pernah mencapai
+ *  ambang 3. Kegagalan sub dihitung apa adanya; 3x beruntun
+ *  pindah tingkat dan permintaan yang sama diulang di sana. */
+internal fun permintaanSub(jalur: String): Boolean =
+    jalur.contains("sub-terjemah")
+
+/** Isi sub tanpa satu pun cue: VTT NOTE saja atau kosong.
+ *  Cue VTT/SRT selalu membawa penanda waktu, ASS membawa baris
+ *  Dialogue. 200 seperti ini adalah kegagalan, bukan sukses. */
+internal fun isiSubKosong(isi: String): Boolean =
+    !isi.contains("-->") && !isi.contains("Dialogue:")
+
 /** Mesin keadaan failover murni; jam disuntik pemanggil. */
 class MesinJalur {
     companion object {
@@ -312,6 +328,27 @@ class InterceptorJalur(
             }
             return jawaban
         }
+        // 200 cue kosong (NOTE saja) pada sub = gagal tingkat
+        // ini: dihitung menuju failover, bukan sukses yang
+        // mereset hitungan. Badan diintip tanpa dikonsumsi;
+        // batas intip cukup untuk sub satu episode, badan
+        // raksasa dianggap berisi. Belum genap ambang: jawaban
+        // diteruskan, pemanggil lanjut calon berikut; genap:
+        // permintaan yang sama diulang di tingkat berikut.
+        if (jawaban.code in 200..299 &&
+            permintaanSub(permintaan.url.encodedPath) &&
+            runCatching {
+                isiSubKosong(jawaban.peekBody(4_000_000L).string())
+            }.getOrDefault(false)) {
+            val tujuan = konfirmasiAtauPindah(
+                chain, permintaan, tingkat, probe)
+            if (tujuan != null) {
+                jawaban.close()
+                return lewatTingkat(chain, permintaan, tujuan,
+                    probe = false)
+            }
+            return jawaban
+        }
         mesin.catatSukses(jam(), probe)
         return jawaban
     }
@@ -339,6 +376,11 @@ class InterceptorJalur(
         if (mesin.catatGagal(jam(), probe)) {
             return if (probe) mesin.tingkatAktif else tingkat + 1
         }
+        // Sub: jangan konfirmasi probe katalog. Probe sehat
+        // akan mereset hitungan gagal sub (catatSukses) tiap
+        // kali, failover tidak pernah genap 3. Biarkan hitungan
+        // sub menumpuk sampai ambang, lalu pindah tingkat.
+        if (permintaanSub(permintaan.url.encodedPath)) return null
         if (!mesin.klaimKonfirmasi(jam())) return null
         var hidup = false
         var ke = 0

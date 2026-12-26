@@ -509,6 +509,92 @@ class UjiJalurLayananTest {
     }
 
     @Test
+    fun sub502TigaKaliPindahWalauKatalogSehat() {
+        // 86 Part 2 ep1: katalog utama sehat, sub 502 semua
+        // calon. Probe katalog sehat tidak boleh menolkan
+        // hitungan gagal sub; 3x 502 = pindah, permintaan
+        // ketiga yang sama dilayani tingkat berikut.
+        var sekarang = 11_000_000L
+        val kunjungan = mutableListOf<String>()
+        val interceptor = InterceptorJalur(
+            hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
+            jam = { sekarang },
+            probeCepat = { true }, tidur = {})
+        fun mintaSub(): Response {
+            val req = Request.Builder()
+                .url("https://utama.contoh/api/sub-terjemah?u=x&tl=id")
+                .build()
+            return interceptor.intercept(RantaiPalsu(req) { r ->
+                kunjungan += r.url.host + r.url.encodedPath
+                if (r.url.host == "utama.contoh") jawaban(r, 502)
+                else jawaban(r, 200,
+                    "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHalo\n")
+            })
+        }
+        mintaSub().use { assertEquals(502, it.code) }
+        sekarang += 1_000L
+        mintaSub().use { assertEquals(502, it.code) }
+        assertFalse(interceptor.mesin.diCadangan)
+        sekarang += 1_000L
+        mintaSub().use {
+            assertEquals(200, it.code)
+            assertTrue(it.body!!.string().contains("Halo"))
+        }
+        assertTrue(interceptor.mesin.diCadangan)
+        // Tanpa probe katalog-status sama sekali untuk sub.
+        assertEquals(
+            listOf(
+                "utama.contoh/api/sub-terjemah",
+                "utama.contoh/api/sub-terjemah",
+                "utama.contoh/api/sub-terjemah",
+                "kedua.contoh/api/sub-terjemah"),
+            kunjungan)
+    }
+
+    @Test
+    fun sub200CueKosongTigaKaliPindahTingkat() {
+        // 200 NOTE saja (cue 0) adalah kegagalan sub: dihitung
+        // menuju failover, bukan sukses penol hitungan. Badan
+        // jawaban pertama tetap utuh untuk pemanggil.
+        var sekarang = 12_000_000L
+        val kunjungan = mutableListOf<String>()
+        val interceptor = InterceptorJalur(
+            hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
+            hostKetiga = "ketiga.contoh",
+            jam = { sekarang },
+            probeCepat = { true }, tidur = {})
+        fun mintaSub(): Response {
+            val req = Request.Builder()
+                .url("https://utama.contoh/api/sub-terjemah?u=y&tl=id")
+                .build()
+            return interceptor.intercept(RantaiPalsu(req) { r ->
+                kunjungan += r.url.host + r.url.encodedPath
+                if (r.url.host == "utama.contoh")
+                    jawaban(r, 200, "WEBVTT\n\nNOTE kosong\n")
+                else jawaban(r, 200,
+                    "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHalo\n")
+            })
+        }
+        mintaSub().use {
+            assertEquals(200, it.code)
+            assertTrue(it.body!!.string().contains("NOTE kosong"))
+        }
+        sekarang += 1_000L
+        mintaSub().close()
+        assertFalse(interceptor.mesin.diCadangan)
+        sekarang += 1_000L
+        mintaSub().use {
+            assertEquals(200, it.code)
+            assertTrue(it.body!!.string().contains("Halo"))
+        }
+        assertTrue(interceptor.mesin.diCadangan)
+        assertEquals(4, kunjungan.size)
+        assertEquals("kedua.contoh/api/sub-terjemah",
+            kunjungan.last())
+    }
+
+    @Test
     fun hostLainTidakDisentuh() {
         val interceptor = InterceptorJalur(
             hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
