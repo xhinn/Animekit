@@ -1281,7 +1281,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             return@LaunchedEffect
         }
         var kodeTerakhir = 0
-        Subtitel.ulangiSampaiAda(Int.MAX_VALUE, coba = { putaran ->
+        Subtitel.ulangiSampaiAda(Int.MAX_VALUE, coba = coba@{ putaran ->
             // Pool terbaru tiap putaran: sumber yang lengkap
             // menyusul ikut antrean tanpa membatalkan muat ini.
             val pool = calonTerbaru
