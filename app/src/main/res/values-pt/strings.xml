@@ -94,7 +94,7 @@
     <string name="tema_imajinasi">Além da imaginação</string>
     <string name="tema_sihir">Mundos mágicos irresistíveis</string>
     <string name="tema_maraton">Hora da maratona</string>
-    <string name="tema_romantis">Não consigo esconder meus sentimentos por você!</string>
+    <string name="tema_romantis">Não consigo esconder meus sentimentos por você</string>
     <string name="tema_sekolah">Dias de escola, memórias preciosas</string>
     <string name="tema_olahraga">Competição acirrada</string>
     <string name="katalog_gagal">Falha ao carregar. Verifique a conexão.</string>
@@ -202,7 +202,7 @@
     <string name="ketentuan">Termos</string>
     <string name="kebijakan_privasi">Política de privacidade</string>
     <string name="pengaturan_notifikasi">Configurações de notificações</string>
-    <string name="izinkan_notifikasi_judul">Permita as notificações do dispositivo!</string>
+    <string name="izinkan_notifikasi_judul">Permita as notificações do dispositivo</string>
     <string name="ke_pengaturan">Ir para configurações</string>
     <string name="pembaruan_konten">Atualizações de conteúdo</string>
     <string name="acara_manfaat">Eventos e benefícios</string>
@@ -372,4 +372,6 @@
     <string name="keluar_akun_judul">Sair da conta?</string>
     <string name="keluar_akun_ket">Os dados neste telefone são mantidos.</string>
     <string name="akun_google">Conta do Google</string>
+    <string name="masuk_sekarang">Entrar agora</string>
+    <string name="pustaka_ajakan_masuk">Entre para ver seu histórico</string>
 </resources>

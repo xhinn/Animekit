@@ -94,7 +94,7 @@
     <string name="tema_imajinasi">कल्पना से परे</string>
     <string name="tema_sihir">जादुई दुनिया</string>
     <string name="tema_maraton">मैराथन का समय</string>
-    <string name="tema_romantis">तुम्हारे लिए अपनी भावनाएँ छिपा नहीं सकता!</string>
+    <string name="tema_romantis">तुम्हारे लिए अपनी भावनाएँ छिपा नहीं सकता</string>
     <string name="tema_sekolah">स्कूल के दिन, अनमोल यादें</string>
     <string name="tema_olahraga">कड़ी प्रतिस्पर्धा</string>
     <string name="katalog_gagal">लोड नहीं हुआ। कनेक्शन जाँचें।</string>
@@ -202,7 +202,7 @@
     <string name="ketentuan">शर्तें</string>
     <string name="kebijakan_privasi">गोपनीयता नीति</string>
     <string name="pengaturan_notifikasi">सूचना सेटिंग्स</string>
-    <string name="izinkan_notifikasi_judul">डिवाइस सूचनाएँ अनुमति दें!</string>
+    <string name="izinkan_notifikasi_judul">डिवाइस सूचनाएँ अनुमति दें</string>
     <string name="ke_pengaturan">सेटिंग्स पर जाएँ</string>
     <string name="pembaruan_konten">सामग्री अपडेट</string>
     <string name="acara_manfaat">इवेंट और लाभ</string>
@@ -372,4 +372,6 @@
     <string name="keluar_akun_judul">साइन आउट करें?</string>
     <string name="keluar_akun_ket">इस फ़ोन का डेटा बना रहेगा।</string>
     <string name="akun_google">Google खाता</string>
+    <string name="masuk_sekarang">अभी लॉग इन करें</string>
+    <string name="pustaka_ajakan_masuk">अपना इतिहास देखने के लिए लॉग इन करें</string>
 </resources>

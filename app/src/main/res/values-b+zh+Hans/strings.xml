@@ -94,7 +94,7 @@
     <string name="tema_imajinasi">超越想象</string>
     <string name="tema_sihir">难以抗拒的魔法世界</string>
     <string name="tema_maraton">追番时间</string>
-    <string name="tema_romantis">无法隐藏对你的感情！</string>
+    <string name="tema_romantis">无法隐藏对你的感情</string>
     <string name="tema_sekolah">校园时光，珍贵回忆</string>
     <string name="tema_olahraga">激烈对决</string>
     <string name="katalog_gagal">加载失败，请检查网络。</string>
@@ -202,7 +202,7 @@
     <string name="ketentuan">条款</string>
     <string name="kebijakan_privasi">隐私政策</string>
     <string name="pengaturan_notifikasi">通知设置</string>
-    <string name="izinkan_notifikasi_judul">请允许设备通知！</string>
+    <string name="izinkan_notifikasi_judul">请允许设备通知</string>
     <string name="ke_pengaturan">前往设置</string>
     <string name="pembaruan_konten">内容更新</string>
     <string name="acara_manfaat">活动与福利</string>
@@ -372,4 +372,6 @@
     <string name="keluar_akun_judul">退出登录？</string>
     <string name="keluar_akun_ket">本机数据会保留。</string>
     <string name="akun_google">Google 账号</string>
+    <string name="masuk_sekarang">立即登录</string>
+    <string name="pustaka_ajakan_masuk">登录即可查看观看记录</string>
 </resources>

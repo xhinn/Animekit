@@ -6,6 +6,50 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #025 Rapikan halaman Detail
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Rapikan
+- Perubahan:
+  - Panah kembali dihapus (menumpuk di atas My List saat digulir); kembali lewat tombol/geser HP
+  - Status bar tetap transparan (pengguna menolak latar hitam)
+  - Ikon unduh tiap episode 24 dp dalam kolom 48 dp, lurus dengan ikon unduh semua
+- File: ui/LayarDetail.kt
+- Sengaja tidak diubah: #019 header Detail stabil tidak berkedip, badge LAST, thumbnail episode
+
+## #024 Kualitas unduhan bawaan Otomatis
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Bawaan Auto, jangan 720
+- Perubahan:
+  - Bawaan Otomatis: tertinggi tersedia di bawah batas jaringan (tanpa batas: Wi-Fi 1080p, seluler 720p)
+  - Simpanan 720 lama dipindah sekali ke Otomatis; dialog hanya menyimpan bila kualitas diketuk
+- File: data/Simpanan.kt, ui/LayarUnduhan.kt, ui/LayarLain.kt
+
+## #023 Tanpa tanda seru
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Tulisan di atas tombol login tanpa "!" dan konsisten
+- Perubahan: tanda seru dihapus dari teks aplikasi di 11 berkas string
+- File: res/values*/strings.xml
+
+## #022 Pustaka meminta masuk
+- Tanggal: 2026-12-26
+- Oleh: Claude (zip ringkas), digabung selektif
+- Status: selesai (menunggu bukti HP)
+- Permintaan pengguna: Pustaka seperti contoh, isi hanya muncul saat sudah masuk, warna tidak diikuti
+- Perubahan:
+  - Belum masuk: ikon, ajakan, tombol Masuk (Google) di tab Terakhir Ditonton, Daftar Saya, Dinilai
+  - Tab Unduhan tetap terbuka tanpa akun
+  - Judul Library dan semua halaman pengaturan seragam di kiri atas (KepalaHalaman), tanpa tombol panah kembali
+  - Data lokal tidak dihapus; kunci string 371 -> 373 per bahasa
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Cara memeriksa: Keluar akun, buka Pustaka; masuk, isi kembali tampil
+- Sengaja tidak diubah: #015 Cari tidak melompat dan Terakhir Ditonton tanpa sel kosong
+
 ## #021 Gaya ringkas di semua pengaturan, subtitel Ikuti Sistem
 - Tanggal: 2026-12-26
 - Oleh: Claude (zip ringkas), digabung selektif

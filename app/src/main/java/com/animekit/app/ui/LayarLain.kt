@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.filled.Person
@@ -406,6 +407,14 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val favorit = remember { Simpanan.favorit(ctx) }
     val progres = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     val nilai = remember { Simpanan.semuaNilai(ctx) }
+    // Riwayat, Daftar Saya, dan Dinilai hanya tampil sesudah masuk.
+    // Unduhan tetap terbuka supaya bisa ditonton tanpa akun.
+    var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
+    DisposableEffect(Unit) {
+        val lepas = MasukGoogle.amati(ctx) { profil = it }
+        onDispose { lepas() }
+    }
+    val (sibukGoogle, masukGoogle) = aksiMasukGoogle { profil = it }
     val tabNama = listOf(R.string.terakhir_ditonton, R.string.daftar_saya,
         R.string.unduhan, R.string.dinilai)
     // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
@@ -415,11 +424,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         snapshotFlow { pagerPustaka.currentPage }.collect { onTab(it) }
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        // Pola REA Laftel Library: judul 16 bold tengah, padding 12.
-        Text(stringResource(R.string.nav_pustaka), color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-            textAlign = TextAlign.Center, maxLines = 1,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        KepalaHalaman(stringResource(R.string.nav_pustaka))
         // Tab REA: bar 44, teks 14 bold, jarak 24, garis aktif 2 selebar teks.
         LazyRow(Modifier.height(44.dp),
             contentPadding = PaddingValues(horizontal = 16.dp)) {
@@ -442,7 +447,9 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         HorizontalPager(pagerPustaka, Modifier.fillMaxSize()) { halamanTab ->
         Column(Modifier.fillMaxSize()) {
-        when (halamanTab) {
+        if (profil == null && halamanTab != 2)
+            AjakanMasuk(sibukGoogle, masukGoogle)
+        else when (halamanTab) {
             0 -> {
                 // Judul yang sudah hilang dari katalog tidak dihitung dan
                 // tidak meninggalkan sel kosong di kisi.
@@ -554,6 +561,31 @@ private fun Kosong(teks: String, unduhan: Boolean = false) {
         Spacer(Modifier.height(8.dp))
         Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp,
             textAlign = TextAlign.Center)
+    }
+}
+
+/** Tampilan Pustaka saat belum masuk: ikon, ajakan, tombol. */
+@Composable
+private fun AjakanMasuk(sibuk: Boolean, onMasuk: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Outlined.LibraryAdd, null, tint = Color(0xFFABABAB),
+            modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.pustaka_ajakan_masuk),
+            color = Color(0xFFABABAB), fontSize = 14.sp,
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.height(48.dp).clip(RoundedCornerShape(4.dp))
+            .background(Putih).clickable(enabled = !sibuk) { onMasuk() }
+            .padding(horizontal = 24.dp), Alignment.Center) {
+            Text(stringResource(
+                if (sibuk) R.string.masuk_google_sibuk
+                else R.string.masuk_sekarang),
+                color = Hitam, fontWeight = FontWeight.Bold,
+                fontSize = 15.sp)
+        }
     }
 }
 
@@ -788,15 +820,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     var otomatis by remember { mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
     var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
-            Text(stringResource(R.string.putar), color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 16.sp, lineHeight = 24.sp,
-                modifier = Modifier.align(Alignment.Center))
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        KepalaHalaman(stringResource(R.string.putar))
         Spacer(Modifier.height(8.dp))
         BarisSaklarAkun(Icons.Filled.PlayArrow, stringResource(R.string.putar_otomatis_berikut),
             otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
@@ -881,7 +905,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
-        KepalaPengaturan(stringResource(R.string.bahasa), onKembali)
+        KepalaHalaman(stringResource(R.string.bahasa))
         Spacer(Modifier.height(8.dp))
         BarisRingkas(stringResource(R.string.bahasa_aplikasi),
             namaAplikasi.firstOrNull { it.first == aplikasi }?.second
@@ -895,17 +919,15 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     }
 }
 
+/** Kepala halaman seragam: judul di kiri atas, tanpa tombol
+ *  panah. Kembali lewat tombol/geser kembali HP (BackHandler). */
 @Composable
-private fun KepalaPengaturan(judul: String, onKembali: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack,
-            stringResource(R.string.kembali), tint = Putih,
-            modifier = Modifier.align(Alignment.CenterStart)
-                .padding(start = 4.dp).size(48.dp)
-                .clickable { onKembali() }.padding(12.dp))
+private fun KepalaHalaman(judul: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp)
+        .padding(horizontal = 16.dp), Alignment.CenterStart) {
         Text(judul, color = Putih, fontWeight = FontWeight.Bold,
-            fontSize = 16.sp, lineHeight = 24.sp,
-            modifier = Modifier.align(Alignment.Center))
+            fontSize = 16.sp, lineHeight = 24.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
 }
@@ -934,7 +956,7 @@ private fun <T> LayarPilihan(judul: String, opsi: List<Pair<T, String>>,
     BackHandler { onKembali() }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())) {
-        KepalaPengaturan(judul, onKembali)
+        KepalaHalaman(judul)
         Spacer(Modifier.height(8.dp))
         opsi.forEach { (kode, nama) ->
             BarisPilihanBahasaAkun(nama, kode == terpilih) {
@@ -964,13 +986,15 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
     val tanpaBatas = stringResource(R.string.tanpa_batas)
+    val otomatis = stringResource(R.string.otomatis)
     fun namaKualitas(k: Int) = if (k == 0) tanpaBatas else "${k}p"
     val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
     val tutup = { buka = "" }
     when (buka) {
         "kualitas" -> {
             LayarPilihan(stringResource(R.string.kualitas_unduhan_bawaan),
-                listOf(1080, 720, 480).map { it to namaKualitas(it) },
+                listOf(0, 1080, 720, 480).map {
+                    it to if (it == 0) otomatis else "${it}p" },
                 kualitas, tutup) {
                 kualitas = it; Simpanan.ubahKualitasUnduhan(ctx, it)
             }
@@ -995,17 +1019,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali),
-                tint = Putih,
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 16.dp).size(24.dp)
-                    .clickable { onKembali() })
-            Text(stringResource(R.string.unduhan), color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 16.sp, lineHeight = 24.sp,
-                modifier = Modifier.align(Alignment.Center))
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        KepalaHalaman(stringResource(R.string.unduhan))
         Spacer(Modifier.height(8.dp))
         BarisSaklarAkun(Icons.Filled.Download,
             stringResource(R.string.unduh_wifi_saja_judul), wifiSaja) { v ->
@@ -1020,7 +1034,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                 }
         }
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
-            namaKualitas(kualitas)) { buka = "kualitas" }
+            if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
         Spacer(Modifier.height(12.dp))
         // Batas kualitas Otomatis per jaringan: manual di
         // pemutar tetap persis, batas ini hanya plafon
@@ -1307,15 +1321,7 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
     val izin = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { aturNotif(it); if (!it) bukaPengaturan() }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
-                modifier = Modifier.align(Alignment.CenterStart)
-                    .padding(start = 4.dp).size(48.dp).clickable { onKembali() }.padding(12.dp))
-            Text(stringResource(R.string.pengaturan_notifikasi), color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 16.sp, lineHeight = 24.sp,
-                modifier = Modifier.align(Alignment.Center))
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(26.dp))
             Text(stringResource(R.string.izinkan_notifikasi_judul),

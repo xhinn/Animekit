@@ -95,7 +95,7 @@
     <string name="tema_imajinasi">Melampaui Imajinasi</string>
     <string name="tema_sihir">Dunia Sihir yang Tak Tertahankan</string>
     <string name="tema_maraton">Saatnya Maraton</string>
-    <string name="tema_romantis">Tak Bisa Menyembunyikan Perasaanku Padamu!</string>
+    <string name="tema_romantis">Tak Bisa Menyembunyikan Perasaanku Padamu</string>
     <string name="tema_sekolah">Masa Sekolah, Kenangan Berharga</string>
     <string name="tema_olahraga">Persaingan Sengit dalam Pertandingan</string>
     <string name="katalog_gagal">Gagal memuat. Periksa koneksi.</string>
@@ -203,7 +203,7 @@
     <string name="ketentuan">Ketentuan</string>
     <string name="kebijakan_privasi">Kebijakan Privasi</string>
     <string name="pengaturan_notifikasi">Pengaturan Notifikasi</string>
-    <string name="izinkan_notifikasi_judul">Izinkan notifikasi perangkat!</string>
+    <string name="izinkan_notifikasi_judul">Izinkan notifikasi perangkat</string>
     <string name="ke_pengaturan">Ke Pengaturan</string>
     <string name="pembaruan_konten">Pembaruan Konten</string>
     <string name="acara_manfaat">Acara dan manfaat</string>
@@ -373,4 +373,6 @@
     <string name="keluar_akun_judul">Keluar dari akun?</string>
     <string name="keluar_akun_ket">Data di HP ini tetap tersimpan.</string>
     <string name="akun_google">Akun Google</string>
+    <string name="masuk_sekarang">Masuk sekarang</string>
+    <string name="pustaka_ajakan_masuk">Masuk untuk melihat riwayatmu</string>
 </resources>

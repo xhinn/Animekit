@@ -240,16 +240,35 @@ object Simpanan {
             if (batas in listOf(1080, 720, 480)) batas else 0).apply()
 
     // Kualitas unduhan pilihan penonton, tidak dikunci 720p:
-    // 480/720/1080, pilihan terakhir diingat. Awal 720p.
+    // 0 (Otomatis, bawaan)/480/720/1080, pilihan terakhir diingat.
     fun kualitasUnduhan(ctx: Context): Int {
-        val v = prefs(ctx).getInt("kualitasUnduhan", 720)
-        return if (v in listOf(480, 720, 1080)) v else 720
+        // Sekali saja: 720 lama ditulis otomatis oleh dialog unduh,
+        // kembalikan ke Otomatis.
+        val p = prefs(ctx)
+        if (!p.getBoolean("unduhMigrasiOtomatis", false)) {
+            val e = p.edit().putBoolean("unduhMigrasiOtomatis", true)
+            if (p.getInt("kualitasUnduhan", 0) == 720)
+                e.remove("kualitasUnduhan")
+            e.apply()
+        }
+        val v = p.getInt("kualitasUnduhan", 0)
+        return if (v in listOf(480, 720, 1080)) v else 0
     }
 
     fun ubahKualitasUnduhan(ctx: Context, kualitas: Int) =
-        prefs(ctx).edit().putInt("kualitasUnduhan",
-            if (kualitas in listOf(480, 720, 1080)) kualitas else 720)
+        prefs(ctx).edit().putBoolean("unduhMigrasiOtomatis", true)
+            .putInt("kualitasUnduhan",
+                if (kualitas in listOf(480, 720, 1080)) kualitas else 0)
             .apply()
+
+    /** Otomatis: tertinggi yang tersedia di bawah batas jaringan.
+     *  Tanpa batas, Wi-Fi sampai 1080p dan seluler sampai 720p. */
+    fun kualitasUnduhOtomatis(tersedia: Set<Int>, wifi: Boolean,
+                              batas: Int): Int {
+        val plafon = if (batas > 0) batas else if (wifi) 1080 else 720
+        return tersedia.filter { it <= plafon }.maxOrNull()
+            ?: tersedia.minOrNull() ?: plafon
+    }
 
     // Unduhan hanya lewat Wi-Fi, bawaan menyala supaya kuota
     // seluler penonton global tidak habis diam-diam.

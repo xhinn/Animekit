@@ -428,8 +428,10 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     var tersedia by remember {
         mutableStateOf<Map<String, Map<Int, Long>>>(emptyMap()) }
     var subTersedia by remember { mutableStateOf<List<String>>(emptyList()) }
-    var kualitas by remember {
+    // 0 = Otomatis (bawaan).
+    var pilihanKualitas by remember {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
+    var kualitasDiketuk by remember { mutableStateOf(false) }
     var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
     var wifiSaja by remember {
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
@@ -482,14 +484,18 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         // Jepang apa adanya di dialog, pilihan global tidak dihapus
         // sampai penonton benar menekan unduh.
         if (audio !in hasil && "ja" in hasil) audio = "ja"
-        if (kualitas !in (hasil[audio] ?: emptyMap()))
-            kualitas = listOf(720, 480, 1080)
-                .firstOrNull { it in (hasil[audio] ?: emptyMap()) }
-                ?: kualitas
+        if (pilihanKualitas !in (hasil[audio] ?: emptyMap()))
+            pilihanKualitas = 0
         memuat = false
     }
 
     val kualitasAudio = tersedia[audio] ?: emptyMap()
+    val wifiDipakai = wifiSaja || PengelolaUnduhan.adaWifi(ctx)
+    val kualitasOtomatis = Simpanan.kualitasUnduhOtomatis(
+        kualitasAudio.keys, wifiDipakai,
+        Simpanan.batasKualitasJaringan(ctx, wifiDipakai))
+    val kualitas = if (pilihanKualitas == 0) kualitasOtomatis
+        else pilihanKualitas
     val perkiraanSatu = kualitasAudio[kualitas] ?: 0L
     val perkiraanTotal = perkiraanSatu * episodeList.size
     val ruang = PengelolaUnduhan.ruangKosong(ctx)
@@ -524,6 +530,12 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                     Text(galat, color = Putih, fontSize = 13.sp)
                 } else {
                     Text(androidx.compose.ui.res.stringResource(R.string.kualitas), color = TintaLembut, fontSize = 12.sp)
+                    BarisPilihUnduh(
+                        label = androidx.compose.ui.res.stringResource(
+                            R.string.otomatis_kualitas, kualitasOtomatis),
+                        dipilih = pilihanKualitas == 0,
+                        aktif = true) {
+                        pilihanKualitas = 0; kualitasDiketuk = true }
                     listOf(480, 720, 1080).forEach { k ->
                         val ada = k in kualitasAudio
                         BarisPilihUnduh(
@@ -534,8 +546,9 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                                         " " + androidx.compose.ui.res.stringResource(R.string.per_episode)
                                     else ""
                             else " · " + androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
-                            dipilih = kualitas == k,
-                            aktif = ada) { kualitas = k }
+                            dipilih = pilihanKualitas == k,
+                            aktif = ada) {
+                            pilihanKualitas = k; kualitasDiketuk = true }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(androidx.compose.ui.res.stringResource(R.string.audio), color = TintaLembut, fontSize = 12.sp)
@@ -547,11 +560,8 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                             androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
                         audio == "en", aktif = "en" in tersedia) {
                         audio = "en"
-                        if (kualitas !in (tersedia["en"] ?: emptyMap()))
-                            kualitas = listOf(720, 480, 1080)
-                                .firstOrNull {
-                                    it in (tersedia["en"] ?: emptyMap())
-                                } ?: kualitas
+                        if (pilihanKualitas !in (tersedia["en"] ?: emptyMap()))
+                            pilihanKualitas = 0
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(androidx.compose.ui.res.stringResource(R.string.subtitel_tertanam), color = TintaLembut,
@@ -622,7 +632,8 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                 if (Build.VERSION.SDK_INT >= 33) runCatching {
                     izinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                Simpanan.ubahKualitasUnduhan(ctx, kualitas)
+                if (kualitasDiketuk)
+                    Simpanan.ubahKualitasUnduhan(ctx, pilihanKualitas)
                 Simpanan.ubahBahasaAudio(ctx, audio)
                 Simpanan.ubahWifiSajaUnduhan(ctx, wifiSaja)
                 Simpanan.ubahPilihanSubUnduhan(ctx, pilihanSub)

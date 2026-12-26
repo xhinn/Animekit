@@ -94,7 +94,7 @@
     <string name="tema_imajinasi">상상을 넘어</string>
     <string name="tema_sihir">매혹적인 마법 세계</string>
     <string name="tema_maraton">정주행 시간</string>
-    <string name="tema_romantis">너를 향한 마음을 숨길 수 없어!</string>
+    <string name="tema_romantis">너를 향한 마음을 숨길 수 없어</string>
     <string name="tema_sekolah">학교 시절, 소중한 추억</string>
     <string name="tema_olahraga">치열한 경기</string>
     <string name="katalog_gagal">불러오지 못했습니다. 연결을 확인하세요.</string>
@@ -202,7 +202,7 @@
     <string name="ketentuan">약관</string>
     <string name="kebijakan_privasi">개인정보 처리방침</string>
     <string name="pengaturan_notifikasi">알림 설정</string>
-    <string name="izinkan_notifikasi_judul">기기 알림을 허용하세요!</string>
+    <string name="izinkan_notifikasi_judul">기기 알림을 허용하세요</string>
     <string name="ke_pengaturan">설정으로 이동</string>
     <string name="pembaruan_konten">콘텐츠 업데이트</string>
     <string name="acara_manfaat">이벤트 및 혜택</string>
@@ -372,4 +372,6 @@
     <string name="keluar_akun_judul">로그아웃하시겠습니까?</string>
     <string name="keluar_akun_ket">이 기기의 데이터는 유지됩니다.</string>
     <string name="akun_google">Google 계정</string>
+    <string name="masuk_sekarang">지금 로그인</string>
+    <string name="pustaka_ajakan_masuk">로그인하고 시청 기록을 확인하세요</string>
 </resources>

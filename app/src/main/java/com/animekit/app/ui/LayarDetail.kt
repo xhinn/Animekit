@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -279,11 +277,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
         }
-        Box(Modifier.statusBarsPadding().padding(14.dp).size(42.dp)
-            .clickable { onKembali() }, Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali), tint = Putih,
-                modifier = Modifier.size(24.dp))
-        }
+        // Tanpa panah kembali: kembali lewat tombol/geser HP.
     }
 }
 
@@ -377,14 +371,16 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                         it.status == com.animekit.app.data.StatusUnduhan.ANTRE ||
                         it.status ==
                             com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
+                // Selebar ikon kepala (48) supaya lurus satu kolom.
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { onUnduh(listOf(ep)) }
-                        .padding(4.dp)) {
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.size(48.dp)
+                        .clickable { onUnduh(listOf(ep)) }) {
                     Icon(if (selesaiEp) Icons.Filled.Check
                         else Icons.Filled.Download,
                         stringResource(if (selesaiEp) R.string.sudah_diunduh
                         else R.string.unduh_episode_label),
-                        tint = Putih, modifier = Modifier.size(20.dp))
+                        tint = Putih, modifier = Modifier.size(24.dp))
                     if (jalanEp != null) Text(
                         "${(jalanEp.progres * 100).toInt()}%",
                         color = TintaLembut, fontSize = 10.sp)

@@ -94,7 +94,7 @@
     <string name="tema_imajinasi">ما وراء الخيال</string>
     <string name="tema_sihir">عوالم سحرية لا تُقاوم</string>
     <string name="tema_maraton">وقت المشاهدة المتواصلة</string>
-    <string name="tema_romantis">لا أستطيع إخفاء مشاعري تجاهك!</string>
+    <string name="tema_romantis">لا أستطيع إخفاء مشاعري تجاهك</string>
     <string name="tema_sekolah">أيام المدرسة، ذكريات ثمينة</string>
     <string name="tema_olahraga">منافسة شرسة</string>
     <string name="katalog_gagal">تعذّر التحميل. تحقق من الاتصال.</string>
@@ -202,7 +202,7 @@
     <string name="ketentuan">الشروط</string>
     <string name="kebijakan_privasi">سياسة الخصوصية</string>
     <string name="pengaturan_notifikasi">إعدادات الإشعارات</string>
-    <string name="izinkan_notifikasi_judul">اسمح بإشعارات الجهاز!</string>
+    <string name="izinkan_notifikasi_judul">اسمح بإشعارات الجهاز</string>
     <string name="ke_pengaturan">الذهاب إلى الإعدادات</string>
     <string name="pembaruan_konten">تحديثات المحتوى</string>
     <string name="acara_manfaat">الفعاليات والمزايا</string>
@@ -372,4 +372,6 @@
     <string name="keluar_akun_judul">تسجيل الخروج؟</string>
     <string name="keluar_akun_ket">تبقى البيانات على هذا الهاتف.</string>
     <string name="akun_google">حساب Google</string>
+    <string name="masuk_sekarang">سجّل الدخول الآن</string>
+    <string name="pustaka_ajakan_masuk">سجّل الدخول لعرض سجلك</string>
 </resources>
