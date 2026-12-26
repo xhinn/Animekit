@@ -378,9 +378,12 @@ private fun hitungJudulDasar(judul: String): String {
         // "… the final season/chapter(s) [part N]".
         val tanpaPart = buangAkhiranAngka(t, "part") ?: t
         for (akhiran in arrayOf(
-            " the final season", " the final chapters",
-            " the final chapter", " final season",
-            " final chapters", " final chapter",
+            " the" + " final" + " season",
+            " the" + " final" + " chapters",
+            " the" + " final" + " chapter",
+            " final" + " season",
+            " final" + " chapters",
+            " final" + " chapter",
         )) {
             if (tanpaPart.endsWith(akhiran) &&
                 tanpaPart.length > akhiran.length) {
@@ -395,8 +398,9 @@ private fun hitungJudulDasar(judul: String): String {
         }
         if (berubah) continue
         for (akhiran in arrayOf(
-            " 2nd season", " 3rd season", " 4th season",
-            " 5th season", " 6th season",
+            " 2nd" + " season", " 3rd" + " season",
+            " 4th" + " season", " 5th" + " season",
+            " 6th" + " season",
         )) {
             if (t.endsWith(akhiran) && t.length > akhiran.length) {
                 t = t.dropLast(akhiran.length).trim()
