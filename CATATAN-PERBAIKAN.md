@@ -6,6 +6,18 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #049 Beranda tidak loncat saat aplikasi ditutup dan dibuka
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Halaman Beranda loncat saat buka tutup aplikasi
+- Perubahan:
+  - Kerangka tampil sampai susunan Beranda siap
+  - Episode Terbaru dan Donghua langsung dibaca dari simpanan HP
+  - Item daftar dan halaman banner diberi kunci stabil
+- File: ui/Aplikasi.kt
+- Cara memeriksa: tutup dari aplikasi terbaru lalu buka; gulir, tekan Home, buka lagi
+
 ## #048 Terapkan penuh zip 80
 - Tanggal: 2026-12-27
 - Status: diterapkan penuh atas perintah pengguna, menunggu bukti HP
