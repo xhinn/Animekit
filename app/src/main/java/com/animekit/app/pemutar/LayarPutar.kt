@@ -2378,32 +2378,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         if (!layarPenuh && !pip) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
-            // Info rapi zip28: judul tegas, episode, chip meta+genre
-            // digeser samping, sinopsis kartu. Tombol Episode
-            // Berikutnya tetap ada (zip28 menghapusnya, ditolak).
-            Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_nomor, episode), color = TintaLembut, fontSize = 15.sp)
-            Spacer(Modifier.height(12.dp))
-            val meta = remember(judul) {
-                buildList<String> {
-                    if (judul.skor > 0) add("\u2605 %.1f".format(judul.skor))
-                    if (judul.tahun > 0) add(judul.tahun.toString())
-                    if (judul.format.isNotBlank()) add(labelFormat(ctx, judul.format))
-                    if (judul.status.isNotBlank()) add(labelStatus(ctx, judul.status))
-                }.filter { it.isNotBlank() }
-            }
-            val genre = remember(judul) { judul.genre.take(3).map { labelGenre(ctx, it) } }
-            if (meta.isNotEmpty() || genre.isNotEmpty())
-                Row(Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    meta.forEachIndexed { idx, t ->
-                        ChipInfo(t, sorot = idx == 0 && judul.skor > 0) }
-                    genre.forEach { ChipInfo(it, sorot = false) }
-                }
-            Spacer(Modifier.height(16.dp))
             judul.episodeSesudah(episode)?.let { berikut ->
                 Row(Modifier.fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(4.dp)).background(Putih)
@@ -2416,28 +2390,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(16.dp))
-            }
-            val sinopsis = remember(judul.id, judul.sinopsisDasar,
-                    judul.bahasaDasar) {
-                    com.animekit.app.data.sinopsisEnglish(judul)
-                        ?.let { bersihSinopsisPutar(it) } ?: "" }
-            if (sinopsis.isNotBlank()) {
-                var buka by remember { mutableStateOf(false) }
-                val panjang = sinopsis.length > 90
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .animateContentSize()
-                    .clickable(enabled = panjang) { buka = !buka }) {
-                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.sinopsis), color = Putih, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(sinopsis, fontSize = 14.sp, lineHeight = 22.sp, color = Color(0xFFC9C9CE),
-                        maxLines = if (buka || !panjang) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis)
-                    if (panjang) Text(ctx.getString(if (buka)
-                        com.animekit.app.R.string.sembunyikan
-                        else com.animekit.app.R.string.selengkapnya),
-                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 8.dp))
-                }
             }
             Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp)
                 .background(Color(0x1FFFFFFF)))

@@ -6,6 +6,18 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #047 Ringkas pemutar dan posisi gulir
+- Tanggal: 2026-12-27
+- Status: digabung selektif ke HEAD segar, menunggu bukti HP
+- Perubahan: info judul/sinopsis di bawah pemutar, teks perangkat
+  komentar, dan lencana Terakhir di Detail dihapus; susunan Beranda
+  dan Cuplikan terakhir dipertahankan agar posisi gulir tidak loncat;
+  label bahasa dan notifikasi diringkas di semua bahasa
+- Ditolak: penghapusan Audio Bawaan dan sub tetap di bawah kontrol,
+  agar pilihan bahasa terpisah dan sub di atas seek dipertahankan
+- File: pemutar/LayarPutar.kt, pemutar/Komentar.kt, ui/Aplikasi.kt,
+  ui/LayarDetail.kt, res/values*/strings.xml
+
 ## #046 Pesan tanpa kata sumber
 - Tanggal: 2026-12-27
 - Oleh: Claude

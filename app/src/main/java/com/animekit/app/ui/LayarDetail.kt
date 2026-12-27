@@ -455,8 +455,6 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                         Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                         cadangan = judul.poster)
-                    if (ep == aktif) Lencana(stringResource(R.string.terakhir),
-                        Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {

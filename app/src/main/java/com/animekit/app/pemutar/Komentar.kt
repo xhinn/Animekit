@@ -84,8 +84,6 @@ fun BagianKomentar(status: StatusKomentar) {
     Column(Modifier.fillMaxWidth()) {
         Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_jumlah, status.daftar.size), color = Tinta, fontSize = 14.sp,
             lineHeight = 21.sp, fontWeight = FontWeight.Bold)
-        Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_perangkat), color = TintaLembut,
-            fontSize = 12.sp, lineHeight = 18.sp)
         if (status.daftar.isEmpty()) Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.belum_ada_komentar), color = TintaLembut,
             fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 16.dp))
         status.daftar.forEach { k ->

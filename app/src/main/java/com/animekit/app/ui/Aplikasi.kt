@@ -739,6 +739,12 @@ internal fun pasangTemaBeranda(
 // Disimpan di luar layar: Beranda dibongkar saat pindah halaman. Tanpa
 // ini baris tambahan dan banner HD kosong sesaat ketika kembali, daftar
 // memendek dan posisi gulir loncat ke bagian lain.
+// Susunan Beranda dan isi Cuplikan terakhir. Keduanya dihitung di latar;
+// tanpa simpanan ini layar mulai dari kosong saat dibuka lagi sehingga
+// posisi gulir/halaman terpotong kembali ke atas.
+private var berandaTersimpan: DataBeranda? = null
+private var cuplikanTersimpan: List<Judul> = emptyList()
+
 private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
     emptyList<Pair<Int, Int>>() to emptyList<Int>()
 
@@ -760,7 +766,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // AK-1227-035202, regex replaceAll >4 detik). Data lama
     // tetap tampil selama susunan baru dihitung.
     var data by remember {
-        mutableStateOf(DataBeranda(emptyList(), emptyMap(),
+        mutableStateOf(berandaTersimpan ?: DataBeranda(emptyList(), emptyMap(),
             emptyList(), emptyList(), emptyList(), emptyMap(),
             emptyList(), emptyList()))
     }
@@ -770,6 +776,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             susunBeranda(daftar, lanjut.map { it.id }.toSet(),
                 barisTambahan.first, barisTambahan.second, entriBaru)
         }
+        berandaTersimpan = data
         dataSiap = true
     }
     // Judul bagian diselesaikan di konteks composable; lambda
@@ -1123,7 +1130,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
     // utama (kelas ANR yang sama AK-1227-035202).
-    var isi by remember { mutableStateOf(emptyList<Judul>()) }
+    var isi by remember { mutableStateOf(cuplikanTersimpan) }
     LaunchedEffect(daftarMentah) {
         isi = withContext(Dispatchers.Default) {
             (daftar.filter { "tren" in it.baris } +
@@ -1131,6 +1138,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                 daftar.filter { "populer" in it.baris } + daftar)
                 .tanpaKartuSama().take(24)
         }
+        cuplikanTersimpan = isi
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     // Snapshot satu komposisi untuk pager: isi async bisa

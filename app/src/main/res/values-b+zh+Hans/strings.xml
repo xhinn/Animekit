@@ -10,9 +10,9 @@
     <string name="kembali">返回</string>
     <string name="bahasa">语言</string>
     <string name="bahasa_aplikasi">应用语言</string>
-    <string name="ikuti_sistem">跟随系统</string>
+    <string name="ikuti_sistem">自动</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
-    <string name="subtitel_bawaan">默认字幕</string>
+    <string name="subtitel_bawaan">翻译</string>
     <string name="subtitel">字幕</string>
     <string name="mati">关闭</string>
     <string name="audio_bawaan">默认音频</string>
@@ -204,10 +204,10 @@
     <string name="syarat_awal">继续即表示你同意</string>
     <string name="ketentuan">条款</string>
     <string name="kebijakan_privasi">隐私政策</string>
-    <string name="pengaturan_notifikasi">通知设置</string>
-    <string name="izinkan_notifikasi_judul">请允许设备通知</string>
-    <string name="ke_pengaturan">前往设置</string>
-    <string name="pembaruan_konten">内容更新</string>
+    <string name="pengaturan_notifikasi">通知</string>
+    <string name="izinkan_notifikasi_judul">允许通知</string>
+    <string name="ke_pengaturan">设置</string>
+    <string name="pembaruan_konten">新剧集</string>
     <string name="acara_manfaat">活动与福利</string>
     <string name="mengerti">知道了</string>
     <string name="nilai_nomor">评分 %1$d</string>
