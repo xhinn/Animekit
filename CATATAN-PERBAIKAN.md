@@ -6,6 +6,170 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #069 Ujung kanan kolom komentar ikut membulat
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Kanan dibuat bulat juga
+- Perubahan: kedua ujung radius 24 dp
+- File: pemutar/Komentar.kt
+
+## #068 Posisi kolom komentar dipresisikan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Presisikan
+- Perubahan: pusat tombol kirim 24 dp dari tepi kanan, sama dengan pusat foto dari tepi kiri
+- File: pemutar/Komentar.kt
+
+## #067 Ujung kiri kolom komentar membulat mengikuti foto
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: hanya sebelah kiri membulat, menyatu rapi dengan foto profil yang presisi
+- Perubahan: satu kotak; kiri radius 24 dp, kanan 4 dp; foto 40 dp berjarak sama 4 dp dari atas, bawah, dan kiri
+- File: pemutar/Komentar.kt
+
+## #066 Kolom komentar modern, foto tanpa kotak
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: tanpa terlihat kotak di sebelah kiri, rapi dan modern
+- Perubahan: foto bulat 36 dp berdiri sendiri; kolom ketik berbentuk pil
+- File: pemutar/Komentar.kt
+
+## #065 Foto profil menyatu dengan kolom komentar
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Buat menyatu yang rapi
+- Perubahan: foto (32 dp) berada di dalam kotak komentar
+- File: pemutar/Komentar.kt
+
+## #064 Foto profil di kolom komentar
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: lingkaran foto profil di kiri kolom ketik komentar
+- Perubahan: lingkaran 36 dp berisi foto akun Google; ikon orang bila belum masuk atau tanpa foto
+- File: pemutar/Komentar.kt
+
+## #063 Nama bahasa dan nomor versi di Akun dihilangkan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Tampilan "Indonesia" hapus, nomor versi hapus
+- Perubahan: baris Bahasa dan Versi tanpa teks di kanan
+- File: ui/LayarLain.kt
+- Sengaja tidak diubah: judul dialog Tentang masih "Animekit 1.0.0"
+
+## #062 "0 B" di baris Unduhan dihilangkan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Di Unduhan "0 B" hapus
+- Perubahan: ukuran hanya tampil bila unduhan lebih dari 0
+- File: ui/LayarLain.kt
+
+## #061 Ajakan banner memakai "Anda"
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: kata "anime" diubah menjadi "Anda"
+- Perubahan: "Tingkatkan pengalaman Anda"
+- File: res/values/strings.xml
+- Sengaja tidak diubah: bahasa lain
+
+## #060 Tombol Keluar di kanan profil
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Keluar akun taruh sebelah kanan
+- Perubahan: baris "Keluar" di Pengaturan diganti tombol kecil di kanan nama akun; konfirmasi tetap
+- File: ui/LayarLain.kt
+
+## #059 "Go Premium" diterjemahkan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Bahasa Indonesia jangan memakai teks Inggris
+- Perubahan: "Jadi Premium" (Indonesia); bahasa lain disesuaikan, Inggris tetap "Go Premium"
+- File: res/values*/strings.xml
+
+## #058 Ajakan di banner diperkecil
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: tulisan "Tingkatkan pengalaman" dikecilkan
+- Perubahan: ukuran huruf ajakan 13 sp menjadi 12 sp
+- File: ui/LayarLain.kt
+
+## #057 Label Premium dan banner dirapikan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: "VIP Bebas Iklan" ganti "Premium" kalau sudah login, dan rapikan
+- Perubahan: status berbayar bernama Premium; banner 56 dp, ukuran huruf dan ikon diseragamkan
+- Sengaja tidak diubah: masuk akun tidak otomatis menjadi Premium
+- File: ui/LayarLain.kt, res/values*/strings.xml
+
+## #056 Teks banner meniru contoh
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: teks ditiru dari tangkapan layar contoh
+- Perubahan: akun Gratis menampilkan ajakan di kiri dan "Go Premium" di kanan (semua bahasa)
+- File: res/values*/strings.xml
+
+## #055 Kartu Langganan bergaya banner
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: seperti tangkapan layar contoh (banner gradasi)
+- Perubahan: gradasi biru penuh, status di kiri, "Upgrade" teks tebal di kanan, seluruh banner bisa diketuk; keterangan tambahan dihapus
+- File: ui/LayarLain.kt, res/values*/strings.xml
+
+## #054 Kartu Langganan lebih ramping, tombol seperti di aplikasi
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Masih terlalu lebar; tombol Upgrade jangan besar, konsisten dengan aplikasi
+- Perubahan: kartu lebih pendek; tombol putih 32 dp sudut 4 dp, teks hitam tebal (gaya Coba Lagi)
+- File: ui/LayarLain.kt
+
+## #053 Kartu Langganan dibuat lebih pendek
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Jangan terlalu lebar ke bawah
+- Perubahan: label Status Akun dihapus; jarak dalam, huruf status, dan tombol diperkecil
+- File: ui/LayarLain.kt, res/values*/strings.xml
+
+## #052 Keterangan Kartu Langganan diringkas
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Lebih ringkas
+- File: res/values*/strings.xml
+
+## #051 Keterangan profesional di Kartu Langganan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: kata-kata menarik bergaya profesional
+- Perubahan: keterangan di bawah status (Gratis dan VIP), semua bahasa
+- File: ui/LayarLain.kt, res/values*/strings.xml
+
+## #050 Kartu Langganan di layar Akun
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Kartu beraksen biru langit ikon aplikasi berisi status akun (Gratis atau VIP Bebas Iklan) dan tombol Upgrade
+- Perubahan: KartuLangganan di bawah profil; warna BiruLangit/BiruTua; teks baru di semua bahasa
+- File: ui/LayarLain.kt, ui/Tema.kt, res/values*/strings.xml
+- Sengaja tidak diubah: belum ada pembayaran, iklan, atau penyimpanan status VIP; vip selalu false dan Upgrade membuka dialog Segera Hadir
+- Cara memeriksa: buka tab Akun (sudah dan belum masuk); ketuk Upgrade
+
 ## #049 Beranda tidak loncat saat aplikasi ditutup dan dibuka
 - Tanggal: 2026-12-27
 - Oleh: Claude

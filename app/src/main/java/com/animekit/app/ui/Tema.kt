@@ -47,6 +47,9 @@ val TintaLembut: Color get() = Color(0xFFABABAB) // foreground3 REA
 val Vermillion: Color get() = Kuning
 val Garis: Color get() = Color(0xFF1F1F1F) // border1 REA
 val Putih = Color(0xFFFFFFFF)
+// Biru langit ikon aplikasi (gradasi ic_launcher_background).
+val BiruLangit = Color(0xFF57C5F7)
+val BiruTua = Color(0xFF4292D1)
 
 // Skala font REA Laftel: judul 24/20/18/16, teks 14/13/12/11/10,
 // tinggi baris 1,5x ukuran. Keluarga tetap bawaan + Outfit logo.

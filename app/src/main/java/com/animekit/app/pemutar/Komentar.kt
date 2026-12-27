@@ -1,5 +1,13 @@
 package com.animekit.app.pemutar
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.animekit.app.data.MasukGoogle
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -108,13 +116,17 @@ fun BagianKomentar(status: StatusKomentar) {
 fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
                   modifier: Modifier = Modifier) {
     val bisaKirim = draf.value.isNotBlank()
+    // Kedua ujung radius 24; kiri sepusat dengan foto 40 dp, kanan dengan tombol kirim.
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        .heightIn(min = 52.dp)
-        .clip(RoundedCornerShape(4.dp)).background(Color(0xFF1F1F1F))
-        .padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 48.dp)
+        .clip(RoundedCornerShape(24.dp))
+        .background(Color(0xFF1F1F1F))
+        .padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FotoProfilKomentar()
+        Spacer(Modifier.width(12.dp))
         BasicTextField(value = draf.value,
             onValueChange = { draf.value = it.take(500) },
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
             textStyle = TextStyle(color = Tinta, fontSize = 13.sp),
             cursorBrush = SolidColor(Tinta), maxLines = 4,
             decorationBox = { isian ->
@@ -129,5 +141,23 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
                 tint = if (bisaKirim) Tinta else TintaLembut,
                 modifier = Modifier.size(24.dp))
         }
+    }
+}
+
+/** Foto akun Google yang sedang masuk; ikon orang bila belum masuk atau tanpa foto. */
+@Composable
+private fun FotoProfilKomentar() {
+    val ctx = LocalContext.current
+    var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
+    DisposableEffect(Unit) {
+        val lepas = MasukGoogle.amati(ctx) { profil = it }
+        onDispose { lepas() }
+    }
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
+        contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Person, null, tint = TintaLembut, modifier = Modifier.size(24.dp))
+        val foto = profil?.avatar.orEmpty()
+        if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
+            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
     }
 }

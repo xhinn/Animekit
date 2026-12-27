@@ -380,4 +380,7 @@
     <string name="penyimpanan_ringkas">%1$s utilisés · %2$s libres</string>
     <string name="video_gagal_judul">Vidéo indisponible</string>
     <string name="pemutaran">Lecture</string>
+    <string name="status_gratis">Sublimez votre aventure anime</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">Passer Premium</string>
 </resources>

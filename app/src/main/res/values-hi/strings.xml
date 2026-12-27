@@ -380,4 +380,7 @@
     <string name="penyimpanan_ringkas">%1$s उपयोग में · %2$s खाली</string>
     <string name="video_gagal_judul">वीडियो उपलब्ध नहीं</string>
     <string name="pemutaran">प्लेबैक</string>
+    <string name="status_gratis">अपना एनीमे सफ़र बेहतर बनाएँ</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">Premium लें</string>
 </resources>

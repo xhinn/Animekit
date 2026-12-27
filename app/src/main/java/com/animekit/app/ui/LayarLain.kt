@@ -1,5 +1,9 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -782,38 +786,41 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF1F1F1F))
+                        .clickable(role = Role.Button) { konfirmasiKeluar = true }
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.keluar_akun), color = Putih,
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
+            KartuLangganan(vip = false) { segera = true }
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
         }
         item {
-            if (profil != null) {
-                BarisAkun(stringResource(R.string.keluar_akun)) {
-                    konfirmasiKeluar = true
-                }
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    .height(1.dp).background(Garis))
-                Spacer(Modifier.height(12.dp))
-            }
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
+            val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
+            // Ukuran hanya tampil kalau sudah ada unduhan (tanpa "0 B").
             BarisAkun(stringResource(R.string.unduhan),
-                com.animekit.app.data.formatUkuran(
-                    com.animekit.app.data.PengelolaUnduhan
-                        .totalTerpakai(ctx))) { halaman = "unduhan" }
+                if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
+                else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
-            BarisAkun(stringResource(R.string.bahasa),
-                namaBahasaSub(ctx, Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
+            BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
             Spacer(Modifier.height(12.dp))
             BarisAkun(stringResource(R.string.pusat_bantuan)) { tentang = true }
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
-            BarisAkun(stringResource(R.string.versi), "1.0.0") { tentang = true }
+            BarisAkun(stringResource(R.string.versi)) { tentang = true }
         }
     }
 }
@@ -1265,6 +1272,30 @@ private fun TombolMasuk(
         Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
         Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp,
             modifier = Modifier.align(Alignment.Center))
+    }
+}
+
+/** Banner status akun bergradasi biru ikon; akun Gratis bisa diketuk untuk upgrade. */
+@Composable
+private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp)
+        .clip(RoundedCornerShape(8.dp))
+        .background(Brush.horizontalGradient(
+            listOf(Color(0xFF2A6FB0), BiruTua, Color(0xFF45AEE0))))
+        .clickable(enabled = !vip, role = Role.Button) { onUpgrade() }
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(if (vip) R.string.status_vip else R.string.status_gratis),
+            color = Putih, fontSize = if (vip) 14.sp else 12.sp,
+            fontWeight = if (vip) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.weight(1f).padding(end = 12.dp))
+        if (vip) {
+            Icon(Icons.Filled.CheckCircle, null, tint = Putih,
+                modifier = Modifier.size(20.dp))
+        } else {
+            Text(stringResource(R.string.upgrade), color = Putih,
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
     }
 }
 

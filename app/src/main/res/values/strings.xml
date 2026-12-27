@@ -382,4 +382,7 @@
     <string name="video_gagal_judul">Video tidak dapat diputar</string>
     <string name="pemutaran">Pemutaran</string>
     <string name="picture_in_picture" translatable="false">Picture in Picture</string>
+    <string name="status_gratis">Tingkatkan pengalaman Anda</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">Jadi Premium</string>
 </resources>

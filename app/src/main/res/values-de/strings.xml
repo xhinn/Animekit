@@ -380,4 +380,7 @@
     <string name="penyimpanan_ringkas">%1$s belegt · %2$s frei</string>
     <string name="video_gagal_judul">Video nicht verfügbar</string>
     <string name="pemutaran">Wiedergabe</string>
+    <string name="status_gratis">Upgrade für deine Anime-Reise</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">Premium holen</string>
 </resources>

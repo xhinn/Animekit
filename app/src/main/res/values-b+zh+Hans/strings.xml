@@ -380,4 +380,7 @@
     <string name="penyimpanan_ringkas">已用 %1$s · 可用 %2$s</string>
     <string name="video_gagal_judul">无法播放视频</string>
     <string name="pemutaran">播放</string>
+    <string name="status_gratis">升级你的动漫之旅</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">开通 Premium</string>
 </resources>

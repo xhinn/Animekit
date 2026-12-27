@@ -380,4 +380,7 @@
     <string name="penyimpanan_ringkas">%1$s مستخدم · %2$s متاح</string>
     <string name="video_gagal_judul">الفيديو غير متاح</string>
     <string name="pemutaran">التشغيل</string>
+    <string name="status_gratis">ارتقِ برحلتك مع الأنمي</string>
+    <string name="status_vip">Premium</string>
+    <string name="upgrade">اشترك في Premium</string>
 </resources>
