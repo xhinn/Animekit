@@ -2528,13 +2528,13 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Digambar sesudah kontrol; saat kontrol tampil sub naik di
- * atas baris seek, saat hilang kembali ke tepi bawah.
+ * Digambar sesudah kontrol; posisinya tetap dekat tepi bawah,
+ * baik kontrol tampil maupun hilang.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
-    val bawah = Subtitel.jarakBawahDp(layarPenuh, kontrol).dp
+    val bawah = Subtitel.jarakBawahDp(layarPenuh).dp
     val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
     val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()

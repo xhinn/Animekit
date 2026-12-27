@@ -6,6 +6,16 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #048 Terapkan penuh zip 80
+- Tanggal: 2026-12-27
+- Status: diterapkan penuh atas perintah pengguna, menunggu bukti HP
+- Perubahan: Audio Bawaan dihapus dari pengaturan bahasa; overlay
+  sub tetap dekat tepi bawah saat kontrol tampil maupun hilang
+- Catatan: menggantikan penolakan selektif pada #047; seluruh isi
+  zip 80 kini diterapkan tanpa ditahan
+- File: pemutar/LayarPutar.kt, pemutar/Subtitel.kt, ui/LayarLain.kt,
+  UjiSubTotalTest.kt
+
 ## #047 Ringkas pemutar dan posisi gulir
 - Tanggal: 2026-12-27
 - Status: digabung selektif ke HEAD segar, menunggu bukti HP

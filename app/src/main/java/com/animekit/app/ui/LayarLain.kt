@@ -878,7 +878,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
 /**
  * Pengaturan bahasa global, tiga saklar terpisah:
  * Bahasa Aplikasi (jujur satu bahasa: Bahasa Indonesia),
- * Subtitel bawaan, dan Audio bawaan. Sekali atur berlaku
+ * dan Subtitel bawaan. Sekali atur berlaku
  * seterusnya dan sama dengan pilihan yang diingat pemutar.
  */
 @Composable
@@ -888,8 +888,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
     var sub by remember {
         mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
-    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
-    // "aplikasi", "sub", "audio", atau kosong.
+    // "aplikasi", "sub", atau kosong.
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
     // Nama bahasa dalam bahasanya sendiri; null = Ikuti Sistem.
@@ -916,10 +915,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         "off" to stringResource(R.string.mati),
     ).let { if (it.any { o -> o.first == sub }) it
         else it + (sub to namaBahasaSub(ctx, sub)) }
-    val namaAudio = listOf(
-        "ja" to stringResource(R.string.jepang),
-        "en" to stringResource(R.string.inggris),
-    )
     val tutup = { buka = "" }
     when (buka) {
         "aplikasi" -> {
@@ -941,13 +936,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             }
             return
         }
-        "audio" -> {
-            LayarPilihan(stringResource(R.string.audio_bawaan),
-                namaAudio, audio, tutup) {
-                audio = it; Simpanan.ubahBahasaAudio(ctx, it)
-            }
-            return
-        }
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
@@ -959,9 +947,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         BarisRingkas(stringResource(R.string.subtitel_bawaan),
             namaSub.firstOrNull { it.first == sub }?.second
                 ?: namaSub.firstOrNull()?.second.orEmpty()) { buka = "sub" }
-        BarisRingkas(stringResource(R.string.audio_bawaan),
-            namaAudio.firstOrNull { it.first == audio }?.second
-                ?: namaAudio.firstOrNull()?.second.orEmpty()) { buka = "audio" }
         Spacer(Modifier.height(24.dp))
     }
 }
