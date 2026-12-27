@@ -463,6 +463,19 @@ internal class DataBeranda(
     val donghua: List<Judul>, val tema: List<Pair<Int, List<Judul>>>,
 )
 
+/** Simpanan baris Beranda di HP: waktu ambil, episode, donghua. */
+private fun bacaBarisSimpanan(
+    berkas: File,
+): Pair<Long, Pair<List<Pair<Int, Int>>, List<Int>>> = runCatching {
+    val o = JSONObject(berkas.readText())
+    val e = o.optJSONArray("episode") ?: JSONArray()
+    val episode = List(e.length()) {
+        val a = e.getJSONArray(it); a.getInt(0) to a.getInt(1)
+    }
+    val d = o.optJSONArray("donghua") ?: JSONArray()
+    o.optLong("waktu") to (episode to List(d.length()) { d.getInt(it) })
+}.getOrDefault(0L to (emptyList<Pair<Int, Int>>() to emptyList<Int>()))
+
 /** Baris Beranda yang datanya tidak ada di katalog: Episode Terbaru
  *  (urutan episode paling baru diperbarui di sumber, sama dengan
  *  yang dipakai katalog otomatis Altare) dan Donghua (animasi
@@ -479,19 +492,8 @@ private suspend fun ambilBarisBeranda(
     ctx: Context, daftar: List<Judul>,
 ): Pair<List<Pair<Int, Int>>, List<Int>> = withContext(Dispatchers.IO) {
     val berkas = File(ctx.filesDir, "baris-beranda.json")
-    var episodeLama: List<Pair<Int, Int>> = emptyList()
-    var donghuaLama: List<Int> = emptyList()
-    var waktuLama = 0L
-    runCatching {
-        val o = JSONObject(berkas.readText())
-        waktuLama = o.optLong("waktu")
-        val e = o.optJSONArray("episode") ?: JSONArray()
-        episodeLama = List(e.length()) {
-            val a = e.getJSONArray(it); a.getInt(0) to a.getInt(1)
-        }
-        val d = o.optJSONArray("donghua") ?: JSONArray()
-        donghuaLama = List(d.length()) { d.getInt(it) }
-    }
+    val (waktuLama, lama) = bacaBarisSimpanan(berkas)
+    val (episodeLama, donghuaLama) = lama
     if (episodeLama.isNotEmpty() && donghuaLama.isNotEmpty() &&
         System.currentTimeMillis() - waktuLama < 6 * 60 * 60 * 1000L) {
         return@withContext episodeLama to donghuaLama
@@ -757,7 +759,12 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // Episode Terbaru + Donghua diambil sekali (simpanan 6 jam);
     // Beranda tampil dulu tanpa dua baris itu, lalu barisnya masuk
     // begitu datanya tiba dan tema tersusun ulang tanpa ganda.
-    var barisTambahan by remember { mutableStateOf(barisTersimpan) }
+    // Sesudah aplikasi ditutup, simpanan HP dibaca langsung (berkas
+    // kecil) supaya barisnya sudah ada sejak tampilan pertama.
+    var barisTambahan by remember {
+        mutableStateOf(barisTersimpan.takeIf { it.first.isNotEmpty() }
+            ?: bacaBarisSimpanan(File(ctx.filesDir, "baris-beranda.json")).second)
+    }
     LaunchedEffect(daftar) {
         barisTambahan = ambilBarisBeranda(ctx, daftar).also { barisTersimpan = it }
     }
@@ -864,13 +871,16 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             .forEach { tambah(it, it.episodePertama) }
         Sumber.praAmbilAntre(ctx, sasaran.take(maksPra))
     }
-    LazyColumn(Modifier.fillMaxSize().background(Hitam),
+    // Daftar baru digambar sesudah susunan ada: tanpa banner, isi di
+    // bawahnya tampil di atas lalu terdorong begitu banner masuk.
+    if (!dataSiap && unggulan.isEmpty()) KerangkaBeranda()
+    else LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
-        item { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
+        item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
         if (lanjut.isNotEmpty()) {
-            item { Spacer(Modifier.height(12.dp)); JudulBagian(tLanjut)
+            item(key = "lanjut-judul") { Spacer(Modifier.height(12.dp)); JudulBagian(tLanjut)
                 Spacer(Modifier.height(12.dp)) }
-            item {
+            item(key = "lanjut") {
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lanjut, key = { it.id }) { p ->
@@ -922,9 +932,9 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                   lencana: String? = null, lebar: Int = 124,
                   lencanaPer: ((Judul) -> String?)? = null) {
             if (isi.isEmpty()) return
-            item { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
+            item(key = "judul:$judul") { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
                 Spacer(Modifier.height(12.dp)) }
-            item {
+            item(key = "baris:$judul") {
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(
                         if (peringkat) 16.dp else 8.dp)) {
@@ -1014,7 +1024,8 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     // Tinggi hero REA 530; crop potret fokus tengah tetap utuh.
     Box(Modifier.fillMaxWidth().height(530.dp).background(Hitam)) {
         HorizontalPager(status, Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1) { i ->
+            beyondViewportPageCount = 1,
+            key = { unggulan.getOrNull(it)?.id ?: -1 - it }) { i ->
             // Daftar bisa menyusut saat pager masih meminta
             // halaman lama: halaman di luar daftar dikosongkan.
             val j = unggulan.getOrNull(i) ?: return@HorizontalPager
