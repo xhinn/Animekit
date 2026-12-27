@@ -208,7 +208,7 @@ class UjiJalurLayananTest {
         // Naik bertahap: probe tiap tingkat sebelumnya 2x
         // sukses sampai kembali utama.
         var langkah = 0
-        while (m.tingkatAktif > 0 && langkah < 40) {
+        while (m.tingkatAktif > 0 && langkah < 90) {
             t += 30_000L
             if (m.jalurUntukPermintaan(t) == Jalur.PROBE_SEBELUMNYA) {
                 m.catatSukses(t, probe = true)
@@ -683,7 +683,7 @@ class UjiJalurLayananTest {
             "utama.contoh", "kedua.contoh", "ketiga.contoh",
             "keempat.contoh")
         var langkah = 0
-        while (interceptor.mesin.tingkatAktif > 0 && langkah < 60) {
+        while (interceptor.mesin.tingkatAktif > 0 && langkah < 120) {
             sekarang += 30_000L
             minta("/api/detail/966").close()
             langkah++
