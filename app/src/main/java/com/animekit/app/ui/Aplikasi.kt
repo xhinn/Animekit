@@ -741,12 +741,6 @@ internal fun pasangTemaBeranda(
 // Disimpan di luar layar: Beranda dibongkar saat pindah halaman. Tanpa
 // ini baris tambahan dan banner HD kosong sesaat ketika kembali, daftar
 // memendek dan posisi gulir loncat ke bagian lain.
-// Susunan Beranda dan isi Cuplikan terakhir. Keduanya dihitung di latar;
-// tanpa simpanan ini layar mulai dari kosong saat dibuka lagi sehingga
-// posisi gulir/halaman terpotong kembali ke atas.
-private var berandaTersimpan: DataBeranda? = null
-private var cuplikanTersimpan: List<Judul> = emptyList()
-
 private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
     emptyList<Pair<Int, Int>>() to emptyList<Int>()
 
@@ -773,7 +767,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // AK-1227-035202, regex replaceAll >4 detik). Data lama
     // tetap tampil selama susunan baru dihitung.
     var data by remember {
-        mutableStateOf(berandaTersimpan ?: DataBeranda(emptyList(), emptyMap(),
+        mutableStateOf(DataBeranda(emptyList(), emptyMap(),
             emptyList(), emptyList(), emptyList(), emptyMap(),
             emptyList(), emptyList()))
     }
@@ -783,7 +777,6 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             susunBeranda(daftar, lanjut.map { it.id }.toSet(),
                 barisTambahan.first, barisTambahan.second, entriBaru)
         }
-        berandaTersimpan = data
         dataSiap = true
     }
     // Judul bagian diselesaikan di konteks composable; lambda
@@ -887,7 +880,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                         val j = daftar.firstOrNull { it.id == p.id }
                         if (j != null) Column(Modifier.width(196.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(4.dp)).background(KremGelap)
+                                .clip(RoundedCornerShape(12.dp)).background(KremGelap)
                                 .clickable { onPutar(j, j.episodeLayak(p.episode)) }) {
                                 Gambar(j.banner.ifBlank { j.poster }, j.judul,
                                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
@@ -1076,15 +1069,15 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             }
             Spacer(Modifier.height(16.dp))
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
-            Row(Modifier.width(116.dp).height(40.dp).clip(RoundedCornerShape(4.dp)) // tombol hero REA 116x40
+            Row(Modifier.width(116.dp).height(36.dp).clip(CircleShape) // tombol hero REA 116x40
                 .background(Putih).clickable {
                     onPutar(sekarang, sekarang.episodeLayak(
                         prog?.episode ?: sekarang.episodePertama)) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
-                    modifier = Modifier.size(24.dp))
-                Text(" " + stringResource(R.string.putar), color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    modifier = Modifier.size(18.dp))
+                Text(" " + stringResource(R.string.putar), color = Hitam, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1116,7 +1109,7 @@ private fun LayarGagalMuat(onUlang: () -> Unit) {
             color = Color(0xFFABABAB), fontSize = 12.sp, lineHeight = 18.sp,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.height(32.dp).clip(RoundedCornerShape(4.dp))
+        Box(Modifier.height(36.dp).clip(CircleShape)
             .background(Putih).clickable { onUlang() }
             .padding(horizontal = 16.dp), Alignment.Center) {
             Text(stringResource(R.string.coba_lagi), color = Hitam,
@@ -1141,7 +1134,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
     // utama (kelas ANR yang sama AK-1227-035202).
-    var isi by remember { mutableStateOf(cuplikanTersimpan) }
+    var isi by remember { mutableStateOf(emptyList<Judul>()) }
     LaunchedEffect(daftarMentah) {
         isi = withContext(Dispatchers.Default) {
             (daftar.filter { "tren" in it.baris } +
@@ -1149,7 +1142,6 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                 daftar.filter { "populer" in it.baris } + daftar)
                 .tanpaKartuSama().take(24)
         }
-        cuplikanTersimpan = isi
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     // Snapshot satu komposisi untuk pager: isi async bisa
@@ -1309,8 +1301,8 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Tonton Sekarang: tinggi 40, sudut 4, ikon 18,
                     // huruf 14 tebal, jarak 4, bantalan mendatar 12.
-                    Row(Modifier.weight(1f).height(40.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                    Row(Modifier.weight(1f).height(36.dp)
+                        .clip(CircleShape)
                         .background(warnaTonton)
                         .clickable { onPutar(j, episodeLanjut(ctx, j)) }
                         .padding(horizontal = 12.dp),
@@ -1318,16 +1310,16 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, null,
                             tint = warnaTulisanTonton,
-                            modifier = Modifier.size(16.dp))
+                            modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.tonton_sekarang), color = warnaTulisanTonton,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                            lineHeight = 21.sp, maxLines = 1)
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                            lineHeight = 18.sp, maxLines = 1)
                     }
                     // Poster kecil 40x40 sudut 4 garis 1, ketuk detail.
                     Gambar(j.poster, j.judul,
-                        Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(4.dp))
+                        Modifier.size(36.dp).clip(CircleShape)
+                            .border(1.dp, Color(0x66FFFFFF), CircleShape)
                             .clickable { onDetail(j) },
                         contentScale = ContentScale.Crop, cadangan = j.banner)
                 }
@@ -1340,7 +1332,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
  *  bintang 12, huruf 10. */
 @Composable
 private fun LencanaCuplikan(teks: String, bintang: Boolean = false) {
-    Row(Modifier.clip(RoundedCornerShape(4.dp))
+    Row(Modifier.clip(CircleShape)
         .background(Color(0x4DFFFFFF))
         .padding(horizontal = 4.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically) {

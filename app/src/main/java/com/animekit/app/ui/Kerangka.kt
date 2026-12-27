@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 // tidak melompat saat data datang. Poster 124x176 radius 4,
 // Lanjut Menonton 196x110 radius 4, margin 16, jarak 8.
 // Skeleton REA diam tanpa shimmer: background3 #323232 radius 4.
-private fun Modifier.denyut(sudut: Int = 4): Modifier =
+private fun Modifier.denyut(sudut: Int = 12): Modifier =
     clip(RoundedCornerShape(sudut.dp)).background(Color(0xFF1F1F1F))
 
 @Composable

@@ -83,6 +83,9 @@ import androidx.compose.material.icons.rounded.Fullscreen as IkonPenuh
 import androidx.compose.material.icons.rounded.FullscreenExit as IkonKecil
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -90,6 +93,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
@@ -368,6 +372,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Penonton mengganti audio manual di episode ini: pindah
     // otomatis ke dub tersimpan tidak boleh mengganggunya.
     var audioManual by remember { mutableStateOf(false) }
+    // Aksi di bawah pemutar: dialog unduh dan laporkan.
+    var dialogUnduh by remember { mutableStateOf(false) }
+    var dialogLapor by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var panelBawah by remember { mutableStateOf("") }
     var terkunci by remember { mutableStateOf(false) }
@@ -2263,7 +2270,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         Modifier.align(Alignment.BottomEnd)
                         .padding(end = 16.dp, bottom = bawahLewati)
                         .background(Color(0x66000000)) // REA hitam 40%
-                        .border(1.dp, Putih, RoundedCornerShape(1.dp))
+                        .border(1.dp, Putih, CircleShape)
                         .clickable { player.seekTo(r.last) }
                         .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
                         color = Putih, fontSize = uk.teksLewati)
@@ -2299,7 +2306,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         Box(Modifier.size(
                             if (layarPenuh) 128.dp else 96.dp,
                             if (layarPenuh) 72.dp else 54.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFF121212)), Alignment.Center) {
                             Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                                 Modifier.matchParentSize(),
@@ -2378,18 +2385,117 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         }
         if (!layarPenuh && !pip) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
-            judul.episodeSesudah(episode)?.let { berikut ->
-                Row(Modifier.fillMaxWidth().height(52.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Putih)
-                    .clickable { onEpisode(berikut) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.SkipNext, null, tint = Hitam,
-                        modifier = Modifier.size(24.dp))
-                    Text(" " + androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), color = Hitam,
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            // Tepat di bawah pemutar: pilih audio di paling kiri,
+            // aksi di kanan. Sorotan mengikuti audio yang diputar.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PilihAudio(
+                dubAktif = calon.getOrNull(indeks)?.dub ?: pilihanDub,
+                adaJepang = calon.any { !it.dub },
+                adaInggris = calon.any { it.dub },
+                onPilih = { dub ->
+                    audioManual = true
+                    pilihanDub = dub
+                    Simpanan.ubahBahasaAudio(ctx, if (dub) "en" else "ja")
+                    val i = indeksAudioTerbaik(calon, dub)
+                    if (calon.getOrNull(indeks)?.dub != dub && i >= 0)
+                        gantiCalon(i, blacklist = false)
+                })
+            Spacer(Modifier.weight(1f))
+            AksiPutar(Icons.Outlined.Share, com.animekit.app.R.string.bagikan) {
+                val kirim = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT,
+                        ctx.getString(com.animekit.app.R.string.bagikan_di_animekit, judul.judul))
+                ctx.startActivity(android.content.Intent.createChooser(
+                    kirim, ctx.getString(com.animekit.app.R.string.bagikan)))
+            }
+            AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) { dialogLapor = true }
+            if (!offline) AksiPutar(Icons.Outlined.FileDownload,
+                com.animekit.app.R.string.unduh) { dialogUnduh = true }
+            }
+            Spacer(Modifier.height(16.dp))
+            // Info rapi zip28: judul tegas, episode, chip meta+genre
+            // digeser samping, sinopsis kartu. Tombol Episode
+            // Berikutnya tetap ada (zip28 menghapusnya, ditolak).
+            Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_nomor, episode), color = TintaLembut, fontSize = 15.sp)
+            Spacer(Modifier.height(12.dp))
+            val meta = remember(judul) {
+                buildList<String> {
+                    if (judul.skor > 0) add("\u2605 %.1f".format(judul.skor))
+                    if (judul.tahun > 0) add(judul.tahun.toString())
+                    if (judul.format.isNotBlank()) add(labelFormat(ctx, judul.format))
+                    if (judul.status.isNotBlank()) add(labelStatus(ctx, judul.status))
+                }.filter { it.isNotBlank() }
+            }
+            val genre = remember(judul) { judul.genre.take(3).map { labelGenre(ctx, it) } }
+            if (meta.isNotEmpty() || genre.isNotEmpty())
+                Row(Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    meta.forEachIndexed { idx, t ->
+                        ChipInfo(t, sorot = idx == 0 && judul.skor > 0) }
+                    genre.forEach { ChipInfo(it, sorot = false) }
+                }
+            Spacer(Modifier.height(16.dp))
+            // Satu bar selebar layar seperti tombol awal. Bila ada episode
+            // sebelumnya, bar terbagi dua dan tetap menyatu.
+            val sebelum = judul.episodeSebelum(episode)
+            val sesudah = judul.episodeSesudah(episode)
+            if (sebelum != null || sesudah != null) {
+                Row(Modifier.fillMaxWidth().height(36.dp)
+                    .clip(CircleShape).background(KremGelap)) {
+                    if (sebelum != null) TombolEpisode(Icons.Filled.SkipPrevious,
+                        if (sesudah == null) com.animekit.app.R.string.episode_sebelumnya
+                        else com.animekit.app.R.string.sebelumnya,
+                        ikonDiKiri = true, utama = false,
+                        modifier = Modifier.weight(1f)) { onEpisode(sebelum) }
+                    if (sesudah != null) TombolEpisode(Icons.Filled.SkipNext,
+                        if (sebelum == null) com.animekit.app.R.string.episode_berikutnya
+                        else com.animekit.app.R.string.berikutnya,
+                        ikonDiKiri = sebelum == null, utama = true,
+                        modifier = Modifier.weight(1f)) { onEpisode(sesudah) }
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+            // Sama seperti halaman Detail: dasar katalog dulu, bila
+            // kosong pakai sinopsis dari cache/permintaan Detail.
+            val sinopsisKatalog = remember(judul.id, judul.sinopsisDasar,
+                    judul.bahasaDasar) {
+                com.animekit.app.data.sinopsisEnglish(judul) }
+            var sinopsisDetail by remember(judul.id) {
+                mutableStateOf(com.animekit.app.data.SinopsisPrefetch.cache(judul.id)) }
+            LaunchedEffect(judul.id) {
+                if (sinopsisKatalog != null || sinopsisDetail != null || offline)
+                    return@LaunchedEffect
+                val d = com.animekit.app.data.Katalog.detailCache(judul.id)
+                    ?.takeIf { it.sinopsis != null }
+                    ?: com.animekit.app.data.Katalog.detailJudul(judul.id)
+                d?.sinopsis?.let {
+                    sinopsisDetail = it
+                    com.animekit.app.data.SinopsisPrefetch.catat(judul.id, it)
+                }
+            }
+            val sinopsis = bersihSinopsisPutar(sinopsisKatalog ?: sinopsisDetail ?: "")
+            if (sinopsis.isNotBlank()) {
+                var buka by remember { mutableStateOf(false) }
+                val panjang = sinopsis.length > 90
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .animateContentSize()
+                    .clickable(enabled = panjang) { buka = !buka }) {
+                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.sinopsis), color = Putih, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(sinopsis, fontSize = 14.sp, lineHeight = 22.sp, color = Color(0xFFC9C9CE),
+                        maxLines = if (buka || !panjang) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis)
+                    if (panjang) Text(ctx.getString(if (buka)
+                        com.animekit.app.R.string.sembunyikan
+                        else com.animekit.app.R.string.selengkapnya),
+                        color = Kuning, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
             }
             Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp)
                 .background(Color(0x1FFFFFFF)))
@@ -2403,6 +2509,23 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
+    if (dialogUnduh) com.animekit.app.ui.DialogUnduhEpisode(judul, listOf(episode),
+        onTutup = { dialogUnduh = false },
+        onSelesai = { pesan ->
+            dialogUnduh = false
+            android.widget.Toast.makeText(ctx, pesan, android.widget.Toast.LENGTH_LONG).show()
+        })
+    if (dialogLapor) DialogLaporPutar(onTutup = { dialogLapor = false }) { masalah ->
+        dialogLapor = false
+        val isi = "Animekit: ${judul.judul} (id ${judul.id}), episode $episode. $masalah"
+        com.animekit.app.data.LaporanGalat.kejadian("Laporan penonton: $masalah",
+            "id=${judul.id} ep=$episode")
+        // Belum ada server laporan: penonton mengirimnya sendiri.
+        val kirim = android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, isi)
+        ctx.startActivity(android.content.Intent.createChooser(
+            kirim, ctx.getString(com.animekit.app.R.string.laporkan)))
+    }
     // Potret: lapisan bening di bawah video, sentuhan menutup menu.
     if (panel && !layarPenuh && !pip) Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
@@ -2412,6 +2535,98 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
     }
     }
+}
+
+/** Tombol segmen Jepang/Inggris ringkas. Audio yang tidak ada di
+ *  episode ini tampil redup dan tidak bisa diketuk. */
+@Composable
+private fun PilihAudio(dubAktif: Boolean, adaJepang: Boolean, adaInggris: Boolean,
+                       onPilih: (Boolean) -> Unit) {
+    Row(Modifier.clip(CircleShape).background(KremGelap).padding(3.dp)) {
+        listOf(
+            Triple(false, com.animekit.app.R.string.jepang, adaJepang),
+            Triple(true, com.animekit.app.R.string.inggris, adaInggris),
+        ).forEach { (dub, nama, ada) ->
+            val aktif = ada && dub == dubAktif
+            Text(androidx.compose.ui.res.stringResource(nama),
+                Modifier.clip(CircleShape)
+                    .background(if (aktif) Putih else Color.Transparent)
+                    .clickable(enabled = ada && !aktif) { onPilih(dub) }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                color = when {
+                    aktif -> Hitam
+                    ada -> TintaLembut
+                    else -> Color(0xFF5A5A5A)
+                },
+                fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+/** Satu bagian bar pindah episode. */
+@Composable
+private fun TombolEpisode(ikon: androidx.compose.ui.graphics.vector.ImageVector,
+                          label: Int, ikonDiKiri: Boolean, utama: Boolean,
+                          modifier: Modifier, onKlik: () -> Unit) {
+    val warna = if (utama) Hitam else Putih
+    Row(modifier.fillMaxHeight()
+        .background(if (utama) Putih else Color.Transparent)
+        .clickable(onClick = onKlik),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically) {
+        if (ikonDiKiri) Icon(ikon, null, tint = warna,
+            modifier = Modifier.padding(end = 6.dp).size(18.dp))
+        Text(androidx.compose.ui.res.stringResource(label), color = warna,
+            fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        if (!ikonDiKiri) Icon(ikon, null, tint = warna,
+            modifier = Modifier.padding(start = 6.dp).size(18.dp))
+    }
+}
+
+/** Ikon aksi dengan label kecil di bawahnya. */
+@Composable
+private fun AksiPutar(ikon: androidx.compose.ui.graphics.vector.ImageVector,
+                      label: Int, onKlik: () -> Unit) {
+    Column(Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(8.dp))
+        .clickable(onClick = onKlik).padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(ikon, null, tint = Putih, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(androidx.compose.ui.res.stringResource(label), color = TintaLembut,
+            fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
+    }
+}
+
+/** Pilihan masalah; sesudah dipilih laporan dibagikan penonton. */
+@Composable
+private fun DialogLaporPutar(onTutup: () -> Unit, onPilih: (String) -> Unit) {
+    val pilihan = listOf(
+        com.animekit.app.R.string.lapor_video,
+        com.animekit.app.R.string.lapor_audio,
+        com.animekit.app.R.string.masukan_sub_tidak_sinkron,
+        com.animekit.app.R.string.masukan_terjemahan_salah,
+    ).map { androidx.compose.ui.res.stringResource(it) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onTutup,
+        containerColor = KremGelap,
+        shape = RoundedCornerShape(16.dp),
+        title = { Text(androidx.compose.ui.res.stringResource(
+            com.animekit.app.R.string.laporkan), color = Putih) },
+        text = {
+            Column {
+                pilihan.forEach { teks ->
+                    Text(teks, Modifier.fillMaxWidth().clickable { onPilih(teks) }
+                        .padding(vertical = 12.dp), color = Putih, fontSize = 14.sp)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onTutup) {
+                Text(androidx.compose.ui.res.stringResource(
+                    com.animekit.app.R.string.batal), color = TintaLembut)
+            }
+        })
 }
 
 /** Satu entri antrean coba sub pemutar utama. */
@@ -2528,13 +2743,13 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Digambar sesudah kontrol; posisinya tetap dekat tepi bawah,
- * baik kontrol tampil maupun hilang.
+ * Digambar sesudah kontrol; saat kontrol tampil sub naik di
+ * atas baris seek, saat hilang kembali ke tepi bawah.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
-    val bawah = Subtitel.jarakBawahDp(layarPenuh).dp
+    val bawah = Subtitel.jarakBawahDp(layarPenuh, kontrol).dp
     val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
     val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()
@@ -2799,7 +3014,7 @@ private fun KontrolPutar(
                 Box(Modifier.align(Alignment.BottomStart)
                     .offset(x = xKotak, y = -(uk.padBawah + 44.dp))
                     .size(lebarKotak, tinggiKotak)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF121212))) {
                     if (gambarPratinjau.isNotBlank())
                         Gambar(gambarPratinjau, null, Modifier.matchParentSize(),
@@ -3122,7 +3337,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
             .then(if (layarPenuh) Modifier.widthIn(max = 280.dp).fillMaxWidth(0.5f)
                 .heightIn(max = 190.dp).fillMaxHeight(0.7f)
                 else Modifier.fillMaxWidth(0.68f).fillMaxHeight(0.8f))
-            .background(Color.Black).border(1.dp, AbuGaris)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black).border(1.dp, AbuGaris, RoundedCornerShape(12.dp))
             .telanKetuk()) {
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 Column(Modifier.weight(0.8f).verticalScroll(rememberScrollState())) {
@@ -3218,7 +3434,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                     if (layarPenuh) 16.dp else 12.dp)) {
                 itemsRow(daftar) { ep ->
                     val sedang = ep == episode
-                    val bentuk = RoundedCornerShape(4.dp)
+                    val bentuk = RoundedCornerShape(12.dp)
                     Column(Modifier.width(uk.lebarKartu)
                         .clickable { if (sedang) tutup(onTutup) else tutup { onEpisode(ep) } }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -3251,7 +3467,7 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
 
 @Composable
 private fun ChipInfo(teks: String, sorot: Boolean) {
-    ChipApp(if (sorot) teks.removePrefix("\u2605 ") else teks, ukuran = 14, sudut = 12,
+    ChipApp(if (sorot) teks.removePrefix("\u2605 ") else teks, ukuran = 14, sudut = 50,
         padH = 14, padV = 8, bintang = sorot)
 }
 

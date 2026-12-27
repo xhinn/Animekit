@@ -65,11 +65,11 @@ private val tipografi = Typography(
     labelSmall = TextStyle(fontSize = 10.sp, lineHeight = 15.sp),
 )
 
-// Sudut REA Laftel hampir semua 4 dp.
+// Sudut konsisten: tombol pil, gambar/kartu 12 dp, dialog 16 dp.
 private val bentuk = Shapes(
-    extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(8.dp),
-    extraLarge = RoundedCornerShape(8.dp),
+    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(16.dp),
 )
 
 // Saat ditekan isi sedikit meredup. Lapisan hitam tidak terlihat di latar

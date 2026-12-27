@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import com.animekit.app.R
 import androidx.compose.ui.res.stringResource
 
@@ -284,32 +285,32 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                 // tayang/tidak ada episode terbukti: Ingatkan
                 // Saya, bukan tombol putar palsu.
                 if (judulEfektif.bisaDitonton) Row(
-                    Modifier.fillMaxWidth().height(52.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Putih)
+                    Modifier.fillMaxWidth().height(36.dp)
+                    .clip(CircleShape).background(Putih)
                     .clickable { DebugWaktu.ketuk(); onPutar(epAktif) }, // DEBUG-WAKTU
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
-                        modifier = Modifier.size(24.dp))
+                        modifier = Modifier.size(18.dp))
                     Text(if (progres != null)
                         androidx.compose.ui.res.stringResource(R.string.lanjut_episode, epAktif)
                     else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
-                        color = Hitam, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        color = Hitam, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 } else Row(
-                    Modifier.fillMaxWidth().height(52.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Putih)
+                    Modifier.fillMaxWidth().height(36.dp)
+                    .clip(CircleShape).background(Putih)
                     .clickable { ubahPengingatDetail() },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (pengingat) Icons.Filled.Check
                         else Icons.Filled.Notifications,
                         null, tint = Hitam,
-                        modifier = Modifier.size(24.dp))
+                        modifier = Modifier.size(18.dp))
                     Text(stringResource(if (pengingat)
                         R.string.pengingat_aktif
                         else R.string.ingatkan_saya),
                         color = Hitam, fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp)
+                        fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(),
@@ -384,7 +385,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
 
 @Composable
 internal fun LencanaDetail(teks: String) {
-    Box(Modifier.height(16.dp).clip(RoundedCornerShape(4.dp))
+    Box(Modifier.height(16.dp).clip(CircleShape)
         .background(Color(0xFF1F1F1F)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center) {
         Text(teks, color = Putih, fontSize = 10.sp, lineHeight = 15.sp, maxLines = 1)
@@ -440,7 +441,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
             items(rentang.indices.toList()) { i ->
                 val on = i == pilih
                 ChipApp("${rentang[i].first()}–${rentang[i].last()}", aktif = on,
-                    ukuran = 12, sudut = 4, padH = 10, padV = 6) { pilih = i }
+                    ukuran = 12, sudut = 50, padH = 10, padV = 6) { pilih = i }
             }
         }
     }
@@ -451,10 +452,12 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(120.dp).height(68.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+                    .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
                     Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
                         Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                         cadangan = judul.poster)
+                    if (ep == aktif) Lencana(stringResource(R.string.terakhir),
+                        Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {

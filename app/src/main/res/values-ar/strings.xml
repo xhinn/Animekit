@@ -10,9 +10,9 @@
     <string name="kembali">رجوع</string>
     <string name="bahasa">اللغة</string>
     <string name="bahasa_aplikasi">لغة التطبيق</string>
-    <string name="ikuti_sistem">تلقائي</string>
+    <string name="ikuti_sistem">اتباع النظام</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
-    <string name="subtitel_bawaan">ترجمة</string>
+    <string name="subtitel_bawaan">الترجمة الافتراضية</string>
     <string name="subtitel">الترجمة</string>
     <string name="mati">إيقاف</string>
     <string name="audio_bawaan">الصوت الافتراضي</string>
@@ -204,11 +204,11 @@
     <string name="syarat_awal">بالمتابعة، فأنت توافق على</string>
     <string name="ketentuan">الشروط</string>
     <string name="kebijakan_privasi">سياسة الخصوصية</string>
-    <string name="pengaturan_notifikasi">الإشعارات</string>
-    <string name="izinkan_notifikasi_judul">السماح بالإشعارات</string>
-    <string name="ke_pengaturan">الإعدادات</string>
-    <string name="pembaruan_konten">حلقات جديدة</string>
-    <string name="acara_manfaat">الفعاليات والعروض</string>
+    <string name="pengaturan_notifikasi">إعدادات الإشعارات</string>
+    <string name="izinkan_notifikasi_judul">اسمح بإشعارات الجهاز</string>
+    <string name="ke_pengaturan">الذهاب إلى الإعدادات</string>
+    <string name="pembaruan_konten">تحديثات المحتوى</string>
+    <string name="acara_manfaat">الفعاليات والمزايا</string>
     <string name="mengerti">فهمت</string>
     <string name="nilai_nomor">تقييم %1$d</string>
     <string name="bagikan_di_animekit">%1$s على Animekit</string>
@@ -383,4 +383,10 @@
     <string name="status_gratis">ارتقِ برحلتك مع الأنمي</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">اشترك في Premium</string>
+    <string name="laporkan">إبلاغ</string>
+    <string name="lapor_video">الفيديو لا يعمل</string>
+    <string name="lapor_audio">مشكلة في الصوت</string>
+    <string name="sebelumnya">السابقة</string>
+    <string name="berikutnya">التالية</string>
+    <string name="episode_sebelumnya">الحلقة السابقة</string>
 </resources>

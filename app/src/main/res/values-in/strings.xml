@@ -2,5 +2,11 @@
 <!-- Penanda bahwa Bahasa Indonesia didukung, supaya Android tidak
      mendahulukan English. Teks lainnya diambil dari values/. -->
 <resources>
-    <string name="ikuti_sistem">Otomatis</string>
+    <string name="ikuti_sistem">Ikuti Sistem</string>
+    <string name="laporkan">Laporkan</string>
+    <string name="lapor_video">Video tidak bisa diputar</string>
+    <string name="lapor_audio">Audio bermasalah</string>
+    <string name="sebelumnya">Sebelumnya</string>
+    <string name="berikutnya">Berikutnya</string>
+    <string name="episode_sebelumnya">Episode Sebelumnya</string>
 </resources>

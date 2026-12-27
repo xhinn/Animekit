@@ -216,7 +216,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Kolom cari: sudut lembut, garis tipis, tombol hapus berupa ikon.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-            .height(32.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1F1F1F))
+            .height(36.dp).clip(CircleShape).background(Color(0xFF1F1F1F))
             .padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, tint = Color(0xFFF7F7F7),
@@ -394,7 +394,7 @@ private fun KartuCari(j: Judul, onKlik: () -> Unit) {
         .toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
-            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+            .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = j.banner,
                 lebarPx = lebarPx, tinggiPx = lebarPx * 176 / 124)
@@ -525,7 +525,7 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                           onPutar: () -> Unit, onDetail: () -> Unit) {
     Column {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(4.dp)).background(KremGelap)
+            .clip(RoundedCornerShape(12.dp)).background(KremGelap)
             .clickable { onPutar() }) {
             Gambar(j.banner.ifBlank { j.poster }, j.judul,
                 Modifier.matchParentSize(), contentScale = ContentScale.Crop,
@@ -587,14 +587,14 @@ private fun AjakanMasuk(sibuk: Boolean, onMasuk: () -> Unit) {
             color = Color(0xFFABABAB), fontSize = 14.sp,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        Box(Modifier.height(48.dp).clip(RoundedCornerShape(4.dp))
+        Box(Modifier.height(36.dp).clip(CircleShape)
             .background(Putih).clickable(enabled = !sibuk) { onMasuk() }
             .padding(horizontal = 24.dp), Alignment.Center) {
             Text(stringResource(
                 if (sibuk) R.string.masuk_google_sibuk
                 else R.string.masuk_sekarang),
                 color = Hitam, fontWeight = FontWeight.Bold,
-                fontSize = 15.sp)
+                fontSize = 12.sp)
         }
     }
 }
@@ -604,7 +604,7 @@ private fun AjakanMasuk(sibuk: Boolean, onMasuk: () -> Unit) {
 private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(112f / 159f)
-            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+            .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = j.banner)
         }
@@ -885,7 +885,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
 /**
  * Pengaturan bahasa global, tiga saklar terpisah:
  * Bahasa Aplikasi (jujur satu bahasa: Bahasa Indonesia),
- * dan Subtitel bawaan. Sekali atur berlaku
+ * Subtitel bawaan, dan Audio bawaan. Sekali atur berlaku
  * seterusnya dan sama dengan pilihan yang diingat pemutar.
  */
 @Composable
@@ -895,7 +895,8 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
     var sub by remember {
         mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
-    // "aplikasi", "sub", atau kosong.
+    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
+    // "aplikasi", "sub", "audio", atau kosong.
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
     // Nama bahasa dalam bahasanya sendiri; null = Ikuti Sistem.
@@ -922,6 +923,10 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         "off" to stringResource(R.string.mati),
     ).let { if (it.any { o -> o.first == sub }) it
         else it + (sub to namaBahasaSub(ctx, sub)) }
+    val namaAudio = listOf(
+        "ja" to stringResource(R.string.jepang),
+        "en" to stringResource(R.string.inggris),
+    )
     val tutup = { buka = "" }
     when (buka) {
         "aplikasi" -> {
@@ -943,6 +948,13 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             }
             return
         }
+        "audio" -> {
+            LayarPilihan(stringResource(R.string.audio_bawaan),
+                namaAudio, audio, tutup) {
+                audio = it; Simpanan.ubahBahasaAudio(ctx, it)
+            }
+            return
+        }
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
@@ -954,6 +966,9 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         BarisRingkas(stringResource(R.string.subtitel_bawaan),
             namaSub.firstOrNull { it.first == sub }?.second
                 ?: namaSub.firstOrNull()?.second.orEmpty()) { buka = "sub" }
+        BarisRingkas(stringResource(R.string.audio_bawaan),
+            namaAudio.firstOrNull { it.first == audio }?.second
+                ?: namaAudio.firstOrNull()?.second.orEmpty()) { buka = "audio" }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -1266,11 +1281,11 @@ private fun TombolMasuk(
     ikon: @Composable () -> Unit = {},
     aktif: Boolean = true,
 ) {
-    Box(Modifier.fillMaxWidth().height(45.dp).clip(RoundedCornerShape(8.dp))
+    Box(Modifier.fillMaxWidth().height(36.dp).clip(CircleShape)
         .background(latar)
         .clickable(enabled = aktif) { onKlik() }) {
         Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
-        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.Center))
     }
 }
@@ -1350,7 +1365,7 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
             Text(stringResource(R.string.izinkan_notifikasi_judul),
                 color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(4.dp))
+            Box(Modifier.fillMaxWidth().height(36.dp).clip(CircleShape)
                 .background(Kuning).clickable {
                     if (Build.VERSION.SDK_INT >= 33 && !notif)
                         izin.launch(Manifest.permission.POST_NOTIFICATIONS)

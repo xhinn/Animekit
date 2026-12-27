@@ -166,7 +166,7 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
         durasiDetik = item.durasiDetik)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(84.dp).height(118.dp)
-            .clip(RoundedCornerShape(4.dp)).background(KremGelap)
+            .clip(RoundedCornerShape(12.dp)).background(KremGelap)
             .clickable {
                 if (item.status == StatusUnduhan.SELESAI)
                     onPutar(judulPutar)

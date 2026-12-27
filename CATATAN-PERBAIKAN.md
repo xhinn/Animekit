@@ -6,6 +6,18 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #070 Desain v4: sudut pil, Laporkan, episode sebelum/berikut
+- Tanggal: 2026-12-28
+- Oleh: Claude (zip Animekit-v4), digabung tiga arah ke HEAD segar
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: tombol pil, gambar/kartu sudut 12 dp, dialog 16 dp;
+  tombol utama 36 dp; aksi Laporkan di bawah pemutar; tombol
+  Episode Sebelumnya/Berikutnya; sub naik di atas seek saat kontrol
+  tampil; label bahasa/notifikasi bentuk lengkap di semua bahasa
+- Anti-regresi: banner Premium, kolom komentar pil berfoto profil,
+  Beranda tidak loncat, failover api-api5, PiP, unduhan, panel DEBUG
+  dari HEAD dipertahankan
+
 ## #069 Ujung kanan kolom komentar ikut membulat
 - Tanggal: 2026-12-27
 - Oleh: Claude

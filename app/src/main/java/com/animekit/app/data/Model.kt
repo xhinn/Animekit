@@ -139,6 +139,7 @@ data class Judul(
     )
     val episodePertama: Int get() = episodeTampil.minOrNull() ?: 1
     fun episodeSesudah(ep: Int): Int? = episodeTampil.filter { it > ep }.minOrNull()
+    fun episodeSebelum(ep: Int): Int? = episodeTampil.filter { it < ep }.maxOrNull()
 
     /** Episode layak putar terdekat dari [ep] (progres lama
      *  bisa menunjuk episode yang sudah dicabut server):

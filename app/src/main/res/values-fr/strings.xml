@@ -10,9 +10,9 @@
     <string name="kembali">Retour</string>
     <string name="bahasa">Langue</string>
     <string name="bahasa_aplikasi">Langue de l\'application</string>
-    <string name="ikuti_sistem">Automatique</string>
+    <string name="ikuti_sistem">Suivre le système</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
-    <string name="subtitel_bawaan">Traduire</string>
+    <string name="subtitel_bawaan">Sous-titres par défaut</string>
     <string name="subtitel">Sous-titres</string>
     <string name="mati">Désactivé</string>
     <string name="audio_bawaan">Audio par défaut</string>
@@ -204,11 +204,11 @@
     <string name="syarat_awal">En continuant, vous acceptez les</string>
     <string name="ketentuan">Conditions</string>
     <string name="kebijakan_privasi">Politique de confidentialité</string>
-    <string name="pengaturan_notifikasi">Notifications</string>
-    <string name="izinkan_notifikasi_judul">Autoriser les notifications</string>
-    <string name="ke_pengaturan">Réglages</string>
-    <string name="pembaruan_konten">Nouveaux épisodes</string>
-    <string name="acara_manfaat">Événements et promos</string>
+    <string name="pengaturan_notifikasi">Paramètres des notifications</string>
+    <string name="izinkan_notifikasi_judul">Autorisez les notifications de l’appareil</string>
+    <string name="ke_pengaturan">Aller aux paramètres</string>
+    <string name="pembaruan_konten">Mises à jour du contenu</string>
+    <string name="acara_manfaat">Événements et avantages</string>
     <string name="mengerti">Compris</string>
     <string name="nilai_nomor">Noter %1$d</string>
     <string name="bagikan_di_animekit">%1$s sur Animekit</string>
@@ -383,4 +383,10 @@
     <string name="status_gratis">Sublimez votre aventure anime</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Passer Premium</string>
+    <string name="laporkan">Signaler</string>
+    <string name="lapor_video">La vidéo ne se lance pas</string>
+    <string name="lapor_audio">Problème audio</string>
+    <string name="sebelumnya">Précédent</string>
+    <string name="berikutnya">Suivant</string>
+    <string name="episode_sebelumnya">Épisode précédent</string>
 </resources>

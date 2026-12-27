@@ -106,7 +106,7 @@ fun JudulBagian(teks: String, modifier: Modifier = Modifier) {
 @Composable
 fun Lencana(teks: String, modifier: Modifier = Modifier) {
     // Lencana REA: tinggi 20, bantalan mendatar 4, radius 4, huruf 10.
-    Box(modifier.height(20.dp).clip(RoundedCornerShape(4.dp)).background(Kuning)
+    Box(modifier.height(20.dp).clip(CircleShape).background(Kuning)
         .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
         Text(teks, color = Hitam, fontSize = 10.sp, lineHeight = 15.sp,
             fontWeight = FontWeight.Bold, maxLines = 1)
@@ -184,7 +184,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
             Column(Modifier.padding(start = geser)
                 .width(lebarSkala.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
-                    .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+                    .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop,
                         cadangan = judul.posterCadangan.ifBlank { judul.banner },
@@ -199,7 +199,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     }
     Column(Modifier.width(lebarSkala.dp).clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
-            .clip(RoundedCornerShape(4.dp)).background(KremGelap)) {
+            .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
                 cadangan = judul.posterCadangan.ifBlank { judul.banner },
@@ -331,7 +331,7 @@ val LatarChipAktif = Color(0xFF505050)
 
 @Composable
 fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
-            ukuran: Int = 13, sudut: Int = 4, padH: Int = 10, padV: Int = 5,
+            ukuran: Int = 13, sudut: Int = 50, padH: Int = 10, padV: Int = 5,
             bintang: Boolean = false, onKlik: (() -> Unit)? = null) {
     Row(modifier.clip(RoundedCornerShape(sudut.dp))
         .background(if (aktif) LatarChipAktif else LatarChip)
@@ -362,7 +362,7 @@ fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
     ModalBottomSheet(onDismissRequest = onTutup,
         containerColor = Color(0xFF000000), contentColor = Putih,
         scrimColor = Color(0xB3000000), // peredup REA hitam 70%
-        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)) {
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .navigationBarsPadding().padding(bottom = 12.dp)) {
             Text(judul, color = Putih, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
@@ -392,10 +392,10 @@ fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
 fun SaklarApp(nilai: Boolean, onUbah: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val geser by animateDpAsState(if (nilai) 19.dp else 3.dp, label = "saklar")
     Box(modifier.toggleable(value = nilai, role = Role.Switch, onValueChange = onUbah)
-        .size(36.dp, 20.dp).clip(RoundedCornerShape(4.dp))
+        .size(36.dp, 20.dp).clip(CircleShape)
         .background(if (nilai) Putih else KremGelap)) {
         Box(Modifier.align(Alignment.CenterStart).offset(x = geser).size(14.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(CircleShape)
             .background(if (nilai) Hitam else TintaLembut))
     }
 }
