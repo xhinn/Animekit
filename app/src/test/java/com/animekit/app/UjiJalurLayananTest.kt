@@ -8,6 +8,7 @@ import com.animekit.app.data.bolehTimpa
 import com.animekit.app.data.hostCadangan
 import com.animekit.app.data.hostCadanganKedua
 import com.animekit.app.data.hostCadanganKetiga
+import com.animekit.app.data.hostCadanganKeempat
 import com.animekit.app.data.pilihKatalogAman
 import com.animekit.app.data.terapkanDelta
 import okhttp3.*
@@ -153,7 +154,7 @@ class UjiJalurLayananTest {
     fun alamatCadanganTertanamSamarDanSah() {
         for (host in listOf(
             hostCadangan(), hostCadanganKedua(),
-            hostCadanganKetiga())) {
+            hostCadanganKetiga(), hostCadanganKeempat())) {
             assertTrue(host.contains('.'))
             assertFalse(host.contains(' '))
             assertFalse(host.contains('/'))
@@ -162,10 +163,11 @@ class UjiJalurLayananTest {
         assertTrue(hostCadangan() != hostCadanganKedua())
         assertTrue(hostCadanganKedua() != hostCadanganKetiga())
         assertTrue(hostCadangan() != hostCadanganKetiga())
+        assertTrue(hostCadanganKetiga() != hostCadanganKeempat())
     }
 
     @Test
-    fun mesinTurunBertahapKeCadanganKetigaLaluNaikSampaiUtama() {
+    fun mesinTurunBertahapKeCadanganKeempatLaluNaikSampaiUtama() {
         val m = MesinJalur()
         var t = 8_000_000L
         // Utama mati: 3 gagal terkonfirmasi -> cadangan pertama.
@@ -192,9 +194,17 @@ class UjiJalurLayananTest {
         assertTrue(m.catatGagal(t + 2, probe = false))
         assertEquals(3, m.tingkatAktif)
         assertEquals(Jalur.CADANGAN_KETIGA, m.jalurUntukPermintaan(t + 3))
+        // Cadangan ketiga ikut mati: 3 gagal lagi -> keempat.
+        t += 1_000L
+        assertFalse(m.catatGagal(t, probe = false))
+        assertFalse(m.catatGagal(t + 1, probe = false))
+        assertEquals(3, m.tingkatAktif)
+        assertTrue(m.catatGagal(t + 2, probe = false))
+        assertEquals(4, m.tingkatAktif)
+        assertEquals(Jalur.CADANGAN_KEEMPAT, m.jalurUntukPermintaan(t + 3))
         // Tingkat terakhir: gagal diteruskan, tidak ada turun lagi.
         assertFalse(m.catatGagal(t + 4, probe = false))
-        assertEquals(3, m.tingkatAktif)
+        assertEquals(4, m.tingkatAktif)
         // Naik bertahap: probe tiap tingkat sebelumnya 2x
         // sukses sampai kembali utama.
         var langkah = 0
@@ -609,14 +619,15 @@ class UjiJalurLayananTest {
     }
 
     @Test
-    fun simulasiTigaTingkatMatiPindahKeCadanganKetigaLaluKembali() {
+    fun simulasiEmpatTingkatMatiPindahKeCadanganKeempatLaluKembali() {
         var sekarang = 13_000_000L
-        val hidup = mutableSetOf("keempat.contoh")
+        val hidup = mutableSetOf("kelima.contoh")
         val kunjungan = mutableListOf<String>()
         val interceptor = InterceptorJalur(
             hostUtama = "utama.contoh", hostKedua = "kedua.contoh",
             hostKetiga = "ketiga.contoh",
             hostKeempat = "keempat.contoh",
+            hostKelima = "kelima.contoh",
             jam = { sekarang })
         fun minta(jalur: String): Response {
             val req = Request.Builder()
@@ -629,11 +640,11 @@ class UjiJalurLayananTest {
                 jawaban(r, 200, "{\"status\":true}")
             })
         }
-        // Utama, cadangan pertama, cadangan kedua mati:
+        // Utama dan tiga cadangan pertama mati:
         // tiap tingkat gagal + 2 probe status gagal (3
         // kegagalan terkonfirmasi) sebelum turun satu
         // tingkat; permintaan yang sama akhirnya dilayani
-        // cadangan ketiga, tanpa melompat tingkat.
+        // cadangan keempat, tanpa melompat tingkat.
         minta("/api/katalog.json?ringkas=2").use {
             assertEquals(200, it.code) }
         assertEquals(
@@ -647,10 +658,13 @@ class UjiJalurLayananTest {
                 "ketiga.contoh/api/katalog.json",
                 "ketiga.contoh/api/katalog-status",
                 "ketiga.contoh/api/katalog-status",
-                "keempat.contoh/api/katalog.json"),
+                "keempat.contoh/api/katalog.json",
+                "keempat.contoh/api/katalog-status",
+                "keempat.contoh/api/katalog-status",
+                "kelima.contoh/api/katalog.json"),
             kunjungan)
-        assertEquals(3, interceptor.mesin.tingkatAktif)
-        // Stream/sub/detail/delta langsung cadangan ketiga.
+        assertEquals(4, interceptor.mesin.tingkatAktif)
+        // Stream/sub/detail/delta langsung cadangan keempat.
         kunjungan.clear()
         minta("/api/stream/966-1?source=miruro").close()
         minta("/api/sub-terjemah?u=x&tl=id").close()
@@ -658,15 +672,16 @@ class UjiJalurLayananTest {
         minta("/api/katalog-delta?dari=609").close()
         assertEquals(
             listOf(
-                "keempat.contoh/api/stream/966-1",
-                "keempat.contoh/api/sub-terjemah",
-                "keempat.contoh/api/detail/966",
-                "keempat.contoh/api/katalog-delta"),
+                "kelima.contoh/api/stream/966-1",
+                "kelima.contoh/api/sub-terjemah",
+                "kelima.contoh/api/detail/966",
+                "kelima.contoh/api/katalog-delta"),
             kunjungan)
         // Semua tingkat pulih: naik bertahap lewat probe
         // permintaan nyata sampai kembali utama.
         hidup += setOf(
-            "utama.contoh", "kedua.contoh", "ketiga.contoh")
+            "utama.contoh", "kedua.contoh", "ketiga.contoh",
+            "keempat.contoh")
         var langkah = 0
         while (interceptor.mesin.tingkatAktif > 0 && langkah < 60) {
             sekarang += 30_000L

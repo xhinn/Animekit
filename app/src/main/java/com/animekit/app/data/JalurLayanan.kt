@@ -31,7 +31,7 @@ internal fun probeStatusCepat(url: String): Boolean = try {
 
 /**
  * Jalur layanan bertingkat: utama, cadangan pertama,
- * cadangan kedua, lalu cadangan ketiga (replica baca-saja,
+ * cadangan kedua, cadangan ketiga, lalu cadangan keempat (replica baca-saja,
  * kontrak API sama persis). Alamat cadangan tertanam samar dan tidak pernah
  * tampil di layar; aturan jarak jauh tidak bisa mengubahnya
  * (normalisasiPenyiap tetap membuang daftar dari server),
@@ -45,7 +45,8 @@ internal fun probeStatusCepat(url: String): Boolean = try {
  *   (katalog/delta/detail/stream/sub). 404 episode dan 4xx
  *   lain membuktikan tingkat itu hidup: bukan kegagalan,
  *   hitungan beruntun direset. Jadi urutannya utama ->
- *   cadangan pertama -> cadangan kedua -> cadangan ketiga,
+ *   cadangan pertama -> cadangan kedua -> cadangan ketiga ->
+ *   cadangan keempat,
  *   tidak pernah
  *   melompat tingkat dan tidak pernah pindah karena satu
  *   galat.
@@ -73,13 +74,14 @@ internal fun probeStatusCepat(url: String): Boolean = try {
  *   digandakan (maks [JEDA_PROBE_MAKS_MS]). Naik satu
  *   tingkat hanya sesudah [AMBANG_PULIH] probe sukses
  *   beruntun dan masa tinggal minimum lewat, jadi kembali
- *   ke utama berjalan bertahap cadangan ketiga -> cadangan
- *   kedua -> cadangan pertama -> utama; pindah turun
+ *   ke utama berjalan bertahap cadangan keempat -> cadangan
+ *   ketiga -> cadangan kedua -> cadangan pertama -> utama; pindah turun
  *   berulang dalam jendela singkat menggandakan masa tinggal minimum supaya
  *   layanan yang berkedip tidak membuat bolak-balik.
  */
 enum class Jalur {
     UTAMA, CADANGAN, CADANGAN_KEDUA, CADANGAN_KETIGA,
+    CADANGAN_KEEMPAT,
     PROBE_SEBELUMNYA
 }
 
@@ -104,7 +106,7 @@ class MesinJalur {
     companion object {
         const val AMBANG_GAGAL = 3
         const val AMBANG_PULIH = 2
-        const val TINGKAT_MAKS = 3
+        const val TINGKAT_MAKS = 4
         const val TINGGAL_MIN_MS = 60_000L
         const val JEDA_PROBE_SUKSES_MS = 30_000L
         const val JEDA_PROBE_GAGAL_AWAL_MS = 120_000L
@@ -114,7 +116,8 @@ class MesinJalur {
     }
 
     /** Tingkat aktif: 0 utama, 1 cadangan pertama,
-     *  2 cadangan kedua, 3 cadangan ketiga. */
+     *  2 cadangan kedua, 3 cadangan ketiga,
+     *  4 cadangan keempat. */
     @Volatile var tingkatAktif: Int = 0
         private set
 
@@ -144,7 +147,8 @@ class MesinJalur {
         return when (tingkatAktif) {
             1 -> Jalur.CADANGAN
             2 -> Jalur.CADANGAN_KEDUA
-            else -> Jalur.CADANGAN_KETIGA
+            3 -> Jalur.CADANGAN_KETIGA
+            else -> Jalur.CADANGAN_KEEMPAT
         }
     }
 
@@ -270,6 +274,14 @@ internal fun hostCadanganKetiga(): String {
     return String(CharArray(byte.size) { (byte[it] xor 0x5A).toChar() })
 }
 
+/** Alamat cadangan keempat, tersamar dengan cara yang sama. */
+internal fun hostCadanganKeempat(): String {
+    val byte = intArrayOf(
+        59, 42, 51, 111, 116, 59, 52, 51, 55, 63, 49, 51,
+        46, 116, 55, 35, 116, 51, 62)
+    return String(CharArray(byte.size) { (byte[it] xor 0x5A).toChar() })
+}
+
 /**
  * Interceptor failover pada klien HTTP bersama: semua
  * permintaan API (katalog, delta, detail, gambar, stream,
@@ -283,6 +295,7 @@ class InterceptorJalur(
     private val hostKedua: String = hostCadangan(),
     private val hostKetiga: String = hostCadanganKedua(),
     private val hostKeempat: String = hostCadanganKetiga(),
+    private val hostKelima: String = hostCadanganKeempat(),
     val mesin: MesinJalur = MesinJalur(),
     private val jam: () -> Long = System::currentTimeMillis,
     /** Probe status berbatas total; null = lewat rantai. */
@@ -291,7 +304,7 @@ class InterceptorJalur(
 ) : Interceptor {
 
     private val hostTingkat =
-        listOf(hostUtama, hostKedua, hostKetiga, hostKeempat)
+        listOf(hostUtama, hostKedua, hostKetiga, hostKeempat, hostKelima)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val permintaan = chain.request()
@@ -305,6 +318,8 @@ class InterceptorJalur(
                 lewatTingkat(chain, permintaan, 2, probe = false)
             Jalur.CADANGAN_KETIGA ->
                 lewatTingkat(chain, permintaan, 3, probe = false)
+            Jalur.CADANGAN_KEEMPAT ->
+                lewatTingkat(chain, permintaan, 4, probe = false)
             Jalur.PROBE_SEBELUMNYA -> lewatTingkat(
                 chain, permintaan, mesin.tingkatAktif - 1, probe = true)
         }
