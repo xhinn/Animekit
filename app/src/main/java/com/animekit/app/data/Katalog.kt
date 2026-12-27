@@ -990,6 +990,15 @@ object Katalog {
             infoTayang = uraiInfoTayang(d))
     }
 
+    /** Detail yang sudah ada di memori, tanpa menunggu, supaya
+     *  frame pertama Detail langsung lengkap. */
+    fun detailMemori(id: Int): DetailJudul? =
+        synchronized(cacheDetailJudul) { cacheDetailJudul[id] }
+            ?.takeIf {
+                kesegaran(it.first, System.currentTimeMillis()) !=
+                    Kesegaran.KEDALUWARSA
+            }?.second
+
     private fun bacaDetail(id: Int): Pair<Long, DetailJudul>? {
         synchronized(cacheDetailJudul) {
             cacheDetailJudul[id]?.let { return it }

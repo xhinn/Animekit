@@ -754,7 +754,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         player.setMediaSource(sumberPutar, posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
         player.prepare()
-        player.playWhenReady = siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
+        // Video yang dijeda tetap dijeda saat ganti subtitel,
+        // audio, kualitas, atau calon.
+        val mauMain = ingin &&
+            siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
+        player.playWhenReady = mauMain
+        ingin = mauMain
         bingkai = false; sudahKunciAwal = false
         sudahBatasTanpaEmber = false; sudahSentakAwal = false
       } catch (e: Exception) {
@@ -884,6 +889,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     fun cobaLagi() {
         gagal = false; memuat = true; sudahCariUlang = 0; totalTanpaBingkai = 0
+        ingin = true // Coba lagi berarti ingin memutar.
         if (offline) {
             calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
             memuat = false
@@ -2062,6 +2068,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
     val pipAktif = remember { Simpanan.pengaturan(ctx, "pip") }
     val pip = modePip(pipAktif && ingin && !gagal)
+    // Menu dan dialog tidak boleh ikut masuk jendela kecil.
+    LaunchedEffect(pip) {
+        if (pip) {
+            panel = false; panelBawah = ""
+            dialogUnduh = false; dialogLapor = false
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(if (layarPenuh || pip) Color.Black else Krem)
         .then(if (layarPenuh || pip) Modifier else Modifier.statusBarsPadding())) {
@@ -2239,11 +2252,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     latarPekat = calon.getOrNull(indeks)?.bersih == false,
                     modifier = Modifier.align(Alignment.BottomCenter))
             }
-            if (!pip) {
-            // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
-            // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
-            // seek bar saat kontrol tampil), hilang sendiri sesudah
-            // 10 detik, tidak tampil saat terkunci.
             val rentangLewati = when {
                 pembuka != null && posisi in pembuka!!.first until pembuka!!.last ->
                     Triple(pembuka!!, "intro", sudahLewati)
@@ -2251,13 +2259,22 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     Triple(penutup!!, "outro", sudahLewatiPenutup)
                 else -> null
             }
-            if (!terkunci && !layarBerikut) rentangLewati?.let { (r, label, sudah) ->
+            // Lewati otomatis tetap jalan di jendela kecil dan
+            // saat layar terkunci; hanya tombolnya yang hilang.
+            if (!layarBerikut) rentangLewati?.let { (r, label, sudah) ->
                 if (!sudah && Simpanan.pengaturan(ctx, "lewati", false))
                     LaunchedEffect(r, label) {
                         if (label == "intro") sudahLewati = true
                         else sudahLewatiPenutup = true
                         player.seekTo(r.last)
                     }
+            }
+            if (!pip) {
+            // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
+            // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
+            // seek bar saat kontrol tampil), hilang sendiri sesudah
+            // 10 detik, tidak tampil saat terkunci.
+            if (!terkunci && !layarBerikut) rentangLewati?.let { (r, label, _) ->
                 var lewatiTampil by remember(r, label) { mutableStateOf(true) }
                 LaunchedEffect(r, label) { delay(10_000); lewatiTampil = false }
                 if (lewatiTampil) {
@@ -2407,7 +2424,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     .putExtra(android.content.Intent.EXTRA_TEXT,
                         ctx.getString(com.animekit.app.R.string.bagikan_di_animekit, judul.judul))
                 ctx.startActivity(android.content.Intent.createChooser(
-                    kirim, ctx.getString(com.animekit.app.R.string.bagikan)))
+                    kirim, ctx.getString(com.animekit.app.R.string.bagikan))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
             }
             AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) { dialogLapor = true }
             if (!offline) AksiPutar(Icons.Outlined.FileDownload,
@@ -2524,7 +2542,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         val kirim = android.content.Intent(android.content.Intent.ACTION_SEND)
             .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, isi)
         ctx.startActivity(android.content.Intent.createChooser(
-            kirim, ctx.getString(com.animekit.app.R.string.laporkan)))
+            kirim, ctx.getString(com.animekit.app.R.string.laporkan))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
     }
     // Potret: lapisan bening di bawah video, sentuhan menutup menu.
     if (panel && !layarPenuh && !pip) Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -3284,7 +3303,10 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             com.animekit.app.R.string.kualitas),
                             Kualitas.labelMode(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), kualitasPilih, kualitasEfektif), uk) {
                             halaman = "kualitas" }
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar), "x $kecepatan", uk) {
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar),
+                            if (kecepatan == 1f) androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.normal)
+                            else "x $kecepatan", uk) {
                             halaman = "kecepatan" }
                         BarisPengaturan(androidx.compose.ui.res.stringResource(
                             com.animekit.app.R.string.lewati_intro_outro),

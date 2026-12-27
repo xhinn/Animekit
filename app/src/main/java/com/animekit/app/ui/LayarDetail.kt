@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,10 +90,14 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     // menimpa katalog bila terbukti, katalog tampil duluan
     // tanpa menunggu jaringan.
     var infoTayang by remember(judul.id) {
-        mutableStateOf<InfoTayang?>(null) }
+        mutableStateOf<InfoTayang?>(
+            com.animekit.app.data.Katalog.detailMemori(judul.id)
+                ?.infoTayang) }
     var sinopsisDetail by remember(judul.id) {
         mutableStateOf(
-            com.animekit.app.data.SinopsisPrefetch.cache(judul.id)) }
+            com.animekit.app.data.SinopsisPrefetch.cache(judul.id)
+                ?: com.animekit.app.data.Katalog.detailMemori(judul.id)
+                    ?.sinopsis) }
     LaunchedEffect(judul.id) {
         com.animekit.app.data.SinopsisPrefetch.antre(judul)
         fun terapkan(d: com.animekit.app.data.Katalog.DetailJudul) {
@@ -348,31 +353,51 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     if (sinopsis != null) {
                         var buka by remember(sinopsis) {
                             mutableStateOf(false) }
-                        var terpotong by remember(sinopsis) {
-                            mutableStateOf(false) }
-                        Column(Modifier.clickable { buka = !buka }) {
-                            Text(sinopsis,
-                                color = Color(0xFFE2E2E2),
-                                fontSize = 12.sp, lineHeight = 18.sp,
-                                maxLines = if (buka) Int.MAX_VALUE
-                                    else 2,
-                                overflow = TextOverflow.Ellipsis,
-                                onTextLayout = {
-                                    if (!buka)
-                                        terpotong = it.hasVisualOverflow })
-                            if (terpotong) Text(
-                                stringResource(
-                                    if (buka) R.string.sembunyikan
-                                    else R.string.selengkapnya),
-                                color = Putih,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp, lineHeight = 18.sp)
+                        // Diukur di frame yang sama: "Selengkapnya"
+                        // tidak muncul belakangan lalu mendorong
+                        // daftar episode.
+                        val pengukur = androidx.compose.ui.text
+                            .rememberTextMeasurer()
+                        val gaya = androidx.compose.material3
+                            .LocalTextStyle.current.merge(
+                                androidx.compose.ui.text.TextStyle(
+                                    fontSize = 12.sp, lineHeight = 18.sp))
+                        androidx.compose.foundation.layout
+                            .BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val lebar = constraints.maxWidth
+                            val terpotong = remember(sinopsis, lebar, gaya) {
+                                pengukur.measure(sinopsis, gaya,
+                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = 2,
+                                    constraints = androidx.compose.ui.unit
+                                        .Constraints(maxWidth = lebar))
+                                    .hasVisualOverflow
+                            }
+                            Column(Modifier.clickable { buka = !buka }) {
+                                Text(sinopsis,
+                                    color = Color(0xFFE2E2E2),
+                                    fontSize = 12.sp, lineHeight = 18.sp,
+                                    maxLines = if (buka) Int.MAX_VALUE
+                                        else 2,
+                                    overflow = TextOverflow.Ellipsis)
+                                if (terpotong) Text(
+                                    stringResource(
+                                        if (buka) R.string.sembunyikan
+                                        else R.string.selengkapnya),
+                                    color = Putih,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp, lineHeight = 18.sp)
+                            }
                         }
                     } else Text(
                         stringResource(
                             R.string.sinopsis_menyiapkan),
                         color = Color(0xFFABABAB),
-                        fontSize = 12.sp, lineHeight = 18.sp)
+                        fontSize = 12.sp, lineHeight = 18.sp,
+                        // Sediakan tinggi 3 baris seperti sinopsis.
+                        modifier = Modifier.heightIn(min = with(
+                            androidx.compose.ui.platform.LocalDensity
+                                .current) { 54.sp.toDp() }))
                 }
                 DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU

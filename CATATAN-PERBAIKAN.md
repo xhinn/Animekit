@@ -6,6 +6,40 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #075 Jeda tetap jeda dan label kecepatan (v9 #051)
+- Tanggal: 2026-12-28
+- Oleh: Claude (zip Animekit-v9), digabung ke HEAD hasil v4
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: ganti subtitel/audio/kualitas tidak memutar video yang
+  dijeda; menu kecepatan menampilkan Normal, bukan x 1.0
+
+## #074 Ganti bahasa tanpa memulai ulang (v9 #050)
+- Tanggal: 2026-12-28
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: recreate() diganti pembaruan konfigurasi di tempat;
+  locale dan layoutDirection masuk configChanges
+
+## #073 Detail tidak loncat saat dibuka (v9 #049)
+- Tanggal: 2026-12-28
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: "Selengkapnya" dihitung di frame yang sama; tinggi
+  3 baris disediakan; info dari memori langsung dipakai
+
+## #072 Cari tidak loncat saat dibuka (v9 #048)
+- Tanggal: 2026-12-28
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: tinggi baris hasil diukur di frame yang sama;
+  posisi baris tersembunyi diingat saat pindah tab
+
+## #071 Bug jendela kecil dan lewati otomatis (v9 #047)
+- Tanggal: 2026-12-28
+- Status: diterapkan penuh, menunggu bukti HP
+- Perubahan: menu/panel/dialog ditutup saat masuk jendela kecil;
+  Lewati Intro/Outro otomatis jalan di jendela kecil dan layar
+  terkunci; Android 8-11 Bagikan/Laporkan tidak memicu jendela kecil
+- Anti-regresi: desain v4, banner Premium, kolom komentar pil
+  berfoto, Beranda tidak loncat, failover, panel DEBUG dipertahankan
+
 ## #070 Desain v4: sudut pil, Laporkan, episode sebelum/berikut
 - Tanggal: 2026-12-28
 - Oleh: Claude (zip Animekit-v4), digabung tiga arah ke HEAD segar

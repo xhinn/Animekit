@@ -264,14 +264,15 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         // Baris hasil sembunyi saat daftar digulir turun, dan langsung
         // muncul lagi begitu digulir balik (quick return).
         var tinggiKepala by remember { mutableIntStateOf(0) }
-        var geser by remember { mutableFloatStateOf(0f) }
+        var geser by rememberSaveable { mutableStateOf(0f) }
         val kisi = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         // Disimpan supaya kembali dari Detail tidak melompat ke atas.
         var tandaFilter by rememberSaveable { mutableStateOf("$genre|$format|$urut|$cari") }
         LaunchedEffect(genre, format, urut, cari) {
-            geser = 0f
             val tanda = "$genre|$format|$urut|$cari"
-            if (tanda != tandaFilter) { tandaFilter = tanda; kisi.scrollToItem(0) }
+            if (tanda != tandaFilter) {
+                geser = 0f; tandaFilter = tanda; kisi.scrollToItem(0)
+            }
         }
         val gulir = remember {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -285,19 +286,13 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 }
             }
         }
-        val tinggiDp = with(androidx.compose.ui.platform.LocalDensity.current) { tinggiKepala.toDp() }
         // clipToBounds: baris hilang tepat di garis bawah tab genre.
-        Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(gulir)) {
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), state = kisi,
-                contentPadding = PaddingValues(16.dp, tinggiDp, 16.dp, 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    Kosong(stringResource(R.string.tidak_ada_judul_cocok))
-                }
-                items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
-            }
-            Box(Modifier.fillMaxWidth().onSizeChanged { tinggiKepala = it.height }
+        // Kepala diukur dulu dalam frame yang sama, jadi poster
+        // tidak tergambar di atas lalu loncat turun.
+        androidx.compose.ui.layout.SubcomposeLayout(
+            Modifier.fillMaxSize().clipToBounds().nestedScroll(gulir)) { batas ->
+            val kepala = subcompose("kepala") {
+            Box(Modifier.fillMaxWidth()
                 .graphicsLayer { translationY = geser }.background(Hitam)) {
             // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
             // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
@@ -324,6 +319,25 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                     { kode -> labelUrut[kode]?.takeIf { it != 0 }
                         ?.let { ctx.getString(it) } ?: "A-Z" }) { urut = it }
             }
+            }
+            }.map { it.measure(batas.copy(minHeight = 0)) }
+            val tinggi = kepala.maxOfOrNull { it.height } ?: 0
+            tinggiKepala = tinggi
+            val tinggiDp = tinggi.toDp()
+            val isi = subcompose("isi") {
+            LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), state = kisi,
+                contentPadding = PaddingValues(16.dp, tinggiDp, 16.dp, 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Kosong(stringResource(R.string.tidak_ada_judul_cocok))
+                }
+                items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
+            }
+            }.map { it.measure(batas) }
+            layout(batas.maxWidth, batas.maxHeight) {
+                isi.forEach { it.place(0, 0) }
+                kepala.forEach { it.place(0, 0) }
             }
         }
     }
@@ -935,8 +949,8 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
                 if (aplikasi != kode) {
                     aplikasi = kode
                     Simpanan.ubahBahasaAplikasi(ctx, kode)
-                    // Muat ulang layar dengan bahasa baru.
-                    (ctx as? android.app.Activity)?.recreate()
+                    // Teks berganti di tempat, layar tidak dimuat ulang.
+                    (ctx as? com.animekit.app.MainActivity)?.terapkanBahasa()
                 }
             }
             return
