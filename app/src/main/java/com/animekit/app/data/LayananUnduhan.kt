@@ -45,8 +45,17 @@ class LayananUnduhan : Service() {
             description = getString(R.string.kanal_unduhan_ket)
             setShowBadge(false)
         })
+        mulaiPantau()
+    }
+
+    private var pantau: kotlinx.coroutines.Job? = null
+
+    // Dipanggil juga dari onStartCommand: layanan yang belum sempat
+    // hancur sesudah stopSelf harus kembali ke latar depan.
+    private fun mulaiPantau() {
+        if (pantau?.isActive == true) return
         mulaiDepan(notifikasiAwal())
-        lingkup.launch {
+        pantau = lingkup.launch {
             while (true) {
                 val daftar = PengelolaUnduhan.daftar.value
                 val aktif = daftar.firstOrNull {
@@ -78,6 +87,7 @@ class LayananUnduhan : Service() {
             "lanjut" -> PengelolaUnduhan.lanjut(this, kunci)
             "batal" -> PengelolaUnduhan.batal(this, kunci)
         }
+        mulaiPantau()
         return START_STICKY
     }
 
@@ -93,6 +103,7 @@ class LayananUnduhan : Service() {
                     it.status == StatusUnduhan.TUNGGU_WIFI
             }
             .forEach { PengelolaUnduhan.jeda(this, it.kunci) }
+        pantau?.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
     }

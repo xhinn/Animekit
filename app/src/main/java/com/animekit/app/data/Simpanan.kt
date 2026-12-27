@@ -273,7 +273,9 @@ object Simpanan {
     // diam-diam; Otomatis tetap adaptif di bawah batas.
     fun batasKualitasJaringan(ctx: Context, wifi: Boolean): Int {
         val v = prefs(ctx).getInt(
-            if (wifi) "batasKualitasWifi" else "batasKualitasSelular", 0)
+            if (wifi) "batasKualitasWifi" else "batasKualitasSelular",
+            // Bawaan seluler hemat; pilihan penonton tetap dihormati.
+            if (wifi) 0 else 480)
         return if (v in listOf(1080, 720, 480)) v else 0
     }
 

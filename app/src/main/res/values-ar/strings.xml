@@ -181,20 +181,18 @@
     <string name="notifikasi">الإشعارات</string>
     <string name="pusat_bantuan">مركز المساعدة</string>
     <string name="hubungi_kami">اتصل بنا</string>
-    <string name="lisensi">التراخيص</string>
     <string name="versi">الإصدار</string>
     <string name="segera_hadir">قريبًا</string>
     <string name="fitur_disiapkan">هذه الميزة قيد التحضير</string>
     <string name="tutup">إغلاق</string>
     <string name="tentang_isi">أنمي ودونغهوا بترجمة إندونيسية</string>
     <string name="putar_otomatis_berikut">تشغيل الحلقة التالية تلقائيًا</string>
-    <string name="lewati_pembuka_otomatis">تخطي المقدمة تلقائيًا</string>
-    <string name="unduh_wifi_saja_judul">التنزيل عبر Wi-Fi فقط</string>
+    <string name="lewati_pembuka_otomatis">تخطي المقدمة/الخاتمة تلقائيًا</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi فقط</string>
     <string name="kualitas_unduhan_bawaan">جودة التنزيل الافتراضية</string>
-    <string name="batas_kualitas_otomatis">حد الجودة التلقائية</string>
+    <string name="batas_kualitas_otomatis">جودة الفيديو</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">بيانات الجوال</string>
-    <string name="tanpa_batas">بدون حد</string>
     <string name="penyimpanan">التخزين</string>
     <string name="terpakai_ruang">المستخدم %1$s · المساحة الحرة %2$s</string>
     <string name="lihat_daftar_unduhan">عرض قائمة التنزيلات</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">تعذّر الاتصال</string>
     <string name="penyimpanan_ringkas">%1$s مستخدم · %2$s متاح</string>
     <string name="video_gagal_judul">الفيديو غير متاح</string>
+    <string name="pemutaran">التشغيل</string>
 </resources>

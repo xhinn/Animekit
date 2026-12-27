@@ -55,8 +55,8 @@
     <string name="nilai">Rate</string>
     <string name="bagikan">Share</string>
     <string name="kecepatan_putar">Playback Speed</string>
-    <string name="lewati_intro_outro">Skip Intro/Outro Auto</string>
-    <string name="putar_episode_berikut">Play Next Episode Auto</string>
+    <string name="lewati_intro_outro">Auto-skip intro &amp; outro</string>
+    <string name="putar_episode_berikut">Auto-play next episode</string>
     <string name="kirim_masukan">Send Feedback</string>
     <string name="audio_subtitel">Audio &amp; Subtitles</string>
     <string name="episode">Episode</string>
@@ -182,20 +182,18 @@
     <string name="notifikasi">Notifications</string>
     <string name="pusat_bantuan">Help Center</string>
     <string name="hubungi_kami">Contact Us</string>
-    <string name="lisensi">Licenses</string>
     <string name="versi">Version</string>
     <string name="segera_hadir">Coming soon</string>
     <string name="fitur_disiapkan">This feature is being prepared</string>
     <string name="tutup">Close</string>
     <string name="tentang_isi">Anime and donghua with Indonesian subtitles</string>
     <string name="putar_otomatis_berikut">Auto-play next episode</string>
-    <string name="lewati_pembuka_otomatis">Auto-skip opening</string>
-    <string name="unduh_wifi_saja_judul">Download only over Wi-Fi</string>
+    <string name="lewati_pembuka_otomatis">Auto-skip intro &amp; outro</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi only</string>
     <string name="kualitas_unduhan_bawaan">Default Download Quality</string>
-    <string name="batas_kualitas_otomatis">Automatic Quality Limit</string>
+    <string name="batas_kualitas_otomatis">Video Quality</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">Mobile data</string>
-    <string name="tanpa_batas">No limit</string>
     <string name="penyimpanan">Storage</string>
     <string name="terpakai_ruang">Used %1$s · free space %2$s</string>
     <string name="lihat_daftar_unduhan">View download list</string>
@@ -382,4 +380,5 @@
     <string name="katalog_gagal_judul">Unable to connect</string>
     <string name="penyimpanan_ringkas">%1$s used · %2$s free</string>
     <string name="video_gagal_judul">Video unavailable</string>
+    <string name="pemutaran">Playback</string>
 </resources>

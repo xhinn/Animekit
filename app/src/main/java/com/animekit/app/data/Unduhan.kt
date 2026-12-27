@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -553,6 +554,7 @@ object PengelolaUnduhan {
             }) jalankanPekerja(app)
     }
 
+    @Synchronized
     private fun simpan(ctx: Context) {
         val sekarang = System.currentTimeMillis()
         simpanTerakhir = sekarang
@@ -572,8 +574,9 @@ object PengelolaUnduhan {
     private fun ubah(ctx: Context, kunci: String,
                      paksaSimpan: Boolean = true,
                      f: (ItemUnduhan) -> ItemUnduhan) {
-        _daftar.value = _daftar.value.map {
-            if (it.kunci == kunci) f(it) else it
+        // Atomik: pekerja dan tombol di layar bisa mengubah bersamaan.
+        _daftar.update { lama ->
+            lama.map { if (it.kunci == kunci) f(it) else it }
         }
         // Progres byte berubah tiap segmen; tulis indeks dibatasi
         // supaya disk tidak ditulis ratusan kali per episode.
@@ -635,7 +638,7 @@ object PengelolaUnduhan {
             }
             return lama to false
         }
-        _daftar.value = tambahKeAntrean(_daftar.value, baru).first
+        _daftar.update { tambahKeAntrean(it, baru).first }
         simpan(app)
         jalankanPekerja(app)
         return baru to true
@@ -713,7 +716,7 @@ object PengelolaUnduhan {
             peta.keys().forEach { hapusDokumenSaf(app, peta.optString(it)) }
         }
         folderItem(app, item).deleteRecursively()
-        _daftar.value = _daftar.value.filter { it.kunci != kunci }
+        _daftar.update { l -> l.filter { it.kunci != kunci } }
         simpan(app)
     }
 
@@ -804,7 +807,9 @@ object PengelolaUnduhan {
         pekerja = lingkup.launch {
             while (true) {
                 val berikut = _daftar.value.firstOrNull {
-                    it.status == StatusUnduhan.ANTRE
+                    it.status == StatusUnduhan.ANTRE ||
+                        // Sisa dari proses sebelumnya ikut dikerjakan.
+                        it.status == StatusUnduhan.TUNGGU_WIFI
                 } ?: break
                 kerjakan(app, berikut)
             }
@@ -943,7 +948,7 @@ object PengelolaUnduhan {
                 hapusDokumenSaf(ctx, item.uriAudio)
                 folderItem(ctx, item).deleteRecursively()
             }
-            _daftar.value = _daftar.value.filter { it.kunci != kunci }
+            _daftar.update { l -> l.filter { it.kunci != kunci } }
             simpan(ctx)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

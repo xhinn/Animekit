@@ -6,6 +6,132 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #046 Pesan tanpa kata sumber
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: kata "sumber" diganti "video" di pesan Bahasa Indonesia
+- File: res/values/strings.xml
+
+## #045 Pesan file video tanpa kata sumber
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: "File video sumber tidak terbaca" menjadi "File video tidak terbaca"
+- File: res/values/strings.xml
+
+## #044 Istilah seragam
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: "File" menggantikan "Berkas", "Subtitel" menggantikan "Sub", sapaan "Anda"; nama Putar Otomatis, Lewati Intro/Outro, dan Wi-Fi sama di pemutar dan Akun untuk semua bahasa
+- File: res/values*/strings.xml
+
+## #043 Nama pengaturan sama di pemutar dan Akun
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: Putar Otomatis, Lewati Intro & Outro, Kecepatan Pemutaran, Kualitas Unduhan, Hanya Wi-Fi
+- File: res/values/strings.xml
+- Sengaja tidak diubah: bahasa lain
+
+## #042 Judul Kualitas Video
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: judul "Batas Kualitas Otomatis" menjadi "Kualitas Video" di semua bahasa
+- File: res/values*/strings.xml
+
+## #041 Data Seluler bawaan 480p
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Data seluler supaya hemat
+- Perubahan: batas kualitas seluler bawaan 480p bila belum pernah dipilih; Wi-Fi tetap Otomatis
+- File: data/Simpanan.kt
+- Cara memeriksa: Akun > Pemutaran: Data Seluler menampilkan 480p
+
+## #040 Tanpa Batas menjadi Otomatis
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Ubah tanpa batas jadi Otomatis
+- Perubahan: pilihan batas kualitas bernilai 0 tampil sebagai Otomatis (semua bahasa); teks tanpa_batas dihapus
+- File: ui/LayarLain.kt, res/values*/strings.xml
+
+## #039 Kapitalisasi label seragam
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: label menu, tombol, dan pilihan berbahasa Indonesia memakai huruf kapital tiap kata (kata hubung kecil)
+- File: res/values/strings.xml
+- Sengaja tidak diubah: kalimat pesan, status, galat, dan keterangan; bahasa lain
+
+## #038 Kapitalisasi Tanpa Batas
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Perubahan: "Tanpa batas" menjadi "Tanpa Batas"
+- File: res/values*/strings.xml
+
+## #037 Batas kualitas Wi-Fi/Data seluler pindah ke Pemutaran
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Pindahkan Wi-Fi/data seluler ke halaman Pemutaran
+- File: ui/LayarLain.kt
+- Sengaja tidak diubah: nilai tersimpan; batas tetap berlaku untuk pemutaran dan unduhan Otomatis; sakelar Unduh hanya lewat Wi-Fi tetap di Unduhan
+
+## #036 Picture in picture
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Tambah Picture in picture, posisi paling atas
+- Perubahan: sakelar paling atas di Akun > Pemutaran (bawaan nyala); video jadi jendela kecil saat keluar app
+- File: pemutar/Pip.kt, pemutar/LayarPutar.kt, ui/LayarLain.kt, AndroidManifest.xml, values/strings.xml
+- Cara memeriksa: putar video, tekan Home: jendela kecil hanya video dan subtitle
+
+## #035 Menu Pemutaran, menu Lisensi dihapus
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build)
+- Permintaan pengguna: Ubah Putar jadi Pemutaran, hapus Lisensi
+- Perubahan: baris menu dan judul halaman Akun memakai teks pemutaran; baris Lisensi dihapus
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Sengaja tidak diubah: tombol Putar video; berkas lisensi font di assets/licenses (wajib disertakan)
+
+## #034 Unduhan tidak macet di Menunggu Wi-Fi, antrean aman
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Periksa total lalu perbaiki
+- Perubahan:
+  - Pekerja juga mengambil item TUNGGU_WIFI
+  - Perubahan daftar unduhan dibuat atomik; penulisan indeks.json disinkronkan
+- File: data/Unduhan.kt
+- Alasan: item Menunggu Wi-Fi tidak pernah lanjut setelah app ditutup; perubahan bersamaan bisa saling menimpa
+- Cara memeriksa: unduh tanpa Wi-Fi (Wi-Fi saja aktif), tutup app, buka lagi, nyalakan Wi-Fi: unduhan jalan
+
+## #033 Layanan unduhan selalu masuk latar depan
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Periksa
+- Perubahan: pemantau notifikasi dipindah ke mulaiPantau(), dipanggil dari onCreate dan onStartCommand
+- File: data/LayananUnduhan.kt
+- Alasan: unduhan baru yang masuk tepat saat layanan berhenti bisa tanpa notifikasi atau membuat app tertutup
+- Cara memeriksa: selesaikan satu unduhan lalu segera unduh lagi: notifikasi muncul, app tidak tertutup
+
+## #032 Pemutar tidak tertutup saat ukuran jendela berubah
+- Tanggal: 2026-12-27
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Perbaiki bug
+- Perubahan: tambah smallestScreenSize ke configChanges MainActivity
+- File: app/src/main/AndroidManifest.xml
+- Alasan: tanpa ini, split screen atau buka/tutup HP lipat membuat ulang activity dan menutup pemutar/Detail
+- Cara memeriksa: saat video jalan, masuk split screen: pemutar tetap terbuka
+
 ## #031 Gabungan modern zip 53 ke HEAD segar
 - Tanggal: 2026-12-26
 - Status: digabung selektif, menunggu bukti HP

@@ -2053,11 +2053,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onTutup = { panel = false },
                 modifier = m)
     }
+    val pipAktif = remember { Simpanan.pengaturan(ctx, "pip") }
+    val pip = modePip(pipAktif && ingin && !gagal)
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(if (layarPenuh) Color.Black else Krem)
-        .then(if (layarPenuh) Modifier else Modifier.statusBarsPadding())) {
+    Column(Modifier.fillMaxSize().background(if (layarPenuh || pip) Color.Black else Krem)
+        .then(if (layarPenuh || pip) Modifier else Modifier.statusBarsPadding())) {
         Box(Modifier.fillMaxWidth()
-            .then(if (layarPenuh) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
+            .then(if (layarPenuh || pip) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
             .clipToBounds()
             .background(Color.Black)) {
             // Gambar langsung tampil: banner/poster dari cache selagi video
@@ -2117,6 +2119,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         })
                 })
             // DEBUG-WAKTU: panel deteksi, ketuk untuk sembunyi.
+            if (!pip) {
             PanelDebugWaktu(Modifier.align(Alignment.TopStart)
                 .padding(start = uk.pad, top = 54.dp))
             if (cincin && sibuk)
@@ -2207,6 +2210,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onKunci = { terkunci = true; tampil = false },
                 modifier = Modifier.fillMaxSize()
                     .alpha(aKontrol))
+            }
+            val padat = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides if (pip)
+                    androidx.compose.ui.unit.Density(padat.density * 0.6f, padat.fontScale)
+                else padat) {
             // Overlay sub SESUDAH kontrol: lapisan gelap + seek
             // kontrol tidak boleh menutup cue (potret terutama).
             // Panel sesudah ini tetap di atas sub. Hanya stream
@@ -2222,6 +2231,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     layarPenuh = layarPenuh, kontrol = kontrolTampil,
                     latarPekat = calon.getOrNull(indeks)?.bersih == false,
                     modifier = Modifier.align(Alignment.BottomCenter))
+            }
+            if (!pip) {
             // Tombol Lewati Intro/Outro pola REA: kotak bergaris kanan
             // bawah (bottom 16 right 16 saat kontrol hilang, naik di atas
             // seek bar saat kontrol tampil), hilang sendiri sesudah
@@ -2363,8 +2374,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
                 onTutup = { panelBawah = "" },
                 modifier = Modifier.matchParentSize())
+            }
         }
-        if (!layarPenuh) Column(Modifier.weight(1f).verticalScroll(gulir)
+        if (!layarPenuh && !pip) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
             // Info rapi zip28: judul tegas, episode, chip meta+genre
             // digeser samping, sinopsis kartu. Tombol Episode
@@ -2433,14 +2445,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             Spacer(Modifier.height(24.dp))
         }
         // Kolom tulis menempel di bawah layar, naik bersama keyboard.
-        if (!layarPenuh) KolomKomentar(drafKomentar, onKirim = { teks ->
+        if (!layarPenuh && !pip) KolomKomentar(drafKomentar, onKirim = { teks ->
             komentar.kirim(teks)
             // Tunggu tata letak baru, lalu gulir ke komentar terbaru.
             scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
         }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
     // Potret: lapisan bening di bawah video, sentuhan menutup menu.
-    if (panel && !layarPenuh) Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    if (panel && !layarPenuh && !pip) Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Box(Modifier.fillMaxWidth().weight(1f).clickable(
             interactionSource = remember { MutableInteractionSource() },

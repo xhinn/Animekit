@@ -181,20 +181,18 @@
     <string name="notifikasi">सूचनाएँ</string>
     <string name="pusat_bantuan">सहायता केंद्र</string>
     <string name="hubungi_kami">हमसे संपर्क करें</string>
-    <string name="lisensi">लाइसेंस</string>
     <string name="versi">संस्करण</string>
     <string name="segera_hadir">जल्द आ रहा है</string>
     <string name="fitur_disiapkan">यह सुविधा तैयार की जा रही है</string>
     <string name="tutup">बंद करें</string>
     <string name="tentang_isi">इंडोनेशियाई सबटाइटल वाले एनीमे और डोंगहुआ</string>
     <string name="putar_otomatis_berikut">अगला एपिसोड अपने आप चलाएँ</string>
-    <string name="lewati_pembuka_otomatis">ओपनिंग अपने आप छोड़ें</string>
-    <string name="unduh_wifi_saja_judul">केवल Wi-Fi पर डाउनलोड करें</string>
+    <string name="lewati_pembuka_otomatis">इंट्रो/आउट्रो अपने आप छोड़ें</string>
+    <string name="unduh_wifi_saja_judul">केवल Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">डिफ़ॉल्ट डाउनलोड गुणवत्ता</string>
-    <string name="batas_kualitas_otomatis">स्वचालित गुणवत्ता सीमा</string>
+    <string name="batas_kualitas_otomatis">वीडियो क्वालिटी</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">मोबाइल डेटा</string>
-    <string name="tanpa_batas">कोई सीमा नहीं</string>
     <string name="penyimpanan">स्टोरेज</string>
     <string name="terpakai_ruang">उपयोग %1$s · खाली जगह %2$s</string>
     <string name="lihat_daftar_unduhan">डाउनलोड सूची देखें</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">कनेक्ट नहीं हो सका</string>
     <string name="penyimpanan_ringkas">%1$s उपयोग में · %2$s खाली</string>
     <string name="video_gagal_judul">वीडियो उपलब्ध नहीं</string>
+    <string name="pemutaran">प्लेबैक</string>
 </resources>

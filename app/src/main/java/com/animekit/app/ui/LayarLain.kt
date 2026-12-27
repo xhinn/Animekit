@@ -804,7 +804,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 com.animekit.app.data.formatUkuran(
                     com.animekit.app.data.PengelolaUnduhan
                         .totalTerpakai(ctx))) { halaman = "unduhan" }
-            BarisAkun(stringResource(R.string.putar)) { halaman = "putar" }
+            BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             BarisAkun(stringResource(R.string.bahasa),
                 namaBahasaSub(ctx, Simpanan.bahasaSub(ctx))) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
@@ -813,7 +813,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(12.dp))
             BarisAkun(stringResource(R.string.pusat_bantuan)) { tentang = true }
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
-            BarisAkun(stringResource(R.string.lisensi)) { tentang = true }
             BarisAkun(stringResource(R.string.versi), "1.0.0") { tentang = true }
         }
     }
@@ -822,15 +821,57 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
 @Composable
 private fun LayarPutarAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
+    var pip by remember { mutableStateOf(Simpanan.pengaturan(ctx, "pip")) }
     var otomatis by remember { mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
     var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
-    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        KepalaHalaman(stringResource(R.string.putar))
+    var batasWifi by remember {
+        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, true)) }
+    var batasSeluler by remember {
+        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, false)) }
+    var buka by remember { mutableStateOf("") }
+    val otomatisTeks = stringResource(R.string.otomatis)
+    fun namaKualitas(k: Int) = if (k == 0) otomatisTeks else "${k}p"
+    val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
+    val tutup = { buka = "" }
+    when (buka) {
+        "wifi" -> {
+            LayarPilihan(stringResource(R.string.batas_wifi),
+                opsiBatas, batasWifi, tutup) {
+                batasWifi = it
+                Simpanan.ubahBatasKualitasJaringan(ctx, true, it)
+            }
+            return
+        }
+        "seluler" -> {
+            LayarPilihan(stringResource(R.string.batas_seluler),
+                opsiBatas, batasSeluler, tutup) {
+                batasSeluler = it
+                Simpanan.ubahBatasKualitasJaringan(ctx, false, it)
+            }
+            return
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(rememberScrollState())) {
+        KepalaHalaman(stringResource(R.string.pemutaran))
         Spacer(Modifier.height(8.dp))
+        BarisSaklarAkun(stringResource(R.string.picture_in_picture), pip) {
+            pip = it; Simpanan.ubahPengaturan(ctx, "pip", it)
+        }
         BarisSaklarAkun(stringResource(R.string.putar_otomatis_berikut),
             otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
         BarisSaklarAkun(stringResource(R.string.lewati_pembuka_otomatis), lewati) {
             lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
+        Spacer(Modifier.height(12.dp))
+        // Batas kualitas Otomatis per jaringan: manual di
+        // pemutar tetap persis, batas ini hanya plafon
+        // adaptif. Bawaan tanpa batas.
+        TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
+        BarisRingkas(stringResource(R.string.batas_wifi),
+            namaKualitas(batasWifi)) { buka = "wifi" }
+        BarisRingkas(stringResource(R.string.batas_seluler),
+            namaKualitas(batasSeluler)) { buka = "seluler" }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -985,16 +1026,9 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
     var kualitas by remember {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
-    var batasWifi by remember {
-        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, true)) }
-    var batasSeluler by remember {
-        mutableIntStateOf(Simpanan.batasKualitasJaringan(ctx, false)) }
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
-    val tanpaBatas = stringResource(R.string.tanpa_batas)
     val otomatis = stringResource(R.string.otomatis)
-    fun namaKualitas(k: Int) = if (k == 0) tanpaBatas else "${k}p"
-    val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
     val tutup = { buka = "" }
     when (buka) {
         "kualitas" -> {
@@ -1003,22 +1037,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
                     it to if (it == 0) otomatis else "${it}p" },
                 kualitas, tutup) {
                 kualitas = it; Simpanan.ubahKualitasUnduhan(ctx, it)
-            }
-            return
-        }
-        "wifi" -> {
-            LayarPilihan(stringResource(R.string.batas_wifi),
-                opsiBatas, batasWifi, tutup) {
-                batasWifi = it
-                Simpanan.ubahBatasKualitasJaringan(ctx, true, it)
-            }
-            return
-        }
-        "seluler" -> {
-            LayarPilihan(stringResource(R.string.batas_seluler),
-                opsiBatas, batasSeluler, tutup) {
-                batasSeluler = it
-                Simpanan.ubahBatasKualitasJaringan(ctx, false, it)
             }
             return
         }
@@ -1040,15 +1058,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         }
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
             if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
-        Spacer(Modifier.height(12.dp))
-        // Batas kualitas Otomatis per jaringan: manual di
-        // pemutar tetap persis, batas ini hanya plafon
-        // adaptif. Bawaan tanpa batas.
-        TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
-        BarisRingkas(stringResource(R.string.batas_wifi),
-            namaKualitas(batasWifi)) { buka = "wifi" }
-        BarisRingkas(stringResource(R.string.batas_seluler),
-            namaKualitas(batasSeluler)) { buka = "seluler" }
         Spacer(Modifier.height(20.dp))
         TajukBahasaAkun(stringResource(R.string.penyimpanan))
         Text(stringResource(R.string.terpakai_ruang,

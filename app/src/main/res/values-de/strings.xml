@@ -181,20 +181,18 @@
     <string name="notifikasi">Benachrichtigungen</string>
     <string name="pusat_bantuan">Hilfezentrum</string>
     <string name="hubungi_kami">Kontakt</string>
-    <string name="lisensi">Lizenzen</string>
     <string name="versi">Version</string>
     <string name="segera_hadir">Demnächst</string>
     <string name="fitur_disiapkan">Diese Funktion wird vorbereitet</string>
     <string name="tutup">Schließen</string>
     <string name="tentang_isi">Anime und Donghua mit indonesischen Untertiteln</string>
     <string name="putar_otomatis_berikut">Nächste Episode automatisch abspielen</string>
-    <string name="lewati_pembuka_otomatis">Opening automatisch überspringen</string>
-    <string name="unduh_wifi_saja_judul">Nur über WLAN herunterladen</string>
+    <string name="lewati_pembuka_otomatis">Intro/Outro automatisch überspringen</string>
+    <string name="unduh_wifi_saja_judul">Nur WLAN</string>
     <string name="kualitas_unduhan_bawaan">Standard-Downloadqualität</string>
-    <string name="batas_kualitas_otomatis">Limit für automatische Qualität</string>
+    <string name="batas_kualitas_otomatis">Videoqualität</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">Mobile Daten</string>
-    <string name="tanpa_batas">Kein Limit</string>
     <string name="penyimpanan">Speicher</string>
     <string name="terpakai_ruang">Belegt %1$s · frei %2$s</string>
     <string name="lihat_daftar_unduhan">Downloadliste ansehen</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">Keine Verbindung möglich</string>
     <string name="penyimpanan_ringkas">%1$s belegt · %2$s frei</string>
     <string name="video_gagal_judul">Video nicht verfügbar</string>
+    <string name="pemutaran">Wiedergabe</string>
 </resources>

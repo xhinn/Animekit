@@ -181,20 +181,18 @@
     <string name="notifikasi">通知</string>
     <string name="pusat_bantuan">帮助中心</string>
     <string name="hubungi_kami">联系我们</string>
-    <string name="lisensi">许可证</string>
     <string name="versi">版本</string>
     <string name="segera_hadir">即将推出</string>
     <string name="fitur_disiapkan">此功能正在准备中</string>
     <string name="tutup">关闭</string>
     <string name="tentang_isi">印尼语字幕的动画和国漫</string>
     <string name="putar_otomatis_berikut">自动播放下一集</string>
-    <string name="lewati_pembuka_otomatis">自动跳过片头</string>
-    <string name="unduh_wifi_saja_judul">仅通过 Wi-Fi 下载</string>
+    <string name="lewati_pembuka_otomatis">自动跳过片头/片尾</string>
+    <string name="unduh_wifi_saja_judul">仅 Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">默认下载画质</string>
-    <string name="batas_kualitas_otomatis">自动画质上限</string>
+    <string name="batas_kualitas_otomatis">视频画质</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">移动数据</string>
-    <string name="tanpa_batas">无上限</string>
     <string name="penyimpanan">存储</string>
     <string name="terpakai_ruang">已用 %1$s · 可用空间 %2$s</string>
     <string name="lihat_daftar_unduhan">查看下载列表</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">无法连接</string>
     <string name="penyimpanan_ringkas">已用 %1$s · 可用 %2$s</string>
     <string name="video_gagal_judul">无法播放视频</string>
+    <string name="pemutaran">播放</string>
 </resources>

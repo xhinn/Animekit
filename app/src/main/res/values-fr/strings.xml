@@ -54,8 +54,8 @@
     <string name="nilai">Noter</string>
     <string name="bagikan">Partager</string>
     <string name="kecepatan_putar">Vitesse de lecture</string>
-    <string name="lewati_intro_outro">Passer intro/outro auto</string>
-    <string name="putar_episode_berikut">Lire l\'épisode suivant auto</string>
+    <string name="lewati_intro_outro">Passer intro et outro</string>
+    <string name="putar_episode_berikut">Lire automatiquement l’épisode suivant</string>
     <string name="kirim_masukan">Envoyer un avis</string>
     <string name="audio_subtitel">Audio et sous-titres</string>
     <string name="episode">Épisode</string>
@@ -181,20 +181,18 @@
     <string name="notifikasi">Notifications</string>
     <string name="pusat_bantuan">Centre d’aide</string>
     <string name="hubungi_kami">Nous contacter</string>
-    <string name="lisensi">Licences</string>
     <string name="versi">Version</string>
     <string name="segera_hadir">Bientôt disponible</string>
     <string name="fitur_disiapkan">Cette fonctionnalité est en préparation</string>
     <string name="tutup">Fermer</string>
     <string name="tentang_isi">Anime et donghua sous-titrés en indonésien</string>
     <string name="putar_otomatis_berikut">Lire automatiquement l’épisode suivant</string>
-    <string name="lewati_pembuka_otomatis">Passer l’opening automatiquement</string>
-    <string name="unduh_wifi_saja_judul">Télécharger uniquement en Wi-Fi</string>
+    <string name="lewati_pembuka_otomatis">Passer intro et outro</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi uniquement</string>
     <string name="kualitas_unduhan_bawaan">Qualité de téléchargement par défaut</string>
-    <string name="batas_kualitas_otomatis">Limite de qualité automatique</string>
+    <string name="batas_kualitas_otomatis">Qualité vidéo</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">Données mobiles</string>
-    <string name="tanpa_batas">Sans limite</string>
     <string name="penyimpanan">Stockage</string>
     <string name="terpakai_ruang">Utilisé %1$s · espace libre %2$s</string>
     <string name="lihat_daftar_unduhan">Voir la liste des téléchargements</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">Connexion impossible</string>
     <string name="penyimpanan_ringkas">%1$s utilisés · %2$s libres</string>
     <string name="video_gagal_judul">Vidéo indisponible</string>
+    <string name="pemutaran">Lecture</string>
 </resources>

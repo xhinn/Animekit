@@ -55,7 +55,7 @@
     <string name="bagikan">공유</string>
     <string name="kecepatan_putar">재생 속도</string>
     <string name="lewati_intro_outro">오프닝/엔딩 자동 건너뛰기</string>
-    <string name="putar_episode_berikut">다음 화 자동 재생</string>
+    <string name="putar_episode_berikut">다음 에피소드 자동 재생</string>
     <string name="kirim_masukan">의견 보내기</string>
     <string name="audio_subtitel">오디오 및 자막</string>
     <string name="episode">에피소드</string>
@@ -181,20 +181,18 @@
     <string name="notifikasi">알림</string>
     <string name="pusat_bantuan">도움말 센터</string>
     <string name="hubungi_kami">문의하기</string>
-    <string name="lisensi">라이선스</string>
     <string name="versi">버전</string>
     <string name="segera_hadir">곧 제공</string>
     <string name="fitur_disiapkan">이 기능은 준비 중입니다</string>
     <string name="tutup">닫기</string>
     <string name="tentang_isi">인도네시아어 자막 애니와 동화</string>
     <string name="putar_otomatis_berikut">다음 에피소드 자동 재생</string>
-    <string name="lewati_pembuka_otomatis">오프닝 자동 건너뛰기</string>
-    <string name="unduh_wifi_saja_judul">Wi-Fi에서만 다운로드</string>
+    <string name="lewati_pembuka_otomatis">오프닝/엔딩 자동 건너뛰기</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi만 사용</string>
     <string name="kualitas_unduhan_bawaan">기본 다운로드 화질</string>
-    <string name="batas_kualitas_otomatis">자동 화질 제한</string>
+    <string name="batas_kualitas_otomatis">동영상 화질</string>
     <string name="batas_wifi">Wi-Fi</string>
     <string name="batas_seluler">모바일 데이터</string>
-    <string name="tanpa_batas">제한 없음</string>
     <string name="penyimpanan">저장공간</string>
     <string name="terpakai_ruang">사용 중 %1$s · 남은 공간 %2$s</string>
     <string name="lihat_daftar_unduhan">다운로드 목록 보기</string>
@@ -381,4 +379,5 @@
     <string name="katalog_gagal_judul">연결할 수 없습니다</string>
     <string name="penyimpanan_ringkas">%1$s 사용 · %2$s 남음</string>
     <string name="video_gagal_judul">영상을 재생할 수 없음</string>
+    <string name="pemutaran">재생</string>
 </resources>
