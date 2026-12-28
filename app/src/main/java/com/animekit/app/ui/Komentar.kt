@@ -58,10 +58,16 @@ private fun IsiKomentar(ruang: String) {
     }
     var daftar by remember { mutableStateOf<List<Komen>?>(null) }
     var galat by remember { mutableStateOf("") }
+    val teksGagalMuat = stringResource(R.string.komentar_gagal_muat)
+    val teksTunggu = stringResource(R.string.komentar_tunggu)
+    val teksTautanDilarang = stringResource(R.string.komentar_tautan_dilarang)
+    val teksGagalKirim = stringResource(R.string.komentar_gagal_kirim)
+    val teksLaporanTerkirim = stringResource(R.string.komentar_laporan_terkirim)
+    val teksLaporanGagal = stringResource(R.string.komentar_laporan_gagal)
     DisposableEffect(ruang) {
         val dengar = koleksi.orderBy("waktu", Query.Direction.DESCENDING).limit(200)
             .addSnapshotListener { hasil, e ->
-                if (e != null) galat = ctx.getString(R.string.komentar_gagal_muat)
+                if (e != null) galat = teksGagalMuat
                 if (hasil != null) daftar = hasil.documents.map { d ->
                     Komen(d.id, d.getString("uid").orEmpty(),
                         d.getString("nama").orEmpty(), d.getString("teks").orEmpty(),
@@ -87,9 +93,9 @@ private fun IsiKomentar(ruang: String) {
         val kini = System.currentTimeMillis()
         galat = when {
             isi.isEmpty() -> return
-            kini - kirimTerakhir < 10_000 -> ctx.getString(R.string.komentar_tunggu)
+            kini - kirimTerakhir < 10_000 -> teksTunggu
             Regex("(https?://|www\\.)", RegexOption.IGNORE_CASE).containsMatchIn(isi) ->
-                ctx.getString(R.string.komentar_tautan_dilarang)
+                teksTautanDilarang
             else -> ""
         }
         if (galat.isNotEmpty()) return
@@ -103,7 +109,7 @@ private fun IsiKomentar(ruang: String) {
             .addOnFailureListener {
                 // Teks dikembalikan supaya bisa dicoba lagi.
                 teks = isi; balas = indukKirim; spoiler = spoilerKirim
-                galat = ctx.getString(R.string.komentar_gagal_kirim)
+                galat = teksGagalKirim
             }
     }
 
@@ -165,8 +171,8 @@ private fun IsiKomentar(ruang: String) {
                                         db.collection("laporan").add(mapOf("uid" to uid,
                                             "ruang" to ruang, "komentar" to k.id,
                                             "waktu" to FieldValue.serverTimestamp()))
-                                            .addOnSuccessListener { galat = ctx.getString(R.string.komentar_laporan_terkirim) }
-                                            .addOnFailureListener { galat = ctx.getString(R.string.komentar_laporan_gagal) }
+                                            .addOnSuccessListener { galat = teksLaporanTerkirim }
+                                            .addOnFailureListener { galat = teksLaporanGagal }
                                     })
                                     DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
                                         menu = false; blokir = blokir + k.uid
