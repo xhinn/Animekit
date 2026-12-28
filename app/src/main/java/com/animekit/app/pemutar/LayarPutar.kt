@@ -1,13 +1,5 @@
 package com.animekit.app.pemutar
 import com.animekit.app.ui.KomentarEpisode
-import androidx.compose.material.icons.rounded.Pause as IkonJeda
-import androidx.compose.material.icons.rounded.PlayArrow as IkonMain
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import com.animekit.app.ui.LembarDialog
 import androidx.activity.compose.BackHandler
 import com.animekit.app.data.AniList
@@ -86,6 +78,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Replay10 as IkonMundur
+import androidx.compose.material.icons.rounded.Replay as IkonPanahLompat
+import androidx.compose.ui.graphics.graphicsLayer as lapisanGrafis
 import androidx.compose.material.icons.rounded.Forward10 as IkonMaju
 import androidx.compose.material.icons.rounded.SkipNext as IkonBerikut
 import androidx.compose.material.icons.rounded.Fullscreen as IkonPenuh
@@ -2207,42 +2201,24 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = Modifier.fillMaxSize())
             // Kontrol: muncul saat ketuk, hilang sendiri 3,5 dtk saat video
             // main; selalu tampil saat jeda/memuat.
-            // Animasi seek ketuk ganda pola REA: kotak 60 (potret 44),
-            // ikon 40 (potret 32), angka akumulasi 16 tebal di tengah,
-            // geser 80 selama 500ms, tahan 1000ms, pudar 500ms.
-            if (seekArah != 0) {
-                val geserAnim = remember { Animatable(0f) }
-                val pudarAnim = remember { Animatable(0f) }
-                LaunchedEffect(seekKunci) {
-                    geserAnim.snapTo(0f); pudarAnim.snapTo(0f)
-                    launch { geserAnim.animateTo(80f, tween(500,
-                        easing = CubicBezierEasing(0f, 0f, 0.11f, 0.99f))) }
-                    pudarAnim.animateTo(1f, tween(500, easing = LinearEasing))
-                    delay(1000)
-                    pudarAnim.animateTo(0f, tween(500, easing = LinearEasing))
-                    seekArah = 0; seekTotal = 0
-                }
-                Row(Modifier.align(Alignment.Center).alpha(pudarAnim.value),
+            // Angka lompat (10, 20, 30, ...) menyatu dengan tombol. Saat
+            // kontrol tersembunyi, ikon yang sama muncul di posisi yang sama.
+            if (seekArah != 0) LaunchedEffect(seekKunci) {
+                delay(1500)
+                seekArah = 0; seekTotal = 0
+            }
+            if (seekArah != 0 && !kontrolTampil) Box(Modifier.fillMaxSize()
+                .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
+                Row(Modifier.align(Alignment.Center),
                     horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
                     verticalAlignment = Alignment.CenterVertically) {
-                    // Sisi mundur
-                    Box(Modifier.size(uk.kotakSeek10)
-                        .offset(x = if (seekArah < 0) (-geserAnim.value).dp else 0.dp),
-                        Alignment.Center) {
-                        if (seekArah < 0) {
-                            IkonLompat(false, if (layarPenuh) 56.dp else 48.dp, "$seekTotal",
-                                putar = geserAnim.value / 80f * 360f)
-                        }
+                    val ikonLompat = if (layarPenuh) 48.dp else 36.dp
+                    Box(Modifier.size(uk.kotakSeek10), Alignment.Center) {
+                        if (seekArah < 0) IkonLompat(false, seekTotal, ikonLompat)
                     }
-                    Spacer(Modifier.size(uk.tinggiJeda * 1.8f))
-                    // Sisi maju
-                    Box(Modifier.size(uk.kotakSeek10)
-                        .offset(x = if (seekArah > 0) geserAnim.value.dp else 0.dp),
-                        Alignment.Center) {
-                        if (seekArah > 0) {
-                            IkonLompat(true, if (layarPenuh) 56.dp else 48.dp, "$seekTotal",
-                                putar = geserAnim.value / 80f * 360f)
-                        }
+                    Spacer(Modifier.size(if (layarPenuh) 96.dp else 64.dp))
+                    Box(Modifier.size(uk.kotakSeek10), Alignment.Center) {
+                        if (seekArah > 0) IkonLompat(true, seekTotal, ikonLompat)
                     }
                 }
             }
@@ -2255,14 +2231,26 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 adaBerikut = judul.episodeSesudah(episode) != null,
                 onTutup = onKembali,
                 onMenu = { panel = true; ketukan++ },
+                lompatArah = seekArah, lompatTotal = seekTotal,
                 onMundur = {
                     panel = false
-                    player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)); ketukan++ },
+                    val kini = player.currentPosition
+                    val t = (kini - 10000).coerceAtLeast(0)
+                    player.seekTo(t); ketukan++
+                    if (t != kini) {
+                        seekTotal = if (seekArah == -1) seekTotal + 10 else 10
+                        seekArah = -1; seekKunci++
+                    } },
                 onMaju = {
                     panel = false
                     val d = player.duration
-                    val t = player.currentPosition + 10000
-                    player.seekTo(if (d > 0) minOf(t, d) else t); ketukan++ },
+                    val kini = player.currentPosition
+                    val t = if (d > 0) minOf(kini + 10000, d) else kini + 10000
+                    player.seekTo(t); ketukan++
+                    if (t != kini) {
+                        seekTotal = if (seekArah == 1) seekTotal + 10 else 10
+                        seekArah = 1; seekKunci++
+                    } },
                 onJeda = {
                     panel = false
                     if (player.playbackState == Player.STATE_ENDED) {
@@ -2910,81 +2898,35 @@ private fun IkonDatar(ikon: androidx.compose.ui.graphics.vector.ImageVector,
     }
 }
 
-/** Area sentuh tanpa latar: hanya ikon yang mengecil saat ditekan. */
+/** Panah melingkar + angka detik; dipakai tombol dan ketuk ganda. */
 @Composable
-private fun AreaPutar(ukuran: Dp, keterangan: String, onKlik: () -> Unit,
-                      isi: @Composable () -> Unit) {
-    val sumber = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val ditekan by sumber.collectIsPressedAsState()
-    val skala by animateFloatAsState(if (ditekan) 0.85f else 1f, tween(120), label = "tekan")
-    Box(Modifier.size(ukuran)
-        .graphicsLayer { scaleX = skala; scaleY = skala }
-        .clickable(interactionSource = sumber, indication = null,
-            onClickLabel = keterangan) { onKlik() },
-        Alignment.Center) { isi() }
-}
-
-/** Jeda: dua kapsul ramping. Putar: segitiga bersudut bulat. */
-@Composable
-private fun TombolJeda(main: Boolean, ukuran: Dp, onKlik: () -> Unit) {
-    AreaPutar(ukuran, androidx.compose.ui.res.stringResource(
-            if (main) com.animekit.app.R.string.jeda else com.animekit.app.R.string.putar), onKlik) {
-        AnimatedContent(main,
-            transitionSpec = {
-                (scaleIn(tween(160), initialScale = 0.6f) + fadeIn(tween(160))) togetherWith
-                    (scaleOut(tween(100), targetScale = 0.6f) + fadeOut(tween(100)))
-            }, label = "jeda") { jalan ->
-            androidx.compose.foundation.Canvas(Modifier.size(ukuran * 0.75f)) {
-                val s = size.minDimension
-                if (jalan) for (x in listOf(0.36f, 0.64f)) drawLine(Putih,
-                    androidx.compose.ui.geometry.Offset(s * x, s * 0.25f),
-                    androidx.compose.ui.geometry.Offset(s * x, s * 0.75f),
-                    strokeWidth = s * 0.13f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                else {
-                    val jalur = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(s * 0.32f, s * 0.24f); lineTo(s * 0.76f, s * 0.5f)
-                        lineTo(s * 0.32f, s * 0.76f); close()
-                    }
-                    drawPath(jalur, Putih)
-                    drawPath(jalur, Putih, style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = s * 0.11f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                }
-            }
-        }
-    }
-}
-
-/** Mundur/maju 10 detik: panah melingkar halus dengan angka 10 di tengah. */
-@Composable
-private fun TombolLompat(maju: Boolean, ukuran: Dp, onKlik: () -> Unit) {
-    AreaPutar(ukuran, androidx.compose.ui.res.stringResource(
-            if (maju) com.animekit.app.R.string.maju_10_detik
-            else com.animekit.app.R.string.mundur_10_detik), onKlik) {
-        IkonLompat(maju, ukuran, "10")
-    }
-}
-
-/** Panah melingkar + angka, dipakai tombol dan ketuk dua kali. */
-@Composable
-private fun IkonLompat(maju: Boolean, ukuran: Dp, angka: String, putar: Float = 0f) {
+private fun IkonLompat(maju: Boolean, detik: Int, ukuran: Dp) {
     Box(Modifier.size(ukuran), Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.size(ukuran)
-            .graphicsLayer { scaleX = if (maju) -1f else 1f
-                rotationZ = if (maju) putar else -putar }) {
-            val s = size.minDimension
-            val tebal = s * 0.035f
-            val bulat = androidx.compose.ui.graphics.StrokeCap.Round
-            fun titik(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(s * x, s * y)
-            drawArc(Putih, startAngle = -55f, sweepAngle = 290f, useCenter = false,
-                topLeft = titik(0.25f, 0.25f),
-                size = androidx.compose.ui.geometry.Size(s * 0.5f, s * 0.5f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(tebal, cap = bulat))
-            val ujung = titik(0.643f, 0.295f)
-            drawLine(Putih, ujung, titik(0.769f, 0.28f), tebal, cap = bulat)
-            drawLine(Putih, ujung, titik(0.673f, 0.413f), tebal, cap = bulat)
-        }
-        val huruf = with(androidx.compose.ui.platform.LocalDensity.current) { (ukuran * 0.2f).toSp() }
-        Text(angka, color = Putih, fontSize = huruf, fontWeight = FontWeight.Medium)
+        Icon(Icons.Rounded.IkonPanahLompat, null, tint = Putih,
+            modifier = Modifier.size(ukuran)
+                .lapisanGrafis { scaleX = if (maju) -1f else 1f })
+        Text("$detik", color = Putih, fontWeight = FontWeight.Bold,
+            fontSize = (ukuran.value * if (detik < 100) 0.28f else 0.22f).sp,
+            modifier = Modifier.padding(top = ukuran * 0.1f))
+    }
+}
+
+/** Tombol jeda: dua batang tebal bersudut bulat (tanpa lingkaran); putar = segitiga. */
+@Composable
+private fun TombolJeda(main: Boolean, tinggi: Dp, onKlik: () -> Unit,
+                        kotak: Dp = tinggi * 1.8f) {
+    val keterangan = androidx.compose.ui.res.stringResource(
+        if (main) com.animekit.app.R.string.jeda else com.animekit.app.R.string.putar)
+    Box(Modifier.size(kotak).clip(CircleShape)
+        .clickable(onClickLabel = keterangan) { onKlik() },
+        Alignment.Center) {
+        if (main) Row(horizontalArrangement = Arrangement.spacedBy(tinggi * 0.26f)) {
+            repeat(2) {
+                Box(Modifier.width(tinggi * 0.31f).height(tinggi)
+                    .clip(RoundedCornerShape(tinggi * 0.12f)).background(Putih))
+            }
+        } else Icon(Icons.Filled.PlayArrow, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.putar), tint = Putih,
+            modifier = Modifier.size(tinggi * 1.5f))
     }
 }
 
@@ -3019,6 +2961,7 @@ private fun KontrolPutar(
     onSeek: (Float) -> Unit, onSentuh: () -> Unit, onLayarPenuh: () -> Unit,
     onAudio: () -> Unit, onDaftarEpisode: () -> Unit, onBerikut: () -> Unit,
     onKunci: () -> Unit, modifier: Modifier = Modifier,
+    lompatArah: Int = 0, lompatTotal: Int = 0,
 ) {
     // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
     var geserSeek by remember { mutableStateOf<Float?>(null) }
@@ -3047,12 +2990,22 @@ private fun KontrolPutar(
             if (tengah) Row(Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
                 verticalAlignment = Alignment.CenterVertically) {
-                val besar = if (layarPenuh) 64.dp else 52.dp
-                val kecil = if (layarPenuh) 56.dp else 48.dp
-                TombolLompat(false, kecil) { onMundur() }
+                val besar = if (layarPenuh) 96.dp else 64.dp
+                val ikonLompat = if (layarPenuh) 48.dp else 36.dp
+                Box(Modifier.size(uk.kotakSeek10).clip(CircleShape)
+                    .clickable(onClickLabel = androidx.compose.ui.res.stringResource(
+                        com.animekit.app.R.string.mundur_10_detik)) { onMundur() },
+                    Alignment.Center) {
+                    IkonLompat(false, if (lompatArah < 0) lompatTotal else 10, ikonLompat)
+                }
                 if (sibuk) Spacer(Modifier.size(besar))
-                else TombolJeda(main, besar) { onJeda() }
-                TombolLompat(true, kecil) { onMaju() }
+                else TombolJeda(main, besar * 0.5f, { onJeda() }, kotak = besar)
+                Box(Modifier.size(uk.kotakSeek10).clip(CircleShape)
+                    .clickable(onClickLabel = androidx.compose.ui.res.stringResource(
+                        com.animekit.app.R.string.maju_10_detik)) { onMaju() },
+                    Alignment.Center) {
+                    IkonLompat(true, if (lompatArah > 0) lompatTotal else 10, ikonLompat)
+                }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(bottom = uk.padBawah),
