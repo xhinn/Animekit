@@ -67,6 +67,8 @@
     <string name="hapus">删除</string>
     <string name="putar">播放</string>
     <string name="jeda">暂停</string>
+    <string name="maju_10_detik">前进10秒</string>
+    <string name="mundur_10_detik">后退10秒</string>
     <string name="lanjut">继续</string>
     <string name="ulang">重试</string>
     <string name="putar_offline">离线播放</string>
