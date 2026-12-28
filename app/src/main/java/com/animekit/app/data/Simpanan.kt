@@ -286,7 +286,7 @@ object Simpanan {
             if (batas in listOf(1080, 720, 480)) batas else 0).apply()
 
     // Kualitas unduhan pilihan penonton, tidak dikunci 720p:
-    // 0 (Otomatis, bawaan)/480/720/1080, pilihan terakhir diingat.
+    // 0 (Otomatis)/480/720/1080 (bawaan), pilihan terakhir diingat.
     fun kualitasUnduhan(ctx: Context): Int {
         // Sekali saja: 720 lama ditulis otomatis oleh dialog unduh,
         // kembalikan ke Otomatis.
@@ -297,7 +297,7 @@ object Simpanan {
                 e.remove("kualitasUnduhan")
             e.apply()
         }
-        val v = p.getInt("kualitasUnduhan", 0)
+        val v = p.getInt("kualitasUnduhan", 1080)
         return if (v in listOf(480, 720, 1080)) v else 0
     }
 

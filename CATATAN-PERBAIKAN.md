@@ -6,6 +6,60 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #083 Pemeriksaan arti semua bahasa
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP; belum diperiksa penutur asli)
+- Permintaan pengguna: Periksa total
+- Perubahan: semua teks dibaca terhadap Indonesia; diperbaiki arti, istilah, dan campuran dialek yang ditemukan
+- File: res/values-*/strings.xml
+- Jangan dibalik: Indonesia menjadi patokan arti
+
+## #082 Arti teks disamakan dengan Indonesia
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Konsisten di semua bahasa, patokan Indonesia
+- Perubahan: "source" menjadi "video" pada pesan video; "Default" dan "otomatis" tambahan dihapus; Inggris memakai "Sign in"
+- File: res/values-*/strings.xml
+- Sengaja tidak diubah: arti bahasa non-Inggris baru dibandingkan untuk kunci yang diubah
+
+## #081 Ajakan banner semua bahasa sama dengan Indonesia
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Bahasa Inggris supaya sama dengan Indonesia
+- Perubahan: "anime journey" menjadi padanan "Tingkatkan pengalaman Anda" di 10 bahasa
+- File: res/values-*/strings.xml
+- Jangan dibalik: Indonesia menjadi patokan arti
+
+## #080 Kualitas unduhan bawaan 1080p
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Kualitas unduhan default 1080
+- Perubahan: bawaan dari Otomatis menjadi 1080p; pilihan yang sudah disimpan pengguna tetap dipakai
+- File: data/Simpanan.kt
+- Jangan dibalik: bawaan unduhan 1080p; bila 1080p tidak tersedia, dialog unduh memakai Otomatis
+
+## #079 Teks "Folder Khusus Aplikasi" dihapus
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Tulisan folder khusus aplikasi hapus
+- Perubahan: teks folder bawaan di bawah "Folder Tujuan" tidak ditampilkan; nama folder pilihan tetap tampil
+- File: ui/LayarUnduhan.kt
+- Jangan dibalik: folder bawaan tidak diberi keterangan di layar Unduhan
+
+## #078 Tombol izin notifikasi dihapus
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Tulisan izin notifikasi dan tombol ke pengaturan itu hapus
+- Perubahan: judul "Izinkan notifikasi perangkat" dan tombol "Ke Pengaturan" dihapus beserta teks semua bahasa
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Jangan dibalik: izin diminta lewat saklar Pembaruan Konten (ditolak = pengaturan sistem terbuka)
+
 ## #077 Judul dan info di bawah pemutar dihapus (v11 #053)
 - Tanggal: 2026-12-28
 - Oleh: Claude (zip Animekit-v11), digabung ke HEAD hasil v9

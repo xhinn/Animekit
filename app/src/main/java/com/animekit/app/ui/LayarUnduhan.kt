@@ -374,8 +374,10 @@ fun BarisFolderUnduhan() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan), color = Putih, fontSize = 13.sp)
-            Text(nama, color = TintaLembut, fontSize = 12.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Folder bawaan tidak ditulis; hanya folder pilihan pengguna.
+            if (nama != androidx.compose.ui.res.stringResource(R.string.folder_khusus_aplikasi))
+                Text(nama, color = TintaLembut, fontSize = 12.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { pemilih.launch(null) }) {
             Text(if (Simpanan.folderUnduhanUri(ctx).isBlank())

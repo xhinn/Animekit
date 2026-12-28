@@ -1376,19 +1376,6 @@ private fun LayarNotifikasi(onKembali: () -> Unit) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.izinkan_notifikasi_judul),
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(36.dp).clip(CircleShape)
-                .background(Kuning).clickable {
-                    if (Build.VERSION.SDK_INT >= 33 && !notif)
-                        izin.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else bukaPengaturan()
-                }.padding(horizontal = 16.dp), Alignment.Center) {
-                Text(stringResource(R.string.ke_pengaturan), color = Hitam, fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp)
-            }
-            Spacer(Modifier.height(24.dp))
             BarisNotif(stringResource(R.string.pembaruan_konten), notif) {
                 if (it && Build.VERSION.SDK_INT >= 33)
                     izin.launch(Manifest.permission.POST_NOTIFICATIONS)
