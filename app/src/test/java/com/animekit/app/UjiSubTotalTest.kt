@@ -109,18 +109,10 @@ class UjiSubTotalTest {
     }
 
     @Test
-    fun overlayDiAtasSeekSaatKontrolTampil() {
-        // Baris seek potret: tinggi 28 + pad bawah 2 = 30;
-        // sub kontrol tampil wajib di atasnya, bukan tertutup.
-        assertTrue(Subtitel.jarakBawahDp(
-            layarPenuh = false, kontrol = true) > 30)
-        assertEquals(12, Subtitel.jarakBawahDp(
-            layarPenuh = false, kontrol = false))
-        // Lanskap: seek 28 + pad bawah 16 = 44, sub di atasnya.
-        assertTrue(Subtitel.jarakBawahDp(
-            layarPenuh = true, kontrol = true) > 44)
-        assertEquals(24, Subtitel.jarakBawahDp(
-            layarPenuh = true, kontrol = false))
+    fun posisiSubTetapDiAtasBarisSeek() {
+        // Baris seek potret 30 dp, lanskap 44 dp.
+        assertTrue(Subtitel.jarakBawahDp(layarPenuh = false) > 30)
+        assertTrue(Subtitel.jarakBawahDp(layarPenuh = true) > 44)
     }
 
     @Test

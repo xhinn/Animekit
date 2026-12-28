@@ -4,7 +4,11 @@ service cloud.firestore {
     match /komentar/{ruang}/isi/{id} {
       allow read: if true;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid','nama','teks','induk','spoiler','suka','waktu'])
+        && request.resource.data.keys().hasOnly(['uid','nama','teks','induk','spoiler','suka','waktu','foto'])
+        && (!('foto' in request.resource.data)
+          || (request.resource.data.foto is string
+            && request.resource.data.foto.size() <= 500
+            && request.resource.data.foto.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.nama is string && request.resource.data.nama.size() <= 60
         && request.resource.data.teks is string

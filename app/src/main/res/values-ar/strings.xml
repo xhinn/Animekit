@@ -231,8 +231,7 @@
     <string name="tingkat_kritis">حرج</string>
     <string name="tingkat_tinggi">عالي</string>
     <string name="tingkat_sedang">متوسط</string>
-    <string name="komentar_jumlah">التعليقات (%1$d)</string>
-    <string name="komentar_perangkat">محفوظ على هذا الجهاز</string>
+    <string name="komentar_jumlah">التعليقات</string>
     <string name="belum_ada_komentar">لا تعليقات بعد</string>
     <string name="tulis_komentar">اكتب تعليقًا</string>
     <string name="kirim">إرسال</string>
@@ -384,7 +383,6 @@
     <string name="sebelumnya">السابقة</string>
     <string name="berikutnya">التالية</string>
     <string name="episode_sebelumnya">الحلقة السابقة</string>
-    <string name="komentar_episode">التعليقات · الحلقة %1$d  ›</string>
     <string name="komentar_gagal_muat">تعذر تحميل التعليقات. حاول مجددًا</string>
     <string name="komentar_tunggu">انتظر قليلًا قبل الإرسال مجددًا</string>
     <string name="komentar_tautan_dilarang">الروابط غير مسموحة</string>
@@ -403,4 +401,5 @@
     <string name="komentar_tulis">اكتب تعليقًا…</string>
     <string name="belum_ada_notifikasi">لا توجد إشعارات بعد</string>
     <string name="belum_ada_notifikasi_ket">ستظهر هنا الحلقات الجديدة من قائمتي</string>
+    <string name="komentar_lihat_balasan">عرض الردود (%1$d)</string>
 </resources>

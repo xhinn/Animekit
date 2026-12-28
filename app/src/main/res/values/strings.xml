@@ -232,8 +232,7 @@
     <string name="tingkat_kritis">KRITIS</string>
     <string name="tingkat_tinggi">TINGGI</string>
     <string name="tingkat_sedang">SEDANG</string>
-    <string name="komentar_jumlah">Komentar (%1$d)</string>
-    <string name="komentar_perangkat">Tersimpan di perangkat ini</string>
+    <string name="komentar_jumlah">Komentar</string>
     <string name="belum_ada_komentar">Belum ada komentar</string>
     <string name="tulis_komentar">Tulis Komentar</string>
     <string name="kirim">Kirim</string>
@@ -386,7 +385,6 @@
     <string name="sebelumnya">Sebelumnya</string>
     <string name="berikutnya">Berikutnya</string>
     <string name="episode_sebelumnya">Episode Sebelumnya</string>
-    <string name="komentar_episode">Komentar · Episode %1$d  ›</string>
     <string name="komentar_gagal_muat">Komentar gagal dimuat. Coba buka lagi</string>
     <string name="komentar_tunggu">Tunggu sebentar sebelum mengirim lagi</string>
     <string name="komentar_tautan_dilarang">Tautan tidak diizinkan</string>
@@ -405,4 +403,5 @@
     <string name="komentar_tulis">Tulis komentar…</string>
     <string name="belum_ada_notifikasi">Belum ada notifikasi</string>
     <string name="belum_ada_notifikasi_ket">Episode baru dari Daftar Saya akan muncul di sini</string>
+    <string name="komentar_lihat_balasan">Lihat %1$d balasan</string>
 </resources>

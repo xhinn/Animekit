@@ -232,8 +232,7 @@
     <string name="tingkat_kritis">CRITICAL</string>
     <string name="tingkat_tinggi">HIGH</string>
     <string name="tingkat_sedang">MEDIUM</string>
-    <string name="komentar_jumlah">Comments (%1$d)</string>
-    <string name="komentar_perangkat">Saved on this device</string>
+    <string name="komentar_jumlah">Comments</string>
     <string name="belum_ada_komentar">No comments yet</string>
     <string name="tulis_komentar">Write a comment</string>
     <string name="kirim">Send</string>
@@ -385,7 +384,6 @@
     <string name="sebelumnya">Previous</string>
     <string name="berikutnya">Next</string>
     <string name="episode_sebelumnya">Previous Episode</string>
-    <string name="komentar_episode">Comments · Episode %1$d  ›</string>
     <string name="komentar_gagal_muat">Comments failed to load. Try again</string>
     <string name="komentar_tunggu">Wait a moment before sending again</string>
     <string name="komentar_tautan_dilarang">Links are not allowed</string>
@@ -404,4 +402,5 @@
     <string name="komentar_tulis">Write a comment…</string>
     <string name="belum_ada_notifikasi">No notifications yet</string>
     <string name="belum_ada_notifikasi_ket">New episodes from My List will appear here</string>
+    <string name="komentar_lihat_balasan">View %1$d replies</string>
 </resources>

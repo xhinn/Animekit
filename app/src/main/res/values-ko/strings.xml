@@ -231,8 +231,7 @@
     <string name="tingkat_kritis">심각</string>
     <string name="tingkat_tinggi">높음</string>
     <string name="tingkat_sedang">보통</string>
-    <string name="komentar_jumlah">댓글 (%1$d)</string>
-    <string name="komentar_perangkat">이 기기에 저장됩니다</string>
+    <string name="komentar_jumlah">댓글</string>
     <string name="belum_ada_komentar">아직 댓글이 없습니다</string>
     <string name="tulis_komentar">댓글 쓰기</string>
     <string name="kirim">보내기</string>
@@ -384,7 +383,6 @@
     <string name="sebelumnya">이전 화</string>
     <string name="berikutnya">다음 화</string>
     <string name="episode_sebelumnya">이전 에피소드</string>
-    <string name="komentar_episode">댓글 · %1$d화  ›</string>
     <string name="komentar_gagal_muat">댓글을 불러오지 못했습니다. 다시 시도하세요</string>
     <string name="komentar_tunggu">다시 보내기 전에 잠시 기다리세요</string>
     <string name="komentar_tautan_dilarang">링크는 허용되지 않습니다</string>
@@ -403,4 +401,5 @@
     <string name="komentar_tulis">댓글 쓰기…</string>
     <string name="belum_ada_notifikasi">아직 알림이 없습니다</string>
     <string name="belum_ada_notifikasi_ket">내 목록의 새 에피소드가 여기에 표시됩니다</string>
+    <string name="komentar_lihat_balasan">답글 %1$d개 보기</string>
 </resources>

@@ -381,9 +381,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
     var lewatiOtomatis by remember {
         mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
-    val drafKomentar = remember { mutableStateOf("") }
-    val komentar = ingatKomentar(judul.id, episode)
-    val gulir = rememberScrollState()
     var main by remember { mutableStateOf(false) }
     // Niat putar (bukan hasil buffering): ikon play/pause dan auto-sembunyi
     // tidak berkedip saat video tersendat.
@@ -749,15 +746,18 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         } else DefaultMediaSourceFactory(pabrikSumber)
             .setLoadErrorHandlingPolicy(kebijakanGalatPutar())
             .createMediaSource(item)
+        // Niat putar dipasang SEBELUM prepare(): prepare langsung memicu
+        // BUFFERING, dan pendengar menyalin playWhenReady ke "ingin".
+        // Bila masih false (pemutar baru), video mulai dalam keadaan jeda.
+        val mauMain = ingin &&
+            siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
+        player.playWhenReady = mauMain
+        ingin = mauMain
         player.setMediaSource(sumberPutar, posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
         player.prepare()
         // Video yang dijeda tetap dijeda saat ganti subtitel,
         // audio, kualitas, atau calon.
-        val mauMain = ingin &&
-            siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
-        player.playWhenReady = mauMain
-        ingin = mauMain
         bingkai = false; sudahKunciAwal = false
         sudahBatasTanpaEmber = false; sudahSentakAwal = false
       } catch (e: Exception) {
@@ -2414,9 +2414,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = Modifier.matchParentSize())
             }
         }
-        if (!layarPenuh && !pip) com.animekit.app.ui.BarKomentar(judul.id, episode)
-        if (!layarPenuh && !pip) Column(Modifier.weight(1f).verticalScroll(gulir)
-            .padding(horizontal = 16.dp, vertical = 16.dp)) {
+        if (!layarPenuh && !pip) com.animekit.app.ui.KomentarEpisode(judul.id, episode) {
             // Tepat di bawah pemutar: pilih audio di paling kiri,
             // aksi di kanan. Sorotan mengikuti audio yang diputar.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2506,15 +2504,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
             Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp)
                 .background(Color(0x1FFFFFFF)))
-            BagianKomentar(komentar)
-            Spacer(Modifier.height(24.dp))
         }
-        // Kolom tulis menempel di bawah layar, naik bersama keyboard.
-        if (!layarPenuh && !pip) KolomKomentar(drafKomentar, onKirim = { teks ->
-            komentar.kirim(teks)
-            // Tunggu tata letak baru, lalu gulir ke komentar terbaru.
-            scope.launch { delay(100); gulir.animateScrollTo(gulir.maxValue) }
-        }, modifier = Modifier.imePadding().navigationBarsPadding())
     }
     if (dialogUnduh) com.animekit.app.ui.DialogUnduhEpisode(judul, listOf(episode),
         onTutup = { dialogUnduh = false },
@@ -2753,13 +2743,12 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Digambar sesudah kontrol; saat kontrol tampil sub naik di
- * atas baris seek, saat hilang kembali ke tepi bawah.
+ * Digambar sesudah kontrol; posisinya tetap, di atas baris seek.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,
                kontrol: Boolean = true, latarPekat: Boolean = false) {
-    val bawah = Subtitel.jarakBawahDp(layarPenuh, kontrol).dp
+    val bawah = Subtitel.jarakBawahDp(layarPenuh).dp
     val ukuran = if (layarPenuh) 20.sp else 15.sp // sub REA 20
     val tinggiBaris = if (layarPenuh) 30.sp else 20.sp
     Box(modifier.fillMaxWidth()
