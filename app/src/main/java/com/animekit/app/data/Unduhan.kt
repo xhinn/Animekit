@@ -293,9 +293,9 @@ object PengelolaUnduhan {
     fun namaHasilUnduhan(item: ItemUnduhan): String {
         val kualitas = item.kualitasAktual.takeIf { it > 0 }
             ?: item.kualitas
-        val audio = if (item.audio == "en") "Dub Inggris" else "Jepang"
+        val audio = if (item.audio == "en") "Dub EN" else "Audio JA"
         val sub = when (item.subPilihan) {
-            "off" -> "Tanpa Sub"
+            "off" -> "Sub OFF"
             "en" -> "Sub EN"
             "id" -> "Sub ID"
             else -> "Sub ID+EN"

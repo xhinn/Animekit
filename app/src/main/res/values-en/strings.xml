@@ -35,7 +35,7 @@
     <string name="tidak_lengkap_tersedia">not fully available</string>
     <string name="hasil_tanpa_sub">MP4 with video and audio</string>
     <string name="hasil_dengan_sub">MP4 with optional subtitles</string>
-    <string name="folder_tujuan">Storage folder</string>
+    <string name="folder_tujuan">Storage Location</string>
     <string name="folder_khusus_aplikasi">App folder</string>
     <string name="folder_pilihan">Chosen folder</string>
     <string name="ganti">Change</string>
@@ -68,8 +68,8 @@
     <string name="hapus">Delete</string>
     <string name="putar">Play</string>
     <string name="jeda">Pause</string>
-    <string name="maju_10_detik">Forward 10 seconds</string>
     <string name="mundur_10_detik">Back 10 seconds</string>
+    <string name="maju_10_detik">Forward 10 seconds</string>
     <string name="lanjut">Resume</string>
     <string name="ulang">Retry</string>
     <string name="putar_offline">Play offline</string>
@@ -189,7 +189,7 @@
     <string name="tentang_isi">Anime and donghua with Indonesian subtitles</string>
     <string name="putar_otomatis_berikut">Auto-play</string>
     <string name="lewati_pembuka_otomatis">Skip Intro &amp; Outro</string>
-    <string name="unduh_wifi_saja_judul">Wi-Fi only</string>
+    <string name="unduh_wifi_saja_judul">Download Over Wi-Fi Only</string>
     <string name="kualitas_unduhan_bawaan">Download Quality</string>
     <string name="batas_kualitas_otomatis">Video Quality</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -409,4 +409,20 @@
     <string name="komentar_dialog_masuk">Please sign in to your account to write a comment</string>
     <string name="tulis_spoiler">Write a spoiler</string>
     <string name="tekan_lagi_keluar">Press back again to exit</string>
+    <string name="kualitas_streaming">Streaming Quality</string>
+    <string name="kualitas_di_seluler">Quality on Mobile Data</string>
+    <string name="kualitas_di_wifi">Quality on Wi-Fi</string>
+    <string name="otomatisasi">Automation</string>
+    <string name="putar_berikut_otomatis">Autoplay next episode</string>
+    <string name="lewati_op_ed">Auto-skip Opening &amp; Ending</string>
+    <string name="kontrol_pemutar">Player Controls</string>
+    <string name="ketuk_ganda">Double-tap to skip</string>
+    <string name="mode_pip">Picture-in-Picture (PiP)</string>
+    <string name="nilai_detik">%1$d seconds</string>
+    <string name="galat_berhenti">App crashed</string>
+    <string name="galat_macet">Screen frozen</string>
+    <string name="galat_sistem">Stopped by system</string>
+    <string name="galat_fungsi">Feature failed</string>
+    <string name="galat_ringan">Minor error</string>
+    <string name="galat_catatan">Error log</string>
 </resources>

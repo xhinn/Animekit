@@ -109,7 +109,15 @@ private fun KartuLaporan(e: LaporanGalat.Entri) {
             Text(e.waktu, fontSize = 11.sp, color = TintaLembut)
         }
         Spacer(Modifier.height(8.dp))
-        Text(e.judul, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Putih)
+        Text(when (e.judul) {
+            "Aplikasi berhenti" -> stringResource(R.string.galat_berhenti)
+            "Layar macet" -> stringResource(R.string.galat_macet)
+            "Dihentikan sistem" -> stringResource(R.string.galat_sistem)
+            "Fungsi gagal" -> stringResource(R.string.galat_fungsi)
+            "Galat ringan" -> stringResource(R.string.galat_ringan)
+            "Catatan galat" -> stringResource(R.string.galat_catatan)
+            else -> e.judul
+        }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Putih)
         Spacer(Modifier.height(2.dp))
         Text(e.ringkas, fontSize = 12.sp, lineHeight = 16.sp, color = TintaLembut, maxLines = 3)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,

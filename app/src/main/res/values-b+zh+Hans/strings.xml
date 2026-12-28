@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">不完全可用</string>
     <string name="hasil_tanpa_sub">含视频和音频的 MP4</string>
     <string name="hasil_dengan_sub">字幕可选的 MP4</string>
-    <string name="folder_tujuan">存储文件夹</string>
+    <string name="folder_tujuan">存储位置</string>
     <string name="folder_khusus_aplikasi">应用文件夹</string>
     <string name="folder_pilihan">所选文件夹</string>
     <string name="ganti">更改</string>
@@ -67,8 +67,8 @@
     <string name="hapus">删除</string>
     <string name="putar">播放</string>
     <string name="jeda">暂停</string>
-    <string name="maju_10_detik">前进10秒</string>
     <string name="mundur_10_detik">后退10秒</string>
+    <string name="maju_10_detik">前进10秒</string>
     <string name="lanjut">继续</string>
     <string name="ulang">重试</string>
     <string name="putar_offline">离线播放</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">印尼语字幕的动画和国漫</string>
     <string name="putar_otomatis_berikut">自动播放</string>
     <string name="lewati_pembuka_otomatis">跳过片头/片尾</string>
-    <string name="unduh_wifi_saja_judul">仅 Wi-Fi</string>
+    <string name="unduh_wifi_saja_judul">仅通过 Wi-Fi 下载</string>
     <string name="kualitas_unduhan_bawaan">下载画质</string>
     <string name="batas_kualitas_otomatis">视频画质</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">请登录您的账号后发表评论</string>
     <string name="tulis_spoiler">写剧透</string>
     <string name="tekan_lagi_keluar">再按一次退出</string>
+    <string name="kualitas_streaming">播放画质</string>
+    <string name="kualitas_di_seluler">移动网络画质</string>
+    <string name="kualitas_di_wifi">Wi-Fi 画质</string>
+    <string name="otomatisasi">自动化</string>
+    <string name="putar_berikut_otomatis">自动播放下一集</string>
+    <string name="lewati_op_ed">自动跳过片头片尾</string>
+    <string name="kontrol_pemutar">播放器控制</string>
+    <string name="ketuk_ganda">双击快进快退</string>
+    <string name="mode_pip">画中画 (PiP)</string>
+    <string name="nilai_detik">%1$d 秒</string>
+    <string name="galat_berhenti">应用已停止</string>
+    <string name="galat_macet">界面卡住</string>
+    <string name="galat_sistem">被系统终止</string>
+    <string name="galat_fungsi">功能失败</string>
+    <string name="galat_ringan">轻微错误</string>
+    <string name="galat_catatan">错误记录</string>
 </resources>

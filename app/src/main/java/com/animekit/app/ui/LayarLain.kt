@@ -768,7 +768,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
     if (tentang) LembarDialog(
         onDismissRequest = { tentang = false },
-        title = { Text("Animekit 1.0.0") },
+        title = { Text("Animekit " + com.animekit.app.BuildConfig.VERSION_NAME) },
         text = { Text(stringResource(R.string.tentang_isi)) },
         confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
     if (segera) LembarDialog(
@@ -779,8 +779,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
     if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
     if (halaman == "unduhan") {
-        LayarUnduhanAkun(onKembali = { halaman = "" },
-            onBukaDaftar = { halaman = ""; onDaftar(2) }); return }
+        LayarUnduhanAkun(onKembali = { halaman = "" }); return }
     if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
     if (halaman == "masuk") {
         LayarMasuk(
@@ -896,9 +895,19 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     fun namaKualitas(k: Int) = if (k == 0) otomatisTeks else "${k}p"
     val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
     val tutup = { buka = "" }
+    var lompat by remember { mutableIntStateOf(Simpanan.detikKetukGanda(ctx)) }
+    val opsiLompat = listOf(5, 10, 15, 30).map { it to stringResource(R.string.nilai_detik, it) }
     when (buka) {
+        "lompat" -> {
+            LayarPilihan(stringResource(R.string.ketuk_ganda),
+                opsiLompat, lompat, tutup) {
+                lompat = it
+                Simpanan.ubahDetikKetukGanda(ctx, it)
+            }
+            return
+        }
         "wifi" -> {
-            LayarPilihan(stringResource(R.string.batas_wifi),
+            LayarPilihan(stringResource(R.string.kualitas_di_wifi),
                 opsiBatas, batasWifi, tutup) {
                 batasWifi = it
                 Simpanan.ubahBatasKualitasJaringan(ctx, true, it)
@@ -906,7 +915,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
             return
         }
         "seluler" -> {
-            LayarPilihan(stringResource(R.string.batas_seluler),
+            LayarPilihan(stringResource(R.string.kualitas_di_seluler),
                 opsiBatas, batasSeluler, tutup) {
                 batasSeluler = it
                 Simpanan.ubahBatasKualitasJaringan(ctx, false, it)
@@ -918,26 +927,32 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
         .verticalScroll(rememberScrollState())) {
         KepalaHalaman(stringResource(R.string.pemutaran))
         Spacer(Modifier.height(8.dp))
-        BarisSaklarAkun(stringResource(R.string.picture_in_picture), pip) {
-            pip = it; Simpanan.ubahPengaturan(ctx, "pip", it)
-        }
-        BarisSaklarAkun(stringResource(R.string.putar_otomatis_berikut),
-            otomatis) { otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
-        BarisSaklarAkun(stringResource(R.string.lewati_pembuka_otomatis), lewati) {
-            lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
-        Spacer(Modifier.height(12.dp))
-        // Batas kualitas Otomatis per jaringan: manual di
-        // pemutar tetap persis, batas ini hanya plafon
-        // adaptif. Bawaan tanpa batas.
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        Spacer(Modifier.height(8.dp))
-        TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
-        BarisRingkas(stringResource(R.string.batas_wifi),
-            namaKualitas(batasWifi)) { buka = "wifi" }
-        BarisRingkas(stringResource(R.string.batas_seluler),
+        TajukBahasaAkun(stringResource(R.string.kualitas_streaming))
+        BarisRingkas(stringResource(R.string.kualitas_di_seluler),
             namaKualitas(batasSeluler)) { buka = "seluler" }
+        BarisRingkas(stringResource(R.string.kualitas_di_wifi),
+            namaKualitas(batasWifi)) { buka = "wifi" }
+        PemisahPutar()
+        TajukBahasaAkun(stringResource(R.string.otomatisasi))
+        BarisSaklarAkun(stringResource(R.string.putar_berikut_otomatis), otomatis) {
+            otomatis = it; Simpanan.ubahPengaturan(ctx, "otomatis", it) }
+        BarisSaklarAkun(stringResource(R.string.lewati_op_ed), lewati) {
+            lewati = it; Simpanan.ubahPengaturan(ctx, "lewati", it) }
+        PemisahPutar()
+        TajukBahasaAkun(stringResource(R.string.kontrol_pemutar))
+        BarisRingkas(stringResource(R.string.ketuk_ganda),
+            stringResource(R.string.nilai_detik, lompat)) { buka = "lompat" }
+        BarisSaklarAkun(stringResource(R.string.mode_pip), pip) {
+            pip = it; Simpanan.ubahPengaturan(ctx, "pip", it) }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun PemisahPutar() {
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+    Spacer(Modifier.height(12.dp))
 }
 
 /**
@@ -1038,8 +1053,7 @@ private fun <T> LayarPilihan(judul: String, opsi: List<Pair<T, String>>,
  * penonton (tidak dikunci 720p), dan pemakaian ruang.
  */
 @Composable
-private fun LayarUnduhanAkun(onKembali: () -> Unit,
-                             onBukaDaftar: () -> Unit) {
+private fun LayarUnduhanAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var wifiSaja by remember {
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
@@ -1082,10 +1096,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         Spacer(Modifier.height(12.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
             BarisFolderUnduhan()
-        }
-        Spacer(Modifier.height(16.dp))
-        BarisAkun(stringResource(R.string.lihat_daftar_unduhan)) {
-            onBukaDaftar()
         }
         Spacer(Modifier.height(24.dp))
     }

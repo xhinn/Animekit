@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">no disponible por completo</string>
     <string name="hasil_tanpa_sub">MP4 con video y audio</string>
     <string name="hasil_dengan_sub">MP4 con subtítulos opcionales</string>
-    <string name="folder_tujuan">Carpeta de almacenamiento</string>
+    <string name="folder_tujuan">Ubicación de almacenamiento</string>
     <string name="folder_khusus_aplikasi">Carpeta de la app</string>
     <string name="folder_pilihan">Carpeta elegida</string>
     <string name="ganti">Cambiar</string>
@@ -67,8 +67,8 @@
     <string name="hapus">Eliminar</string>
     <string name="putar">Reproducir</string>
     <string name="jeda">Pausar</string>
-    <string name="maju_10_detik">Avanzar 10 segundos</string>
     <string name="mundur_10_detik">Retroceder 10 segundos</string>
+    <string name="maju_10_detik">Avanzar 10 segundos</string>
     <string name="lanjut">Continuar</string>
     <string name="ulang">Reintentar</string>
     <string name="putar_offline">Reproducir sin conexión</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">Anime y donghua con subtítulos en indonesio</string>
     <string name="putar_otomatis_berikut">Reproducción automática</string>
     <string name="lewati_pembuka_otomatis">Omitir intro y outro</string>
-    <string name="unduh_wifi_saja_judul">Solo Wi-Fi</string>
+    <string name="unduh_wifi_saja_judul">Descargar solo con Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">Calidad de descarga</string>
     <string name="batas_kualitas_otomatis">Calidad de video</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">Inicie sesión en su cuenta para comentar</string>
     <string name="tulis_spoiler">Escribe un spoiler</string>
     <string name="tekan_lagi_keluar">Pulsa otra vez para salir</string>
+    <string name="kualitas_streaming">Calidad de streaming</string>
+    <string name="kualitas_di_seluler">Calidad con datos móviles</string>
+    <string name="kualitas_di_wifi">Calidad con Wi-Fi</string>
+    <string name="otomatisasi">Automatización</string>
+    <string name="putar_berikut_otomatis">Reproducir el siguiente episodio</string>
+    <string name="lewati_op_ed">Saltar opening y ending</string>
+    <string name="kontrol_pemutar">Controles del reproductor</string>
+    <string name="ketuk_ganda">Tocar dos veces para saltar</string>
+    <string name="mode_pip">Picture-in-Picture (PiP)</string>
+    <string name="nilai_detik">%1$d segundos</string>
+    <string name="galat_berhenti">La app se detuvo</string>
+    <string name="galat_macet">Pantalla bloqueada</string>
+    <string name="galat_sistem">Cerrada por el sistema</string>
+    <string name="galat_fungsi">Función fallida</string>
+    <string name="galat_ringan">Error leve</string>
+    <string name="galat_catatan">Registro de errores</string>
 </resources>

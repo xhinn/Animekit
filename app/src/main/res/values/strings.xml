@@ -35,7 +35,7 @@
     <string name="tidak_lengkap_tersedia">tidak lengkap tersedia</string>
     <string name="hasil_tanpa_sub">MP4 berisi video dan audio</string>
     <string name="hasil_dengan_sub">MP4 dengan subtitel opsional</string>
-    <string name="folder_tujuan">Folder Penyimpanan</string>
+    <string name="folder_tujuan">Lokasi Penyimpanan</string>
     <string name="folder_khusus_aplikasi">Folder Khusus Aplikasi</string>
     <string name="folder_pilihan">Folder Pilihan</string>
     <string name="ganti">Ganti</string>
@@ -68,8 +68,8 @@
     <string name="hapus">Hapus</string>
     <string name="putar">Putar</string>
     <string name="jeda">Jeda</string>
-    <string name="maju_10_detik">Maju 10 detik</string>
     <string name="mundur_10_detik">Mundur 10 detik</string>
+    <string name="maju_10_detik">Maju 10 detik</string>
     <string name="lanjut">Lanjut</string>
     <string name="ulang">Ulang</string>
     <string name="putar_offline">Putar Offline</string>
@@ -189,7 +189,7 @@
     <string name="tentang_isi">Anime dan donghua sub Indonesia</string>
     <string name="putar_otomatis_berikut">Putar Otomatis</string>
     <string name="lewati_pembuka_otomatis">Lewati Intro &amp; Outro</string>
-    <string name="unduh_wifi_saja_judul">Hanya Wi-Fi</string>
+    <string name="unduh_wifi_saja_judul">Unduh Hanya Lewat Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">Kualitas Unduhan</string>
     <string name="batas_kualitas_otomatis">Kualitas Video</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -377,7 +377,6 @@
     <string name="penyimpanan_ringkas">%1$s terpakai · %2$s tersedia</string>
     <string name="video_gagal_judul">Video tidak dapat diputar</string>
     <string name="pemutaran">Preferensi Video</string>
-    <string name="picture_in_picture" translatable="false">Picture in Picture</string>
     <string name="status_gratis">Tingkatkan pengalaman Anda</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Jadi Premium</string>
@@ -410,4 +409,20 @@
     <string name="komentar_dialog_masuk">Silakan masuk ke akun Anda untuk menulis komentar</string>
     <string name="tulis_spoiler">Tulis spoiler</string>
     <string name="tekan_lagi_keluar">Tekan sekali lagi untuk keluar</string>
+    <string name="kualitas_streaming">Kualitas Streaming</string>
+    <string name="kualitas_di_seluler">Kualitas di Jaringan Seluler</string>
+    <string name="kualitas_di_wifi">Kualitas di Wi-Fi</string>
+    <string name="otomatisasi">Otomatisasi</string>
+    <string name="putar_berikut_otomatis">Putar episode berikutnya otomatis</string>
+    <string name="lewati_op_ed">Lewati Opening &amp; Ending otomatis</string>
+    <string name="kontrol_pemutar">Kontrol Pemutar</string>
+    <string name="ketuk_ganda">Ketuk dua kali untuk melewati</string>
+    <string name="mode_pip">Picture-in-Picture (PiP)</string>
+    <string name="nilai_detik">%1$d detik</string>
+    <string name="galat_berhenti">Aplikasi berhenti</string>
+    <string name="galat_macet">Layar macet</string>
+    <string name="galat_sistem">Dihentikan sistem</string>
+    <string name="galat_fungsi">Fungsi gagal</string>
+    <string name="galat_ringan">Galat ringan</string>
+    <string name="galat_catatan">Catatan galat</string>
 </resources>

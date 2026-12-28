@@ -11,4 +11,22 @@
     <string name="episode_sebelumnya">Episode Sebelumnya</string>
     <string name="belum_ada_notifikasi">Belum ada notifikasi</string>
     <string name="belum_ada_notifikasi_ket">Episode baru dari Daftar Saya akan muncul di sini</string>
+    <string name="kualitas_streaming">Kualitas Streaming</string>
+    <string name="kualitas_di_seluler">Kualitas di Jaringan Seluler</string>
+    <string name="kualitas_di_wifi">Kualitas di Wi-Fi</string>
+    <string name="otomatisasi">Otomatisasi</string>
+    <string name="putar_berikut_otomatis">Putar episode berikutnya otomatis</string>
+    <string name="lewati_op_ed">Lewati Opening &amp; Ending otomatis</string>
+    <string name="kontrol_pemutar">Kontrol Pemutar</string>
+    <string name="ketuk_ganda">Ketuk dua kali untuk melewati</string>
+    <string name="mode_pip">Picture-in-Picture (PiP)</string>
+    <string name="nilai_detik">%1$d detik</string>
+    <string name="galat_berhenti">Aplikasi berhenti</string>
+    <string name="galat_macet">Layar macet</string>
+    <string name="galat_sistem">Dihentikan sistem</string>
+    <string name="galat_fungsi">Fungsi gagal</string>
+    <string name="galat_ringan">Galat ringan</string>
+    <string name="galat_catatan">Catatan galat</string>
+    <string name="unduh_wifi_saja_judul">Unduh Hanya Lewat Wi-Fi</string>
+    <string name="folder_tujuan">Lokasi Penyimpanan</string>
 </resources>

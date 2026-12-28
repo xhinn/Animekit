@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">완전히 사용 불가</string>
     <string name="hasil_tanpa_sub">영상과 음성이 담긴 MP4</string>
     <string name="hasil_dengan_sub">자막 선택이 가능한 MP4</string>
-    <string name="folder_tujuan">저장 폴더</string>
+    <string name="folder_tujuan">저장 위치</string>
     <string name="folder_khusus_aplikasi">앱 폴더</string>
     <string name="folder_pilihan">선택한 폴더</string>
     <string name="ganti">변경</string>
@@ -67,8 +67,8 @@
     <string name="hapus">삭제</string>
     <string name="putar">재생</string>
     <string name="jeda">일시정지</string>
-    <string name="maju_10_detik">10초 앞으로</string>
     <string name="mundur_10_detik">10초 뒤로</string>
+    <string name="maju_10_detik">10초 앞으로</string>
     <string name="lanjut">계속</string>
     <string name="ulang">다시 시도</string>
     <string name="putar_offline">오프라인 재생</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">인도네시아어 자막 애니와 둥화</string>
     <string name="putar_otomatis_berikut">자동 재생</string>
     <string name="lewati_pembuka_otomatis">오프닝/엔딩 건너뛰기</string>
-    <string name="unduh_wifi_saja_judul">Wi-Fi만 사용</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi에서만 다운로드</string>
     <string name="kualitas_unduhan_bawaan">다운로드 화질</string>
     <string name="batas_kualitas_otomatis">동영상 화질</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">댓글을 작성하려면 계정에 로그인해 주세요</string>
     <string name="tulis_spoiler">스포일러 작성</string>
     <string name="tekan_lagi_keluar">한 번 더 누르면 종료됩니다</string>
+    <string name="kualitas_streaming">스트리밍 화질</string>
+    <string name="kualitas_di_seluler">모바일 데이터 화질</string>
+    <string name="kualitas_di_wifi">Wi-Fi 화질</string>
+    <string name="otomatisasi">자동화</string>
+    <string name="putar_berikut_otomatis">다음 화 자동 재생</string>
+    <string name="lewati_op_ed">오프닝·엔딩 자동 건너뛰기</string>
+    <string name="kontrol_pemutar">플레이어 컨트롤</string>
+    <string name="ketuk_ganda">두 번 탭하여 건너뛰기</string>
+    <string name="mode_pip">PIP</string>
+    <string name="nilai_detik">%1$d초</string>
+    <string name="galat_berhenti">앱이 중단됨</string>
+    <string name="galat_macet">화면 멈춤</string>
+    <string name="galat_sistem">시스템에 의해 종료됨</string>
+    <string name="galat_fungsi">기능 실패</string>
+    <string name="galat_ringan">경미한 오류</string>
+    <string name="galat_catatan">오류 기록</string>
 </resources>

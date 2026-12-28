@@ -95,6 +95,12 @@ object Simpanan {
     fun ubahPengaturan(ctx: Context, kunci: String, nilai: Boolean) =
         prefs(ctx).edit().putBoolean(kunci, nilai).apply()
 
+    fun detikKetukGanda(ctx: Context): Int =
+        prefs(ctx).getInt("detikKetukGanda", 10)
+
+    fun ubahDetikKetukGanda(ctx: Context, detik: Int) =
+        prefs(ctx).edit().putInt("detikKetukGanda", detik).apply()
+
     // Pilihan bahasa penonton, persisten lintas episode dan judul.
     // Audio: "ja" (Jepang, bawaan) atau "en" (dub Inggris).
     // Sub: kode bahasa ternormalisasi, bawaan "id"

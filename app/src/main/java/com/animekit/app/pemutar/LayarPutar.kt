@@ -414,6 +414,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var kecepatan by remember { mutableStateOf(1f) }
     var otomatisBerikut by remember {
         mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
+    val detikGanda = remember { Simpanan.detikKetukGanda(ctx) }
     var lewatiOtomatis by remember {
         mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
     var main by remember { mutableStateOf(false) }
@@ -2176,11 +2177,11 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             val kini = player.currentPosition
                             val d = player.duration
                             // Di tepi (0/durasi) seek tanpa animasi pola REA.
-                            val tujuan = (kini + arah * 10_000L)
+                            val tujuan = (kini + arah * detikGanda * 1000L)
                                 .coerceIn(0L, if (d > 0) d else Long.MAX_VALUE)
                             player.seekTo(tujuan)
                             if (tujuan != kini) {
-                                seekTotal = if (seekArah == arah) seekTotal + 10 else 10
+                                seekTotal = if (seekArah == arah) seekTotal + detikGanda else detikGanda
                                 seekArah = arah; seekKunci++
                             }
                             ketukan++

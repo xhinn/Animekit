@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">غير متاح بالكامل</string>
     <string name="hasil_tanpa_sub">ملف MP4 بالفيديو والصوت</string>
     <string name="hasil_dengan_sub">ملف MP4 بترجمة اختيارية</string>
-    <string name="folder_tujuan">مجلد التخزين</string>
+    <string name="folder_tujuan">موقع التخزين</string>
     <string name="folder_khusus_aplikasi">مجلد التطبيق</string>
     <string name="folder_pilihan">المجلد المختار</string>
     <string name="ganti">تغيير</string>
@@ -67,8 +67,8 @@
     <string name="hapus">حذف</string>
     <string name="putar">تشغيل</string>
     <string name="jeda">إيقاف مؤقت</string>
-    <string name="maju_10_detik">التقديم 10 ثوانٍ</string>
     <string name="mundur_10_detik">الرجوع 10 ثوانٍ</string>
+    <string name="maju_10_detik">التقديم 10 ثوانٍ</string>
     <string name="lanjut">استئناف</string>
     <string name="ulang">إعادة المحاولة</string>
     <string name="putar_offline">تشغيل دون اتصال</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">أنمي ودونغهوا بترجمة إندونيسية</string>
     <string name="putar_otomatis_berikut">تشغيل تلقائي</string>
     <string name="lewati_pembuka_otomatis">تخطي المقدمة/الخاتمة</string>
-    <string name="unduh_wifi_saja_judul">Wi-Fi فقط</string>
+    <string name="unduh_wifi_saja_judul">التنزيل عبر Wi-Fi فقط</string>
     <string name="kualitas_unduhan_bawaan">جودة التنزيل</string>
     <string name="batas_kualitas_otomatis">جودة الفيديو</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">يرجى تسجيل الدخول إلى حسابك لكتابة تعليق</string>
     <string name="tulis_spoiler">اكتب حرقًا</string>
     <string name="tekan_lagi_keluar">اضغط مرة أخرى للخروج</string>
+    <string name="kualitas_streaming">جودة البث</string>
+    <string name="kualitas_di_seluler">الجودة على بيانات الهاتف</string>
+    <string name="kualitas_di_wifi">الجودة على Wi-Fi</string>
+    <string name="otomatisasi">التشغيل التلقائي</string>
+    <string name="putar_berikut_otomatis">تشغيل الحلقة التالية تلقائيًا</string>
+    <string name="lewati_op_ed">تخطي المقدمة والنهاية تلقائيًا</string>
+    <string name="kontrol_pemutar">أدوات المشغّل</string>
+    <string name="ketuk_ganda">انقر مرتين للتخطي</string>
+    <string name="mode_pip">صورة داخل صورة (PiP)</string>
+    <string name="nilai_detik">%1$d ثانية</string>
+    <string name="galat_berhenti">توقف التطبيق</string>
+    <string name="galat_macet">تجمدت الشاشة</string>
+    <string name="galat_sistem">أوقفه النظام</string>
+    <string name="galat_fungsi">فشلت الوظيفة</string>
+    <string name="galat_ringan">خطأ بسيط</string>
+    <string name="galat_catatan">سجل الأخطاء</string>
 </resources>

@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">पूरी तरह उपलब्ध नहीं</string>
     <string name="hasil_tanpa_sub">वीडियो और ऑडियो वाली MP4</string>
     <string name="hasil_dengan_sub">वैकल्पिक सबटाइटल वाली MP4</string>
-    <string name="folder_tujuan">स्टोरेज फ़ोल्डर</string>
+    <string name="folder_tujuan">स्टोरेज की जगह</string>
     <string name="folder_khusus_aplikasi">ऐप फ़ोल्डर</string>
     <string name="folder_pilihan">चुना फ़ोल्डर</string>
     <string name="ganti">बदलें</string>
@@ -67,8 +67,8 @@
     <string name="hapus">हटाएँ</string>
     <string name="putar">चलाएँ</string>
     <string name="jeda">रोकें</string>
-    <string name="maju_10_detik">10 सेकंड आगे</string>
     <string name="mundur_10_detik">10 सेकंड पीछे</string>
+    <string name="maju_10_detik">10 सेकंड आगे</string>
     <string name="lanjut">जारी रखें</string>
     <string name="ulang">फिर कोशिश करें</string>
     <string name="putar_offline">ऑफ़लाइन चलाएँ</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">इंडोनेशियाई सबटाइटल वाले एनीमे और डोंगहुआ</string>
     <string name="putar_otomatis_berikut">ऑटो प्ले</string>
     <string name="lewati_pembuka_otomatis">इंट्रो/आउट्रो छोड़ें</string>
-    <string name="unduh_wifi_saja_judul">केवल Wi-Fi</string>
+    <string name="unduh_wifi_saja_judul">केवल Wi-Fi पर डाउनलोड करें</string>
     <string name="kualitas_unduhan_bawaan">डाउनलोड गुणवत्ता</string>
     <string name="batas_kualitas_otomatis">वीडियो क्वालिटी</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">टिप्पणी लिखने के लिए कृपया अपने खाते में साइन इन करें</string>
     <string name="tulis_spoiler">स्पॉइलर लिखें</string>
     <string name="tekan_lagi_keluar">बाहर निकलने के लिए फिर से दबाएँ</string>
+    <string name="kualitas_streaming">स्ट्रीमिंग क्वालिटी</string>
+    <string name="kualitas_di_seluler">मोबाइल डेटा पर क्वालिटी</string>
+    <string name="kualitas_di_wifi">Wi-Fi पर क्वालिटी</string>
+    <string name="otomatisasi">ऑटोमेशन</string>
+    <string name="putar_berikut_otomatis">अगला एपिसोड अपने-आप चलाएँ</string>
+    <string name="lewati_op_ed">ओपनिंग और एंडिंग अपने-आप छोड़ें</string>
+    <string name="kontrol_pemutar">प्लेयर कंट्रोल</string>
+    <string name="ketuk_ganda">छोड़ने के लिए दो बार टैप करें</string>
+    <string name="mode_pip">पिक्चर-इन-पिक्चर (PiP)</string>
+    <string name="nilai_detik">%1$d सेकंड</string>
+    <string name="galat_berhenti">ऐप बंद हो गया</string>
+    <string name="galat_macet">स्क्रीन अटक गई</string>
+    <string name="galat_sistem">सिस्टम ने बंद किया</string>
+    <string name="galat_fungsi">सुविधा विफल</string>
+    <string name="galat_ringan">मामूली गड़बड़ी</string>
+    <string name="galat_catatan">गड़बड़ी का लॉग</string>
 </resources>

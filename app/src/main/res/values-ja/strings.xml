@@ -34,7 +34,7 @@
     <string name="tidak_lengkap_tersedia">完全には利用不可</string>
     <string name="hasil_tanpa_sub">映像と音声のMP4</string>
     <string name="hasil_dengan_sub">字幕を選べるMP4</string>
-    <string name="folder_tujuan">保存フォルダ</string>
+    <string name="folder_tujuan">保存先</string>
     <string name="folder_khusus_aplikasi">アプリフォルダ</string>
     <string name="folder_pilihan">選択したフォルダ</string>
     <string name="ganti">変更</string>
@@ -67,8 +67,8 @@
     <string name="hapus">削除</string>
     <string name="putar">再生</string>
     <string name="jeda">一時停止</string>
-    <string name="maju_10_detik">10秒進む</string>
     <string name="mundur_10_detik">10秒戻る</string>
+    <string name="maju_10_detik">10秒進む</string>
     <string name="lanjut">再開</string>
     <string name="ulang">再試行</string>
     <string name="putar_offline">オフライン再生</string>
@@ -188,7 +188,7 @@
     <string name="tentang_isi">インドネシア語字幕のアニメとドンファ</string>
     <string name="putar_otomatis_berikut">自動再生</string>
     <string name="lewati_pembuka_otomatis">OP/EDをスキップ</string>
-    <string name="unduh_wifi_saja_judul">Wi-Fiのみ</string>
+    <string name="unduh_wifi_saja_judul">Wi-Fi接続時のみダウンロード</string>
     <string name="kualitas_unduhan_bawaan">ダウンロード画質</string>
     <string name="batas_kualitas_otomatis">画質</string>
     <string name="batas_wifi">Wi-Fi</string>
@@ -408,4 +408,20 @@
     <string name="komentar_dialog_masuk">コメントするにはログインしてください</string>
     <string name="tulis_spoiler">ネタバレを書く</string>
     <string name="tekan_lagi_keluar">もう一度押すと終了します</string>
+    <string name="kualitas_streaming">ストリーミング画質</string>
+    <string name="kualitas_di_seluler">モバイル通信時の画質</string>
+    <string name="kualitas_di_wifi">Wi-Fi接続時の画質</string>
+    <string name="otomatisasi">自動化</string>
+    <string name="putar_berikut_otomatis">次のエピソードを自動再生</string>
+    <string name="lewati_op_ed">OPとEDを自動スキップ</string>
+    <string name="kontrol_pemutar">プレーヤー操作</string>
+    <string name="ketuk_ganda">ダブルタップでスキップ</string>
+    <string name="mode_pip">Picture-in-Picture (PiP)</string>
+    <string name="nilai_detik">%1$d秒</string>
+    <string name="galat_berhenti">アプリが停止しました</string>
+    <string name="galat_macet">画面がフリーズしました</string>
+    <string name="galat_sistem">システムにより終了</string>
+    <string name="galat_fungsi">機能エラー</string>
+    <string name="galat_ringan">軽微なエラー</string>
+    <string name="galat_catatan">エラー記録</string>
 </resources>
