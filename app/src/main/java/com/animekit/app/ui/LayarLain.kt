@@ -1333,7 +1333,7 @@ private fun BarisSaklarAkun(teks: String, nilai: Boolean,
 }
 
 @Composable
-private fun LayarNotifikasi(onKembali: () -> Unit) {
+internal fun LayarNotifikasi(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var notif by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notif", false)) }
     var acara by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifAcara", true)) }

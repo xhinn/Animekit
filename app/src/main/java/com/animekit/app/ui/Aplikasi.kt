@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
@@ -375,6 +376,15 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     }
     DialogLaporan()
     val daftar = katalog
+    // Ikon notifikasi Beranda hanya untuk yang sudah masuk; sesi
+    // diamati supaya masuk/keluar langsung terasa.
+    var profil by remember {
+        mutableStateOf(com.animekit.app.data.MasukGoogle.profil(ctx)) }
+    DisposableEffect(Unit) {
+        val lepas = com.animekit.app.data.MasukGoogle.amati(ctx) { profil = it }
+        onDispose { lepas() }
+    }
+    var bukaNotif by rememberSaveable { mutableStateOf(false) }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(durasi = 300)) { // pemutar REA fade 300
@@ -397,6 +407,10 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     onPutar = { ep -> putarLokal = null; putar = detail!! to ep })
             }
         }
+        bukaNotif && profil != null && tab == 0 -> {
+            BackHandler { bukaNotif = false }
+            LayarNotifikasi { bukaNotif = false }
+        }
         else -> Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) {
                 if (it == 4 && tab == 4) halamanAkun.value = ""
@@ -409,7 +423,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         onUlang = { katalog = null; ulang++ })
                     tab == 0 -> LayarBeranda(
                         daftarTampil, baruMasuk, onDetail = { detail = it },
-                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                        onPutar = { j, ep -> putarLokal = null; putar = j to ep },
+                        onNotifikasi = if (profil != null) {
+                            { bukaNotif = true } } else null)
                     tab == 1 -> LayarJelajah(daftarTampil, false) { detail = it }
                     tab == 2 -> LayarIntip(daftarTampil, onDetail = { detail = it },
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
@@ -752,7 +768,8 @@ private var dataTersimpan: DataBeranda? = null
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                          onDetail: (Judul) -> Unit,
-                         onPutar: (Judul, Int) -> Unit) {
+                         onPutar: (Judul, Int) -> Unit,
+                         onNotifikasi: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val lanjut = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     // Episode Terbaru + Donghua diambil sekali (simpanan 6 jam);
@@ -875,7 +892,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     if (!dataSiap) { KerangkaBeranda(); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
-        item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
+        item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar, onNotifikasi) }
         if (lanjut.isNotEmpty()) {
             item(key = "lanjut-judul") { Spacer(Modifier.height(12.dp)); JudulBagian(tLanjut)
                 Spacer(Modifier.height(12.dp)) }
@@ -993,7 +1010,8 @@ internal fun bolehGeserOtomatisHero(
 private fun HeroAnimekit(unggulan: List<Judul>,
                          lanjut: List<com.animekit.app.data.Progres>,
                          onDetail: (Judul) -> Unit,
-                         onPutar: (Judul, Int) -> Unit) {
+                         onPutar: (Judul, Int) -> Unit,
+                         onNotifikasi: (() -> Unit)?) {
     if (unggulan.isEmpty()) return
     val status = rememberPagerState(pageCount = { unggulan.size })
     val ditarik by status.interactionSource.collectIsDraggedAsState()
@@ -1053,6 +1071,17 @@ private fun HeroAnimekit(unggulan: List<Judul>,
         TulisanLogo(26.sp,
             Modifier.align(Alignment.TopStart).statusBarsPadding()
                 .padding(start = 16.dp, top = 14.dp))
+        // Pojok kanan atas, sejajar logo. Area sentuh 48 dp; ujung
+        // ikon berjarak 16 dp dari tepi, sama dengan logo di kiri.
+        if (onNotifikasi != null) Box(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                .padding(end = 4.dp, top = 6.dp).size(48.dp)
+                .clip(CircleShape).clickable { onNotifikasi() },
+            Alignment.Center) {
+            Icon(Icons.Rounded.NotificationsNone,
+                stringResource(R.string.notifikasi), tint = Putih,
+                modifier = Modifier.size(24.dp))
+        }
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
