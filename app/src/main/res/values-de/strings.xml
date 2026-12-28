@@ -67,6 +67,8 @@
     <string name="hapus">Löschen</string>
     <string name="putar">Abspielen</string>
     <string name="jeda">Pause</string>
+    <string name="maju_10_detik">10 Sekunden vor</string>
+    <string name="mundur_10_detik">10 Sekunden zurück</string>
     <string name="lanjut">Fortsetzen</string>
     <string name="ulang">Erneut</string>
     <string name="putar_offline">Offline abspielen</string>
