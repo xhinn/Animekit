@@ -23,15 +23,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animekit.app.R
 import com.animekit.app.data.MasukGoogle
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class Komen(val id: String, val uid: String, val nama: String,
     val teks: String, val induk: String, val spoiler: Boolean,
     val suka: List<String>, val waktu: Long)
 
 private val Abu = Color(0xFFABABAB)
+
+// Hemat kuota: 30 komentar per halaman, tanpa listener realtime.
+// Buka ulang ruang yang sama dalam 5 menit memakai cache proses (0 baca server).
+private const val UKURAN_HALAMAN = 30L
+private const val CACHE_SEGAR_MS = 5 * 60_000L
+private const val JEDA_SEGARKAN_MS = 60_000L
+private const val TUNDA_SUKA_MS = 2_500L
+
+private data class CacheRuang(val daftar: List<Komen>, val kursor: DocumentSnapshot?,
+    val habis: Boolean, val waktu: Long)
+
+private object CacheKomentar {
+    private val isi = LinkedHashMap<String, CacheRuang>()
+    @Synchronized fun ambil(ruang: String) = isi[ruang]
+    @Synchronized fun simpan(ruang: String, cache: CacheRuang) {
+        isi.remove(ruang); isi[ruang] = cache
+        while (isi.size > 20) isi.remove(isi.keys.first())
+    }
+}
+
+// Suka yang ditunda tetap terkirim walau lembar komentar ditutup.
+private val ruangLatar = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private val pekerjaanSuka = mutableMapOf<String, Job>()
+private val sukaServer = mutableMapOf<String, Boolean>()
 
 /** Baris pembuka di bawah pemutar; isi dimuat baru saat lembar dibuka. */
 @Composable
@@ -49,14 +83,28 @@ fun BarKomentar(idJudul: Int, episode: Int) {
 private fun IsiKomentar(ruang: String) {
     val ctx = LocalContext.current
     MasukGoogle.pastikan(ctx)
-    val db = remember { FirebaseFirestore.getInstance() }
+    val db = remember {
+        FirebaseFirestore.getInstance().also { fs ->
+            runCatching {
+                fs.firestoreSettings = FirebaseFirestoreSettings.Builder()
+                    .setLocalCacheSettings(PersistentCacheSettings.newBuilder()
+                        .setSizeBytes(20L * 1024 * 1024).build())
+                    .build()
+            }
+        }
+    }
     val koleksi = remember(ruang) { db.collection("komentar").document(ruang).collection("isi") }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
     DisposableEffect(Unit) {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
-    var daftar by remember { mutableStateOf<List<Komen>?>(null) }
+    val cacheAwal = remember(ruang) { CacheKomentar.ambil(ruang) }
+    var daftar by remember(ruang) { mutableStateOf(cacheAwal?.daftar) }
+    var kursor by remember(ruang) { mutableStateOf(cacheAwal?.kursor) }
+    var habis by remember(ruang) { mutableStateOf(cacheAwal?.habis ?: false) }
+    var terakhirMuat by remember(ruang) { mutableLongStateOf(cacheAwal?.waktu ?: 0L) }
+    var memuat by remember(ruang) { mutableStateOf(false) }
     var galat by remember { mutableStateOf("") }
     val teksGagalMuat = stringResource(R.string.komentar_gagal_muat)
     val teksTunggu = stringResource(R.string.komentar_tunggu)
@@ -64,20 +112,55 @@ private fun IsiKomentar(ruang: String) {
     val teksGagalKirim = stringResource(R.string.komentar_gagal_kirim)
     val teksLaporanTerkirim = stringResource(R.string.komentar_laporan_terkirim)
     val teksLaporanGagal = stringResource(R.string.komentar_laporan_gagal)
-    DisposableEffect(ruang) {
-        val dengar = koleksi.orderBy("waktu", Query.Direction.DESCENDING).limit(200)
-            .addSnapshotListener { hasil, e ->
-                if (e != null) galat = teksGagalMuat
-                if (hasil != null) daftar = hasil.documents.map { d ->
-                    Komen(d.id, d.getString("uid").orEmpty(),
-                        d.getString("nama").orEmpty(), d.getString("teks").orEmpty(),
-                        d.getString("induk").orEmpty(), d.getBoolean("spoiler") == true,
-                        (d.get("suka") as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                        d.getTimestamp("waktu")?.toDate()?.time ?: System.currentTimeMillis())
-                }
-            }
-        onDispose { dengar.remove() }
+    fun petakan(dokumen: List<DocumentSnapshot>) = dokumen.map { d ->
+        Komen(d.id, d.getString("uid").orEmpty(),
+            d.getString("nama").orEmpty(), d.getString("teks").orEmpty(),
+            d.getString("induk").orEmpty(), d.getBoolean("spoiler") == true,
+            (d.get("suka") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            d.getTimestamp("waktu")?.toDate()?.time ?: System.currentTimeMillis())
     }
+
+    fun simpanCache() {
+        daftar?.let { CacheKomentar.simpan(ruang,
+            CacheRuang(it, kursor, habis, terakhirMuat)) }
+    }
+
+    // Satu-satunya jalur baca server: halaman 30, hanya saat dibuka,
+    // disegarkan manual, atau tombol halaman berikut diketuk.
+    fun muat(awal: Boolean, paksa: Boolean = false) {
+        if (memuat) return
+        val kini = System.currentTimeMillis()
+        if (awal && !paksa && daftar != null && kini - terakhirMuat < CACHE_SEGAR_MS) return
+        if (paksa && kini - terakhirMuat < JEDA_SEGARKAN_MS) return
+        if (!awal && (habis || kursor == null)) return
+        memuat = true
+        var q = koleksi.orderBy("waktu", Query.Direction.DESCENDING).limit(UKURAN_HALAMAN)
+        if (!awal) kursor?.let { q = q.startAfter(it) }
+        q.get(Source.SERVER).addOnSuccessListener { hasil ->
+            val baru = petakan(hasil.documents)
+            daftar = if (awal) baru else
+                (daftar.orEmpty() + baru).distinctBy { it.id }
+                    .sortedByDescending { it.waktu }
+            kursor = hasil.documents.lastOrNull() ?: if (awal) null else kursor
+            habis = hasil.size() < UKURAN_HALAMAN
+            terakhirMuat = System.currentTimeMillis()
+            memuat = false
+            simpanCache()
+        }.addOnFailureListener {
+            // Gagal server: pakai cache disk Firestore, tidak menambah baca server.
+            if (awal) q.get(Source.CACHE).addOnSuccessListener { hasil ->
+                if (hasil.isEmpty) galat = teksGagalMuat else {
+                    daftar = petakan(hasil.documents)
+                    kursor = hasil.documents.lastOrNull()
+                    habis = hasil.size() < UKURAN_HALAMAN
+                }
+                memuat = false
+            }.addOnFailureListener { galat = teksGagalMuat; memuat = false }
+            else { galat = teksGagalMuat; memuat = false }
+        }
+    }
+    LaunchedEffect(ruang) { muat(awal = true) }
+
     val prefs = remember { ctx.getSharedPreferences("komentar", Context.MODE_PRIVATE) }
     var blokir by remember {
         mutableStateOf(prefs.getStringSet("blokir", emptySet()).orEmpty().toSet()) }
@@ -86,6 +169,7 @@ private fun IsiKomentar(ruang: String) {
     var spoiler by remember { mutableStateOf(false) }
     var balas by remember { mutableStateOf<Komen?>(null) }
     var kirimTerakhir by remember { mutableLongStateOf(0L) }
+    var mengirim by remember { mutableStateOf(false) }
 
     fun kirim() {
         val p = profil ?: return
@@ -100,14 +184,24 @@ private fun IsiKomentar(ruang: String) {
         }
         if (galat.isNotEmpty()) return
         kirimTerakhir = kini
+        if (mengirim) return
+        mengirim = true
         val indukKirim = balas
         val spoilerKirim = spoiler
         teks = ""; balas = null; spoiler = false
-        koleksi.add(mapOf("uid" to p.uid, "nama" to p.nama.take(60), "teks" to isi,
+        val ref = koleksi.document()
+        val lokal = Komen(ref.id, p.uid, p.nama.take(60), isi,
+            indukKirim?.id ?: "", spoilerKirim, emptyList(), kini)
+        daftar = (listOf(lokal) + daftar.orEmpty()).distinctBy { it.id }
+        simpanCache()
+        ref.set(mapOf("uid" to p.uid, "nama" to p.nama.take(60), "teks" to isi,
             "induk" to (indukKirim?.id ?: ""), "spoiler" to spoilerKirim,
             "suka" to emptyList<String>(), "waktu" to FieldValue.serverTimestamp()))
+            .addOnSuccessListener { mengirim = false }
             .addOnFailureListener {
-                // Teks dikembalikan supaya bisa dicoba lagi.
+                mengirim = false
+                daftar = daftar.orEmpty().filterNot { it.id == ref.id }
+                simpanCache()
                 teks = isi; balas = indukKirim; spoiler = spoilerKirim
                 galat = teksGagalKirim
             }
@@ -123,6 +217,8 @@ private fun IsiKomentar(ruang: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.komentar_jumlah, tampil.size), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, modifier = Modifier.weight(1f))
+            TextButton({ muat(awal = true, paksa = true) }, enabled = !memuat) {
+                Text("↻", color = Abu, fontSize = 18.sp) }
             TextButton({ teratas = true }) {
                 Text(stringResource(R.string.komentar_teratas), color = if (teratas) BiruLangit else Abu) }
             TextButton({ teratas = false }) {
@@ -149,9 +245,31 @@ private fun IsiKomentar(ruang: String) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val disukai = uid != null && uid in k.suka
                         TextButton({
-                            koleksi.document(k.id).update("suka",
-                                if (disukai) FieldValue.arrayRemove(uid)
-                                else FieldValue.arrayUnion(uid))
+                            val u = uid ?: return@TextButton
+                            val mau = !disukai
+                            // Tampilan berubah seketika; tulis ditunda dan
+                            // ketukan bolak-balik dalam jeda tidak menulis sama sekali.
+                            daftar = daftar.orEmpty().map {
+                                if (it.id == k.id) it.copy(suka =
+                                    if (mau) (it.suka + u).distinct()
+                                    else it.suka - u) else it }
+                            simpanCache()
+                            val kunciSuka = k.id + "/" + u
+                            synchronized(pekerjaanSuka) {
+                                if (kunciSuka !in sukaServer)
+                                    sukaServer[kunciSuka] = disukai
+                                pekerjaanSuka.remove(kunciSuka)?.cancel()
+                                pekerjaanSuka[kunciSuka] = ruangLatar.launch {
+                                    delay(TUNDA_SUKA_MS)
+                                    val awalServer = synchronized(pekerjaanSuka) {
+                                        sukaServer.remove(kunciSuka) }
+                                    if (awalServer == null || mau == awalServer)
+                                        return@launch
+                                    koleksi.document(k.id).update("suka",
+                                        if (mau) FieldValue.arrayUnion(u)
+                                        else FieldValue.arrayRemove(u))
+                                }
+                            }
                         }, enabled = uid != null) {
                             Text((if (disukai) "♥ " else "♡ ") + k.suka.size,
                                 color = if (disukai) BiruLangit else Abu)
@@ -164,14 +282,28 @@ private fun IsiKomentar(ruang: String) {
                             TextButton({ menu = true }) { Text("⋯", color = Abu) }
                             DropdownMenu(menu, { menu = false }) {
                                 if (uid == k.uid) DropdownMenuItem({ Text(stringResource(R.string.hapus)) }, {
-                                    menu = false; koleksi.document(k.id).delete() })
+                                    menu = false
+                                    val sebelum = daftar
+                                    daftar = daftar.orEmpty().filterNot { it.id == k.id }
+                                    simpanCache()
+                                    koleksi.document(k.id).delete()
+                                        .addOnFailureListener { daftar = sebelum; simpanCache() } })
                                 else {
                                     DropdownMenuItem({ Text(stringResource(R.string.laporkan)) }, {
                                         menu = false
-                                        db.collection("laporan").add(mapOf("uid" to uid,
-                                            "ruang" to ruang, "komentar" to k.id,
-                                            "waktu" to FieldValue.serverTimestamp()))
-                                            .addOnSuccessListener { galat = teksLaporanTerkirim }
+                                        val kunciLapor = "$ruang/${k.id}/$uid"
+                                        val sudah = prefs.getStringSet("lapor", emptySet())
+                                            .orEmpty()
+                                        if (kunciLapor in sudah) galat = teksLaporanTerkirim
+                                        else db.collection("laporan")
+                                            .document("${ruang}_${k.id}_$uid")
+                                            .set(mapOf("uid" to uid,
+                                                "ruang" to ruang, "komentar" to k.id,
+                                                "waktu" to FieldValue.serverTimestamp()))
+                                            .addOnSuccessListener {
+                                                prefs.edit().putStringSet("lapor",
+                                                    sudah + kunciLapor).apply()
+                                                galat = teksLaporanTerkirim }
                                             .addOnFailureListener { galat = teksLaporanGagal }
                                     })
                                     DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
@@ -182,6 +314,12 @@ private fun IsiKomentar(ruang: String) {
                             }
                         }
                     }
+                }
+            }
+            if (!habis && !daftar.isNullOrEmpty()) item {
+                TextButton({ muat(awal = false) }, enabled = !memuat,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.genre_lainnya) + " +30", color = BiruLangit)
                 }
             }
         }
@@ -201,3 +339,4 @@ private fun IsiKomentar(ruang: String) {
         }
     }
 }
+
