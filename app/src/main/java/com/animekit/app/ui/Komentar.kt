@@ -2,6 +2,9 @@
 
 package com.animekit.app.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
@@ -213,7 +216,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     var spoiler by remember(ruang) { mutableStateOf(false) }
     var balas by remember(ruang) { mutableStateOf<Komen?>(null) }
     var kirimTerakhir by remember { mutableLongStateOf(0L) }
-    var mengirim by remember(ruang) { mutableStateOf(false) }
 
     fun kirim() {
         val p = profil ?: return
@@ -228,8 +230,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         }
         if (galat.isNotEmpty()) return
         kirimTerakhir = kini
-        if (mengirim) return
-        mengirim = true
         val indukKirim = balas
         val spoilerKirim = spoiler
         teks = ""; balas = null; spoiler = false
@@ -247,17 +247,21 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
             // Rules lama menolak kolom "foto": kirim ulang tanpa foto.
             else ref.set(data + ("foto" to foto))
                 .continueWithTask { if (it.isSuccessful) it else ref.set(data) }
-        kiriman.addOnSuccessListener { mengirim = false }
-            .addOnFailureListener {
-                mengirim = false
+        // Saat offline Firestore mengantre kiriman; jeda 10 detik sudah
+        // mencegah kiriman ganda.
+        kiriman.addOnFailureListener {
                 daftar = daftar.orEmpty().filterNot { it.id == ref.id }
                 simpanCache()
-                teks = isi; balas = indukKirim; spoiler = spoilerKirim
+                // Jangan menimpa draf baru yang sedang diketik.
+                if (teks.isBlank()) { teks = isi; balas = indukKirim; spoiler = spoilerKirim }
                 galat = teksGagalKirim
             }
     }
 
+    // Balasan yang induknya sudah dihapus tetap tampil sebagai komentar biasa.
+    val idAda = daftar.orEmpty().mapTo(HashSet()) { it.id }
     val tampil = daftar.orEmpty().filter { it.uid !in blokir }
+        .map { if (it.induk.isNotEmpty() && it.induk !in idAda) it.copy(induk = "") else it }
     val utama = tampil.filter { it.induk.isEmpty() }
         // Otomatis: kiriman sendiri yang baru, lalu suka terbanyak,
         // lalu yang terbaru.
@@ -268,18 +272,17 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         listOf(u) + tampil.filter { it.induk == u.id }.sortedBy { it.waktu } }
 
     val gulir = rememberScrollState()
-    Column(Modifier.weight(1f).verticalScroll(gulir)
+    // Kolom tulis melayang di atas daftar, tanpa latar hitam di belakangnya.
+    var tinggiBawah by remember { mutableStateOf(0) }
+    val kepadatan = androidx.compose.ui.platform.LocalDensity.current
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().verticalScroll(gulir)
         .padding(horizontal = 16.dp, vertical = 16.dp)) {
         atas()
         val jumlah = maxOf(totalServer, tampil.size.toLong())
         Text("${stringResource(R.string.komentar_jumlah)} ($jumlah)", color = Putih,
             fontWeight = FontWeight.Bold, fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 4.dp))
-        if (urut.isEmpty()) {
-            Text(if (daftar == null) stringResource(R.string.komentar_memuat) else stringResource(R.string.komentar_pertama),
-                color = Abu, fontSize = 13.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 90.dp, bottom = 32.dp))
-        }
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
             var menu by remember { mutableStateOf(false) }
@@ -400,11 +403,16 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                 Text(stringResource(R.string.genre_lainnya) + " +30", color = Putih)
             }
         }
-        Spacer(Modifier.height(24.dp))
+        // Ruang di akhir daftar agar isi terakhir tidak tertutup kolom tulis.
+        Spacer(Modifier.height(24.dp + with(kepadatan) { tinggiBawah.toDp() }))
     }
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        .onSizeChanged { tinggiBawah = it.height }) {
     val bawah = Modifier.imePadding().navigationBarsPadding()
     if (galat.isNotEmpty()) Text(galat, color = Putih, fontSize = 12.sp,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .clip(CircleShape).background(Color(0xFF1F1F1F))
+            .padding(horizontal = 12.dp, vertical = 4.dp))
     val lingkup = rememberCoroutineScope()
     val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
     var mintaMasuk by remember { mutableStateOf(false) }
@@ -455,6 +463,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                 if (induk != null) terbuka = terbuka + induk
             }
         }, spoiler = spoiler, onSpoiler = { spoiler = !spoiler })
+    }
+    }
     }
 }
 

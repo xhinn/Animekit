@@ -378,6 +378,37 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var panel by remember { mutableStateOf(false) }
     var panelBawah by remember { mutableStateOf("") }
     var terkunci by remember { mutableStateOf(false) }
+    // Miringkan HP = layar penuh, tegakkan = potret. Hanya bila rotasi
+    // otomatis HP aktif, layar tidak dikunci, dan bukan jendela kecil/terbagi.
+    // Bereaksi saat arah HP BERUBAH saja, supaya tombol layar penuh tidak
+    // langsung dibatalkan sensor.
+    DisposableEffect(ctx) {
+        var arahLalu: Boolean? = null // true = lanskap
+        val sensor = object : android.view.OrientationEventListener(ctx) {
+            override fun onOrientationChanged(sudut: Int) {
+                val lanskap = when (sudut) {
+                    in 65..115, in 245..295 -> true
+                    in 0..25, in 335..359 -> false
+                    else -> return // posisi tanggung atau HP rebah
+                }
+                if (lanskap == arahLalu) return
+                val pertama = arahLalu == null
+                arahLalu = lanskap
+                if (pertama || terkunci) return
+                val rotasiAktif = android.provider.Settings.System.getInt(ctx.contentResolver,
+                    android.provider.Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+                val aktivitas = ctx.cariActivity() ?: return
+                // Sedang mengetik komentar: jangan pindah, agar draf tidak hilang.
+                if (androidx.core.view.ViewCompat.getRootWindowInsets(aktivitas.window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) == true) return
+                if (!rotasiAktif || aktivitas.isInMultiWindowMode ||
+                    aktivitas.isInPictureInPictureMode) return
+                layarPenuhState.value = lanskap
+            }
+        }
+        if (sensor.canDetectOrientation()) sensor.enable()
+        onDispose { sensor.disable() }
+    }
     var kecepatan by remember { mutableStateOf(1f) }
     var otomatisBerikut by remember {
         mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
@@ -2942,7 +2973,10 @@ private fun KontrolPutar(
                     Text(judulBar.substringAfterLast("  ·  "),
                         color = Color(0xB3FFFFFF), fontSize = 13.sp, maxLines = 1)
                 }
-                IkonDatar(Icons.Filled.MoreVert, uk.kotakIkon, uk.ikonAtas) { onMenu() }
+                // Pintasan penting langsung di pemutar, tanpa menu.
+                // Daftar episode hanya di lanskap.
+                if (layarPenuh) IkonDatar(Icons.Filled.VideoLibrary, uk.kotakIkon, uk.ikonAtas) { onDaftarEpisode() }
+                IkonDatar(Icons.Filled.Lock, uk.kotakIkon, uk.ikonAtas) { onKunci() }
             }
             if (tengah) Row(Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
