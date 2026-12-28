@@ -68,6 +68,8 @@
     <string name="hapus">Delete</string>
     <string name="putar">Play</string>
     <string name="jeda">Pause</string>
+    <string name="maju_10_detik">Forward 10 seconds</string>
+    <string name="mundur_10_detik">Back 10 seconds</string>
     <string name="lanjut">Resume</string>
     <string name="ulang">Retry</string>
     <string name="putar_offline">Play offline</string>
