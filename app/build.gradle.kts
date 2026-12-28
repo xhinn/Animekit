@@ -287,7 +287,8 @@ val auditBahasa = tasks.register("auditBahasa") {
             "Bookmark", "Report", "Feedback", "Previous")
         val izinPersis = setOf(
             // Nama berkas hasil unduhan (konvensi + pola hapus lama)
-            "Dub Inggris", "Tanpa Sub", "Sub EN", "Sub ID",
+            "Dub Inggris", "Tanpa Sub", "Dub EN", "Audio JA",
+            "Sub OFF", "Sub EN", "Sub ID",
             "Sub ID+EN", " Episode ",
             // Kunci genre katalog + heuristik cari genre
             "Slice of Life", "Award Winning", "Martial Arts",
