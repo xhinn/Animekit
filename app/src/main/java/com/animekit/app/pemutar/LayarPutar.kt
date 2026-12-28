@@ -2541,17 +2541,20 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 @Composable
 private fun PilihAudio(dubAktif: Boolean, adaJepang: Boolean, adaInggris: Boolean,
                        onPilih: (Boolean) -> Unit) {
-    Row(Modifier.clip(CircleShape).background(KremGelap).padding(3.dp)) {
+    Row(Modifier.clip(CircleShape).background(KremGelap)) {
         listOf(
             Triple(false, com.animekit.app.R.string.jepang, adaJepang),
             Triple(true, com.animekit.app.R.string.inggris, adaInggris),
         ).forEach { (dub, nama, ada) ->
             val aktif = ada && dub == dubAktif
             Text(androidx.compose.ui.res.stringResource(nama),
-                Modifier.clip(CircleShape)
+                // Tanpa bulat per segmen: tepi tengah rata, ujung luar
+                // ikut bentuk wadah (sama seperti bar pindah episode).
+                Modifier.widthIn(min = 68.dp)
                     .background(if (aktif) Putih else Color.Transparent)
                     .clickable(enabled = ada && !aktif) { onPilih(dub) }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 color = when {
                     aktif -> Hitam
                     ada -> TintaLembut

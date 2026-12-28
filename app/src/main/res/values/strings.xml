@@ -406,4 +406,5 @@
     <string name="komentar_lihat_balasan">Lihat %1$d balasan</string>
     <string name="komentar_dialog_judul">Masuk Diperlukan</string>
     <string name="komentar_dialog_masuk">Silakan masuk ke akun Anda untuk menulis komentar</string>
+    <string name="tulis_spoiler">Tulis spoiler…</string>
 </resources>

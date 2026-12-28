@@ -4,6 +4,7 @@ package com.animekit.app.ui
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,7 +25,9 @@ import com.animekit.app.data.GalatMasukGoogle
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -294,11 +297,12 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                         modifier = Modifier.weight(1f, fill = false))
                     Text(" · " + DateUtils.getRelativeTimeSpanString(k.waktu),
                         color = Abu, fontSize = 12.sp, maxLines = 1)
+                    if (k.spoiler) Text(stringResource(R.string.komentar_spoiler), color = Putih,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp).clip(CircleShape)
+                            .background(Color(0xFF1F1F1F)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
-                if (k.spoiler && !lihat) Text(stringResource(R.string.komentar_spoiler_lihat), color = Abu,
-                    fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
-                        .clip(RoundedCornerShape(8.dp)).background(Color(0xFF1F1F1F))
-                        .clickable { lihat = true }.padding(12.dp, 8.dp))
+                if (k.spoiler) KartuSpoiler(k.teks, lihat) { lihat = !lihat }
                 else Text(k.teks, color = Color(0xFFF1F1F1), fontSize = 14.sp, lineHeight = 20.sp,
                     modifier = Modifier.padding(top = 2.dp))
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +403,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         Spacer(Modifier.height(24.dp))
     }
     val bawah = Modifier.imePadding().navigationBarsPadding()
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
     if (galat.isNotEmpty()) Text(galat, color = Putih, fontSize = 12.sp,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
     val lingkup = rememberCoroutineScope()
@@ -407,7 +410,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     var mintaMasuk by remember { mutableStateOf(false) }
     // Tamu melihat kolom yang sama (foto + isian); ketuk = dialog masuk.
     if (profil == null) Box(bawah) {
-        KolomKomentar(draf, onKirim = {})
+        KolomKomentar(draf, onKirim = {}, onSpoiler = {})
         Box(Modifier.matchParentSize().clickable { mintaMasuk = true })
     }
     if (mintaMasuk && profil == null) AlertDialog(
@@ -439,10 +442,10 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                 Text(stringResource(R.string.batal)) }
         })
     if (profil != null) Column(bawah) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pil(stringResource(R.string.komentar_spoiler), spoiler) { spoiler = !spoiler }
-            balas?.let { b -> Pil(stringResource(R.string.komentar_membalas, b.nama) + "  ✕", false) { balas = null } }
+        balas?.let { b ->
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                Pil(stringResource(R.string.komentar_membalas, b.nama) + "  ✕", false) { balas = null }
+            }
         }
         // kirim() sendiri yang mengosongkan draf, agar teks tidak hilang saat ditolak.
         KolomKomentar(draf, onKirim = {
@@ -452,7 +455,36 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                 // Balasan dibuka; komentar baru otomatis ada di atas.
                 if (induk != null) terbuka = terbuka + induk
             }
-        })
+        }, spoiler = spoiler, onSpoiler = { spoiler = !spoiler })
+    }
+}
+
+/** Isi spoiler: buram sampai diketuk, ketuk lagi untuk menutup.
+ *  Modifier.blur hanya bekerja mulai Android 12; di bawahnya teks
+ *  diganti balok abu-abu supaya tidak bocor. */
+@Composable
+private fun KartuSpoiler(teks: String, terbukaIsi: Boolean, onKlik: () -> Unit) {
+    val bisaBuram = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    Box(Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 60.dp)
+        .clip(RoundedCornerShape(16.dp)).background(Color(0xFF1F1F1F))
+        .clickable(onClick = onKlik).animateContentSize(),
+        contentAlignment = Alignment.CenterStart) {
+        val isi = Modifier.fillMaxWidth().padding(14.dp)
+        if (terbukaIsi) Text(teks, isi, color = Color(0xFFF1F1F1), fontSize = 14.sp, lineHeight = 20.sp)
+        else {
+            if (bisaBuram) Text(teks, isi.blur(8.dp).clearAndSetSemantics {},
+                color = Abu, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3)
+            else Column(isi, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.9f, 0.6f).forEach { lebar ->
+                    Box(Modifier.fillMaxWidth(lebar).height(10.dp)
+                        .clip(CircleShape).background(Color(0xFF3A3A3A)))
+                }
+            }
+            Text(stringResource(R.string.komentar_spoiler_lihat), color = Hitam,
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier.align(Alignment.Center).clip(CircleShape)
+                    .background(Putih).padding(horizontal = 14.dp, vertical = 7.dp))
+        }
     }
 }
 

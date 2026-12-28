@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -42,7 +43,8 @@ import com.animekit.app.ui.TintaLembut
 
 @Composable
 fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
-                  modifier: Modifier = Modifier) {
+                  modifier: Modifier = Modifier,
+                  spoiler: Boolean = false, onSpoiler: (() -> Unit)? = null) {
     val bisaKirim = draf.value.isNotBlank()
     // Kedua ujung radius 24; kiri sepusat dengan foto 40 dp, kanan dengan tombol kirim.
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -59,9 +61,25 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
             cursorBrush = SolidColor(Tinta), maxLines = 4,
             decorationBox = { isian ->
                 if (draf.value.isEmpty())
-                    Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.tulis_komentar), color = TintaLembut, fontSize = 13.sp)
+                    Text(androidx.compose.ui.res.stringResource(
+                        if (spoiler) com.animekit.app.R.string.tulis_spoiler
+                        else com.animekit.app.R.string.tulis_komentar), color = TintaLembut, fontSize = 13.sp)
                 isian()
             })
+        // Penanda spoiler: ikon mata, bulat putih saat aktif.
+        if (onSpoiler != null) {
+            val nama = androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_spoiler)
+            androidx.compose.material3.IconToggleButton(checked = spoiler,
+                onCheckedChange = { onSpoiler() }) {
+                Box(Modifier.size(36.dp).clip(CircleShape)
+                    .background(if (spoiler) Color.White else Color.Transparent),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.VisibilityOff, nama,
+                        tint = if (spoiler) Color.Black else TintaLembut,
+                        modifier = Modifier.size(20.dp))
+                }
+            }
+        }
         IconButton(enabled = bisaKirim, onClick = {
             onKirim(draf.value.trim())
         }) {

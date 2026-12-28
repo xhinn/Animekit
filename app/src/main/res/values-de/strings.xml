@@ -404,4 +404,5 @@
     <string name="komentar_lihat_balasan">Antworten ansehen (%1$d)</string>
     <string name="komentar_dialog_judul">Anmeldung erforderlich</string>
     <string name="komentar_dialog_masuk">Bitte melden Sie sich an, um zu kommentieren</string>
+    <string name="tulis_spoiler">Spoiler schreiben…</string>
 </resources>

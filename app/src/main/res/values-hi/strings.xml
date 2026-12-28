@@ -404,4 +404,5 @@
     <string name="komentar_lihat_balasan">%1$d जवाब देखें</string>
     <string name="komentar_dialog_judul">साइन इन आवश्यक</string>
     <string name="komentar_dialog_masuk">टिप्पणी लिखने के लिए कृपया अपने खाते में साइन इन करें</string>
+    <string name="tulis_spoiler">स्पॉइलर लिखें…</string>
 </resources>
