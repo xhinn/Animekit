@@ -9,8 +9,8 @@
     <string name="nav_akun">账户</string>
     <string name="kembali">返回</string>
     <string name="bahasa">语言</string>
-    <string name="bahasa_aplikasi">应用</string>
-    <string name="ikuti_sistem">跟随系统</string>
+    <string name="bahasa_aplikasi">应用语言</string>
+    <string name="ikuti_sistem">自动</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
     <string name="subtitel_bawaan">翻译</string>
     <string name="subtitel">字幕</string>

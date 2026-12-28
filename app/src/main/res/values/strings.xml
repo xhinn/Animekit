@@ -10,8 +10,8 @@
     <string name="nav_akun">Akun</string>
     <string name="kembali">Kembali</string>
     <string name="bahasa">Bahasa</string>
-    <string name="bahasa_aplikasi">Aplikasi</string>
-    <string name="ikuti_sistem">Ikuti Sistem</string>
+    <string name="bahasa_aplikasi">Bahasa aplikasi</string>
+    <string name="ikuti_sistem">Otomatis</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
     <string name="subtitel_bawaan">Terjemahkan</string>
     <string name="subtitel">Subtitel</string>

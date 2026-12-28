@@ -928,11 +928,10 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     )
     val ikutiSistem = stringResource(R.string.ikuti_sistem)
     val namaAplikasi = bahasaTersedia.map { it.first to (it.second ?: ikutiSistem) }
-    val namaSub = listOf(
-        "sistem" to ikutiSistem,
-        "id" to stringResource(R.string.bahasa_indonesia),
-        "en" to stringResource(R.string.inggris),
-        "off" to stringResource(R.string.mati),
+    val namaSub = (listOf("sistem" to ikutiSistem) +
+        listOf("id", "en", "es", "pt", "fr", "de", "ja", "ko",
+            "zh", "hi", "ar").map { it to namaBahasaSub(ctx, it) } +
+        ("off" to stringResource(R.string.mati))
     ).let { if (it.any { o -> o.first == sub }) it
         else it + (sub to namaBahasaSub(ctx, sub)) }
     val tutup = { buka = "" }

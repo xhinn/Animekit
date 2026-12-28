@@ -196,6 +196,19 @@ object Subtitel {
      * (cue/waktu tetap persis; terbukti trek Portugis -> 234 cue
      * Indonesia). Null bila trek ini bukan .vtt asli.
      */
+    /** Bahasa yang bisa diterjemahkan di HP selain Indonesia. */
+    val BAHASA_TERJEMAH = setOf(
+        "en", "es", "pt", "fr", "de", "ja", "ko", "zh", "hi", "ar")
+
+    /** Pilihan tanpa trek asli tetap dipakai bila bisa
+     *  diterjemahkan (perlu jaringan), selain itu Indonesia. */
+    fun subEfektif(pilihan: String, tersedia: List<String>,
+                   offline: Boolean): String =
+        if (pilihan == "id" || pilihan == "off" || tersedia.isEmpty() ||
+            pilihan in tersedia ||
+            (!offline && pilihan in BAHASA_TERJEMAH)) pilihan
+        else "id"
+
     fun urlTerjemahId(urlTrek: String,
                       basis: String = Katalog.basisAktifAtauUtama()): String? {
         val asli = sumberDalam(urlTrek) ?: urlTrek

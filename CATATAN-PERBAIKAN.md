@@ -6,6 +6,33 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #095 Terjemahkan ke semua bahasa aplikasi
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: tambah bahasa yang tersedia di aplikasi pada layar Terjemahkan
+- Perubahan: 11 bahasa + Otomatis + Mati; trek yang tidak tersedia diterjemahkan di HP
+- File: ui/LayarLain.kt, pemutar/LayarPutar.kt, pemutar/Subtitel.kt
+- Sengaja tidak diubah: aturan Otomatis (Inggris bila HP Inggris, selain itu Indonesia), subtitel Unduhan dan Cuplikan, jalur Indonesia
+
+## #094 Ikuti Sistem jadi Otomatis
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Ikuti Sistem jadi Otomatis
+- Perubahan: teks string ikuti_sistem diganti di semua bahasa
+- File: res/values*/strings.xml
+- Sengaja tidak diubah: nama string dan perilaku (tetap mengikuti bahasa HP)
+
+## #093 Label Bahasa aplikasi
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: label Aplikasi jadi Bahasa aplikasi
+- Perubahan: string bahasa_aplikasi diganti di semua bahasa (baris pengaturan dan judul layar pilihannya)
+- File: res/values*/strings.xml
+- Sengaja tidak diubah: label Terjemahkan
+
 ## #092 Hanya Wi-Fi bawaan mati
 - Tanggal: 2026-12-28
 - Oleh: Claude

@@ -9,8 +9,8 @@
     <string name="nav_akun">계정</string>
     <string name="kembali">뒤로</string>
     <string name="bahasa">언어</string>
-    <string name="bahasa_aplikasi">앱</string>
-    <string name="ikuti_sistem">시스템 따르기</string>
+    <string name="bahasa_aplikasi">앱 언어</string>
+    <string name="ikuti_sistem">자동</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
     <string name="subtitel_bawaan">번역</string>
     <string name="subtitel">자막</string>

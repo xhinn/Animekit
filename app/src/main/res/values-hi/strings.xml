@@ -9,8 +9,8 @@
     <string name="nav_akun">खाता</string>
     <string name="kembali">वापस</string>
     <string name="bahasa">भाषा</string>
-    <string name="bahasa_aplikasi">ऐप</string>
-    <string name="ikuti_sistem">सिस्टम का पालन करें</string>
+    <string name="bahasa_aplikasi">ऐप की भाषा</string>
+    <string name="ikuti_sistem">स्वचालित</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
     <string name="subtitel_bawaan">अनुवाद करें</string>
     <string name="subtitel">उपशीर्षक</string>

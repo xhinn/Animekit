@@ -9,8 +9,8 @@
     <string name="nav_akun">Cuenta</string>
     <string name="kembali">Atrás</string>
     <string name="bahasa">Idioma</string>
-    <string name="bahasa_aplikasi">Aplicación</string>
-    <string name="ikuti_sistem">Seguir sistema</string>
+    <string name="bahasa_aplikasi">Idioma de la aplicación</string>
+    <string name="ikuti_sistem">Automático</string>
     <string name="bahasa_indonesia">Bahasa Indonesia</string>
     <string name="subtitel_bawaan">Traducir</string>
     <string name="subtitel">Subtítulos</string>

@@ -1270,9 +1270,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val indeksTerbaru by rememberUpdatedState(indeks)
     val subIdTerbaru by rememberUpdatedState(subId)
     val menempelKini = calon.getOrNull(indeks)?.subMenempel == true
-    val subEfektifKini = if (pilihanSub != "id" && calon.isNotEmpty() &&
-        calon.none { c -> c.subs.any { it.lang == pilihanSub } })
-        "id" else pilihanSub
+    val subEfektifKini = Subtitel.subEfektif(pilihanSub,
+        calon.flatMap { c -> c.subs.map { it.lang } }, offline)
     val utamaKini = (when (subEfektifKini) {
         "id" -> calon.getOrNull(indeks)?.subs
             ?.firstOrNull { it.lang == "id" }?.url ?: subId
@@ -1301,10 +1300,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 return@coba null
             // Pilihan tersimpan tanpa trek di episode ini:
             // Bahasa Indonesia untuk episode ini saja.
-            val subEfektif = if (pilihanSub != "id" &&
-                pool.isNotEmpty() &&
-                pool.none { c -> c.subs.any { it.lang == pilihanSub } })
-                "id" else pilihanSub
+            val subEfektif = Subtitel.subEfektif(pilihanSub,
+                pool.flatMap { c -> c.subs.map { it.lang } }, offline)
             val utama = (when (subEfektif) {
                 // Sub Indonesia satu paket calon, cue ikut jam
                 // video; bukan Inggris cadangan apa adanya.
@@ -1314,7 +1311,24 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 else -> pool.getOrNull(idx)?.subs
                     ?.firstOrNull { it.lang == subEfektif }?.url
             })?.let { Subtitel.normalisasiUrl(it) }
-            if (utama == null) {
+            // Selain Indonesia: trek bahasa lain jadi sumber
+            // terjemahan di HP (Inggris didahulukan). Maks 4.
+            val terjemahan = if (offline ||
+                subEfektif !in Subtitel.BAHASA_TERJEMAH) emptyList()
+            else pool.flatMap { pemilik ->
+                pemilik.subs.map { pemilik to it } }
+                .filter { (_, trek) -> trek.lang != subEfektif }
+                .sortedBy { (_, trek) -> if (trek.lang == "en") 0 else 1 }
+                .map { (pemilik, trek) ->
+                    val dalam = Subtitel.sumberDalam(trek.url)
+                    EntriAntreanSub(
+                        dalam ?: Subtitel.normalisasiUrl(trek.url),
+                        "terjemah",
+                        Subtitel.headerLangsung(
+                            pemilik.headers, pemilik.referer),
+                        trek.lang)
+                }.distinctBy { it.url }.take(4)
+            if (utama == null && terjemahan.isEmpty()) {
                 if (pool.isNotEmpty() && putaran == 0) {
                     cues = emptyList()
                     DebugWaktu.sub(pilihanSub, 0, 0, "tanpa-url") // DEBUG-WAKTU
@@ -1323,7 +1337,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // berkala, jangan menyerah kosong seumur layar.
                 return@coba null
             }
-            val kunci = "$pilihanSub|$utama"
+            val kunci = "$pilihanSub|${utama ?: terjemahan.first().url}"
             cacheCues[kunci]?.takeIf { it.isNotEmpty() }?.let {
                 kunciCues = kunci; cues = it; return@coba it
             }
@@ -1375,17 +1389,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // ingress tunnel +-10 dtk (502) walau pekerjaan latar
             // server lanjut dan menghangatkan cache: coba utama
             // lagi sesudah jeda 40 dtk di putaran pertama.
-            val antrean = listOf(EntriAntreanSub(utama, "utama")) +
+            val antrean = listOfNotNull(
+                utama?.let { EntriAntreanSub(it, "utama") }) +
                 cadangan.map { EntriAntreanSub(it, "cadangan-vtt") } +
                 langsung.map { (pemilik, lang, url) ->
                     EntriAntreanSub(url, "langsung",
                         Subtitel.headerLangsung(
                             pemilik.headers, pemilik.referer), lang)
                 } +
-                listOf(EntriAntreanSub(utama, "utama-ulang")) +
-                if (putaran == 0)
-                    listOf(EntriAntreanSub(utama, "utama-jeda"))
-                else emptyList()
+                terjemahan +
+                listOfNotNull(utama?.let {
+                    EntriAntreanSub(it, "utama-ulang") }) +
+                listOfNotNull(utama?.takeIf { putaran == 0 }?.let {
+                    EntriAntreanSub(it, "utama-jeda") })
             for (entri in antrean) {
                 val (kode, mentah) = withContext(Dispatchers.IO) {
                     cobaBatal {
@@ -1439,9 +1455,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 var hasil = mentah
                 if (hasil.isNotEmpty() &&
                     entri.langLangsung != null &&
-                    subEfektif == "id" &&
-                    entri.langLangsung != "id") {
-                    hasil = terjemahBatchId(hasil) ?: emptyList()
+                    entri.langLangsung != subEfektif) {
+                    hasil = terjemahBatch(hasil, subEfektif) ?: emptyList()
                 }
                 if (Subtitel.hasilLayak(kode, hasil)) {
                     cacheCues[kunci] = hasil
@@ -2364,6 +2379,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (panelBawah == "audio") PanelAudioSub(
                 calon = calon, indeks = indeks,
                 subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
+                offline = offline,
                 pilihanSub = pilihanSub, pilihanDub = pilihanDub,
                 // Indonesia tersedia bila ada trek id ATAU trek bahasa
                 // lain yang bisa diterjemahkan server cue tetap.
@@ -2634,7 +2650,9 @@ private data class EntriAntreanSub(
  * calon berikut; tidak ada Inggris apa adanya yang dipasang
  * sebagai sub Indonesia.
  */
-private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
+private suspend fun terjemahBatch(cues: List<CueSub>,
+                                  bahasa: String): List<CueSub>? {
+    val tl = if (bahasa == "zh") "zh-CN" else bahasa
     val keluar = mutableListOf<CueSub>()
     for (batch in Subtitel.potongBatch(cues)) {
         val hasil = withContext(Dispatchers.IO) {
@@ -2645,7 +2663,7 @@ private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
                         "q=" + java.net.URLEncoder.encode(
                             cue.teks.replace("\n", " "), "UTF-8") }
                     val u = "https://clients5.google.com/translate_a/t?" +
-                        "client=dict-chrome-ex&sl=auto&tl=id&" + q
+                        "client=dict-chrome-ex&sl=auto&tl=$tl&" + q
                     val teks = Katalog.http.newBuilder().callTimeout(15,
                         java.util.concurrent.TimeUnit.SECONDS).build()
                         .newCall(Request.Builder().url(u)
@@ -2668,7 +2686,7 @@ private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
                     for (basis in listOf(
                         "https://translate.googleapis.com/translate_a/single?client=gtx",
                         "https://translate.google.co.id/translate_a/single?client=gtx")) {
-                        val u = basis + "&sl=auto&tl=id&dt=t&q=" +
+                        val u = basis + "&sl=auto&tl=$tl&dt=t&q=" +
                             java.net.URLEncoder.encode(gabung, "UTF-8")
                         val teks = cobaBatal {
                             Katalog.http.newBuilder().callTimeout(15,
@@ -3316,7 +3334,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                           pilihanSub: String, pilihanDub: Boolean,
                           subAdaId: Boolean, layarPenuh: Boolean,
                           onTerapkan: (Boolean, String) -> Unit, onBatal: () -> Unit,
-                          modifier: Modifier = Modifier) {
+                          modifier: Modifier = Modifier,
+                          offline: Boolean = false) {
     val ctx = LocalContext.current
     // Awal panel = pilihan tersimpan penonton, bukan sekadar
     // calon yang sedang jalan. Pilihan yang episode ini tidak
@@ -3375,7 +3394,11 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                         }
                         // Pilihan tersimpan tanpa trek episode ini:
                         // tampil jujur, tidak terhapus diam-diam.
-                        if (sub != "off" && sub != "id" && sub !in bahasaAda)
+                        if (sub in Subtitel.BAHASA_TERJEMAH && sub !in bahasaAda &&
+                            !offline)
+                            BarisPilihan(namaBahasaSub(ctx, sub),
+                                true, uk, track = true) { }
+                        else if (sub != "off" && sub != "id" && sub !in bahasaAda)
                             BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_belum_tersedia,
                                 namaBahasaSub(ctx, sub)),
                                 true, uk, track = true) { }
