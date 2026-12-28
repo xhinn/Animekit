@@ -2414,6 +2414,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = Modifier.matchParentSize())
             }
         }
+        if (!layarPenuh && !pip) com.animekit.app.ui.BarKomentar(judul.id, episode)
         if (!layarPenuh && !pip) Column(Modifier.weight(1f).verticalScroll(gulir)
             .padding(horizontal = 16.dp, vertical = 16.dp)) {
             // Tepat di bawah pemutar: pilih audio di paling kiri,

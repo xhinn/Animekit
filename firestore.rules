@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /komentar/{ruang}/isi/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid','nama','teks','induk','spoiler','suka','waktu'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nama is string && request.resource.data.nama.size() <= 60
+        && request.resource.data.teks is string
+        && request.resource.data.teks.size() > 0 && request.resource.data.teks.size() <= 500
+        && request.resource.data.induk is string
+        && request.resource.data.spoiler is bool
+        && request.resource.data.suka == []
+        && request.resource.data.waktu == request.time;
+      // Hanya menambah/mencabut suka milik sendiri.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suka'])
+        && request.resource.data.suka.toSet().difference(resource.data.suka.toSet())
+             .hasOnly([request.auth.uid])
+        && resource.data.suka.toSet().difference(request.resource.data.suka.toSet())
+             .hasOnly([request.auth.uid]);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    match /laporan/{id} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+  }
+}

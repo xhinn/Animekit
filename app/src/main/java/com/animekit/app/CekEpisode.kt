@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.*
 import com.animekit.app.data.Katalog
+import com.animekit.app.data.KotakNotif
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.perluKabariEpisode
 import java.util.concurrent.TimeUnit
@@ -34,6 +35,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
             // Favorit biasa: hanya bila episode benar naik.
             val kabari = perluKabariEpisode(
                 j.id in pengingat, lama, kini)
+            if (kabari) KotakNotif.tambah(ctx, j.id, kini)
             if (kabari && nm.areNotificationsEnabled()) {
                 val buka = Intent(ctx, MainActivity::class.java)
                     .putExtra("bukaId", j.id).putExtra("episode", kini)

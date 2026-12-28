@@ -384,4 +384,5 @@
     <string name="sebelumnya">Vorherige</string>
     <string name="berikutnya">Nächste</string>
     <string name="episode_sebelumnya">Vorherige Episode</string>
+    <string name="notifikasi_kosong">Noch keine Benachrichtigungen</string>
 </resources>

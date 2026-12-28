@@ -384,4 +384,5 @@
     <string name="sebelumnya">前の話</string>
     <string name="berikutnya">次の話</string>
     <string name="episode_sebelumnya">前のエピソード</string>
+    <string name="notifikasi_kosong">通知はまだありません</string>
 </resources>

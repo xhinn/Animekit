@@ -385,6 +385,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         onDispose { lepas() }
     }
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
+    var bukaPengaturanNotif by rememberSaveable { mutableStateOf(false) }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(durasi = 300)) { // pemutar REA fade 300
@@ -407,9 +408,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     onPutar = { ep -> putarLokal = null; putar = detail!! to ep })
             }
         }
+        bukaNotif && profil != null && tab == 0 && bukaPengaturanNotif -> {
+            BackHandler { bukaPengaturanNotif = false }
+            LayarNotifikasi { bukaPengaturanNotif = false }
+        }
         bukaNotif && profil != null && tab == 0 -> {
             BackHandler { bukaNotif = false }
-            LayarNotifikasi { bukaNotif = false }
+            LayarKotakNotifikasi(daftar.orEmpty(),
+                onPengaturan = { bukaPengaturanNotif = true },
+                onPutar = { j, ep ->
+                    bukaNotif = false; putarLokal = null; putar = j to ep })
         }
         else -> Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) {
@@ -1012,6 +1020,16 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                          onDetail: (Judul) -> Unit,
                          onPutar: (Judul, Int) -> Unit,
                          onNotifikasi: (() -> Unit)?) {
+    val konteksNotif = LocalContext.current
+    fun belumDibaca() =
+        com.animekit.app.data.KotakNotif.daftar(konteksNotif).any { !it.dilihat }
+    var adaBaru by remember { mutableStateOf(belumDibaca()) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val lepas = com.animekit.app.data.KotakNotif.amati(konteksNotif) {
+            adaBaru = belumDibaca()
+        }
+        onDispose { lepas() }
+    }
     if (unggulan.isEmpty()) return
     val status = rememberPagerState(pageCount = { unggulan.size })
     val ditarik by status.interactionSource.collectIsDraggedAsState()
@@ -1081,6 +1099,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             Icon(Icons.Rounded.NotificationsNone,
                 stringResource(R.string.notifikasi), tint = Putih,
                 modifier = Modifier.size(24.dp))
+            if (adaBaru) Box(Modifier.align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 10.dp).size(8.dp)
+                .clip(CircleShape).background(BiruLangit))
         }
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()

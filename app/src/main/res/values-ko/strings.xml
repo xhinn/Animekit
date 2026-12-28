@@ -384,4 +384,5 @@
     <string name="sebelumnya">이전 화</string>
     <string name="berikutnya">다음 화</string>
     <string name="episode_sebelumnya">이전 에피소드</string>
+    <string name="notifikasi_kosong">아직 알림이 없습니다</string>
 </resources>

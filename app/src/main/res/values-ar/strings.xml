@@ -384,4 +384,5 @@
     <string name="sebelumnya">السابقة</string>
     <string name="berikutnya">التالية</string>
     <string name="episode_sebelumnya">الحلقة السابقة</string>
+    <string name="notifikasi_kosong">لا توجد إشعارات بعد</string>
 </resources>
