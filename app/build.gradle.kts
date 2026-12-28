@@ -311,6 +311,12 @@ val auditBahasa = tasks.register("auditBahasa") {
         val izinPerBerkas = mapOf(
             "Unduhan.kt" to setOf("Jepang"),
             "LayarLain.kt" to setOf("Semua"),
+            // Judul laporan galat tersimpan (data lama) yang
+            // dicocokkan untuk ditampilkan ulang via resource.
+            "DialogLaporan.kt" to setOf(
+                "Aplikasi berhenti", "Layar macet",
+                "Dihentikan sistem", "Fungsi gagal",
+                "Galat ringan", "Catatan galat"),
             "LayarPutar.kt" to setOf(
                 "Berkas unduhan tidak ditemukan",
                 "dari panel pemutar"))
