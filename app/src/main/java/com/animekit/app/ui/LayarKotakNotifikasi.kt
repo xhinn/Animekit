@@ -3,32 +3,19 @@ package com.animekit.app.ui
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,9 +32,12 @@ import com.animekit.app.R
 import com.animekit.app.data.Judul
 import com.animekit.app.data.KotakNotif
 
+private val Redup = Color(0xFFABABAB)
+
 @Composable
 internal fun LayarKotakNotifikasi(
-    katalog: List<Judul>, onPengaturan: () -> Unit, onPutar: (Judul, Int) -> Unit,
+    katalog: List<Judul>, onKembali: () -> Unit,
+    onPengaturan: () -> Unit, onPutar: (Judul, Int) -> Unit,
 ) {
     val ctx = LocalContext.current
     var isi by remember { mutableStateOf(KotakNotif.daftar(ctx)) }
@@ -64,49 +55,59 @@ internal fun LayarKotakNotifikasi(
     val tampil = isi.mapNotNull { n -> judul[n.id]?.let { n to it } }
 
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onKembali) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack,
+                    stringResource(R.string.kembali), tint = Putih)
+            }
             Text(stringResource(R.string.notifikasi), color = Putih,
-                fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                modifier = Modifier.weight(1f))
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onPengaturan() },
-                Alignment.Center) {
-                Icon(Icons.Filled.Settings,
-                    stringResource(R.string.pengaturan_notifikasi), tint = Putih,
-                    modifier = Modifier.size(24.dp))
+                fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                modifier = Modifier.weight(1f).padding(start = 8.dp))
+            IconButton(onClick = onPengaturan) {
+                Icon(Icons.Rounded.Settings,
+                    stringResource(R.string.pengaturan_notifikasi), tint = Putih)
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
         if (tampil.isEmpty()) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Text(stringResource(R.string.notifikasi_kosong),
-                    color = Color(0xFFABABAB), fontSize = 14.sp)
+            Column(Modifier.fillMaxSize().padding(32.dp),
+                Arrangement.Center, Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.NotificationsNone, null, tint = Redup,
+                    modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.belum_ada_notifikasi), color = Putih,
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.belum_ada_notifikasi_ket), color = Redup,
+                    fontSize = 14.sp, textAlign = TextAlign.Center)
             }
         } else LazyColumn(Modifier.fillMaxSize()) {
             items(tampil, key = { "${it.first.id}-${it.first.episode}" }) { (n, j) ->
                 Row(Modifier.fillMaxWidth().clickable {
                     KotakNotif.tandaiDibaca(ctx, n.id, n.episode)
                     onPutar(j, n.episode)
-                }.padding(horizontal = 16.dp, vertical = 10.dp),
+                }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Gambar(j.poster, null,
-                        Modifier.width(54.dp).height(76.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                        Modifier.size(56.dp, 80.dp).clip(RoundedCornerShape(8.dp)),
                         contentScale = ContentScale.Crop,
                         cadangan = j.posterCadangan, idJudul = j.id,
                         gambarVersi = j.gambarVersi, warnaPlaceholder = j.warna)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(j.judul, color = Putih, fontWeight = FontWeight.Bold,
                             fontSize = 14.sp, maxLines = 2,
                             overflow = TextOverflow.Ellipsis)
                         Text(stringResource(R.string.episode_sudah_tersedia, n.episode),
-                            color = Color(0xFFABABAB), fontSize = 13.sp)
-                        Text(DateUtils.getRelativeTimeSpanString(n.waktu).toString(),
-                            color = Color(0xFFABABAB), fontSize = 12.sp)
+                            color = Putih, fontSize = 13.sp)
+                        Text(DateUtils.getRelativeTimeSpanString(n.waktu,
+                            System.currentTimeMillis(),
+                            DateUtils.MINUTE_IN_MILLIS).toString(),
+                            color = Redup, fontSize = 12.sp)
                     }
-                    if (n.baru) Box(Modifier.size(8.dp).clip(CircleShape)
-                        .background(BiruLangit))
+                    Box(Modifier.size(8.dp).clip(CircleShape)
+                        .background(if (n.baru) BiruLangit else Color.Transparent))
                 }
             }
         }

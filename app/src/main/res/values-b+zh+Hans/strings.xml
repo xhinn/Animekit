@@ -384,7 +384,6 @@
     <string name="sebelumnya">上一集</string>
     <string name="berikutnya">下一集</string>
     <string name="episode_sebelumnya">上一集</string>
-    <string name="notifikasi_kosong">暂无通知</string>
     <string name="komentar_episode">评论 · 第%1$d集  ›</string>
     <string name="komentar_gagal_muat">评论加载失败，请重试。</string>
     <string name="komentar_tunggu">请稍等再发送。</string>
@@ -402,4 +401,6 @@
     <string name="komentar_spoiler">剧透</string>
     <string name="komentar_membalas">正在回复 %1$s ✕</string>
     <string name="komentar_tulis">写评论…</string>
+    <string name="belum_ada_notifikasi">暂无通知</string>
+    <string name="belum_ada_notifikasi_ket">我的列表中的新剧集会显示在这里。</string>
 </resources>

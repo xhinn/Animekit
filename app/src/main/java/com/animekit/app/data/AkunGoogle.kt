@@ -221,9 +221,9 @@ object MasukGoogle {
      * Google membuka pemilih akun. Batal oleh pengguna tidak
      * memicu pemilih kedua.
      */
-    suspend fun masuk(ctx: Context): ProfilAkun {
+    suspend fun masuk(ctx: Context, pilihAkun: Boolean = false): ProfilAkun {
         val kredensial = try {
-            ambilKredensial(ctx, satuKetuk = true)
+            ambilKredensial(ctx, satuKetuk = !pilihAkun)
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialCancellationException) {

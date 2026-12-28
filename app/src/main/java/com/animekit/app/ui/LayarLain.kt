@@ -645,7 +645,7 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
  */
 @Composable
 private fun aksiMasukGoogle(
-    gantiAkun: Boolean = false,
+    pilihAkun: Boolean = false,
     onBerhasil: (ProfilAkun) -> Unit,
 ): Pair<Boolean, () -> Unit> {
     val ctx = LocalContext.current
@@ -665,9 +665,7 @@ private fun aksiMasukGoogle(
         if (!sibuk) lingkup.launch {
             sibuk = true
             try {
-                onBerhasil(
-                    if (gantiAkun) MasukGoogle.gantiAkun(ctx)
-                    else MasukGoogle.masuk(ctx))
+                onBerhasil(MasukGoogle.masuk(ctx, pilihAkun))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: MasukGoogleException) {
@@ -709,11 +707,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         profil = it
         halaman = ""
     }
-    val (sibukGantiAkun, gantiAkunGoogle) =
-        aksiMasukGoogle(gantiAkun = true) {
-            profil = it
-            halaman = ""
-        }
+    val (sibukGanti, gantiAkun) = aksiMasukGoogle(pilihAkun = true) { profil = it }
     if (konfirmasiKeluar) AlertDialog(
         onDismissRequest = { konfirmasiKeluar = false },
         title = { Text(stringResource(R.string.keluar_akun_judul)) },
@@ -808,40 +802,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.heightIn(min = 32.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF1F1F1F))
-                            .clickable(role = Role.Button,
-                                enabled = !sibukGantiAkun) {
-                                gantiAkunGoogle()
-                            }
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center) {
-                            Text(stringResource(
-                                if (sibukGantiAkun)
-                                    R.string.masuk_google_sibuk
-                                else R.string.ganti_akun),
-                                color = Putih,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp)
-                        }
-                        Box(Modifier.heightIn(min = 32.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF1F1F1F))
-                            .clickable(role = Role.Button) {
-                                konfirmasiKeluar = true
-                            }
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.keluar_akun),
-                                color = Putih,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp)
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -868,6 +828,21 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             BarisAkun(stringResource(R.string.pusat_bantuan)) { tentang = true }
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
             BarisAkun(stringResource(R.string.versi)) { tentang = true }
+            // Aksi akun di paling bawah supaya tidak tersentuh tanpa sengaja.
+            if (profil != null) {
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
+                    .background(Garis))
+                Spacer(Modifier.height(12.dp))
+                BarisAkun(stringResource(R.string.ganti_akun)) {
+                    if (!sibukGanti) gantiAkun()
+                }
+                Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button) { konfirmasiKeluar = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp))
+            }
         }
     }
 }

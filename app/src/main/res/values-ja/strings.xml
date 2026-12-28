@@ -384,7 +384,6 @@
     <string name="sebelumnya">前の話</string>
     <string name="berikutnya">次の話</string>
     <string name="episode_sebelumnya">前のエピソード</string>
-    <string name="notifikasi_kosong">通知はまだありません</string>
     <string name="komentar_episode">コメント · 第%1$d話  ›</string>
     <string name="komentar_gagal_muat">コメントを読み込めませんでした。もう一度お試しください。</string>
     <string name="komentar_tunggu">もう一度送信する前に少しお待ちください。</string>
@@ -402,4 +401,6 @@
     <string name="komentar_spoiler">ネタバレ</string>
     <string name="komentar_membalas">%1$s に返信中 ✕</string>
     <string name="komentar_tulis">コメントを書く…</string>
+    <string name="belum_ada_notifikasi">通知はまだありません</string>
+    <string name="belum_ada_notifikasi_ket">マイリストの新しいエピソードがここに表示されます。</string>
 </resources>

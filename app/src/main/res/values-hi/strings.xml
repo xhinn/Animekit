@@ -384,7 +384,6 @@
     <string name="sebelumnya">पिछला</string>
     <string name="berikutnya">अगला</string>
     <string name="episode_sebelumnya">पिछला एपिसोड</string>
-    <string name="notifikasi_kosong">अभी कोई सूचना नहीं</string>
     <string name="komentar_episode">टिप्पणियाँ · एपिसोड %1$d  ›</string>
     <string name="komentar_gagal_muat">टिप्पणियाँ लोड नहीं हुईं। फिर कोशिश करें।</string>
     <string name="komentar_tunggu">फिर भेजने से पहले थोड़ी देर प्रतीक्षा करें।</string>
@@ -402,4 +401,6 @@
     <string name="komentar_spoiler">स्पॉइलर</string>
     <string name="komentar_membalas">%1$s को जवाब दे रहे हैं ✕</string>
     <string name="komentar_tulis">टिप्पणी लिखें…</string>
+    <string name="belum_ada_notifikasi">अभी कोई सूचना नहीं</string>
+    <string name="belum_ada_notifikasi_ket">मेरी सूची के नए एपिसोड यहाँ दिखेंगे।</string>
 </resources>

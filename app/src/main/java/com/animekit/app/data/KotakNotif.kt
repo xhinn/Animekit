@@ -11,10 +11,9 @@ data class ItemNotif(val id: Int, val episode: Int, val waktu: Long,
 
 /** Kotak masuk notifikasi episode baru, tersimpan lokal. */
 object KotakNotif {
-    private fun prefs(ctx: Context): SharedPreferences =
+    private fun prefs(ctx: Context) =
         ctx.getSharedPreferences("kotak_notif", Context.MODE_PRIVATE)
 
-    @Synchronized
     fun daftar(ctx: Context): List<ItemNotif> = runCatching {
         val a = JSONArray(prefs(ctx).getString("isi", "[]"))
         (0 until a.length()).map { i ->
@@ -33,12 +32,26 @@ object KotakNotif {
         e.putString("isi", a.toString())
     }
 
+    /** Catat episode baru untuk Daftar Saya dan pengingat. Pertemuan
+     *  pertama dengan favorit hanya jadi patokan, bukan notifikasi. */
     @Synchronized
-    fun tambah(ctx: Context, id: Int, episode: Int) {
-        val lama = daftar(ctx)
-        if (lama.any { it.id == id && it.episode == episode }) return
-        val e = prefs(ctx).edit()
-        tulis(e, listOf(ItemNotif(id, episode, System.currentTimeMillis(), true, false)) + lama)
+    fun periksa(ctx: Context, katalog: List<Judul>) {
+        val favorit = Simpanan.favorit(ctx)
+        val pengingat = Simpanan.pengingat(ctx)
+        val p = prefs(ctx)
+        val e = p.edit()
+        var isi = daftar(ctx)
+        katalog.filter { !it.sembunyi && (it.id in favorit || it.id in pengingat) }
+            .forEach { j ->
+                val kini = j.episodeTampil.maxOrNull() ?: return@forEach
+                val kunci = "ep_${j.id}"
+                val lama = p.getInt(kunci, 0)
+                if (kini <= lama) return@forEach
+                if (perluKabariEpisode(j.id in pengingat, lama, kini))
+                    isi = listOf(ItemNotif(j.id, kini, System.currentTimeMillis(), true, false)) + isi
+                e.putInt(kunci, kini)
+            }
+        tulis(e, isi)
         e.apply()
     }
 
@@ -57,12 +70,11 @@ object KotakNotif {
         e.apply()
     }
 
-    fun amati(ctx: Context, onUbah: () -> Unit): () -> Unit {
+    /** Panggil [ubah] tiap isi berubah; kembaliannya melepas pengamat. */
+    fun amati(ctx: Context, ubah: () -> Unit): () -> Unit {
         val p = prefs(ctx)
-        val pendengar = SharedPreferences.OnSharedPreferenceChangeListener { _, kunci ->
-            if (kunci == "isi") onUbah()
-        }
-        p.registerOnSharedPreferenceChangeListener(pendengar)
-        return { p.unregisterOnSharedPreferenceChangeListener(pendengar) }
+        val pengamat = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> ubah() }
+        p.registerOnSharedPreferenceChangeListener(pengamat)
+        return { p.unregisterOnSharedPreferenceChangeListener(pengamat) }
     }
 }

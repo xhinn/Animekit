@@ -9,4 +9,6 @@
     <string name="sebelumnya">Sebelumnya</string>
     <string name="berikutnya">Berikutnya</string>
     <string name="episode_sebelumnya">Episode Sebelumnya</string>
+    <string name="belum_ada_notifikasi">Belum ada notifikasi</string>
+    <string name="belum_ada_notifikasi_ket">Episode baru dari Daftar Saya akan muncul di sini.</string>
 </resources>

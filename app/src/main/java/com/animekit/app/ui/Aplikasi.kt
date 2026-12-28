@@ -321,6 +321,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                         ?.let { detail = it }
                 }
                 baruMasuk = Katalog.baruMasuk
+                com.animekit.app.data.KotakNotif.periksa(ctx, segar)
                 bukaNotifikasi()
                 if (Katalog.sinkronSuksesTerakhirMs != suksesSebelum) return
                 if (ronde < 3) delay(4_000L)
@@ -385,7 +386,6 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         onDispose { lepas() }
     }
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
-    var bukaPengaturanNotif by rememberSaveable { mutableStateOf(false) }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(durasi = 300)) { // pemutar REA fade 300
@@ -408,16 +408,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     onPutar = { ep -> putarLokal = null; putar = detail!! to ep })
             }
         }
-        bukaNotif && profil != null && tab == 0 && bukaPengaturanNotif -> {
-            BackHandler { bukaPengaturanNotif = false }
-            LayarNotifikasi { bukaPengaturanNotif = false }
-        }
         bukaNotif && profil != null && tab == 0 -> {
-            BackHandler { bukaNotif = false }
-            LayarKotakNotifikasi(daftar.orEmpty(),
-                onPengaturan = { bukaPengaturanNotif = true },
-                onPutar = { j, ep ->
-                    bukaNotif = false; putarLokal = null; putar = j to ep })
+            var diPengaturan by rememberSaveable { mutableStateOf(false) }
+            BackHandler {
+                if (diPengaturan) diPengaturan = false else bukaNotif = false
+            }
+            if (diPengaturan) LayarNotifikasi { diPengaturan = false }
+            else LayarKotakNotifikasi(daftar.orEmpty(),
+                onKembali = { bukaNotif = false },
+                onPengaturan = { diPengaturan = true },
+                onPutar = { j, ep -> putarLokal = null; putar = j to ep })
         }
         else -> Scaffold(containerColor = Hitam,
             bottomBar = { NavigasiBawah(tab) {
@@ -1024,10 +1024,10 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     fun belumDibaca() =
         com.animekit.app.data.KotakNotif.daftar(konteksNotif).any { !it.dilihat }
     var adaBaru by remember { mutableStateOf(belumDibaca()) }
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         val lepas = com.animekit.app.data.KotakNotif.amati(konteksNotif) {
-            adaBaru = belumDibaca()
-        }
+            adaBaru = belumDibaca() }
+        adaBaru = belumDibaca()
         onDispose { lepas() }
     }
     if (unggulan.isEmpty()) return
@@ -1099,9 +1099,11 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             Icon(Icons.Rounded.NotificationsNone,
                 stringResource(R.string.notifikasi), tint = Putih,
                 modifier = Modifier.size(24.dp))
+            // Titik biru langit di kanan atas lonceng bila ada yang belum dibaca.
             if (adaBaru) Box(Modifier.align(Alignment.TopEnd)
-                .padding(top = 10.dp, end = 10.dp).size(8.dp)
-                .clip(CircleShape).background(BiruLangit))
+                .padding(top = 11.dp, end = 11.dp).size(10.dp)
+                .clip(CircleShape).background(BiruLangit)
+                .border(1.5.dp, Hitam, CircleShape))
         }
         val sekarang = unggulan[status.currentPage.coerceIn(0, unggulan.lastIndex)]
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
