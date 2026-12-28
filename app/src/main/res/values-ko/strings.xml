@@ -67,6 +67,8 @@
     <string name="hapus">삭제</string>
     <string name="putar">재생</string>
     <string name="jeda">일시정지</string>
+    <string name="maju_10_detik">10초 앞으로</string>
+    <string name="mundur_10_detik">10초 뒤로</string>
     <string name="lanjut">계속</string>
     <string name="ulang">다시 시도</string>
     <string name="putar_offline">오프라인 재생</string>
