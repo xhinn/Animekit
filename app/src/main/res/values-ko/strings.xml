@@ -375,7 +375,7 @@
     <string name="katalog_gagal_judul">연결할 수 없습니다</string>
     <string name="penyimpanan_ringkas">%1$s 사용 · %2$s 남음</string>
     <string name="video_gagal_judul">영상을 재생할 수 없음</string>
-    <string name="pemutaran">재생</string>
+    <string name="pemutaran">동영상 환경설정</string>
     <string name="status_gratis">경험을 업그레이드하세요</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Premium 시작</string>

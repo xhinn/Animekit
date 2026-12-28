@@ -376,7 +376,7 @@
     <string name="katalog_gagal_judul">Tidak dapat terhubung</string>
     <string name="penyimpanan_ringkas">%1$s terpakai · %2$s tersedia</string>
     <string name="video_gagal_judul">Video tidak dapat diputar</string>
-    <string name="pemutaran">Pemutaran</string>
+    <string name="pemutaran">Preferensi Video</string>
     <string name="picture_in_picture" translatable="false">Picture in Picture</string>
     <string name="status_gratis">Tingkatkan pengalaman Anda</string>
     <string name="status_vip">Premium</string>

@@ -375,7 +375,7 @@
     <string name="katalog_gagal_judul">تعذّر الاتصال</string>
     <string name="penyimpanan_ringkas">%1$s مستخدم · %2$s متاح</string>
     <string name="video_gagal_judul">تعذّر تشغيل الفيديو</string>
-    <string name="pemutaran">التشغيل</string>
+    <string name="pemutaran">تفضيلات الفيديو</string>
     <string name="status_gratis">ارتقِ بتجربتك</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">اشترك في Premium</string>

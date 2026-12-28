@@ -375,7 +375,7 @@
     <string name="katalog_gagal_judul">接続できません</string>
     <string name="penyimpanan_ringkas">使用中 %1$s · 空き %2$s</string>
     <string name="video_gagal_judul">動画を再生できません</string>
-    <string name="pemutaran">再生</string>
+    <string name="pemutaran">動画の設定</string>
     <string name="status_gratis">体験をアップグレード</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Premiumに登録</string>

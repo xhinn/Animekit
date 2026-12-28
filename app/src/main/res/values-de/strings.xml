@@ -375,7 +375,7 @@
     <string name="katalog_gagal_judul">Keine Verbindung möglich</string>
     <string name="penyimpanan_ringkas">%1$s belegt · %2$s frei</string>
     <string name="video_gagal_judul">Video kann nicht abgespielt werden</string>
-    <string name="pemutaran">Wiedergabe</string>
+    <string name="pemutaran">Videoeinstellungen</string>
     <string name="status_gratis">Verbessere dein Erlebnis</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Premium holen</string>

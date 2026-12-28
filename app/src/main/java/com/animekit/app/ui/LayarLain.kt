@@ -860,12 +860,12 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         }
         item {
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
+            BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
             // Ukuran hanya tampil kalau sudah ada unduhan (tanpa "0 B").
             BarisAkun(stringResource(R.string.unduhan),
                 if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
                 else null) { halaman = "unduhan" }
-            BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)

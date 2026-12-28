@@ -375,7 +375,7 @@
     <string name="katalog_gagal_judul">Não foi possível conectar</string>
     <string name="penyimpanan_ringkas">%1$s usados · %2$s livres</string>
     <string name="video_gagal_judul">Não é possível reproduzir o vídeo</string>
-    <string name="pemutaran">Reprodução</string>
+    <string name="pemutaran">Preferências de vídeo</string>
     <string name="status_gratis">Melhore sua experiência</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Seja Premium</string>

@@ -376,7 +376,7 @@
     <string name="katalog_gagal_judul">Unable to connect</string>
     <string name="penyimpanan_ringkas">%1$s used · %2$s free</string>
     <string name="video_gagal_judul">Video can\'t be played</string>
-    <string name="pemutaran">Playback</string>
+    <string name="pemutaran">Video Preferences</string>
     <string name="status_gratis">Upgrade your experience</string>
     <string name="status_vip">Premium</string>
     <string name="upgrade">Go Premium</string>
