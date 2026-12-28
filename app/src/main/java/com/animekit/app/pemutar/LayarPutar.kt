@@ -2331,7 +2331,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         if (!kontrolTampil) 16.dp
                         // Lanskap: di atas tombol Episode Berikutnya.
                         else if (layarPenuh && judul.episodeSesudah(episode) != null) 120.dp
-                        else uk.lewatiBawah,
+                        else if (layarPenuh) uk.lewatiBawah
+                        // Potret: di bawah tombol tengah, di atas garis waktu.
+                        else 40.dp,
                         tween(220), label = "lewati")
                     Text(ctx.getString(if (label == "intro")
                         com.animekit.app.R.string.lewati_intro
