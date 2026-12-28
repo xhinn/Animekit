@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">아직 알림이 없습니다</string>
     <string name="belum_ada_notifikasi_ket">내 목록의 새 에피소드가 여기에 표시됩니다</string>
     <string name="komentar_lihat_balasan">답글 %1$d개 보기</string>
+    <string name="komentar_dialog_judul">로그인 필요</string>
+    <string name="komentar_dialog_masuk">댓글을 작성하려면 계정에 로그인해 주세요</string>
 </resources>

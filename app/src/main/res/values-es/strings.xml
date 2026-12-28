@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">Aún no hay notificaciones</string>
     <string name="belum_ada_notifikasi_ket">Los episodios nuevos de Mi lista aparecerán aquí</string>
     <string name="komentar_lihat_balasan">Ver respuestas (%1$d)</string>
+    <string name="komentar_dialog_judul">Inicio de sesión necesario</string>
+    <string name="komentar_dialog_masuk">Inicie sesión en su cuenta para comentar</string>
 </resources>

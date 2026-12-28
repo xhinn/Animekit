@@ -403,4 +403,6 @@
     <string name="belum_ada_notifikasi">No notifications yet</string>
     <string name="belum_ada_notifikasi_ket">New episodes from My List will appear here</string>
     <string name="komentar_lihat_balasan">View %1$d replies</string>
+    <string name="komentar_dialog_judul">Sign In Required</string>
+    <string name="komentar_dialog_masuk">Please sign in to your account to write a comment</string>
 </resources>

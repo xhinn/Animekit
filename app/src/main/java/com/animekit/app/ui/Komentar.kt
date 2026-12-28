@@ -19,6 +19,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
+import com.animekit.app.data.MasukGoogleException
+import com.animekit.app.data.GalatMasukGoogle
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,7 @@ import com.animekit.app.R
 import com.animekit.app.data.MasukGoogle
 import com.animekit.app.pemutar.KolomKomentar
 import coil3.compose.AsyncImage
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -193,7 +197,13 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     val prefs = remember { ctx.getSharedPreferences("komentar", Context.MODE_PRIVATE) }
     var blokir by remember {
         mutableStateOf(prefs.getStringSet("blokir", emptySet()).orEmpty().toSet()) }
-    var teratas by remember { mutableStateOf(true) }
+    var baruKirim by remember(ruang) { mutableStateOf(setOf<String>()) }
+    var totalServer by remember(ruang) { mutableStateOf(0L) }
+    // Jumlah seluruh komentar, bukan hanya halaman yang sudah dimuat.
+    LaunchedEffect(ruang, daftar?.size) {
+        koleksi.count().get(AggregateSource.SERVER)
+            .addOnSuccessListener { totalServer = it.count }
+    }
     var terbuka by remember(ruang) { mutableStateOf(setOf<String>()) }
     val draf = remember(ruang) { mutableStateOf("") }
     var teks by draf
@@ -221,6 +231,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         val spoilerKirim = spoiler
         teks = ""; balas = null; spoiler = false
         val ref = koleksi.document()
+        baruKirim = baruKirim + ref.id
         val lokal = Komen(ref.id, p.uid, p.nama.take(60), isi,
             indukKirim?.id ?: "", spoilerKirim, emptyList(), kini, p.avatar.orEmpty())
         daftar = (listOf(lokal) + daftar.orEmpty()).distinctBy { it.id }
@@ -245,7 +256,11 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
 
     val tampil = daftar.orEmpty().filter { it.uid !in blokir }
     val utama = tampil.filter { it.induk.isEmpty() }
-        .let { l -> if (teratas) l.sortedByDescending { it.suka.size } else l }
+        // Otomatis: kiriman sendiri yang baru, lalu suka terbanyak,
+        // lalu yang terbaru.
+        .sortedWith(compareByDescending<Komen> { it.id in baruKirim }
+            .thenByDescending { it.suka.size }
+            .thenByDescending { it.waktu })
     val urut = utama.flatMap { u ->
         listOf(u) + tampil.filter { it.induk == u.id }.sortedBy { it.waktu } }
 
@@ -253,13 +268,10 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     Column(Modifier.weight(1f).verticalScroll(gulir)
         .padding(horizontal = 16.dp, vertical = 16.dp)) {
         atas()
-        Text(stringResource(R.string.komentar_jumlah), color = Putih,
-            fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Row(Modifier.padding(top = 10.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pil(stringResource(R.string.komentar_teratas), teratas) { teratas = true }
-            Pil(stringResource(R.string.urut_terbaru), !teratas) { teratas = false }
-        }
+        val jumlah = maxOf(totalServer, tampil.size.toLong())
+        Text("${stringResource(R.string.komentar_jumlah)} ($jumlah)", color = Putih,
+            fontWeight = FontWeight.Bold, fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 4.dp))
         if (urut.isEmpty()) {
             Text(if (daftar == null) stringResource(R.string.komentar_memuat) else stringResource(R.string.komentar_pertama),
                 color = Abu, fontSize = 13.sp, textAlign = TextAlign.Center,
@@ -390,11 +402,43 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
     if (galat.isNotEmpty()) Text(galat, color = Putih, fontSize = 12.sp,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-    if (profil == null) Text(stringResource(R.string.komentar_masuk_dulu), color = Abu,
-        fontSize = 13.sp, textAlign = TextAlign.Center,
-        modifier = bawah.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(CircleShape).background(Color(0xFF1F1F1F)).padding(16.dp))
-    else Column(bawah) {
+    val lingkup = rememberCoroutineScope()
+    val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
+    var mintaMasuk by remember { mutableStateOf(false) }
+    // Tamu melihat kolom yang sama (foto + isian); ketuk = dialog masuk.
+    if (profil == null) Box(bawah) {
+        KolomKomentar(draf, onKirim = {})
+        Box(Modifier.matchParentSize().clickable { mintaMasuk = true })
+    }
+    if (mintaMasuk && profil == null) AlertDialog(
+        onDismissRequest = { mintaMasuk = false },
+        shape = RoundedCornerShape(16.dp),
+        title = { Text(stringResource(R.string.komentar_dialog_judul),
+            fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        text = { Text(stringResource(R.string.komentar_dialog_masuk),
+            fontSize = 14.sp, lineHeight = 21.sp) },
+        confirmButton = {
+            TextButton(onClick = {
+                mintaMasuk = false
+                lingkup.launch {
+                    try {
+                        profil = MasukGoogle.masuk(ctx)
+                        galat = ""
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Batal oleh pengguna bukan kegagalan.
+                        if ((e as? MasukGoogleException)?.galat != GalatMasukGoogle.BATAL)
+                            galat = teksGagalMasuk
+                    }
+                }
+            }) { Text(stringResource(R.string.masuk), fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = { mintaMasuk = false }) {
+                Text(stringResource(R.string.batal)) }
+        })
+    if (profil != null) Column(bawah) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pil(stringResource(R.string.komentar_spoiler), spoiler) { spoiler = !spoiler }
@@ -405,8 +449,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
             val induk = balas?.id
             kirim()
             if (galat.isEmpty()) {
-                // Balasan dibuka; komentar baru ada di atas tab Terbaru.
-                if (induk != null) terbuka = terbuka + induk else teratas = false
+                // Balasan dibuka; komentar baru otomatis ada di atas.
+                if (induk != null) terbuka = terbuka + induk
             }
         })
     }

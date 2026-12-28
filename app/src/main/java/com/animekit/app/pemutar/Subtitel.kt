@@ -289,10 +289,9 @@ object Subtitel {
         return hasil
     }
 
-    /** Jarak bawah overlay sub (dp): tetap, tidak ikut tampil atau
-     *  hilangnya kontrol, supaya sub tidak naik turun. Nilainya cukup
-     *  tinggi agar tidak tertutup baris seek. */
-    fun jarakBawahDp(layarPenuh: Boolean): Int = if (layarPenuh) 72 else 44
+    /** Jarak bawah overlay sub (dp): tetap dekat tepi bawah video,
+     *  tidak ikut tampil atau hilangnya kontrol. */
+    fun jarakBawahDp(layarPenuh: Boolean): Int = if (layarPenuh) 24 else 10
 
     /** Potong cue jadi batch terjemah; waktu cue tidak diubah. */
     fun potongBatch(cues: List<CueSub>, ukuran: Int = 40):

@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">暂无通知</string>
     <string name="belum_ada_notifikasi_ket">我的列表中的新剧集会显示在这里</string>
     <string name="komentar_lihat_balasan">查看 %1$d 条回复</string>
+    <string name="komentar_dialog_judul">需要登录</string>
+    <string name="komentar_dialog_masuk">请登录您的账号后发表评论</string>
 </resources>

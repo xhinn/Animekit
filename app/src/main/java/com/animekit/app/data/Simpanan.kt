@@ -120,9 +120,12 @@ object Simpanan {
         "ja", "ko", "zh-Hans", "hi", "ar")
 
     fun bahasaAplikasi(ctx: Context): String {
-        val v = prefs(ctx).getString("bahasaAplikasi", "sistem")
-        return if (v == "sistem" || v in BAHASA_GLOBAL) v!!
-            else "sistem"
+        // Belum memilih = otomatis: bahasa HP bila tersedia di
+        // aplikasi, selain itu English. Hasilnya selalu kode yang
+        // ada di daftar, jadi tidak perlu opsi "Ikuti Sistem".
+        val v = prefs(ctx).getString("bahasaAplikasi", null)
+        return if (v != null && v in BAHASA_GLOBAL) v
+            else kodeLocaleAplikasi("sistem", bahasaHp(ctx))
     }
 
     fun ubahBahasaAplikasi(ctx: Context, kode: String) {
@@ -209,15 +212,16 @@ object Simpanan {
     }
 
     /**
-     * Sub efektif: Ikuti Sistem memakai bahasa HP bila id/en,
-     * selain itu Bahasa Indonesia. Ketersediaan trek tetap
-     * diperiksa pemutar; tanpa trek pilihan jatuh ke Indonesia
-     * tanpa menghapus pilihan.
+     * Sub efektif: "sistem" mengikuti bahasa aplikasi (id, en, ja,
+     * zh, dst). Tanpa trek asli, pemutar menerjemahkan di HP atau
+     * jatuh ke Indonesia.
      */
-    fun bahasaSub(ctx: Context): String =
-        bahasaSubEfektif(pilihanBahasaSub(ctx),
-            android.content.res.Resources.getSystem()
-                .configuration.locales[0].language)
+    fun bahasaSub(ctx: Context): String {
+        val pilihan = pilihanBahasaSub(ctx)
+        return if (pilihan != "sistem") pilihan
+        else kodeLocaleAplikasi(bahasaAplikasi(ctx), bahasaHp(ctx))
+            .substringBefore('-')
+    }
 
     /** Sub efektif dari pilihan + bahasa sistem. */
     fun bahasaSubEfektif(pilihan: String,

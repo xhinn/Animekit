@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">通知はまだありません</string>
     <string name="belum_ada_notifikasi_ket">マイリストの新しいエピソードがここに表示されます</string>
     <string name="komentar_lihat_balasan">返信 %1$d 件を表示</string>
+    <string name="komentar_dialog_judul">ログインが必要です</string>
+    <string name="komentar_dialog_masuk">コメントするにはログインしてください</string>
 </resources>

@@ -194,7 +194,6 @@ import com.animekit.app.data.namaBahasaSub
 import com.animekit.app.ui.ChipApp
 import com.animekit.app.ui.Gambar
 import com.animekit.app.ui.Kartu
-import com.animekit.app.ui.KomentarEpisode
 import com.animekit.app.ui.KremGelap
 import com.animekit.app.ui.Kuning
 import com.animekit.app.ui.Krem
@@ -2415,7 +2414,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = Modifier.matchParentSize())
             }
         }
-        if (!layarPenuh && !pip) KomentarEpisode(judul.id, episode) {
+        if (!layarPenuh && !pip) com.animekit.app.ui.KomentarEpisode(judul.id, episode) {
             // Tepat di bawah pemutar: pilih audio di paling kiri,
             // aksi di kanan. Sorotan mengikuti audio yang diputar.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2744,7 +2743,7 @@ private fun OverlaySubJalan(player: ExoPlayer, cues: List<CueSub>, geserMs: Long
 
 /**
  * Overlay subtitle: putih ber-outline hitam tipis, bawah tengah, maks 2 baris.
- * Digambar sesudah kontrol; posisinya tetap, di atas baris seek.
+ * Digambar sesudah kontrol; posisinya tetap di tepi bawah.
  */
 @Composable
 fun SubOverlay(teks: String, layarPenuh: Boolean, modifier: Modifier = Modifier,

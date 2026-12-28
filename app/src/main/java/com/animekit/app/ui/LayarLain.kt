@@ -707,7 +707,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         profil = it
         halaman = ""
     }
-    val (sibukGanti, gantiAkun) = aksiMasukGoogle(pilihAkun = true) { profil = it }
     if (konfirmasiKeluar) AlertDialog(
         onDismissRequest = { konfirmasiKeluar = false },
         title = { Text(stringResource(R.string.keluar_akun_judul)) },
@@ -825,18 +824,18 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                 .background(Garis))
             Spacer(Modifier.height(12.dp))
-            BarisAkun(stringResource(R.string.pusat_bantuan)) { tentang = true }
+            // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
+            Text(stringResource(R.string.pusat_bantuan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
-            BarisAkun(stringResource(R.string.versi)) { tentang = true }
+            BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
             // Aksi akun di paling bawah supaya tidak tersentuh tanpa sengaja.
             if (profil != null) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
                     .background(Garis))
                 Spacer(Modifier.height(12.dp))
-                BarisAkun(stringResource(R.string.ganti_akun)) {
-                    if (!sibukGanti) gantiAkun()
-                }
                 Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
                     fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.fillMaxWidth()
@@ -916,14 +915,9 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var aplikasi by remember {
         mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
-    var sub by remember {
-        mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
-    // "aplikasi", "sub", atau kosong.
-    var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
-    // Nama bahasa dalam bahasanya sendiri; null = Ikuti Sistem.
+    // Nama bahasa dalam bahasanya sendiri.
     val bahasaTersedia = listOf(
-        "sistem" to null,
         "en" to "English",
         "id" to "Indonesia",
         "es" to "Español",
@@ -936,46 +930,22 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         "hi" to "हिन्दी",
         "ar" to "العربية",
     )
-    val ikutiSistem = stringResource(R.string.ikuti_sistem)
-    val namaAplikasi = bahasaTersedia.map { it.first to (it.second ?: ikutiSistem) }
-    // Nama dan urutan sama persis dengan Bahasa aplikasi.
-    val namaSub = (namaAplikasi.map {
-        (if (it.first == "zh-Hans") "zh" else it.first) to it.second } +
-        ("off" to stringResource(R.string.mati))
-    ).let { if (it.any { o -> o.first == sub }) it
-        else it + (sub to namaBahasaSub(ctx, sub)) }
-    val tutup = { buka = "" }
-    when (buka) {
-        "aplikasi" -> {
-            LayarPilihan(stringResource(R.string.bahasa_aplikasi),
-                namaAplikasi, aplikasi, tutup) { kode ->
-                if (aplikasi != kode) {
-                    aplikasi = kode
-                    Simpanan.ubahBahasaAplikasi(ctx, kode)
-                    // Teks berganti di tempat, layar tidak dimuat ulang.
-                    (ctx as? com.animekit.app.MainActivity)?.terapkanBahasa()
-                }
-            }
-            return
-        }
-        "sub" -> {
-            LayarPilihan(stringResource(R.string.subtitel_bawaan),
-                namaSub, sub, tutup) {
-                sub = it; Simpanan.ubahBahasaSub(ctx, it)
-            }
-            return
-        }
-    }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
         KepalaHalaman(stringResource(R.string.bahasa))
         Spacer(Modifier.height(8.dp))
-        BarisRingkas(stringResource(R.string.bahasa_aplikasi),
-            namaAplikasi.firstOrNull { it.first == aplikasi }?.second
-                ?: ikutiSistem) { buka = "aplikasi" }
-        BarisRingkas(stringResource(R.string.subtitel_bawaan),
-            namaSub.firstOrNull { it.first == sub }?.second
-                ?: namaSub.firstOrNull()?.second.orEmpty()) { buka = "sub" }
+        bahasaTersedia.forEach { (kode, nama) ->
+            BarisPilihanBahasaAkun(nama, kode == aplikasi) {
+                if (aplikasi != kode) {
+                    aplikasi = kode
+                    Simpanan.ubahBahasaAplikasi(ctx, kode)
+                    // Subtitel otomatis mengikuti bahasa pilihan.
+                    Simpanan.ubahBahasaSub(ctx, "sistem")
+                    // Teks berganti di tempat, layar tidak dimuat ulang.
+                    (ctx as? com.animekit.app.MainActivity)?.terapkanBahasa()
+                }
+            }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -1316,16 +1286,20 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
 
 @Composable
 private fun BarisAkun(teks: String, kanan: String? = null,
-                      onKlik: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onKlik() }
+                      onKlik: (() -> Unit)? = null) {
+    // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
+    Row(Modifier.fillMaxWidth()
+        .then(if (onKlik != null) Modifier.clickable { onKlik() } else Modifier)
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
-        Spacer(Modifier.width(4.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
-            modifier = Modifier.size(16.dp))
+        if (onKlik != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
+                modifier = Modifier.size(16.dp))
+        }
     }
 }
 

@@ -109,10 +109,10 @@ class UjiSubTotalTest {
     }
 
     @Test
-    fun posisiSubTetapDiAtasBarisSeek() {
-        // Baris seek potret 30 dp, lanskap 44 dp.
-        assertTrue(Subtitel.jarakBawahDp(layarPenuh = false) > 30)
-        assertTrue(Subtitel.jarakBawahDp(layarPenuh = true) > 44)
+    fun posisiSubTetapDiBawah() {
+        // Sub menempel dekat tepi bawah video.
+        assertEquals(10, Subtitel.jarakBawahDp(layarPenuh = false))
+        assertEquals(24, Subtitel.jarakBawahDp(layarPenuh = true))
     }
 
     @Test

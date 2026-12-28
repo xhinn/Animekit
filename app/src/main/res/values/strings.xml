@@ -404,4 +404,6 @@
     <string name="belum_ada_notifikasi">Belum ada notifikasi</string>
     <string name="belum_ada_notifikasi_ket">Episode baru dari Daftar Saya akan muncul di sini</string>
     <string name="komentar_lihat_balasan">Lihat %1$d balasan</string>
+    <string name="komentar_dialog_judul">Masuk Diperlukan</string>
+    <string name="komentar_dialog_masuk">Silakan masuk ke akun Anda untuk menulis komentar</string>
 </resources>

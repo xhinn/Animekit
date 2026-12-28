@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">لا توجد إشعارات بعد</string>
     <string name="belum_ada_notifikasi_ket">ستظهر هنا الحلقات الجديدة من قائمتي</string>
     <string name="komentar_lihat_balasan">عرض الردود (%1$d)</string>
+    <string name="komentar_dialog_judul">يلزم تسجيل الدخول</string>
+    <string name="komentar_dialog_masuk">يرجى تسجيل الدخول إلى حسابك لكتابة تعليق</string>
 </resources>

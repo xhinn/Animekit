@@ -772,6 +772,7 @@ private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
 // Susunan Beranda terakhir: kembali dari tab lain langsung
 // lengkap, tidak mulai dari kosong lalu loncat.
 private var dataTersimpan: DataBeranda? = null
+private var intipTersimpan: List<Judul> = emptyList()
 
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
@@ -1192,7 +1193,9 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
     // utama (kelas ANR yang sama AK-1227-035202).
-    var isi by remember { mutableStateOf(emptyList<Judul>()) }
+    // Mulai dari susunan terakhir: daftar kosong sesaat setelah
+    // kembali dari Detail membuat pager lompat ke poster pertama.
+    var isi by remember { mutableStateOf(intipTersimpan) }
     LaunchedEffect(daftarMentah) {
         isi = withContext(Dispatchers.Default) {
             (daftar.filter { "tren" in it.baris } +
@@ -1200,6 +1203,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                 daftar.filter { "populer" in it.baris } + daftar)
                 .tanpaKartuSama().take(24)
         }
+        intipTersimpan = isi
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
     // Snapshot satu komposisi untuk pager: isi async bisa

@@ -402,4 +402,6 @@
     <string name="belum_ada_notifikasi">अभी कोई सूचना नहीं</string>
     <string name="belum_ada_notifikasi_ket">मेरी सूची के नए एपिसोड यहाँ दिखेंगे</string>
     <string name="komentar_lihat_balasan">%1$d जवाब देखें</string>
+    <string name="komentar_dialog_judul">साइन इन आवश्यक</string>
+    <string name="komentar_dialog_masuk">टिप्पणी लिखने के लिए कृपया अपने खाते में साइन इन करें</string>
 </resources>

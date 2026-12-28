@@ -43,8 +43,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(baru: android.content.Context) {
-        // Bahasa aplikasi pilihan penonton / ikuti sistem,
-        // fallback Bahasa Indonesia.
+        // Bahasa aplikasi pilihan penonton, atau otomatis.
         super.attachBaseContext(
             com.animekit.app.data.Simpanan.konteksBahasa(baru))
     }
