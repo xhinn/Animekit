@@ -67,6 +67,8 @@
     <string name="hapus">हटाएँ</string>
     <string name="putar">चलाएँ</string>
     <string name="jeda">रोकें</string>
+    <string name="maju_10_detik">10 सेकंड आगे</string>
+    <string name="mundur_10_detik">10 सेकंड पीछे</string>
     <string name="lanjut">जारी रखें</string>
     <string name="ulang">फिर कोशिश करें</string>
     <string name="putar_offline">ऑफ़लाइन चलाएँ</string>
