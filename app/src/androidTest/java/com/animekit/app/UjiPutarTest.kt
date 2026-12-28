@@ -104,8 +104,8 @@ class UjiPutarTest {
         assertTrue(normalisasiBahasaSub("English", "eng") == "en")
         assertTrue(normalisasiBahasaSub("Português", "pt-BR") == "pt")
         val ctxId = konteksId()
-        assertTrue(namaBahasaSub(ctxId, "id") == "Bahasa Indonesia")
-        assertTrue(namaBahasaSub(ctxId, "in") == "Bahasa Indonesia")
+        assertTrue(namaBahasaSub(ctxId, "id") == "Indonesia")
+        assertTrue(namaBahasaSub(ctxId, "in") == "Indonesia")
         assertTrue(namaBahasaSub(ctxId, "en") == "Inggris")
         assertTrue(namaBahasaSub(ctxId, "off") == "Mati")
         // Kode tak dikenal tidak tampil mentah ke penonton.

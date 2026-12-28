@@ -887,6 +887,8 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
         // Batas kualitas Otomatis per jaringan: manual di
         // pemutar tetap persis, batas ini hanya plafon
         // adaptif. Bawaan tanpa batas.
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(8.dp))
         TajukBahasaAkun(stringResource(R.string.batas_kualitas_otomatis))
         BarisRingkas(stringResource(R.string.batas_wifi),
             namaKualitas(batasWifi)) { buka = "wifi" }
@@ -915,7 +917,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     val bahasaTersedia = listOf(
         "sistem" to null,
         "en" to "English",
-        "id" to "Bahasa Indonesia",
+        "id" to "Indonesia",
         "es" to "Español",
         "pt" to "Português",
         "fr" to "Français",
@@ -928,9 +930,9 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
     )
     val ikutiSistem = stringResource(R.string.ikuti_sistem)
     val namaAplikasi = bahasaTersedia.map { it.first to (it.second ?: ikutiSistem) }
-    val namaSub = (listOf("sistem" to ikutiSistem) +
-        listOf("id", "en", "es", "pt", "fr", "de", "ja", "ko",
-            "zh", "hi", "ar").map { it to namaBahasaSub(ctx, it) } +
+    // Nama dan urutan sama persis dengan Bahasa aplikasi.
+    val namaSub = (namaAplikasi.map {
+        (if (it.first == "zh-Hans") "zh" else it.first) to it.second } +
         ("off" to stringResource(R.string.mati))
     ).let { if (it.any { o -> o.first == sub }) it
         else it + (sub to namaBahasaSub(ctx, sub)) }
@@ -1062,7 +1064,9 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         }
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
             if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Spacer(Modifier.height(12.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
             BarisFolderUnduhan()
         }

@@ -139,7 +139,7 @@ class UjiBahasaTest {
         assertEquals("Sedang Tayang", labelStatus(id, "RELEASING"))
         assertEquals("Now Airing", labelStatus(en, "RELEASING"))
         assertEquals("Inggris", namaBahasaSub(id, "en"))
-        assertEquals("Bahasa Indonesia", namaBahasaSub(id, "id"))
+        assertEquals("Indonesia", namaBahasaSub(id, "id"))
         assertEquals("sisa 5 mnt", formatSisaWaktu(id, 300))
         assertEquals("5 min left", formatSisaWaktu(en, 300))
     }

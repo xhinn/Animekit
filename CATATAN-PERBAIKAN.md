@@ -6,6 +6,49 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #100 Bawaan Wi-Fi kembali Otomatis
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Wi-Fi otomatis
+- Perubahan: bawaan Wi-Fi Otomatis lagi; Data Seluler tetap 720p
+- File: data/Simpanan.kt
+
+## #099 Kualitas video bawaan 720p
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: kualitas video default 720
+- Perubahan: bawaan batas kualitas Wi-Fi (dulu Otomatis) dan Data Seluler (dulu 480p) jadi 720p
+- File: data/Simpanan.kt
+- Sengaja tidak diubah: pilihan yang sudah tersimpan, kualitas unduhan
+
+## #098 Garis pemisah di Unduhan dan Pemutaran
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: garis di atas pilih folder dan kualitas video
+- Perubahan: garis 1dp (warna sama dengan garis judul) di atas Folder Penyimpanan dan Kualitas Video
+- File: ui/LayarLain.kt
+
+## #097 Bahasa Indonesia jadi Indonesia
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, unit test belum dijalankan)
+- Permintaan pengguna: hapus kata bahasa, jadi Indonesia
+- Perubahan: label di pengaturan bahasa dan panel pemutar; harapan test disesuaikan
+- File: ui/LayarLain.kt, res/values*/strings.xml, androidTest
+- Sengaja tidak diubah: pengenalan label "Bahasa Indonesia" dari sumber subtitel
+
+## #096 Nama bahasa Terjemahkan sama dengan Bahasa aplikasi
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: nama bahasa disamakan dengan Bahasa aplikasi
+- Perubahan: daftar Terjemahkan memakai nama asli tiap bahasa dengan urutan yang sama
+- File: ui/LayarLain.kt
+- Sengaja tidak diubah: nama bahasa di panel pemutar
+
 ## #095 Terjemahkan ke semua bahasa aplikasi
 - Tanggal: 2026-12-28
 - Oleh: Claude

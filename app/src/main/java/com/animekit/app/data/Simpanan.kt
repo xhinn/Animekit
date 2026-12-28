@@ -274,8 +274,9 @@ object Simpanan {
     fun batasKualitasJaringan(ctx: Context, wifi: Boolean): Int {
         val v = prefs(ctx).getInt(
             if (wifi) "batasKualitasWifi" else "batasKualitasSelular",
-            // Bawaan seluler hemat; pilihan penonton tetap dihormati.
-            if (wifi) 0 else 480)
+            // Bawaan Wi-Fi Otomatis, seluler 720p; pilihan penonton
+            // tetap dihormati.
+            if (wifi) 0 else 720)
         return if (v in listOf(1080, 720, 480)) v else 0
     }
 
