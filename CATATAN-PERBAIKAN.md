@@ -6,6 +6,57 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #092 Hanya Wi-Fi bawaan mati
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Hanya Wi-Fi bawaan mati
+- Perubahan: nilai bawaan unduhWifiSaja jadi false; pilihan yang sudah tersimpan tetap
+- File: data/Simpanan.kt
+
+## #091 Label tanpa Pilih dan Lihat
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: hapus kata Pilih dan Lihat
+- Perubahan: baris jadi Folder Penyimpanan dan Daftar Unduhan di semua bahasa
+- File: res/values*/strings.xml
+
+## #090 Baris Pilih Folder Penyimpanan
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: tambah baris Pilih Folder Penyimpanan
+- Perubahan: label dan tombol folder digabung jadi satu baris berpanah; berlaku juga di dialog unduh
+- File: ui/LayarUnduhan.kt, res/values*/strings.xml
+
+## #089 Baris ruang terpakai dibuang
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: hapus baris ruang terpakai
+- Perubahan: baris dan string terpakai_ruang dihapus dari pengaturan Unduhan
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Sengaja tidak diubah: ringkasan penyimpanan di daftar unduhan
+
+## #088 Layar Unduhan diringkas
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: hapus tulisan Penyimpanan; Folder Tujuan jadi Folder Penyimpanan
+- Perubahan: judul bagian dan string penyimpanan dihapus; label folder diganti di semua bahasa
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Sengaja tidak diubah: baris ruang terpakai/kosong
+
+## #087 Layar Bahasa: Aplikasi dan Terjemahkan
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: label jadi Aplikasi dan Terjemahkan; buang Audio Bawaan
+- Perubahan: dua label diganti di semua bahasa; baris Audio Bawaan dan string audio_bawaan dihapus
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Sengaja tidak diubah: pilihan audio di pemutar dan Unduhan, simpanan bahasaAudio
+
 ## #086 Server cadangan tidak melompat tingkat
 - Tanggal: 2026-12-28
 - Oleh: Claude

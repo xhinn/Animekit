@@ -319,7 +319,7 @@ object Simpanan {
     // Unduhan hanya lewat Wi-Fi, bawaan menyala supaya kuota
     // seluler penonton global tidak habis diam-diam.
     fun wifiSajaUnduhan(ctx: Context): Boolean =
-        prefs(ctx).getBoolean("unduhWifiSaja", true)
+        prefs(ctx).getBoolean("unduhWifiSaja", false)
 
     fun ubahWifiSajaUnduhan(ctx: Context, nilai: Boolean) =
         prefs(ctx).edit().putBoolean("unduhWifiSaja", nilai).apply()

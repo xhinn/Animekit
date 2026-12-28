@@ -897,10 +897,9 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
 }
 
 /**
- * Pengaturan bahasa global, tiga saklar terpisah:
- * Bahasa Aplikasi (jujur satu bahasa: Bahasa Indonesia),
- * Subtitel bawaan, dan Audio bawaan. Sekali atur berlaku
- * seterusnya dan sama dengan pilihan yang diingat pemutar.
+ * Pengaturan bahasa global: Aplikasi dan Terjemahkan
+ * (subtitel). Sekali atur berlaku seterusnya. Audio dipilih
+ * di pemutar.
  */
 @Composable
 private fun LayarBahasaAkun(onKembali: () -> Unit) {
@@ -909,8 +908,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
     var sub by remember {
         mutableStateOf(Simpanan.pilihanBahasaSub(ctx)) }
-    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
-    // "aplikasi", "sub", "audio", atau kosong.
+    // "aplikasi", "sub", atau kosong.
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
     // Nama bahasa dalam bahasanya sendiri; null = Ikuti Sistem.
@@ -937,10 +935,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         "off" to stringResource(R.string.mati),
     ).let { if (it.any { o -> o.first == sub }) it
         else it + (sub to namaBahasaSub(ctx, sub)) }
-    val namaAudio = listOf(
-        "ja" to stringResource(R.string.jepang),
-        "en" to stringResource(R.string.inggris),
-    )
     val tutup = { buka = "" }
     when (buka) {
         "aplikasi" -> {
@@ -962,13 +956,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
             }
             return
         }
-        "audio" -> {
-            LayarPilihan(stringResource(R.string.audio_bawaan),
-                namaAudio, audio, tutup) {
-                audio = it; Simpanan.ubahBahasaAudio(ctx, it)
-            }
-            return
-        }
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(gulir)) {
@@ -980,9 +967,6 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
         BarisRingkas(stringResource(R.string.subtitel_bawaan),
             namaSub.firstOrNull { it.first == sub }?.second
                 ?: namaSub.firstOrNull()?.second.orEmpty()) { buka = "sub" }
-        BarisRingkas(stringResource(R.string.audio_bawaan),
-            namaAudio.firstOrNull { it.first == audio }?.second
-                ?: namaAudio.firstOrNull()?.second.orEmpty()) { buka = "audio" }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -1080,15 +1064,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit,
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
             if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
         Spacer(Modifier.height(20.dp))
-        TajukBahasaAkun(stringResource(R.string.penyimpanan))
-        Text(stringResource(R.string.terpakai_ruang,
-                com.animekit.app.data.formatUkuran(
-                    com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)),
-                com.animekit.app.data.formatUkuran(
-                    com.animekit.app.data.PengelolaUnduhan.ruangKosong(ctx))),
-            color = Putih, fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Spacer(Modifier.height(8.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
             BarisFolderUnduhan()
         }

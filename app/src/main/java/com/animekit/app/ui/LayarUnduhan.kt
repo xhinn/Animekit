@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.animekit.app.R
 
 import android.Manifest
@@ -371,19 +372,22 @@ fun BarisFolderUnduhan() {
         }
         // Batal memilih: folder lama/default tetap berlaku.
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { pemilih.launch(null) }
+        .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan), color = Putih, fontSize = 13.sp)
+            Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan),
+                color = Putih, fontSize = 14.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             // Folder bawaan tidak ditulis; hanya folder pilihan pengguna.
             if (nama != androidx.compose.ui.res.stringResource(R.string.folder_khusus_aplikasi))
                 Text(nama, color = TintaLembut, fontSize = 12.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = { pemilih.launch(null) }) {
-            Text(if (Simpanan.folderUnduhanUri(ctx).isBlank())
-                androidx.compose.ui.res.stringResource(R.string.pilih_folder)
-            else androidx.compose.ui.res.stringResource(R.string.ganti), color = Putih)
-        }
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            null, tint = Color(0xFFABABAB),
+            modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
 }
 
