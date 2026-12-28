@@ -6,6 +6,33 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #086 Server cadangan tidak melompat tingkat
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, unit test belum dijalankan)
+- Permintaan pengguna: Sempurnakan server cadangan
+- Perubahan: hasil permintaan dari tingkat lama tidak lagi dihitung ke tingkat aktif; klaim probe dilepas saat galat tak terduga; satu unit test baru
+- File: data/JalurLayanan.kt, UjiJalurLayananTest.kt
+- Sengaja tidak diubah: alamat cadangan, ambang 3 gagal, jeda probe, masa tinggal minimum
+
+## #085 Sisa panggilan API bisa dibatalkan
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Tuntaskan semua dan sempurnakan
+- Perubahan: sinopsis, Anikoto, AniList Beranda, subtitle dan terjemahan pratinjau, validasi calon, cek kualitas, pemanasan koneksi, dan poster unduhan memakai batalBisa
+- File: ui/Aplikasi.kt, data/SinopsisPrefetch.kt, data/Sumber.kt, data/Unduhan.kt
+- Sengaja tidak diubah: MesinUnduh (punya kendali jeda/batal sendiri), LaporPutar (kirim lalu lupakan, batas 4 detik), probe di JalurLayanan (di dalam interceptor, harus sinkron)
+
+## #084 Alur panggilan API bisa dibatalkan
+- Tanggal: 2026-12-28
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: Sempurnakan alur semua api
+- Perubahan: katalog, delta, detail, gambar, calon stream, subtitle, terjemahan, AniList, dan AniSkip memakai batalBisa + cobaBatal; AniList/AniSkip diberi batas 10 detik
+- File: data/PanggilanBatal.kt, data/Katalog.kt, data/AniList.kt, data/Sumber.kt, pemutar/LayarPutar.kt
+- Sengaja tidak diubah: unduhan (MesinUnduh), LaporPutar, pemanasan koneksi, validasi calon, alamat server, jumlah coba ulang, cache
+
 ## #083 Pemeriksaan arti semua bahasa
 - Tanggal: 2026-12-28
 - Oleh: Claude

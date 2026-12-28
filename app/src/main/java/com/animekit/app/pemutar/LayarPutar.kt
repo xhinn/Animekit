@@ -183,6 +183,8 @@ import com.animekit.app.data.PengelolaUnduhan
 import com.animekit.app.data.SubBerkas
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
+import com.animekit.app.data.batalBisa
+import com.animekit.app.data.cobaBatal
 import com.animekit.app.data.Progres
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.HematData
@@ -1386,12 +1388,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 else emptyList()
             for (entri in antrean) {
                 val (kode, mentah) = withContext(Dispatchers.IO) {
-                    runCatching {
+                    cobaBatal {
                         val url = entri.url
                         if (url.startsWith("file:")) {
                             val teks = java.io.File(
                                 url.removePrefix("file://")).readText()
-                            return@runCatching 200 to
+                            return@cobaBatal 200 to
                                 Subtitel.parseSemua(teks)
                         }
                         if (url.startsWith("tanam:")) {
@@ -1400,7 +1402,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 ?.url ?: ""
                             val hasil = com.animekit.app.data.MuxMp4
                                 .bacaSubTertanam(ctx, alamatVideo, bahasa)
-                            return@runCatching 200 to hasil
+                            return@cobaBatal 200 to hasil
                         }
                         if (url.startsWith("content:")) {
                             // Sub folder pilihan SAF dibaca lewat
@@ -1409,7 +1411,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 .openInputStream(android.net.Uri.parse(url))
                                 ?.use { it.readBytes()
                                     .toString(Charsets.UTF_8) } ?: ""
-                            return@runCatching 200 to
+                            return@cobaBatal 200 to
                                 Subtitel.parseSemua(teks)
                         }
                         // Batas panggil 30 dtk, header UA persis
@@ -1424,8 +1426,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         Katalog.http.newBuilder()
                             .callTimeout(30,
                                 java.util.concurrent.TimeUnit.SECONDS)
-                            .build().newCall(req.build()).execute()
-                            .use { r ->
+                            .build().newCall(req.build())
+                            .batalBisa { r ->
                                 r.code to if (r.isSuccessful)
                                     Subtitel.parseSemua(
                                         r.body?.string() ?: "")
@@ -2636,9 +2638,9 @@ private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
     val keluar = mutableListOf<CueSub>()
     for (batch in Subtitel.potongBatch(cues)) {
         val hasil = withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 var terjemah: List<String?>? = null
-                runCatching {
+                cobaBatal {
                     val q = batch.joinToString("&") { cue ->
                         "q=" + java.net.URLEncoder.encode(
                             cue.teks.replace("\n", " "), "UTF-8") }
@@ -2648,7 +2650,7 @@ private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
                         java.util.concurrent.TimeUnit.SECONDS).build()
                         .newCall(Request.Builder().url(u)
                             .header("User-Agent", "Mozilla/5.0")
-                            .build()).execute().use { r ->
+                            .build()).batalBisa { r ->
                             if (r.isSuccessful) r.body?.string()
                             else null }
                     if (teks != null) {
@@ -2668,13 +2670,13 @@ private suspend fun terjemahBatchId(cues: List<CueSub>): List<CueSub>? {
                         "https://translate.google.co.id/translate_a/single?client=gtx")) {
                         val u = basis + "&sl=auto&tl=id&dt=t&q=" +
                             java.net.URLEncoder.encode(gabung, "UTF-8")
-                        val teks = runCatching {
+                        val teks = cobaBatal {
                             Katalog.http.newBuilder().callTimeout(15,
                                 java.util.concurrent.TimeUnit.SECONDS)
                                 .build()
                                 .newCall(Request.Builder().url(u)
                                     .header("User-Agent", "Mozilla/5.0")
-                                    .build()).execute().use { r ->
+                                    .build()).batalBisa { r ->
                                     if (r.isSuccessful) r.body?.string()
                                     else null }
                         }.getOrNull() ?: continue

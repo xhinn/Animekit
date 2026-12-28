@@ -157,7 +157,14 @@ class MesinJalur {
      *  pulih; genap + masa tinggal lewat = naik satu
      *  tingkat. */
     @Synchronized
-    fun catatSukses(sekarangMs: Long, probe: Boolean) {
+    fun catatSukses(sekarangMs: Long, probe: Boolean, tingkat: Int = -1) {
+        // Hasil dari permintaan yang dikirim sebelum jalur
+        // berpindah tidak menilai tingkat aktif sekarang.
+        val sasaran = if (probe) tingkatAktif - 1 else tingkatAktif
+        if (tingkat >= 0 && tingkat != sasaran) {
+            if (probe) probeBerjalan = false
+            return
+        }
         gagalBeruntun = 0
         if (!probe) return
         probeBerjalan = false
@@ -194,7 +201,13 @@ class MesinJalur {
      * ada tingkat berikut, jadi selalu false.
      */
     @Synchronized
-    fun catatGagal(sekarangMs: Long, probe: Boolean): Boolean {
+    fun catatGagal(sekarangMs: Long, probe: Boolean, tingkat: Int = -1): Boolean {
+        // Permintaan paralel yang gagal di tingkat lama tidak
+        // boleh menambah hitungan cadangan yang belum dicoba;
+        // cukup diulang di tingkat aktif.
+        if (!probe && tingkat >= 0 && tingkat != tingkatAktif) {
+            return tingkat < tingkatAktif
+        }
         if (probe) {
             probeBerjalan = false
             suksesProbeBeruntun = 0
@@ -351,6 +364,10 @@ class InterceptorJalur(
                     probe = false)
             }
             throw e
+        } catch (e: RuntimeException) {
+            // Klaim probe jangan tertahan selamanya.
+            if (probe) mesin.batalProbe()
+            throw e
         }
         if (mesin.kodeGagal(jawaban.code)) {
             val tujuan = konfirmasiAtauPindah(
@@ -383,7 +400,7 @@ class InterceptorJalur(
             }
             return jawaban
         }
-        mesin.catatSukses(jam(), probe)
+        mesin.catatSukses(jam(), probe, tingkat)
         return jawaban
     }
 
@@ -404,11 +421,11 @@ class InterceptorJalur(
         if (!bisaDiulang(permintaan)) {
             // Badan sekali-pakai tidak diulang ke host lain;
             // kegagalan tetap dicatat untuk permintaan berikut.
-            mesin.catatGagal(jam(), probe)
+            mesin.catatGagal(jam(), probe, tingkat)
             return null
         }
-        if (mesin.catatGagal(jam(), probe)) {
-            return if (probe) mesin.tingkatAktif else tingkat + 1
+        if (mesin.catatGagal(jam(), probe, tingkat)) {
+            return mesin.tingkatAktif
         }
         // Sub: jangan konfirmasi probe katalog. Probe sehat
         // akan mereset hitungan gagal sub (catatSukses) tiap
@@ -425,11 +442,11 @@ class InterceptorJalur(
                 val statusHidup = probeTingkat(chain, tingkat)
                 if (statusHidup) {
                     hidup = true
-                    mesin.catatSukses(jam(), probe = false)
+                    mesin.catatSukses(jam(), probe = false, tingkat = tingkat)
                     return null
                 }
-                if (mesin.catatGagal(jam(), probe = false)) {
-                    return tingkat + 1
+                if (mesin.catatGagal(jam(), probe = false, tingkat = tingkat)) {
+                    return mesin.tingkatAktif
                 }
             }
             return mesin.tingkatAktif

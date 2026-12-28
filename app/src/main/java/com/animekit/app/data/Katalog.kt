@@ -282,10 +282,10 @@ object Katalog {
         val cepat = http.newBuilder()
             .callTimeout(8, TimeUnit.SECONDS).build()
         for (basis in urutanBasis()) {
-            val teks = runCatching {
+            val teks = cobaBatal {
                 cepat.newCall(Request.Builder()
                     .url("$basis/aturan.json").build())
-                    .execute().use { r ->
+                    .batalBisa { r ->
                         if (r.isSuccessful) r.body?.string() else null
                     }
             }.getOrNull()
@@ -403,11 +403,11 @@ object Katalog {
                 .callTimeout(8, TimeUnit.SECONDS).build()
             var hasil: Int? = null
             for (url in urutanBasis().map { "$it/katalog-status" }) {
-                val versi = runCatching {
+                val versi = cobaBatal {
                     cepat.newCall(Request.Builder().url(url)
                         .header("Cache-Control", "no-cache").build())
-                        .execute().use { r ->
-                            if (!r.isSuccessful) return@use null
+                        .batalBisa { r ->
+                            if (!r.isSuccessful) return@batalBisa null
                             val o = JSONObject(r.body?.string() ?: "")
                             val d = o.optJSONObject("data") ?: o
                             d.optInt("versi").takeIf { it > 0 }
@@ -476,13 +476,13 @@ object Katalog {
             for (basis in urutanBasis()) {
                 val klien = http.newBuilder()
                     .callTimeout(25, TimeUnit.SECONDS).build()
-                satu = runCatching {
+                satu = cobaBatal {
                     val permintaan = Request.Builder()
                         .url("$basis/katalog.ringkas")
                         .header("Cache-Control", "no-cache")
                     if (etag.isNotBlank())
                         permintaan.header("If-None-Match", etag)
-                    klien.newCall(permintaan.build()).execute().use { r ->
+                    klien.newCall(permintaan.build()).batalBisa { r ->
                         when {
                             r.code == 304 ->
                                 HasilSegar(null, true, ringkas304 = true)
@@ -849,11 +849,11 @@ object Katalog {
             for (basis in urutanBasis()) {
                 val klien = http.newBuilder()
                     .callTimeout(12, TimeUnit.SECONDS).build()
-                val hasil = runCatching {
+                val hasil = cobaBatal {
                     klien.newCall(Request.Builder()
                         .url("$basis/katalog-delta?dari=$versiCache")
                         .header("Cache-Control", "no-cache").build())
-                        .execute().use { r ->
+                        .batalBisa { r ->
                             when {
                                 r.isSuccessful ->
                                     r.body?.string()
@@ -920,13 +920,13 @@ object Katalog {
             for (basis in urutanBasis()) {
                 val klien = http.newBuilder()
                     .callTimeout(15, TimeUnit.SECONDS).build()
-                hasil = runCatching {
+                hasil = cobaBatal {
                     val permintaan = Request.Builder()
                         .url("$basis/katalog.json?ringkas=2")
                         .header("Cache-Control", "no-cache")
                     if (etag.isNotBlank())
                         permintaan.header("If-None-Match", etag)
-                    klien.newCall(permintaan.build()).execute().use { r ->
+                    klien.newCall(permintaan.build()).batalBisa { r ->
                         when {
                             r.code == 304 -> HasilRingkas2Mentah(
                                 null, tidakBerubah304 = true)
@@ -1038,11 +1038,11 @@ object Katalog {
                 .callTimeout(8, TimeUnit.SECONDS).build()
             for (basis in urutanBasis()) {
                 var mentah = ""
-                val hasil = runCatching {
+                val hasil = cobaBatal {
                     cepat.newCall(Request.Builder()
                         .url("$basis/detail/$id").build())
-                        .execute().use { r ->
-                            if (!r.isSuccessful) return@use null
+                        .batalBisa { r ->
+                            if (!r.isSuccessful) return@batalBisa null
                             mentah = r.body?.string() ?: ""
                             uraiDetail(mentah)
                         }
@@ -1091,11 +1091,11 @@ object Katalog {
             val cepat = http.newBuilder()
                 .callTimeout(6, TimeUnit.SECONDS).build()
             for (basis in urutanBasis()) {
-                val hasil = runCatching {
+                val hasil = cobaBatal {
                     cepat.newCall(Request.Builder()
                         .url("$basis/gambar/$id").build())
-                        .execute().use { r ->
-                            if (!r.isSuccessful) return@use null
+                        .batalBisa { r ->
+                            if (!r.isSuccessful) return@batalBisa null
                             val o = JSONObject(r.body?.string() ?: "")
                             val d = o.optJSONObject("data") ?: o
                             GambarGo(

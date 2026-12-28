@@ -1,5 +1,6 @@
 package com.animekit.app.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -26,4 +27,15 @@ internal suspend fun <T> Call.batalBisa(blok: (Response) -> T): T =
                 }
             }
         })
+    }
+
+/** Seperti runCatching, tetapi pembatalan coroutine diteruskan,
+ *  tidak dianggap gagal jaringan lalu dicoba ulang. */
+internal inline fun <T> cobaBatal(blok: () -> T): Result<T> =
+    try {
+        Result.success(blok())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }

@@ -439,12 +439,12 @@ object Sumber {
         val basis = listOf(Katalog.API_UTAMA)
         basis.forEach { b ->
             lingkupBersama.launch {
-                runCatching {
+                cobaBatal {
                     Katalog.http.newBuilder()
                         .callTimeout(4, TimeUnit.SECONDS).build()
                         .newCall(Request.Builder().url("$b/")
                             .header("User-Agent", UA).head().build())
-                        .execute().use { }
+                        .batalBisa { }
                 }
             }
         }
@@ -835,7 +835,7 @@ object Sumber {
         beragam(unik).take(12)
     }
 
-    private fun mentahPenyiap(id: Int, episode: Int,
+    private suspend fun mentahPenyiap(id: Int, episode: Int,
                               donghua: Boolean,
                               kecualiHost: Set<String>,
                               bersihTambahan: List<String>,
@@ -879,13 +879,13 @@ object Sumber {
         return emptyList()
     }
 
-    private fun ambilJsonServer(url: String, batasMs: Long): String? {
+    private suspend fun ambilJsonServer(url: String, batasMs: Long): String? {
         val klien = Katalog.http.newBuilder()
             .callTimeout(batasMs, TimeUnit.MILLISECONDS).build()
         val t0 = System.currentTimeMillis() // DEBUG-WAKTU
-        return runCatching {
+        return cobaBatal {
             klien.newCall(Request.Builder().url(url)
-                .header("User-Agent", UA).build()).execute().use { r ->
+                .header("User-Agent", UA).build()).batalBisa { r ->
                 DebugWaktu.siapkanTiba(System.currentTimeMillis() - t0,
                     r.header("X-Cache") ?: "", r.header("X-Ms") ?: "")
                 if (r.isSuccessful) r.body?.string() else null }
@@ -1126,10 +1126,10 @@ object Sumber {
      * Validasi sampai segmen pertama benar mengalir, bukan master saja:
      * master bisa 200 tapi segmen 403/macet (penyebab gagal sesudah lama menunggu).
      */
-    private fun validasi(c: Calon, batasDetik: Long = 8): Calon? = runCatching {
+    private suspend fun validasi(c: Calon, batasDetik: Long = 8): Calon? = cobaBatal {
         val t0 = System.currentTimeMillis()
         val klien = Katalog.http.newBuilder().callTimeout(batasDetik, TimeUnit.SECONDS).build()
-        fun teks(url: String): String? = klien.newCall(permintaan(c, url)).execute().use { r ->
+        suspend fun teks(url: String): String? = klien.newCall(permintaan(c, url)).batalBisa { r ->
             if (r.isSuccessful) r.body?.string()?.let {
                 bukaPlaylist(it, c.kunciPlaylist) } else null }
         // Calon berkas MP4 langsung (sub menempel): validasi Range awal,
@@ -1138,7 +1138,7 @@ object Sumber {
             c.url.contains("pixeldrain.com/api/file/") ||
             c.url.contains("googlevideo.com/videoplayback")) {
             val okMp4 = klien.newCall(permintaan(c, c.url, range = true))
-                .execute().use { r -> r.isSuccessful && (r.body?.bytes()?.size ?: 0) > 0 }
+                .batalBisa { r -> r.isSuccessful && (r.body?.bytes()?.size ?: 0) > 0 }
             if (!okMp4) return null
             return c.copy(cepatMs = System.currentTimeMillis() - t0)
         }
@@ -1166,7 +1166,7 @@ object Sumber {
         val segmen = daftar.lines().map { it.trim() }
             .firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return null
         val ok = klien.newCall(permintaan(c, gabung(basisDaftar, segmen), range = true))
-            .execute().use { r -> r.isSuccessful && (r.body?.bytes()?.size ?: 0) > 0 }
+            .batalBisa { r -> r.isSuccessful && (r.body?.bytes()?.size ?: 0) > 0 }
         if (!ok) return null
         c.copy(tinggi = tinggi, kualitas = kualitas,
             label = if (tinggi > 0) "${tinggi}p" else c.label,
@@ -1222,11 +1222,11 @@ object Sumber {
                         c.url.contains(".mp4") ||
                         c.url.contains("pixeldrain.com/api/file/") ||
                         c.url.contains("googlevideo.com/videoplayback")) c
-                    else runCatching {
+                    else cobaBatal {
                         val klien = Katalog.http.newBuilder()
                             .callTimeout(5, TimeUnit.SECONDS).build()
                         val master = klien.newCall(permintaan(c, c.url))
-                            .execute().use { r ->
+                            .batalBisa { r ->
                                 if (r.isSuccessful) r.body?.string()?.let {
                                     bukaPlaylist(it, c.kunciPlaylist) }
                                 else null }
@@ -1326,7 +1326,7 @@ object Sumber {
         suspend fun hangatkanCalon(teratas: Calon) {
             if (!sudahHangat.compareAndSet(false, true)) return
             withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 val klien = Katalog.http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
                 suspend fun teks(url: String): String =
                     klien.newCall(permintaan(teratas, url))
@@ -1341,7 +1341,7 @@ object Sumber {
                     if (bolehSegmen)
                         klien.newCall(permintaan(teratas, teratas.url, range = true))
                             .batalBisa { it.body?.bytes() }
-                    return@runCatching
+                    return@cobaBatal
                 }
                 val master = teks(teratas.url)
                 // Varian <=720p tertinggi dihangatkan: titik mulai aman

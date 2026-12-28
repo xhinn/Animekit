@@ -709,4 +709,16 @@ class UjiJalurLayananTest {
         }).close()
         assertFalse(interceptor.mesin.diCadangan)
     }
+
+    @Test
+    fun kegagalanParalelTingkatLamaTidakMelompatiCadangan() {
+        val mesin = com.animekit.app.data.MesinJalur()
+        repeat(3) { mesin.catatGagal(0L, probe = false, tingkat = 0) }
+        org.junit.Assert.assertEquals(1, mesin.tingkatAktif)
+        repeat(5) {
+            org.junit.Assert.assertTrue(
+                mesin.catatGagal(0L, probe = false, tingkat = 0))
+        }
+        org.junit.Assert.assertEquals(1, mesin.tingkatAktif)
+    }
 }

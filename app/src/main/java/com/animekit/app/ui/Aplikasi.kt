@@ -101,6 +101,8 @@ import coil3.request.ImageRequest
 import com.animekit.app.data.Calon
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Katalog
+import com.animekit.app.data.cobaBatal
+import com.animekit.app.data.batalBisa
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.Sumber
 import com.animekit.app.R
@@ -501,8 +503,8 @@ private suspend fun ambilBarisBeranda(
     val idKatalog = daftar.filter { !it.sembunyi }.map { it.id }.toSet()
     val http = Katalog.http.newBuilder()
         .callTimeout(15, TimeUnit.SECONDS).build()
-    fun ambilTeks(req: Request): String? = runCatching {
-        http.newCall(req).execute().use { r ->
+    suspend fun ambilTeks(req: Request): String? = cobaBatal {
+        http.newCall(req).batalBisa { r ->
             if (r.isSuccessful) r.body?.string() else null
         }
     }.getOrNull()
@@ -1514,7 +1516,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
         suspend fun ambil(url: String, headers: Map<String, String>):
                 List<CueSub> = withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 val req = Request.Builder().url(url).header("User-Agent",
                     "Mozilla/5.0 (Linux; Android 14) " +
                     "AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -1522,7 +1524,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 headers.forEach { (k, v) -> req.header(k, v) }
                 Katalog.http.newBuilder()
                     .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                    .build().newCall(req.build()).execute().use { r ->
+                    .build().newCall(req.build()).batalBisa { r ->
                         if (r.isSuccessful)
                             Subtitel.parseSemua(r.body?.string() ?: "")
                         else emptyList()
@@ -1574,13 +1576,13 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             if (jendelaCue.isEmpty()) continue
             if (lang == "id") { pasang(mentah); return@LaunchedEffect }
             val terjemah = withContext(Dispatchers.IO) {
-                runCatching {
+                cobaBatal {
                     val gabung = jendelaCue.joinToString("\n@@@\n") {
                         it.teks.replace("\n", " ") }
                     var hasil: List<String>? = null
                     // Pintu clients5 dulu: gtx bisa 429 dari
                     // sebagian jaringan (terbukti 2026-12-23).
-                    runCatching {
+                    cobaBatal {
                         val q = jendelaCue.joinToString("&") { cue ->
                             "q=" + java.net.URLEncoder.encode(
                                 cue.teks.replace("\n", " "), "UTF-8") }
@@ -1590,7 +1592,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                             java.util.concurrent.TimeUnit.SECONDS).build()
                             .newCall(Request.Builder().url(u)
                                 .header("User-Agent", "Mozilla/5.0")
-                                .build()).execute().use { r ->
+                                .build()).batalBisa { r ->
                                 if (r.isSuccessful) r.body?.string()
                                 else null }
                         if (teks != null) {
@@ -1608,12 +1610,12 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                         "https://translate.google.co.id/translate_a/single?client=gtx")) {
                         val u = basis + "&sl=auto&tl=id&dt=t&q=" +
                             java.net.URLEncoder.encode(gabung, "UTF-8")
-                        val teks = runCatching {
+                        val teks = cobaBatal {
                             Katalog.http.newBuilder().callTimeout(15,
                                 java.util.concurrent.TimeUnit.SECONDS).build()
                                 .newCall(Request.Builder().url(u)
                                     .header("User-Agent", "Mozilla/5.0")
-                                    .build()).execute().use { r ->
+                                    .build()).batalBisa { r ->
                                     if (r.isSuccessful) r.body?.string()
                                     else null }
                         }.getOrNull() ?: continue

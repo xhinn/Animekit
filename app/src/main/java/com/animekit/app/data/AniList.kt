@@ -7,16 +7,23 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 data class Tayang(val id: Int, val episode: Int, val waktu: Long)
 
 /** Jadwal tayang dari AniList dan waktu pembuka dari AniSkip. */
 object AniList {
-    private fun tanya(q: String, v: JSONObject): JSONObject {
+    /** Batas total per panggilan supaya jadwal dan tombol
+     *  lewati tidak menunggu tanpa ujung. */
+    private val klien by lazy {
+        Katalog.http.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
+    }
+
+    private suspend fun tanya(q: String, v: JSONObject): JSONObject {
         val badan = JSONObject().put("query", q).put("variables", v).toString()
             .toRequestBody("application/json".toMediaType())
         val req = Request.Builder().url("https://graphql.anilist.co").post(badan).build()
-        return Katalog.http.newCall(req).execute().use { r ->
+        return klien.newCall(req).batalBisa { r ->
             check(r.isSuccessful)
             JSONObject(r.body!!.string()).getJSONObject("data")
         }
@@ -25,7 +32,7 @@ object AniList {
     /** null bila gagal dimuat; waktu dalam detik epoch. */
     suspend fun jadwal(id: List<Int>, dari: Long, sampai: Long): List<Tayang>? =
         withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 val q = "query(\$p:Int,\$i:[Int],\$a:Int,\$b:Int){Page(page:\$p,perPage:50){" +
                     "pageInfo{hasNextPage} airingSchedules(mediaId_in:\$i,airingAt_greater:\$a," +
                     "airingAt_lesser:\$b,sort:TIME){mediaId episode airingAt}}}"
@@ -53,13 +60,13 @@ object AniList {
     suspend fun lewati(id: Int, episode: Int, durasiMs: Long):
         Pair<LongRange?, LongRange?> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 val mal = tanya("query(\$i:Int){Media(id:\$i){idMal}}", JSONObject().put("i", id))
                     .getJSONObject("Media").getInt("idMal")
                 val url = "https://api.aniskip.com/v2/skip-times/$mal/$episode" +
                     "?types[]=op&types[]=mixed-op&types[]=ed&types[]=mixed-ed" +
                     "&episodeLength=${durasiMs / 1000}"
-                Katalog.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                klien.newCall(Request.Builder().url(url).build()).batalBisa { r ->
                     val hasil = JSONObject(r.body!!.string()).getJSONArray("results")
                     var op: LongRange? = null
                     var ed: LongRange? = null

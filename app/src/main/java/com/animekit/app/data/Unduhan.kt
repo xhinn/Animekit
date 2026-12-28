@@ -1203,13 +1203,13 @@ object PengelolaUnduhan {
         // Poster pendamping supaya tab Unduhan tetap bergambar
         // tanpa jaringan.
         withContext(Dispatchers.IO) {
-            runCatching {
+            cobaBatal {
                 val alamat = item.poster.ifBlank { item.banner }
                 if (alamat.isNotBlank() &&
                     !berkasPoster(ctx, item).exists()) {
                     Katalog.http.newCall(
                         okhttp3.Request.Builder().url(alamat).build()
-                    ).execute().use { r ->
+                    ).batalBisa { r ->
                         if (r.isSuccessful) r.body?.bytes()?.let { isi ->
                             berkasPoster(ctx, item).writeBytes(isi)
                         }

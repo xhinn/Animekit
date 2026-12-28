@@ -101,21 +101,22 @@ object SinopsisPrefetch {
                 ambilBatch(batch)
                 synchronized(kunci) { berjalan.removeAll(batch.toSet()) }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             synchronized(kunci) { pengumpulJalan = false }
+            if (e is kotlinx.coroutines.CancellationException) throw e
         }
     }
 
-    private fun ambilBatch(batch: List<Int>) {
+    private suspend fun ambilBatch(batch: List<Int>) {
         val cepat = Katalog.http.newBuilder()
             .callTimeout(8, TimeUnit.SECONDS).build()
         for (basis in Katalog.urutanBasis()) {
-            val hasil = runCatching {
+            val hasil = cobaBatal {
                 cepat.newCall(Request.Builder()
                     .url("$basis/sinopsis?id=" +
                         batch.joinToString(",")).build())
-                    .execute().use { r ->
-                        if (!r.isSuccessful) return@use null
+                    .batalBisa { r ->
+                        if (!r.isSuccessful) return@batalBisa null
                         uraiSinopsisBatch(r.body?.string() ?: "", batch)
                     }
             }.getOrNull() ?: continue
