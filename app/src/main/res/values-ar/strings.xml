@@ -67,6 +67,8 @@
     <string name="hapus">حذف</string>
     <string name="putar">تشغيل</string>
     <string name="jeda">إيقاف مؤقت</string>
+    <string name="maju_10_detik">التقديم 10 ثوانٍ</string>
+    <string name="mundur_10_detik">الرجوع 10 ثوانٍ</string>
     <string name="lanjut">استئناف</string>
     <string name="ulang">إعادة المحاولة</string>
     <string name="putar_offline">تشغيل دون اتصال</string>
