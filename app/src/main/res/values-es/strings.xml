@@ -385,4 +385,21 @@
     <string name="berikutnya">Siguiente</string>
     <string name="episode_sebelumnya">Episodio anterior</string>
     <string name="notifikasi_kosong">Aún no hay notificaciones</string>
+    <string name="komentar_episode">Comentarios · Episodio %1$d  ›</string>
+    <string name="komentar_gagal_muat">No se pudieron cargar los comentarios. Inténtalo de nuevo.</string>
+    <string name="komentar_tunggu">Espera un momento antes de enviar de nuevo.</string>
+    <string name="komentar_tautan_dilarang">No se permiten enlaces.</string>
+    <string name="komentar_gagal_kirim">No se pudo enviar. Inténtalo de nuevo.</string>
+    <string name="komentar_teratas">Destacados</string>
+    <string name="komentar_pertama">Sé el primero en comentar.</string>
+    <string name="komentar_memuat">Cargando…</string>
+    <string name="komentar_spoiler_lihat">Spoiler · toca para ver</string>
+    <string name="komentar_balas">Responder</string>
+    <string name="komentar_laporan_terkirim">Informe enviado.</string>
+    <string name="komentar_laporan_gagal">No se pudo enviar el informe.</string>
+    <string name="komentar_blokir">Bloquear usuario</string>
+    <string name="komentar_masuk_dulu">Inicia sesión desde la pestaña Cuenta para comentar.</string>
+    <string name="komentar_spoiler">Spoiler</string>
+    <string name="komentar_membalas">Respondiendo a %1$s ✕</string>
+    <string name="komentar_tulis">Escribe un comentario…</string>
 </resources>

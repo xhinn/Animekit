@@ -387,4 +387,21 @@
     <string name="berikutnya">Berikutnya</string>
     <string name="episode_sebelumnya">Episode Sebelumnya</string>
     <string name="notifikasi_kosong">Belum ada notifikasi</string>
+    <string name="komentar_episode">Komentar · Episode %1$d  ›</string>
+    <string name="komentar_gagal_muat">Komentar gagal dimuat. Coba buka lagi.</string>
+    <string name="komentar_tunggu">Tunggu sebentar sebelum mengirim lagi.</string>
+    <string name="komentar_tautan_dilarang">Tautan tidak diizinkan.</string>
+    <string name="komentar_gagal_kirim">Gagal terkirim. Coba lagi.</string>
+    <string name="komentar_teratas">Teratas</string>
+    <string name="komentar_pertama">Jadilah yang pertama berkomentar.</string>
+    <string name="komentar_memuat">Memuat…</string>
+    <string name="komentar_spoiler_lihat">Spoiler · ketuk untuk melihat</string>
+    <string name="komentar_balas">Balas</string>
+    <string name="komentar_laporan_terkirim">Laporan terkirim.</string>
+    <string name="komentar_laporan_gagal">Laporan gagal.</string>
+    <string name="komentar_blokir">Blokir pengguna</string>
+    <string name="komentar_masuk_dulu">Masuk lewat tab Akun untuk berkomentar.</string>
+    <string name="komentar_spoiler">Spoiler</string>
+    <string name="komentar_membalas">Membalas %1$s ✕</string>
+    <string name="komentar_tulis">Tulis komentar…</string>
 </resources>

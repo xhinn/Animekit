@@ -385,4 +385,21 @@
     <string name="berikutnya">التالية</string>
     <string name="episode_sebelumnya">الحلقة السابقة</string>
     <string name="notifikasi_kosong">لا توجد إشعارات بعد</string>
+    <string name="komentar_episode">التعليقات · الحلقة %1$d  ›</string>
+    <string name="komentar_gagal_muat">تعذر تحميل التعليقات. حاول مجددًا.</string>
+    <string name="komentar_tunggu">انتظر قليلًا قبل الإرسال مجددًا.</string>
+    <string name="komentar_tautan_dilarang">الروابط غير مسموحة.</string>
+    <string name="komentar_gagal_kirim">تعذر الإرسال. حاول مجددًا.</string>
+    <string name="komentar_teratas">الأبرز</string>
+    <string name="komentar_pertama">كن أول من يعلّق.</string>
+    <string name="komentar_memuat">جارٍ التحميل…</string>
+    <string name="komentar_spoiler_lihat">حرق · اضغط للعرض</string>
+    <string name="komentar_balas">رد</string>
+    <string name="komentar_laporan_terkirim">تم إرسال البلاغ.</string>
+    <string name="komentar_laporan_gagal">تعذر إرسال البلاغ.</string>
+    <string name="komentar_blokir">حظر المستخدم</string>
+    <string name="komentar_masuk_dulu">سجّل الدخول من علامة الحساب للتعليق.</string>
+    <string name="komentar_spoiler">حرق</string>
+    <string name="komentar_membalas">الرد على %1$s ✕</string>
+    <string name="komentar_tulis">اكتب تعليقًا…</string>
 </resources>

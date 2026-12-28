@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.animekit.app.R
 import com.animekit.app.data.MasukGoogle
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,7 +37,7 @@ private val Abu = Color(0xFFABABAB)
 @Composable
 fun BarKomentar(idJudul: Int, episode: Int) {
     var buka by remember(idJudul, episode) { mutableStateOf(false) }
-    Text("Komentar · Episode $episode  ›", color = Putih,
+    Text(stringResource(R.string.komentar_episode, episode), color = Putih,
         fontWeight = FontWeight.Bold, fontSize = 14.sp,
         modifier = Modifier.fillMaxWidth().clickable { buka = true }
             .padding(horizontal = 16.dp, vertical = 14.dp))
@@ -59,7 +61,7 @@ private fun IsiKomentar(ruang: String) {
     DisposableEffect(ruang) {
         val dengar = koleksi.orderBy("waktu", Query.Direction.DESCENDING).limit(200)
             .addSnapshotListener { hasil, e ->
-                if (e != null) galat = "Komentar gagal dimuat. Coba buka lagi."
+                if (e != null) galat = ctx.getString(R.string.komentar_gagal_muat)
                 if (hasil != null) daftar = hasil.documents.map { d ->
                     Komen(d.id, d.getString("uid").orEmpty(),
                         d.getString("nama").orEmpty(), d.getString("teks").orEmpty(),
@@ -85,9 +87,9 @@ private fun IsiKomentar(ruang: String) {
         val kini = System.currentTimeMillis()
         galat = when {
             isi.isEmpty() -> return
-            kini - kirimTerakhir < 10_000 -> "Tunggu sebentar sebelum mengirim lagi."
+            kini - kirimTerakhir < 10_000 -> ctx.getString(R.string.komentar_tunggu)
             Regex("(https?://|www\\.)", RegexOption.IGNORE_CASE).containsMatchIn(isi) ->
-                "Tautan tidak diizinkan."
+                ctx.getString(R.string.komentar_tautan_dilarang)
             else -> ""
         }
         if (galat.isNotEmpty()) return
@@ -101,7 +103,7 @@ private fun IsiKomentar(ruang: String) {
             .addOnFailureListener {
                 // Teks dikembalikan supaya bisa dicoba lagi.
                 teks = isi; balas = indukKirim; spoiler = spoilerKirim
-                galat = "Gagal terkirim. Coba lagi."
+                galat = ctx.getString(R.string.komentar_gagal_kirim)
             }
     }
 
@@ -113,16 +115,16 @@ private fun IsiKomentar(ruang: String) {
 
     Column(Modifier.fillMaxHeight(0.85f).padding(horizontal = 16.dp).imePadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Komentar (${tampil.size})", color = Putih, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.komentar_jumlah, tampil.size), color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 16.sp, modifier = Modifier.weight(1f))
             TextButton({ teratas = true }) {
-                Text("Teratas", color = if (teratas) BiruLangit else Abu) }
+                Text(stringResource(R.string.komentar_teratas), color = if (teratas) BiruLangit else Abu) }
             TextButton({ teratas = false }) {
-                Text("Terbaru", color = if (teratas) Abu else BiruLangit) }
+                Text(stringResource(R.string.urut_terbaru), color = if (teratas) Abu else BiruLangit) }
         }
         LazyColumn(Modifier.weight(1f)) {
             if (urut.isEmpty()) item {
-                Text(if (daftar == null) "Memuat…" else "Jadilah yang pertama berkomentar.",
+                Text(if (daftar == null) stringResource(R.string.komentar_memuat) else stringResource(R.string.komentar_pertama),
                     color = Abu, modifier = Modifier.padding(vertical = 24.dp))
             }
             items(urut, key = { it.id }) { k ->
@@ -133,7 +135,7 @@ private fun IsiKomentar(ruang: String) {
                     start = if (k.induk.isEmpty()) 0.dp else 32.dp, top = 10.dp)) {
                     Text(k.nama + " · " + DateUtils.getRelativeTimeSpanString(k.waktu),
                         color = Abu, fontSize = 12.sp)
-                    if (k.spoiler && !lihat) Text("Spoiler · ketuk untuk melihat", color = Abu,
+                    if (k.spoiler && !lihat) Text(stringResource(R.string.komentar_spoiler_lihat), color = Abu,
                         modifier = Modifier.padding(top = 4.dp)
                             .clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A2A2A))
                             .clickable { lihat = true }.padding(12.dp, 8.dp))
@@ -151,22 +153,22 @@ private fun IsiKomentar(ruang: String) {
                         if (uid != null) TextButton({
                             balas = if (k.induk.isEmpty()) k
                             else utama.firstOrNull { it.id == k.induk }
-                        }) { Text("Balas", color = Abu) }
+                        }) { Text(stringResource(R.string.komentar_balas), color = Abu) }
                         if (uid != null) Box {
                             TextButton({ menu = true }) { Text("⋯", color = Abu) }
                             DropdownMenu(menu, { menu = false }) {
-                                if (uid == k.uid) DropdownMenuItem({ Text("Hapus") }, {
+                                if (uid == k.uid) DropdownMenuItem({ Text(stringResource(R.string.hapus)) }, {
                                     menu = false; koleksi.document(k.id).delete() })
                                 else {
-                                    DropdownMenuItem({ Text("Laporkan") }, {
+                                    DropdownMenuItem({ Text(stringResource(R.string.laporkan)) }, {
                                         menu = false
                                         db.collection("laporan").add(mapOf("uid" to uid,
                                             "ruang" to ruang, "komentar" to k.id,
                                             "waktu" to FieldValue.serverTimestamp()))
-                                            .addOnSuccessListener { galat = "Laporan terkirim." }
-                                            .addOnFailureListener { galat = "Laporan gagal." }
+                                            .addOnSuccessListener { galat = ctx.getString(R.string.komentar_laporan_terkirim) }
+                                            .addOnFailureListener { galat = ctx.getString(R.string.komentar_laporan_gagal) }
                                     })
-                                    DropdownMenuItem({ Text("Blokir pengguna") }, {
+                                    DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
                                         menu = false; blokir = blokir + k.uid
                                         prefs.edit().putStringSet("blokir", blokir).apply()
                                     })
@@ -178,18 +180,18 @@ private fun IsiKomentar(ruang: String) {
             }
         }
         if (galat.isNotEmpty()) Text(galat, color = BiruLangit, fontSize = 12.sp)
-        if (profil == null) Text("Masuk lewat tab Akun untuk berkomentar.", color = Abu,
+        if (profil == null) Text(stringResource(R.string.komentar_masuk_dulu), color = Abu,
             modifier = Modifier.padding(vertical = 16.dp))
         else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(spoiler, { spoiler = it })
-                Text("Spoiler", color = Abu, fontSize = 13.sp)
-                balas?.let { b -> TextButton({ balas = null }) { Text("Membalas ${b.nama} ✕") } }
+                Text(stringResource(R.string.komentar_spoiler), color = Abu, fontSize = 13.sp)
+                balas?.let { b -> TextButton({ balas = null }) { Text(stringResource(R.string.komentar_membalas, b.nama)) } }
             }
             OutlinedTextField(teks, { teks = it.take(500) },
                 Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                placeholder = { Text("Tulis komentar…") }, maxLines = 4,
-                trailingIcon = { TextButton({ kirim() }) { Text("Kirim", color = BiruLangit) } })
+                placeholder = { Text(stringResource(R.string.komentar_tulis)) }, maxLines = 4,
+                trailingIcon = { TextButton({ kirim() }) { Text(stringResource(R.string.kirim), color = BiruLangit) } })
         }
     }
 }

@@ -385,4 +385,21 @@
     <string name="berikutnya">下一集</string>
     <string name="episode_sebelumnya">上一集</string>
     <string name="notifikasi_kosong">暂无通知</string>
+    <string name="komentar_episode">评论 · 第%1$d集  ›</string>
+    <string name="komentar_gagal_muat">评论加载失败，请重试。</string>
+    <string name="komentar_tunggu">请稍等再发送。</string>
+    <string name="komentar_tautan_dilarang">不允许发送链接。</string>
+    <string name="komentar_gagal_kirim">发送失败，请重试。</string>
+    <string name="komentar_teratas">热门</string>
+    <string name="komentar_pertama">来发表第一条评论吧。</string>
+    <string name="komentar_memuat">加载中…</string>
+    <string name="komentar_spoiler_lihat">剧透 · 点按查看</string>
+    <string name="komentar_balas">回复</string>
+    <string name="komentar_laporan_terkirim">举报已发送。</string>
+    <string name="komentar_laporan_gagal">举报失败。</string>
+    <string name="komentar_blokir">屏蔽用户</string>
+    <string name="komentar_masuk_dulu">请在账号页登录后评论。</string>
+    <string name="komentar_spoiler">剧透</string>
+    <string name="komentar_membalas">正在回复 %1$s ✕</string>
+    <string name="komentar_tulis">写评论…</string>
 </resources>
