@@ -68,6 +68,8 @@
     <string name="hapus">Hapus</string>
     <string name="putar">Putar</string>
     <string name="jeda">Jeda</string>
+    <string name="maju_10_detik">Maju 10 detik</string>
+    <string name="mundur_10_detik">Mundur 10 detik</string>
     <string name="lanjut">Lanjut</string>
     <string name="ulang">Ulang</string>
     <string name="putar_offline">Putar Offline</string>
