@@ -67,6 +67,8 @@
     <string name="hapus">Supprimer</string>
     <string name="putar">Lire</string>
     <string name="jeda">Pause</string>
+    <string name="maju_10_detik">Avancer de 10 secondes</string>
+    <string name="mundur_10_detik">Reculer de 10 secondes</string>
     <string name="lanjut">Reprendre</string>
     <string name="ulang">Réessayer</string>
     <string name="putar_offline">Lire hors ligne</string>
