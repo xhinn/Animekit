@@ -22,7 +22,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
-private val Kartu = Color(0xFF1C1C1E)
+private val KartuLembar = Color(0xFF1C1C1E)
 
 /** Pengganti AlertDialog, gaya sama dengan lembar keluar akun:
  *  kartu melayang di bawah, tombol batal di kartu terpisah. */
@@ -40,7 +40,7 @@ fun LembarDialog(
         SideEffect { jendela?.setGravity(Gravity.BOTTOM) }
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Column(Modifier.weight(1f, fill = false).fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp)).background(Kartu),
+                .clip(RoundedCornerShape(20.dp)).background(KartuLembar),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     val dasar = LocalTextStyle.current.copy(textAlign = TextAlign.Center)
@@ -64,7 +64,7 @@ fun LembarDialog(
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(20.dp)).background(Kartu),
+                .clip(RoundedCornerShape(20.dp)).background(KartuLembar),
                 propagateMinConstraints = true) {
                 (dismissButton ?: confirmButton)()
             }
