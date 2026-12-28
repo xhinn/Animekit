@@ -67,6 +67,8 @@
     <string name="hapus">Excluir</string>
     <string name="putar">Reproduzir</string>
     <string name="jeda">Pausar</string>
+    <string name="maju_10_detik">Avançar 10 segundos</string>
+    <string name="mundur_10_detik">Voltar 10 segundos</string>
     <string name="lanjut">Continuar</string>
     <string name="ulang">Repetir</string>
     <string name="putar_offline">Reproduzir offline</string>
