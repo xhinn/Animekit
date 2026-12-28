@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">Anmeldung fehlgeschlagen. Erneut versuchen</string>
     <string name="masuk_google_jaringan">Verbindung prüfen und erneut versuchen</string>
     <string name="masuk_google_konfigurasi">Google-Anmeldung nicht verfügbar</string>
+    <string name="ganti_akun">Konto wechseln</string>
     <string name="keluar_akun">Abmelden</string>
     <string name="keluar_akun_judul">Abmelden?</string>
     <string name="keluar_akun_ket">Daten auf diesem Handy bleiben erhalten</string>

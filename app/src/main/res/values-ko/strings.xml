@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">로그인 실패. 다시 시도하세요</string>
     <string name="masuk_google_jaringan">연결을 확인하고 다시 시도하세요</string>
     <string name="masuk_google_konfigurasi">Google 로그인을 사용할 수 없습니다</string>
+    <string name="ganti_akun">계정 전환</string>
     <string name="keluar_akun">로그아웃</string>
     <string name="keluar_akun_judul">로그아웃하시겠습니까?</string>
     <string name="keluar_akun_ket">이 기기의 데이터는 유지됩니다</string>

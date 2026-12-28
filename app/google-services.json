@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "894104437869",
+    "project_id": "animekit-4e45b",
+    "storage_bucket": "animekit-4e45b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:894104437869:android:ba1df8e2c6963eaa2feb64",
+        "android_client_info": {
+          "package_name": "com.animekit.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "894104437869-a03p0t6dut27i9pde1bbc5d1uiahn15j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.animekit.app",
+            "certificate_hash": "95ecbda9ddb9cc8fb82c3bea7b0c74282895db3a"
+          }
+        },
+        {
+          "client_id": "894104437869-j53tvjn4364dirieu0g1mmcueicq5lrm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDqvZjo4UtMV3s4rI-WcXa_wcs3-qo3aB4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "894104437869-j53tvjn4364dirieu0g1mmcueicq5lrm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

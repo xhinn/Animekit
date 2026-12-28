@@ -15,11 +15,11 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.animekit.app.R
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -87,32 +87,14 @@ fun profilTampil(
 
 /**
  * Masuk Google satu ketuk lewat Credential Manager, lalu token ID
- * ditukar menjadi sesi persisten. Konfigurasi di bawah adalah
- * konfigurasi publik proyek existing, bukan kunci privat.
- *
- * Catatan operator: aplikasi Android paket Animekit dan sidik jari
- * keystore kiriman belum ada di berkas konfigurasi existing, jadi
- * ID aplikasi lama dipakai sementara. Sesudah aplikasi Animekit
- * didaftarkan di konsol, ganti inisialisasi manual ini dengan
- * berkas konfigurasi baru dan plugin resminya.
+ * ditukar menjadi sesi persisten. Konfigurasi Firebase Animekit
+ * dibaca otomatis dari google-services.json oleh plugin resmi.
  */
 object MasukGoogle {
-    private const val ID_KLIEN_WEB = "922679004228-n20qjo6p42qb6e67576a1g8u8156s40s.apps.googleusercontent.com"
-    private const val ID_APLIKASI = "1:922679004228:android:1cec1f3495fa83ac17c011"
-    private const val KUNCI_API = "AIzaSyBcGA4wx8ebOvHg05SRSI4tj0iw0EnoljM"
-    private const val PROYEK = "anime-id-login"
-
     fun pastikan(ctx: Context) {
         val aplikasi = ctx.applicationContext
         if (FirebaseApp.getApps(aplikasi).isEmpty()) {
-            FirebaseApp.initializeApp(
-                aplikasi,
-                FirebaseOptions.Builder()
-                    .setApplicationId(ID_APLIKASI)
-                    .setApiKey(KUNCI_API)
-                    .setProjectId(PROYEK)
-                    .build(),
-            )
+            FirebaseApp.initializeApp(aplikasi)
         }
     }
 
@@ -177,11 +159,12 @@ object MasukGoogle {
             GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(true)
                 .setAutoSelectEnabled(true)
-                .setServerClientId(ID_KLIEN_WEB)
+                .setServerClientId(ctx.getString(R.string.default_web_client_id))
                 .setNonce(nonce())
                 .build()
         } else {
-            GetSignInWithGoogleOption.Builder(ID_KLIEN_WEB)
+            GetSignInWithGoogleOption.Builder(
+                ctx.getString(R.string.default_web_client_id))
                 .setNonce(nonce())
                 .build()
         }
@@ -278,6 +261,14 @@ object MasukGoogle {
             e,
         )
     }
+
+    /**
+     * Ganti akun lewat pemilih akun resmi tanpa auto-select.
+     * Sesi lama tidak dihapus lebih dulu, jadi batal atau gagal
+     * memilih akun tidak mengeluarkan pengguna dari sesi lama.
+     */
+    suspend fun gantiAkun(ctx: Context): ProfilAkun =
+        tukarToken(ctx, ambilKredensialCadangan(ctx))
 
     suspend fun keluar(ctx: Context) {
         runCatching { auth(ctx).signOut() }

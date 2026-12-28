@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">Error al iniciar sesión. Reintenta</string>
     <string name="masuk_google_jaringan">Revisa tu conexión e inténtalo de nuevo</string>
     <string name="masuk_google_konfigurasi">Inicio con Google no disponible</string>
+    <string name="ganti_akun">Cambiar cuenta</string>
     <string name="keluar_akun">Cerrar sesión</string>
     <string name="keluar_akun_judul">¿Cerrar sesión?</string>
     <string name="keluar_akun_ket">Los datos de este teléfono se conservan</string>

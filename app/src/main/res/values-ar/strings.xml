@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">تعذّر تسجيل الدخول. حاول مجددًا</string>
     <string name="masuk_google_jaringan">تحقق من الاتصال وحاول مجددًا</string>
     <string name="masuk_google_konfigurasi">تسجيل الدخول بـ Google غير متاح</string>
+    <string name="ganti_akun">تبديل الحساب</string>
     <string name="keluar_akun">تسجيل الخروج</string>
     <string name="keluar_akun_judul">تسجيل الخروج؟</string>
     <string name="keluar_akun_ket">تبقى البيانات على هذا الهاتف</string>

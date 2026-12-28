@@ -365,6 +365,7 @@
     <string name="masuk_google_gagal">Gagal masuk. Coba lagi</string>
     <string name="masuk_google_jaringan">Periksa koneksi, lalu coba lagi</string>
     <string name="masuk_google_konfigurasi">Masuk Google belum tersedia</string>
+    <string name="ganti_akun">Ganti akun</string>
     <string name="keluar_akun">Keluar</string>
     <string name="keluar_akun_judul">Keluar dari akun?</string>
     <string name="keluar_akun_ket">Data di HP ini tetap tersimpan</string>

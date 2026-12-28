@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">साइन-इन विफल। फिर कोशिश करें</string>
     <string name="masuk_google_jaringan">कनेक्शन जाँचकर फिर कोशिश करें</string>
     <string name="masuk_google_konfigurasi">Google साइन-इन उपलब्ध नहीं</string>
+    <string name="ganti_akun">खाता बदलें</string>
     <string name="keluar_akun">साइन आउट</string>
     <string name="keluar_akun_judul">साइन आउट करें?</string>
     <string name="keluar_akun_ket">इस फ़ोन का डेटा बना रहेगा</string>

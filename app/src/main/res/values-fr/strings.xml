@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">Échec de la connexion. Réessayez</string>
     <string name="masuk_google_jaringan">Vérifiez la connexion et réessayez</string>
     <string name="masuk_google_konfigurasi">Connexion Google indisponible</string>
+    <string name="ganti_akun">Changer de compte</string>
     <string name="keluar_akun">Se déconnecter</string>
     <string name="keluar_akun_judul">Se déconnecter ?</string>
     <string name="keluar_akun_ket">Les données de ce téléphone sont conservées</string>

@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">登录失败，请重试</string>
     <string name="masuk_google_jaringan">请检查网络后重试</string>
     <string name="masuk_google_konfigurasi">Google 登录不可用</string>
+    <string name="ganti_akun">切换账号</string>
     <string name="keluar_akun">退出登录</string>
     <string name="keluar_akun_judul">退出登录？</string>
     <string name="keluar_akun_ket">本机数据会保留</string>

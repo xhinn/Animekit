@@ -364,6 +364,7 @@
     <string name="masuk_google_gagal">Falha no login. Tente novamente</string>
     <string name="masuk_google_jaringan">Verifique a conexão e tente novamente</string>
     <string name="masuk_google_konfigurasi">Login do Google indisponível</string>
+    <string name="ganti_akun">Trocar conta</string>
     <string name="keluar_akun">Sair</string>
     <string name="keluar_akun_judul">Sair da conta?</string>
     <string name="keluar_akun_ket">Os dados neste telefone são mantidos</string>
