@@ -52,7 +52,7 @@
     <string name="nilai">評価</string>
     <string name="bagikan">共有</string>
     <string name="kecepatan_putar">再生速度</string>
-    <string name="lewati_intro_outro">OP/EDをスキップ</string>
+    <string name="lewati_intro_outro">OPとEDをスキップ</string>
     <string name="putar_episode_berikut">自動再生</string>
     <string name="kirim_masukan">フィードバックを送る</string>
     <string name="audio_subtitel">音声と字幕</string>
@@ -187,7 +187,6 @@
     <string name="tutup">閉じる</string>
     <string name="tentang_isi">インドネシア語字幕のアニメとドンファ</string>
     <string name="putar_otomatis_berikut">自動再生</string>
-    <string name="lewati_pembuka_otomatis">OP/EDをスキップ</string>
     <string name="unduh_wifi_saja_judul">Wi-Fi接続時のみダウンロード</string>
     <string name="kualitas_unduhan_bawaan">ダウンロード画質</string>
     <string name="batas_kualitas_otomatis">画質</string>
@@ -237,8 +236,8 @@
     <string name="belum_ada_komentar">まだコメントがありません</string>
     <string name="tulis_komentar">コメントを書く</string>
     <string name="kirim">送信</string>
-    <string name="lewati_intro">イントロをスキップ</string>
-    <string name="lewati_outro">アウトロをスキップ</string>
+    <string name="lewati_intro">OPをスキップ</string>
+    <string name="lewati_outro">EDをスキップ</string>
     <string name="buka_kunci">ロック解除</string>
     <string name="episode_berikutnya">次のエピソード</string>
     <string name="episode_berikut_dalam">次のエピソードまで%1$d秒</string>

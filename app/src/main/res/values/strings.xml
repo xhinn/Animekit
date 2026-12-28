@@ -53,7 +53,7 @@
     <string name="nilai">Nilai</string>
     <string name="bagikan">Bagikan</string>
     <string name="kecepatan_putar">Kecepatan Pemutaran</string>
-    <string name="lewati_intro_outro">Lewati Intro &amp; Outro</string>
+    <string name="lewati_intro_outro">Lewati Opening &amp; Ending</string>
     <string name="putar_episode_berikut">Putar Otomatis</string>
     <string name="kirim_masukan">Kirim Masukan</string>
     <string name="audio_subtitel">Audio &amp; Subtitel</string>
@@ -188,7 +188,6 @@
     <string name="tutup">Tutup</string>
     <string name="tentang_isi">Anime dan donghua sub Indonesia</string>
     <string name="putar_otomatis_berikut">Putar Otomatis</string>
-    <string name="lewati_pembuka_otomatis">Lewati Intro &amp; Outro</string>
     <string name="unduh_wifi_saja_judul">Unduh Hanya Lewat Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">Kualitas Unduhan</string>
     <string name="batas_kualitas_otomatis">Kualitas Video</string>
@@ -238,8 +237,8 @@
     <string name="belum_ada_komentar">Belum ada komentar</string>
     <string name="tulis_komentar">Tulis Komentar</string>
     <string name="kirim">Kirim</string>
-    <string name="lewati_intro">Lewati Intro</string>
-    <string name="lewati_outro">Lewati Outro</string>
+    <string name="lewati_intro">Lewati Opening</string>
+    <string name="lewati_outro">Lewati Ending</string>
     <string name="buka_kunci">Buka Kunci</string>
     <string name="episode_berikutnya">Episode Berikutnya</string>
     <string name="episode_berikut_dalam">Episode berikutnya dalam %1$d detik</string>

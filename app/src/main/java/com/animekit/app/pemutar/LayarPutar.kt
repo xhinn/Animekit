@@ -430,8 +430,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var sudahLewatiPenutup by remember(judul.id, episode) { mutableStateOf(false) }
     LaunchedEffect(judul.id, episode, durasi > 0) {
         if (durasi > 0) {
-            val (op, ed) = AniList.lewati(judul.id, episode, durasi)
-            pembuka = op; penutup = ed
+            // Gagal jaringan dicoba lagi, tidak menyerah sekali.
+            for (jeda in longArrayOf(0, 5_000, 20_000)) {
+                delay(jeda)
+                val (op, ed) = AniList.lewati(judul.id, episode, durasi)
+                pembuka = op; penutup = ed
+                if (op != null || ed != null) break
+            }
         }
     }
     // Cubit pola REA: membesar = cover (penuh), mengecil = contain (pas).
@@ -2170,9 +2175,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
                 .pointerInput(gesturHidup, durasi) {
                     detectTapGestures(
-                        onTap = { if (panel) panel = false else tampil = !tampil; ketukan++ },
+                        // Sisa ketukan beruntun sesudah lompat tidak
+                        // menyembunyikan kontrol.
+                        onTap = { if (panel) panel = false
+                            else tampil = seekArah != 0 || !tampil
+                            ketukan++ },
                         onDoubleTap = { titik ->
                             if (!gesturHidup) return@detectTapGestures
+                            tampil = true // kontrol tetap utuh
                             val arah = if (titik.x >= size.width / 2) 1 else -1
                             val kini = player.currentPosition
                             val d = player.duration
@@ -2316,16 +2326,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (!terkunci && !layarBerikut) rentangLewati?.let { (r, label, _) ->
                 var lewatiTampil by remember(r, label) { mutableStateOf(true) }
                 LaunchedEffect(r, label) { delay(10_000); lewatiTampil = false }
-                if (lewatiTampil) {
+                if (lewatiTampil || kontrolTampil) {
                     val bawahLewati by animateDpAsState(
-                        if (layarPenuh) 16.dp else if (kontrolTampil) uk.lewatiBawah else 16.dp, // REA bottom 16 tetap
+                        if (!kontrolTampil) 16.dp
+                        // Lanskap: di atas tombol Episode Berikutnya.
+                        else if (layarPenuh && judul.episodeSesudah(episode) != null) 120.dp
+                        else uk.lewatiBawah,
                         tween(220), label = "lewati")
                     Text(ctx.getString(if (label == "intro")
                         com.animekit.app.R.string.lewati_intro
                         else com.animekit.app.R.string.lewati_outro),
                         Modifier.align(Alignment.BottomEnd)
                         .padding(end = 16.dp, bottom = bawahLewati)
-                        .background(Color(0x66000000)) // REA hitam 40%
+                        .clip(CircleShape)
                         .border(1.dp, Putih, CircleShape)
                         .clickable { player.seekTo(r.last) }
                         .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),

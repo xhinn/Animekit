@@ -52,7 +52,7 @@
     <string name="nilai">평가</string>
     <string name="bagikan">공유</string>
     <string name="kecepatan_putar">재생 속도</string>
-    <string name="lewati_intro_outro">오프닝/엔딩 건너뛰기</string>
+    <string name="lewati_intro_outro">오프닝·엔딩 건너뛰기</string>
     <string name="putar_episode_berikut">자동 재생</string>
     <string name="kirim_masukan">의견 보내기</string>
     <string name="audio_subtitel">오디오 및 자막</string>
@@ -187,7 +187,6 @@
     <string name="tutup">닫기</string>
     <string name="tentang_isi">인도네시아어 자막 애니와 둥화</string>
     <string name="putar_otomatis_berikut">자동 재생</string>
-    <string name="lewati_pembuka_otomatis">오프닝/엔딩 건너뛰기</string>
     <string name="unduh_wifi_saja_judul">Wi-Fi에서만 다운로드</string>
     <string name="kualitas_unduhan_bawaan">다운로드 화질</string>
     <string name="batas_kualitas_otomatis">동영상 화질</string>
@@ -237,8 +236,8 @@
     <string name="belum_ada_komentar">아직 댓글이 없습니다</string>
     <string name="tulis_komentar">댓글 쓰기</string>
     <string name="kirim">보내기</string>
-    <string name="lewati_intro">인트로 건너뛰기</string>
-    <string name="lewati_outro">아웃트로 건너뛰기</string>
+    <string name="lewati_intro">오프닝 건너뛰기</string>
+    <string name="lewati_outro">엔딩 건너뛰기</string>
     <string name="buka_kunci">잠금 해제</string>
     <string name="episode_berikutnya">다음 에피소드</string>
     <string name="episode_berikut_dalam">다음 에피소드까지 %1$d초</string>

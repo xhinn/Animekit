@@ -187,7 +187,6 @@
     <string name="tutup">Fechar</string>
     <string name="tentang_isi">Anime e donghua com legendas em indonésio</string>
     <string name="putar_otomatis_berikut">Reprodução automática</string>
-    <string name="lewati_pembuka_otomatis">Pular abertura e encerramento</string>
     <string name="unduh_wifi_saja_judul">Baixar apenas por Wi-Fi</string>
     <string name="kualitas_unduhan_bawaan">Qualidade de download</string>
     <string name="batas_kualitas_otomatis">Qualidade do vídeo</string>
@@ -237,8 +236,8 @@
     <string name="belum_ada_komentar">Ainda não há comentários</string>
     <string name="tulis_komentar">Escreva um comentário</string>
     <string name="kirim">Enviar</string>
-    <string name="lewati_intro">Pular intro</string>
-    <string name="lewati_outro">Pular outro</string>
+    <string name="lewati_intro">Pular abertura</string>
+    <string name="lewati_outro">Pular encerramento</string>
     <string name="buka_kunci">Desbloquear</string>
     <string name="episode_berikutnya">Próximo episódio</string>
     <string name="episode_berikut_dalam">Próximo episódio em %1$d segundos</string>

@@ -53,7 +53,7 @@
     <string name="nilai">Rate</string>
     <string name="bagikan">Share</string>
     <string name="kecepatan_putar">Playback Speed</string>
-    <string name="lewati_intro_outro">Skip Intro &amp; Outro</string>
+    <string name="lewati_intro_outro">Skip Opening &amp; Ending</string>
     <string name="putar_episode_berikut">Auto-play</string>
     <string name="kirim_masukan">Send Feedback</string>
     <string name="audio_subtitel">Audio &amp; Subtitles</string>
@@ -188,7 +188,6 @@
     <string name="tutup">Close</string>
     <string name="tentang_isi">Anime and donghua with Indonesian subtitles</string>
     <string name="putar_otomatis_berikut">Auto-play</string>
-    <string name="lewati_pembuka_otomatis">Skip Intro &amp; Outro</string>
     <string name="unduh_wifi_saja_judul">Download Over Wi-Fi Only</string>
     <string name="kualitas_unduhan_bawaan">Download Quality</string>
     <string name="batas_kualitas_otomatis">Video Quality</string>
@@ -238,8 +237,8 @@
     <string name="belum_ada_komentar">No comments yet</string>
     <string name="tulis_komentar">Write a comment</string>
     <string name="kirim">Send</string>
-    <string name="lewati_intro">Skip Intro</string>
-    <string name="lewati_outro">Skip Outro</string>
+    <string name="lewati_intro">Skip Opening</string>
+    <string name="lewati_outro">Skip Ending</string>
     <string name="buka_kunci">Unlock</string>
     <string name="episode_berikutnya">Next Episode</string>
     <string name="episode_berikut_dalam">Next episode in %1$d seconds</string>

@@ -52,7 +52,7 @@
     <string name="nilai">रेटिंग दें</string>
     <string name="bagikan">साझा करें</string>
     <string name="kecepatan_putar">प्लेबैक गति</string>
-    <string name="lewati_intro_outro">इंट्रो/आउट्रो छोड़ें</string>
+    <string name="lewati_intro_outro">ओपनिंग और एंडिंग छोड़ें</string>
     <string name="putar_episode_berikut">ऑटो प्ले</string>
     <string name="kirim_masukan">प्रतिक्रिया भेजें</string>
     <string name="audio_subtitel">ऑडियो और उपशीर्षक</string>
@@ -187,7 +187,6 @@
     <string name="tutup">बंद करें</string>
     <string name="tentang_isi">इंडोनेशियाई सबटाइटल वाले एनीमे और डोंगहुआ</string>
     <string name="putar_otomatis_berikut">ऑटो प्ले</string>
-    <string name="lewati_pembuka_otomatis">इंट्रो/आउट्रो छोड़ें</string>
     <string name="unduh_wifi_saja_judul">केवल Wi-Fi पर डाउनलोड करें</string>
     <string name="kualitas_unduhan_bawaan">डाउनलोड गुणवत्ता</string>
     <string name="batas_kualitas_otomatis">वीडियो क्वालिटी</string>
@@ -237,8 +236,8 @@
     <string name="belum_ada_komentar">अभी कोई टिप्पणी नहीं</string>
     <string name="tulis_komentar">टिप्पणी लिखें</string>
     <string name="kirim">भेजें</string>
-    <string name="lewati_intro">इंट्रो छोड़ें</string>
-    <string name="lewati_outro">आउट्रो छोड़ें</string>
+    <string name="lewati_intro">ओपनिंग छोड़ें</string>
+    <string name="lewati_outro">एंडिंग छोड़ें</string>
     <string name="buka_kunci">अनलॉक करें</string>
     <string name="episode_berikutnya">अगला एपिसोड</string>
     <string name="episode_berikut_dalam">अगला एपिसोड %1$d सेकंड में</string>

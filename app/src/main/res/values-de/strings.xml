@@ -52,7 +52,7 @@
     <string name="nilai">Bewerten</string>
     <string name="bagikan">Teilen</string>
     <string name="kecepatan_putar">Wiedergabegeschwindigkeit</string>
-    <string name="lewati_intro_outro">Intro/Outro überspringen</string>
+    <string name="lewati_intro_outro">Opening &amp; Ending überspringen</string>
     <string name="putar_episode_berikut">Automatisch abspielen</string>
     <string name="kirim_masukan">Feedback senden</string>
     <string name="audio_subtitel">Audio und Untertitel</string>
@@ -187,7 +187,6 @@
     <string name="tutup">Schließen</string>
     <string name="tentang_isi">Anime und Donghua mit indonesischen Untertiteln</string>
     <string name="putar_otomatis_berikut">Automatisch abspielen</string>
-    <string name="lewati_pembuka_otomatis">Intro/Outro überspringen</string>
     <string name="unduh_wifi_saja_judul">Nur über WLAN herunterladen</string>
     <string name="kualitas_unduhan_bawaan">Downloadqualität</string>
     <string name="batas_kualitas_otomatis">Videoqualität</string>
@@ -237,8 +236,8 @@
     <string name="belum_ada_komentar">Noch keine Kommentare</string>
     <string name="tulis_komentar">Kommentar schreiben</string>
     <string name="kirim">Senden</string>
-    <string name="lewati_intro">Intro überspringen</string>
-    <string name="lewati_outro">Outro überspringen</string>
+    <string name="lewati_intro">Opening überspringen</string>
+    <string name="lewati_outro">Ending überspringen</string>
     <string name="buka_kunci">Entsperren</string>
     <string name="episode_berikutnya">Nächste Episode</string>
     <string name="episode_berikut_dalam">Nächste Episode in %1$d Sekunden</string>
