@@ -67,6 +67,8 @@
     <string name="hapus">削除</string>
     <string name="putar">再生</string>
     <string name="jeda">一時停止</string>
+    <string name="maju_10_detik">10秒進む</string>
+    <string name="mundur_10_detik">10秒戻る</string>
     <string name="lanjut">再開</string>
     <string name="ulang">再試行</string>
     <string name="putar_offline">オフライン再生</string>
