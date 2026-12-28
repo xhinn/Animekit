@@ -402,5 +402,5 @@
     <string name="komentar_membalas">Réponse à %1$s ✕</string>
     <string name="komentar_tulis">Écrire un commentaire…</string>
     <string name="belum_ada_notifikasi">Aucune notification</string>
-    <string name="belum_ada_notifikasi_ket">Les nouveaux épisodes de Ma liste apparaîtront ici.</string>
+    <string name="belum_ada_notifikasi_ket">Les nouveaux épisodes de Ma liste apparaîtront ici</string>
 </resources>

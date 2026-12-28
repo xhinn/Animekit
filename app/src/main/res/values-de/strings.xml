@@ -402,5 +402,5 @@
     <string name="komentar_membalas">Antwort an %1$s ✕</string>
     <string name="komentar_tulis">Kommentar schreiben…</string>
     <string name="belum_ada_notifikasi">Noch keine Benachrichtigungen</string>
-    <string name="belum_ada_notifikasi_ket">Neue Folgen aus Meine Liste erscheinen hier.</string>
+    <string name="belum_ada_notifikasi_ket">Neue Folgen aus Meine Liste erscheinen hier</string>
 </resources>

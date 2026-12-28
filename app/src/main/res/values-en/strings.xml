@@ -403,5 +403,5 @@
     <string name="komentar_membalas">Replying to %1$s ✕</string>
     <string name="komentar_tulis">Write a comment…</string>
     <string name="belum_ada_notifikasi">No notifications yet</string>
-    <string name="belum_ada_notifikasi_ket">New episodes from My List will appear here.</string>
+    <string name="belum_ada_notifikasi_ket">New episodes from My List will appear here</string>
 </resources>

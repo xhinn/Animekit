@@ -402,5 +402,5 @@
     <string name="komentar_membalas">الرد على %1$s ✕</string>
     <string name="komentar_tulis">اكتب تعليقًا…</string>
     <string name="belum_ada_notifikasi">لا توجد إشعارات بعد</string>
-    <string name="belum_ada_notifikasi_ket">ستظهر هنا الحلقات الجديدة من قائمتي.</string>
+    <string name="belum_ada_notifikasi_ket">ستظهر هنا الحلقات الجديدة من قائمتي</string>
 </resources>

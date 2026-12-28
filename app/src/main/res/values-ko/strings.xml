@@ -402,5 +402,5 @@
     <string name="komentar_membalas">%1$s님에게 답글 중 ✕</string>
     <string name="komentar_tulis">댓글 쓰기…</string>
     <string name="belum_ada_notifikasi">아직 알림이 없습니다</string>
-    <string name="belum_ada_notifikasi_ket">내 목록의 새 에피소드가 여기에 표시됩니다.</string>
+    <string name="belum_ada_notifikasi_ket">내 목록의 새 에피소드가 여기에 표시됩니다</string>
 </resources>
