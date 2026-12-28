@@ -360,6 +360,23 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             else -> tab = 0
         }
     }
+    // Di Beranda: tekan kembali dua kali dalam 2 detik untuk keluar.
+    // Selama menunggu, penangan ini mati sehingga tekan kedua
+    // diteruskan ke sistem.
+    var siapKeluar by remember { mutableStateOf(false) }
+    val pesanKeluar = androidx.compose.ui.res.stringResource(
+        com.animekit.app.R.string.tekan_lagi_keluar)
+    BackHandler(putar == null && detail == null && tab == 0 && !siapKeluar) {
+        siapKeluar = true
+        android.widget.Toast.makeText(ctx, pesanKeluar,
+            android.widget.Toast.LENGTH_SHORT).show()
+    }
+    LaunchedEffect(siapKeluar) {
+        if (siapKeluar) {
+            kotlinx.coroutines.delay(2000)
+            siapKeluar = false
+        }
+    }
     LaunchedEffect(putar, detail, tab) {
         com.animekit.app.data.LaporanGalat.jejak("layar: pemutar=${putar?.let { "id${it.first.id} ep${it.second}" }} " +
             "detail=${detail?.id} tab=$tab")

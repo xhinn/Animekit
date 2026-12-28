@@ -652,7 +652,7 @@ private fun aksiMasukGoogle(
     val lingkup = rememberCoroutineScope()
     var sibuk by remember { mutableStateOf(false) }
     var galatRes by remember { mutableStateOf(0) }
-    if (galatRes != 0) AlertDialog(
+    if (galatRes != 0) LembarDialog(
         onDismissRequest = { galatRes = 0 },
         title = { Text(stringResource(R.string.lanjut_google)) },
         text = { Text(stringResource(galatRes)) },
@@ -689,6 +689,53 @@ private fun aksiMasukGoogle(
     return sibuk to aksi
 }
 
+/** Lembar aksi melayang untuk konfirmasi keluar akun. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LembarKeluar(nama: String, email: String, foto: String,
+                         onTutup: () -> Unit, onKeluar: () -> Unit) {
+    val kartu = Color(0xFF1C1C1E)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onTutup,
+        containerColor = Color.Transparent,
+        dragHandle = null,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(kartu)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
+                        contentAlignment = Alignment.Center) {
+                        Text(nama.take(1).uppercase(), color = Putih, fontWeight = FontWeight.Bold)
+                        if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(nama.ifBlank { stringResource(R.string.akun_google) }, color = Putih,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF333333)))
+                Text(stringResource(R.string.keluar_akun_judul).trimEnd('?', '？', '؟'),
+                    color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onKeluar).padding(16.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.batal), color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 14.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(kartu).clickable(role = Role.Button, onClick = onTutup)
+                    .padding(16.dp))
+        }
+    }
+}
+
 @Composable
 fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
               onDaftar: (Int) -> Unit) {
@@ -707,31 +754,24 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         profil = it
         halaman = ""
     }
-    if (konfirmasiKeluar) AlertDialog(
-        onDismissRequest = { konfirmasiKeluar = false },
-        title = { Text(stringResource(R.string.keluar_akun_judul)) },
-        text = { Text(stringResource(R.string.keluar_akun_ket)) },
-        confirmButton = {
-            TextButton({
-                konfirmasiKeluar = false
-                lingkupAkun.launch {
-                    MasukGoogle.keluar(ctx)
-                    profil = null
-                }
-            }) { Text(stringResource(R.string.keluar_akun)) }
-        },
-        dismissButton = {
-            TextButton({ konfirmasiKeluar = false }) {
-                Text(stringResource(R.string.tutup))
+    if (konfirmasiKeluar) LembarKeluar(
+        nama = profil?.nama.orEmpty(), email = profil?.email.orEmpty(),
+        foto = profil?.avatar.orEmpty(),
+        onTutup = { konfirmasiKeluar = false },
+        onKeluar = {
+            konfirmasiKeluar = false
+            lingkupAkun.launch {
+                MasukGoogle.keluar(ctx)
+                profil = null
             }
         })
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
-    if (tentang) AlertDialog(
+    if (tentang) LembarDialog(
         onDismissRequest = { tentang = false },
         title = { Text("Animekit 1.0.0") },
         text = { Text(stringResource(R.string.tentang_isi)) },
         confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
-    if (segera) AlertDialog(
+    if (segera) LembarDialog(
         onDismissRequest = { segera = false },
         title = { Text(stringResource(R.string.segera_hadir)) },
         text = { Text(stringResource(R.string.fitur_disiapkan)) },
@@ -801,6 +841,13 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    // Keluar di kanan atas; tetap lewat dialog konfirmasi.
+                    Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
+                        fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
+                        modifier = Modifier.align(Alignment.Top).padding(start = 12.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { konfirmasiKeluar = true }
+                            .padding(horizontal = 4.dp, vertical = 8.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -830,18 +877,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
-            // Aksi akun di paling bawah supaya tidak tersentuh tanpa sengaja.
-            if (profil != null) {
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
-                    .background(Garis))
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
-                    fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable(role = Role.Button) { konfirmasiKeluar = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp))
-            }
         }
     }
 }
@@ -1226,7 +1261,7 @@ private fun LayarMasuk(
 @Composable
 fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
     var segera by remember { mutableStateOf(false) }
-    if (segera) AlertDialog(
+    if (segera) LembarDialog(
         onDismissRequest = { segera = false },
         title = { Text(stringResource(R.string.segera_hadir)) },
         text = { Text(stringResource(R.string.fitur_disiapkan)) },

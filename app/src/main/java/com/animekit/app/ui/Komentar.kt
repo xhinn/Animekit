@@ -278,7 +278,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         if (urut.isEmpty()) {
             Text(if (daftar == null) stringResource(R.string.komentar_memuat) else stringResource(R.string.komentar_pertama),
                 color = Abu, fontSize = 13.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
+                modifier = Modifier.fillMaxWidth().padding(top = 90.dp, bottom = 32.dp))
         }
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
@@ -413,9 +413,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         KolomKomentar(draf, onKirim = {}, onSpoiler = {})
         Box(Modifier.matchParentSize().clickable { mintaMasuk = true })
     }
-    if (mintaMasuk && profil == null) AlertDialog(
+    if (mintaMasuk && profil == null) LembarDialog(
         onDismissRequest = { mintaMasuk = false },
-        shape = RoundedCornerShape(16.dp),
         title = { Text(stringResource(R.string.komentar_dialog_judul),
             fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = { Text(stringResource(R.string.komentar_dialog_masuk),

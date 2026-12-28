@@ -405,5 +405,6 @@
     <string name="komentar_lihat_balasan">View %1$d replies</string>
     <string name="komentar_dialog_judul">Sign In Required</string>
     <string name="komentar_dialog_masuk">Please sign in to your account to write a comment</string>
-    <string name="tulis_spoiler">Write a spoiler…</string>
+    <string name="tulis_spoiler">Write a spoiler</string>
+    <string name="tekan_lagi_keluar">Press back again to exit</string>
 </resources>

@@ -404,5 +404,6 @@
     <string name="komentar_lihat_balasan">عرض الردود (%1$d)</string>
     <string name="komentar_dialog_judul">يلزم تسجيل الدخول</string>
     <string name="komentar_dialog_masuk">يرجى تسجيل الدخول إلى حسابك لكتابة تعليق</string>
-    <string name="tulis_spoiler">اكتب حرقًا…</string>
+    <string name="tulis_spoiler">اكتب حرقًا</string>
+    <string name="tekan_lagi_keluar">اضغط مرة أخرى للخروج</string>
 </resources>

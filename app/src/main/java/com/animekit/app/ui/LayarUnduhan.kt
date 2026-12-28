@@ -89,7 +89,7 @@ fun LayarUnduhan(daftar: List<Judul>,
     var hapusItem by remember { mutableStateOf<ItemUnduhan?>(null) }
 
     hapusItem?.let { item ->
-        AlertDialog(
+        LembarDialog(
             onDismissRequest = { hapusItem = null },
             title = { Text(androidx.compose.ui.res.stringResource(R.string.hapus_unduhan_judul)) },
             text = { Text(androidx.compose.ui.res.stringResource(
@@ -101,7 +101,7 @@ fun LayarUnduhan(daftar: List<Judul>,
                 TextButton({
                     PengelolaUnduhan.hapus(ctx, item.kunci)
                     hapusItem = null
-                }) { Text(androidx.compose.ui.res.stringResource(R.string.hapus), color = Putih) }
+                }) { Text(androidx.compose.ui.res.stringResource(R.string.hapus), color = Color(0xFFFF6B6B)) }
             },
             dismissButton = {
                 TextButton({ hapusItem = null }) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
@@ -489,7 +489,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
     val subEnAda = "en" in subTersedia
 
-    AlertDialog(
+    LembarDialog(
         onDismissRequest = onTutup,
         title = {
             Text(if (episodeList.size == 1)

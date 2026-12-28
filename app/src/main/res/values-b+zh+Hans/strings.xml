@@ -404,5 +404,6 @@
     <string name="komentar_lihat_balasan">查看 %1$d 条回复</string>
     <string name="komentar_dialog_judul">需要登录</string>
     <string name="komentar_dialog_masuk">请登录您的账号后发表评论</string>
-    <string name="tulis_spoiler">写剧透…</string>
+    <string name="tulis_spoiler">写剧透</string>
+    <string name="tekan_lagi_keluar">再按一次退出</string>
 </resources>

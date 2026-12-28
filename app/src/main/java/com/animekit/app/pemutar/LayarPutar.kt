@@ -1,4 +1,6 @@
 package com.animekit.app.pemutar
+import com.animekit.app.ui.KomentarEpisode
+import com.animekit.app.ui.LembarDialog
 import androidx.activity.compose.BackHandler
 import com.animekit.app.data.AniList
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
@@ -194,7 +196,6 @@ import com.animekit.app.data.namaBahasaSub
 import com.animekit.app.ui.ChipApp
 import com.animekit.app.ui.Gambar
 import com.animekit.app.ui.Kartu
-import com.animekit.app.ui.KomentarEpisode
 import com.animekit.app.ui.KremGelap
 import com.animekit.app.ui.Kuning
 import com.animekit.app.ui.Krem
@@ -2609,10 +2610,8 @@ private fun DialogLaporPutar(onTutup: () -> Unit, onPilih: (String) -> Unit) {
         com.animekit.app.R.string.masukan_sub_tidak_sinkron,
         com.animekit.app.R.string.masukan_terjemahan_salah,
     ).map { androidx.compose.ui.res.stringResource(it) }
-    androidx.compose.material3.AlertDialog(
+    LembarDialog(
         onDismissRequest = onTutup,
-        containerColor = KremGelap,
-        shape = RoundedCornerShape(16.dp),
         title = { Text(androidx.compose.ui.res.stringResource(
             com.animekit.app.R.string.laporkan), color = Putih) },
         text = {

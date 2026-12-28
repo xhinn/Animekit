@@ -404,5 +404,6 @@
     <string name="komentar_lihat_balasan">Ver respostas (%1$d)</string>
     <string name="komentar_dialog_judul">Login necessário</string>
     <string name="komentar_dialog_masuk">Entre na sua conta para comentar</string>
-    <string name="tulis_spoiler">Escreva um spoiler…</string>
+    <string name="tulis_spoiler">Escreva um spoiler</string>
+    <string name="tekan_lagi_keluar">Pressione novamente para sair</string>
 </resources>

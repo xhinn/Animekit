@@ -66,18 +66,14 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
                         else com.animekit.app.R.string.tulis_komentar), color = TintaLembut, fontSize = 13.sp)
                 isian()
             })
-        // Penanda spoiler: ikon mata, bulat putih saat aktif.
+        // Penanda spoiler: ikon mata, putih saat aktif tanpa latar.
         if (onSpoiler != null) {
             val nama = androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_spoiler)
             androidx.compose.material3.IconToggleButton(checked = spoiler,
                 onCheckedChange = { onSpoiler() }) {
-                Box(Modifier.size(36.dp).clip(CircleShape)
-                    .background(if (spoiler) Color.White else Color.Transparent),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.VisibilityOff, nama,
-                        tint = if (spoiler) Color.Black else TintaLembut,
-                        modifier = Modifier.size(20.dp))
-                }
+                Icon(Icons.Filled.VisibilityOff, nama,
+                    tint = if (spoiler) Color.White else TintaLembut,
+                    modifier = Modifier.size(22.dp))
             }
         }
         IconButton(enabled = bisaKirim, onClick = {
