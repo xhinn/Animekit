@@ -2927,7 +2927,8 @@ private fun AreaPutar(ukuran: Dp, keterangan: String, onKlik: () -> Unit,
 /** Jeda: dua kapsul ramping. Putar: segitiga bersudut bulat. */
 @Composable
 private fun TombolJeda(main: Boolean, ukuran: Dp, onKlik: () -> Unit) {
-    AreaPutar(ukuran, if (main) "Jeda" else "Putar", onKlik) {
+    AreaPutar(ukuran, androidx.compose.ui.res.stringResource(
+            if (main) com.animekit.app.R.string.jeda else com.animekit.app.R.string.putar), onKlik) {
         AnimatedContent(main,
             transitionSpec = {
                 (scaleIn(tween(160), initialScale = 0.6f) + fadeIn(tween(160))) togetherWith
@@ -2956,7 +2957,9 @@ private fun TombolJeda(main: Boolean, ukuran: Dp, onKlik: () -> Unit) {
 /** Mundur/maju 10 detik: panah melingkar halus dengan angka 10 di tengah. */
 @Composable
 private fun TombolLompat(maju: Boolean, ukuran: Dp, onKlik: () -> Unit) {
-    AreaPutar(ukuran, if (maju) "Maju 10 detik" else "Mundur 10 detik", onKlik) {
+    AreaPutar(ukuran, androidx.compose.ui.res.stringResource(
+            if (maju) com.animekit.app.R.string.maju_10_detik
+            else com.animekit.app.R.string.mundur_10_detik), onKlik) {
         IkonLompat(maju, ukuran, "10")
     }
 }
