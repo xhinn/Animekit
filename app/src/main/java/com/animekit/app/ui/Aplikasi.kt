@@ -743,6 +743,9 @@ internal fun pasangTemaBeranda(
 // memendek dan posisi gulir loncat ke bagian lain.
 private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
     emptyList<Pair<Int, Int>>() to emptyList<Int>()
+// Susunan Beranda terakhir: kembali dari tab lain langsung
+// lengkap, tidak mulai dari kosong lalu loncat.
+private var dataTersimpan: DataBeranda? = null
 
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
@@ -767,16 +770,17 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     // AK-1227-035202, regex replaceAll >4 detik). Data lama
     // tetap tampil selama susunan baru dihitung.
     var data by remember {
-        mutableStateOf(DataBeranda(emptyList(), emptyMap(),
+        mutableStateOf(dataTersimpan ?: DataBeranda(emptyList(), emptyMap(),
             emptyList(), emptyList(), emptyList(), emptyMap(),
             emptyList(), emptyList()))
     }
-    var dataSiap by remember { mutableStateOf(false) }
+    var dataSiap by remember { mutableStateOf(dataTersimpan != null) }
     LaunchedEffect(daftar, lanjut, barisTambahan, entriBaru) {
         data = withContext(Dispatchers.Default) {
             susunBeranda(daftar, lanjut.map { it.id }.toSet(),
                 barisTambahan.first, barisTambahan.second, entriBaru)
         }
+        dataTersimpan = data
         dataSiap = true
     }
     // Judul bagian diselesaikan di konteks composable; lambda
@@ -864,10 +868,10 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             .forEach { tambah(it, it.episodePertama) }
         Sumber.praAmbilAntre(ctx, sasaran.take(maksPra))
     }
-    // Daftar baru digambar sesudah susunan ada: tanpa banner, isi di
-    // bawahnya tampil di atas lalu terdorong begitu banner masuk.
-    if (!dataSiap && unggulan.isEmpty()) KerangkaBeranda()
-    else LazyColumn(Modifier.fillMaxSize().background(Hitam),
+    // Susunan pertama belum jadi: kerangka, bukan "Lanjut
+    // Menonton" di atas yang lalu terdorong banner.
+    if (!dataSiap) { KerangkaBeranda(); return }
+    LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
         item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar) }
         if (lanjut.isNotEmpty()) {

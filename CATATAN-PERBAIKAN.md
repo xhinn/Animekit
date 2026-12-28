@@ -6,6 +6,26 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## #077 Judul dan info di bawah pemutar dihapus (v11 #053)
+- Tanggal: 2026-12-28
+- Oleh: Claude (zip Animekit-v11), digabung ke HEAD hasil v9
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Hapus judul, episode, skor, tahun, dan sebagainya di bawah pemutar
+- Perubahan: judul, nomor episode, dan chip skor/tahun/format/status/genre dihapus
+- File: pemutar/LayarPutar.kt
+- Jangan dibalik: judul dan episode cukup di bilah atas pemutar
+
+## #076 Beranda tidak loncat saat kembali (v11 #052)
+- Tanggal: 2026-12-28
+- Oleh: Claude (zip Animekit-v11), digabung ke HEAD hasil v9
+- Status: diterapkan penuh, menunggu bukti HP
+- Permintaan pengguna: Dari Cari pindah ke Beranda loncat
+- Perubahan: susunan Beranda terakhir disimpan di memori; susunan pertama menampilkan kerangka
+- File: ui/Aplikasi.kt
+- Cara memeriksa: Beranda > Cari > Beranda: banner langsung ada, posisi gulir tetap
+- Anti-regresi: desain v4, banner Premium, kolom komentar pil berfoto,
+  failover api-api5, PiP, unduhan, panel DEBUG dari HEAD dipertahankan
+
 ## #075 Jeda tetap jeda dan label kecepatan (v9 #051)
 - Tanggal: 2026-12-28
 - Oleh: Claude (zip Animekit-v9), digabung ke HEAD hasil v4

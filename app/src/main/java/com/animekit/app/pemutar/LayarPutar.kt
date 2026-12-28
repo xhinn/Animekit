@@ -52,7 +52,6 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -189,10 +188,7 @@ import com.animekit.app.data.Simpanan
 import com.animekit.app.data.HematData
 import com.animekit.app.data.LaporPutar
 import com.animekit.app.data.Sumber
-import com.animekit.app.data.labelGenre
 import com.animekit.app.data.namaBahasaSub
-import com.animekit.app.data.labelFormat
-import com.animekit.app.data.labelStatus
 import com.animekit.app.ui.ChipApp
 import com.animekit.app.ui.Gambar
 import com.animekit.app.ui.Kartu
@@ -2432,32 +2428,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 com.animekit.app.R.string.unduh) { dialogUnduh = true }
             }
             Spacer(Modifier.height(16.dp))
-            // Info rapi zip28: judul tegas, episode, chip meta+genre
-            // digeser samping, sinopsis kartu. Tombol Episode
-            // Berikutnya tetap ada (zip28 menghapusnya, ditolak).
-            Text(judul.judul, color = Putih, fontWeight = FontWeight.ExtraBold,
-                fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_nomor, episode), color = TintaLembut, fontSize = 15.sp)
-            Spacer(Modifier.height(12.dp))
-            val meta = remember(judul) {
-                buildList<String> {
-                    if (judul.skor > 0) add("\u2605 %.1f".format(judul.skor))
-                    if (judul.tahun > 0) add(judul.tahun.toString())
-                    if (judul.format.isNotBlank()) add(labelFormat(ctx, judul.format))
-                    if (judul.status.isNotBlank()) add(labelStatus(ctx, judul.status))
-                }.filter { it.isNotBlank() }
-            }
-            val genre = remember(judul) { judul.genre.take(3).map { labelGenre(ctx, it) } }
-            if (meta.isNotEmpty() || genre.isNotEmpty())
-                Row(Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    meta.forEachIndexed { idx, t ->
-                        ChipInfo(t, sorot = idx == 0 && judul.skor > 0) }
-                    genre.forEach { ChipInfo(it, sorot = false) }
-                }
-            Spacer(Modifier.height(16.dp))
             // Satu bar selebar layar seperti tombol awal. Bila ada episode
             // sebelumnya, bar terbagi dua dan tetap menyatu.
             val sebelum = judul.episodeSebelum(episode)
@@ -3485,12 +3455,6 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
             }
         }
     }
-}
-
-@Composable
-private fun ChipInfo(teks: String, sorot: Boolean) {
-    ChipApp(if (sorot) teks.removePrefix("\u2605 ") else teks, ukuran = 14, sudut = 50,
-        padH = 14, padV = 8, bintang = sorot)
 }
 
 private fun bersihSinopsisPutar(s: String): String =
