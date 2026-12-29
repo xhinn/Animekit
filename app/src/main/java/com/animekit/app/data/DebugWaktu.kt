@@ -24,16 +24,17 @@ import androidx.compose.ui.unit.sp
  * mengukur tahap ketuk Putar -> frame pertama tampil di HP ini,
  * supaya penyebab belum-1-detik terlihat angka, bukan tebakan.
  *
- * AKTIF mengikuti BuildConfig.DEBUG: panel hidup di debug,
- * mati di release/perkecil. Cabut total: hapus berkas ini + baris berpenanda
+ * AKTIF selalu hidup di semua build sampai rilis resmi
+ * (aturan pengguna): APK terkirim adalah release/perkecil,
+ * jadi panel tidak boleh digerbang BuildConfig.DEBUG.
+ * Cabut total saat rilis: hapus berkas ini + baris berpenanda
  * "DEBUG-WAKTU" di LayarPutar/LayarDetail/Sumber. Tidak ada URL,
- * token, atau alamat server yang ditampilkan; nama penyedia hanya
- * di panel debug ini atas permintaan pengguna sendiri.
+ * token, alamat server, host, atau nama penyedia yang
+ * ditampilkan; hanya angka dan label generik.
  */
 object DebugWaktu {
-    // Panel DEBUG hidup di build debug, mati di build
-    // perkecil/release; kode tetap di repo.
-    val AKTIF: Boolean = com.animekit.app.BuildConfig.DEBUG
+    // Panel DEBUG hidup di debug DAN release sampai rilis.
+    val AKTIF: Boolean = true
 
     // Naik tiap pencatatan supaya panel Compose menggambar ulang.
     private val versi = mutableIntStateOf(0)
