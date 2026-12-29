@@ -1,51 +1,41 @@
 package com.animekit.app
 
 import com.animekit.app.data.Judul
-import com.animekit.app.data.uraiGambarEpisode
-import com.animekit.app.data.uraiThumbnailStreaming
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Daftar episode bawah seragam semua judul: thumbnail
- *  asli saja, URL berulang/banner/poster seri dibuang,
- *  sisanya ubin nomor (gambar kosong). */
+/** Daftar episode bawah: poster seri yang sama semua
+ *  episode dan semua judul. Banner dan cuplikan per
+ *  episode tidak dipakai, ubin nomor tidak ada. */
 class UjiGambarEpisodeTest {
 
     @Test
-    fun thumbnailAsliSajaYangLolos() {
-        val o = JSONObject(
-            """{"poster":"https://x/poster.jpg",
-            "banner":"https://x/banner.jpg",
-            "gambarEpisode":{
-              "1":"https://x/ep1.jpg",
-              "2":"https://x/banner.jpg",
-              "3":"https://x/sama.jpg",
-              "4":"https://x/sama.jpg",
-              "5":"https://x/ep5.jpg"}}""")
-        assertEquals(
-            mapOf(1 to "https://x/ep1.jpg",
-                5 to "https://x/ep5.jpg"),
-            uraiGambarEpisode(o))
-    }
-
-    @Test
-    fun cuplikanAsliStreamingEpisodes() {
-        val a = JSONArray(
-            """[{"title":"Episode 1 - A","thumbnail":"https://x/1.jpg"},
-            {"title":"Episode 2 - B","thumbnail":"https://x/2.jpg"},
-            {"title":"Episode 3 - C","thumbnail":"https://x/2.jpg"}]""")
-        assertEquals(mapOf(1 to "https://x/1.jpg"),
-            uraiThumbnailStreaming(a))
-    }
-
-    @Test
-    fun tanpaThumbnailGambarKosongUbinNomor() {
+    fun posterSeriSamaSemuaEpisode() {
         val j = Judul(id = 1, judul = "Apa Pun",
-            poster = "p", banner = "b",
+            poster = "https://x/poster.jpg",
+            posterCadangan = "https://x/poster2.jpg",
+            banner = "https://x/banner.jpg",
+            gambarEpisode = mapOf(
+                1 to "https://x/ep1.jpg",
+                2 to "https://x/ep2.jpg"),
             episode = 500, subEpisode = (1..500).toList())
-        assertEquals("", j.gambarEpisodeAsli(1))
-        assertEquals("", j.gambarEpisodeAsli(500))
+        assertEquals("https://x/poster.jpg", j.posterEpisode())
+    }
+
+    @Test
+    fun posterKosongPakaiPosterCadanganBukanBanner() {
+        val j = Judul(id = 2, judul = "Lain",
+            poster = "  ",
+            posterCadangan = "https://x/poster2.jpg",
+            banner = "https://x/banner.jpg")
+        assertEquals("https://x/poster2.jpg", j.posterEpisode())
+    }
+
+    @Test
+    fun tanpaPosterKosongBukanBanner() {
+        val j = Judul(id = 3, judul = "Kosong",
+            banner = "https://x/banner.jpg",
+            gambarEpisode = mapOf(1 to "https://x/ep1.jpg"))
+        assertEquals("", j.posterEpisode())
     }
 }

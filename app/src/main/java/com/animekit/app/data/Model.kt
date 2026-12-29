@@ -75,9 +75,8 @@ data class Judul(
     // belum ada yang tersedia. Tidak pernah menaikkan
     // jumlah tampil melewati episodeTampil terbukti.
     val episodeTersedia: Int = -1,
-    // Thumbnail asli per episode (nomor -> URL) bila katalog
-    // membawanya; kosong = ubin nomor seragam di Detail.
-    // URL sama berulang/banner/poster seri dibuang saat urai.
+    // Warisan katalog, tidak dipakai daftar episode:
+    // daftar episode memakai poster seri yang sama.
     val gambarEpisode: Map<Int, String> = emptyMap(),
 ) {
     /** Alias lama: teks sinopsis dasar apa adanya. */
@@ -141,10 +140,11 @@ data class Judul(
         episodeTersedia = if (info.episodeTersedia >= 0)
             info.episodeTersedia else episodeTersedia,
     )
-    /** Thumbnail episode asli saja; kosong berarti ubin
-     *  nomor seragam, bukan banner/poster seri. */
-    fun gambarEpisodeAsli(ep: Int): String =
-        gambarEpisode[ep]?.trim().orEmpty()
+    /** Poster seri yang sama untuk semua episode, semua
+     *  judul dan semua daftar episode. Banner dan cuplikan
+     *  per episode tidak dipakai di daftar episode. */
+    fun posterEpisode(): String =
+        poster.trim().ifBlank { posterCadangan.trim() }
     val episodePertama: Int get() = episodeTampil.minOrNull() ?: 1
     fun episodeSesudah(ep: Int): Int? = episodeTampil.filter { it > ep }.minOrNull()
     fun episodeSebelum(ep: Int): Int? = episodeTampil.filter { it < ep }.maxOrNull()
