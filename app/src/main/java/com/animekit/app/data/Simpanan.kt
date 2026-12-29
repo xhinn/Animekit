@@ -21,6 +21,7 @@ object Simpanan {
         val kini = favorit(ctx).toMutableSet()
         val masuk = if (id in kini) { kini.remove(id); false } else { kini.add(id); true }
         prefs(ctx).edit().putStringSet("favorit", kini.map { it.toString() }.toSet()).apply()
+        SinkronAkun.catatFavorit(ctx, id, masuk)
         return masuk
     }
 
@@ -46,6 +47,7 @@ object Simpanan {
                 "favorit", fav.map { it.toString() }.toSet())
         }
         sunting.apply()
+        if (aktif) SinkronAkun.catatFavorit(ctx, id, true)
         return aktif
     }
 
@@ -113,6 +115,7 @@ object Simpanan {
         prefs(ctx).edit().putString("progres", o.toString())
             .putInt("terakhir", p.id).apply()
         versiProgres++
+        SinkronAkun.catatProgres(ctx)
     }
 
     /**
@@ -152,6 +155,7 @@ object Simpanan {
         prefs(ctx).edit().putString("progres", o.toString())
             .apply()
         versiProgres++
+        SinkronAkun.catatHapusProgres(ctx, id, episode)
     }
 
     /** Hapus semua progres satu judul. */
@@ -163,6 +167,29 @@ object Simpanan {
                 progresKeJson(it))
         }
         prefs(ctx).edit().putString("progres", o.toString())
+            .apply()
+        versiProgres++
+        SinkronAkun.catatHapusProgres(ctx, id, null)
+    }
+
+    /** Semua progres per episode untuk sinkron akun. */
+    fun semuaProgresUntukSinkron(ctx: Context): List<Progres> =
+        semuaProgres(ctx)
+
+    /**
+     * Terapkan hasil gabungan sinkron akun ke lokal tanpa
+     * memicu catatan perubahan baru. Pangkas 100 terbaru.
+     */
+    fun terapkanHasilSinkron(ctx: Context, progres: List<Progres>,
+                             favoritBaru: Set<Int>) {
+        val urut = progres.sortedByDescending { it.waktu }.take(100)
+        val o = JSONObject()
+        urut.forEach {
+            o.put(kunciProgres(it.id, it.episode), progresKeJson(it))
+        }
+        prefs(ctx).edit().putString("progres", o.toString())
+            .putStringSet("favorit",
+                favoritBaru.map { it.toString() }.toSet())
             .apply()
         versiProgres++
     }

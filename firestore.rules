@@ -92,5 +92,20 @@ service cloud.firestore {
                + request.auth.uid
         && exists(/databases/$(database)/documents/komentar/$(request.resource.data.ruang)/isi/$(request.resource.data.komentar));
     }
+    // Sinkron progres akun: hanya pemilik terverifikasi,
+    // satu dokumen utama, field dan ukuran dibatasi.
+    match /pengguna/{uid}/sinkron/{dokumen} {
+      allow read, delete: if masuk() && uid == request.auth.uid
+        && dokumen == 'utama';
+      allow create, update: if masuk() && tidakDiblokir(database)
+        && uid == request.auth.uid && dokumen == 'utama'
+        && request.resource.data.keys().hasOnly(
+             ['progres','favorit','diperbarui'])
+        && request.resource.data.progres is map
+        && request.resource.data.progres.size() <= 200
+        && request.resource.data.favorit is map
+        && request.resource.data.favorit.size() <= 500
+        && request.resource.data.diperbarui is int;
+    }
   }
 }

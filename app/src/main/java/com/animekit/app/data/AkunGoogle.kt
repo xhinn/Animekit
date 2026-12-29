@@ -311,6 +311,12 @@ object MasukGoogle {
                 hasil.documents.forEach { batch.delete(it.reference) }
                 batch.commit().tungguHasil()
             }
+            // Data sinkron progres akun ikut dihapus permanen.
+            runCatching {
+                db.collection("pengguna").document(pengguna.uid)
+                    .collection("sinkron").document("utama")
+                    .delete().tungguHasil()
+            }
         }
         pengguna.delete().tungguHasil()
         runCatching {

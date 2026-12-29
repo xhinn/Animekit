@@ -17,6 +17,8 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         com.animekit.app.data.LaporanGalat.pasang(this)
         runCatching { com.animekit.app.data.MasukGoogle.pastikan(this) }
+        // Sinkron progres akun: login = gabung lokal+akun.
+        runCatching { com.animekit.app.data.SinkronAkun.mulai(this) }
         // App Check Play Integrity: mode pantau sampai konsol
         // menegakkan; tanpa penegakan tidak memblokir apa pun.
         runCatching {
