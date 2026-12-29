@@ -1029,6 +1029,10 @@ object PengelolaUnduhan {
 
     private fun kabariSelesai(ctx: Context, item: ItemUnduhan) {
         if (!Simpanan.pengaturan(ctx, "notifUnduhan", true)) return
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx,
+                android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) return
         runCatching {
             val teks = Simpanan.konteksBahasa(ctx)
             val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
