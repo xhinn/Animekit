@@ -554,21 +554,25 @@ object Statis {
 
     /** Cermin tambahan dari konfigurasi (manifest/aturan,
      *  mis. Pages): disimpan dan dipakai sesudah cdn utama. */
-    fun simpanCerminTambahan(ctx: Context, url: String) {
-        val bersih = url.trim().trimEnd('/')
-        if (!bersih.startsWith("https://")) return
-        val lama = prefs(ctx).getStringSet("cermin", emptySet())
-            ?: emptySet()
-        if (bersih !in lama) prefs(ctx).edit()
-            .putStringSet("cermin", lama + bersih).apply()
+    fun gantiCerminTambahan(
+        ctx: Context, sumber: String, daftar: List<String>,
+    ) {
+        // Daftar tiap sumber diganti utuh: alamat yang dicabut
+        // konfigurasi ikut hilang. Kunci lama "cermin" dibuang.
+        val bersih = daftar.map { it.trim().trimEnd('/') }
+            .filter { it.startsWith("https://") }.toSet()
+        prefs(ctx).edit().remove("cermin")
+            .putStringSet("cermin_$sumber", bersih).apply()
     }
 
     private fun semuaCermin(
         ctx: Context, manifest: ManifestStatis? = null,
     ): List<String> {
         val tambahan = (manifest?.cermin ?: emptyList()) +
-            (prefs(ctx).getStringSet("cermin", emptySet())
-                ?: emptySet())
+            listOf("aturan", "manifest").flatMap {
+                prefs(ctx).getStringSet("cermin_$it", emptySet())
+                    ?: emptySet()
+            }
         val bawaan = cerminBawaan()
         // cdn tetap pertama, tambahan konfigurasi berikutnya,
         // lalu api..api5.
@@ -589,8 +593,10 @@ object Statis {
                     64L * 1024 * 1024))
                 .connectionPool(Katalog.http.connectionPool)
                 .dispatcher(Katalog.http.dispatcher)
-                .connectTimeout(8, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                // Cermin menggantung cepat ditinggal; unduhan
+                // besar yang terus mengalir tidak terputus.
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
                 .build().also { klienCache = it }
         }
 
@@ -603,18 +609,12 @@ object Statis {
         sudahPanaskan = true
         lingkupLatar.launch {
             for (basis in listOf(CDN_UTAMA, Katalog.API_UTAMA)) {
+                // Lewat OkHttp supaya koneksinya masuk kolam
+                // bersama dan dipakai ulang.
                 runCatching {
-                    val host = java.net.URI(basis).host
-                    java.net.InetAddress.getAllByName(host)
-                    val soket = javax.net.ssl.SSLSocketFactory
-                        .getDefault().createSocket() as
-                        javax.net.ssl.SSLSocket
-                    soket.use {
-                        it.connect(
-                            java.net.InetSocketAddress(host, 443),
-                            4_000)
-                        it.startHandshake()
-                    }
+                    klien(ctx.applicationContext).newCall(
+                        Request.Builder().url(basis).head().build())
+                        .execute().close()
                 }
             }
         }
@@ -830,7 +830,7 @@ object Statis {
             gagalPadaMs = System.currentTimeMillis()
             return@withContext null
         }
-        manifest.cermin.forEach { simpanCerminTambahan(ctx, it) }
+        gantiCerminTambahan(ctx, "manifest", manifest.cermin)
         val cermin = semuaCermin(ctx, manifest)
         val berubah = shardBerubahStatis(manifest, hashLokal(ctx))
         // Shard berubah + rails/indeks yang belum ada, paralel

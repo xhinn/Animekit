@@ -262,13 +262,12 @@ object Katalog {
         // hanya menambah cermin artefak sesudah cdn utama;
         // basis API tidak berubah oleh aturan.
         konteks?.let { ctx ->
-            for (kunci in listOf("statis", "pages", "cdn")) {
-                val url = o.optString(kunci).ifBlank {
+            val cermin = listOf("statis", "pages", "cdn").map { kunci ->
+                o.optString(kunci).ifBlank {
                     o.optJSONObject(kunci)?.optString("url") ?: ""
                 }
-                if (url.isNotBlank())
-                    Statis.simpanCerminTambahan(ctx, url)
             }
+            Statis.gantiCerminTambahan(ctx, "aturan", cermin)
         }
         // Isi penyiap aturan/cache lama diabaikan total:
         // basis APK tetap utama; failover tertanam saja.
