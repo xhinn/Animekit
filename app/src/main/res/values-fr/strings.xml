@@ -467,4 +467,5 @@
     <string name="cari_riwayat">Recherches récentes</string>
     <string name="cast_tidak_tersedia">Ouvrez Caster l’écran depuis le panneau de notifications</string>
     <string name="dijeda">En pause</string>
+    <string name="musim_nomor">Saison %1$d</string>
 </resources>

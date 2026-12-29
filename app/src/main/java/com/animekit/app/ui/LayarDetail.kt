@@ -288,14 +288,6 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                // Di bawah tahun/genre: jumlah episode yang
-                // benar-benar bisa ditonton. Nol/tidak
-                // terbukti tidak ditampilkan bisa ditonton.
-                if (judulEfektif.jumlahBisaDitonton > 0) Text(
-                    stringResource(R.string.episode_bisa_ditonton,
-                        judulEfektif.jumlahBisaDitonton),
-                    color = Color(0xFFABABAB), fontSize = 13.sp,
-                    lineHeight = 19.5.sp)
                 // Sedang tayang: episode berikutnya + tanggal
                 // terbukti, zona perangkat, bahasa aplikasi.
                 judulEfektif.episodeBerikutnya(
@@ -463,7 +455,13 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
         .heightIn(min = 36.dp)
         .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(judul.judul, Modifier.weight(1f, fill = false), color = Putih,
+        // Judul sudah ada di atas: tombol cukup "Musim N" bila terbaca.
+        val nomorMusim = POLA_MUSIM.firstNotNullOfOrNull {
+            it.find(judul.judul)?.groupValues?.get(1) }?.toIntOrNull()
+        Text(if (nomorMusim != null)
+                stringResource(R.string.musim_nomor, nomorMusim)
+            else judul.judul,
+            Modifier.weight(1f, fill = false), color = Putih,
             fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(4.dp))
@@ -560,7 +558,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(labelEpisode(ctx, judul.judul, ep), color = Putih,
+                    Text(stringResource(R.string.episode_nomor, ep), color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 14.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (judul.durasiDetik > 0) Text(

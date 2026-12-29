@@ -467,4 +467,5 @@
     <string name="cari_riwayat">Búsquedas recientes</string>
     <string name="cast_tidak_tersedia">Abre Enviar pantalla desde el panel de notificaciones</string>
     <string name="dijeda">En pausa</string>
+    <string name="musim_nomor">Temporada %1$d</string>
 </resources>

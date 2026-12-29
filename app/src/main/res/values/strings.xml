@@ -468,4 +468,5 @@
     <string name="cari_riwayat">Terakhir dicari</string>
     <string name="cast_tidak_tersedia">Buka Smart View / Screen Cast dari panel notifikasi HP</string>
     <string name="dijeda">Dijeda</string>
+    <string name="musim_nomor">Musim %1$d</string>
 </resources>

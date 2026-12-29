@@ -467,4 +467,5 @@
     <string name="cari_riwayat">عمليات البحث الأخيرة</string>
     <string name="cast_tidak_tersedia">افتح بث الشاشة من لوحة الإشعارات</string>
     <string name="dijeda">متوقف مؤقتًا</string>
+    <string name="musim_nomor">الموسم %1$d</string>
 </resources>

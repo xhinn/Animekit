@@ -467,4 +467,5 @@
     <string name="cari_riwayat">हाल की खोजें</string>
     <string name="cast_tidak_tersedia">नोटिफ़िकेशन पैनल से स्क्रीन कास्ट खोलें</string>
     <string name="dijeda">रुका हुआ</string>
+    <string name="musim_nomor">सीज़न %1$d</string>
 </resources>

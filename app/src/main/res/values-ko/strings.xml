@@ -467,4 +467,5 @@
     <string name="cari_riwayat">최근 검색</string>
     <string name="cast_tidak_tersedia">알림창에서 화면 전송(Smart View)을 여세요</string>
     <string name="dijeda">일시중지됨</string>
+    <string name="musim_nomor">시즌 %1$d</string>
 </resources>

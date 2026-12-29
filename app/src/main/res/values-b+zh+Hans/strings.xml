@@ -467,4 +467,5 @@
     <string name="cari_riwayat">最近搜索</string>
     <string name="cast_tidak_tersedia">请从通知面板打开“投屏”</string>
     <string name="dijeda">已暂停</string>
+    <string name="musim_nomor">第 %1$d 季</string>
 </resources>
