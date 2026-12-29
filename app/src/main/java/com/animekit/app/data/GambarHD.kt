@@ -75,9 +75,177 @@ object GambarHD {
         return listOf(naik, bersih).distinct()
     }
 
+    /**
+     * Varian persis kebutuhan tampil: kartu kecil tidak
+     * mengunduh original besar, hero/detail tetap terbesar.
+     * Hanya pola varian yang terbukti per host yang diubah;
+     * host lain apa adanya. Hasil selalu diikuti alamat
+     * bersih asal sebagai cadangan 404 oleh pemanggil.
+     */
+    fun varianPersis(url: String, lebarPx: Int): String {
+        val bersih = bersihkan(url)
+        if (bersih.isBlank() || lebarPx <= 0) return bersih
+        return when {
+            // AniList cover: small ~100, medium ~230,
+            // large ~460, extraLarge terbesar.
+            "s4.anilist.co" in bersih && "/cover/" in bersih -> {
+                val ukuran = when {
+                    lebarPx <= 120 -> "small"
+                    lebarPx <= 280 -> "medium"
+                    lebarPx <= 560 -> "large"
+                    else -> "extraLarge"
+                }
+                bersih.replace(
+                    Regex("/cover/(small|medium|large|extraLarge)/"),
+                    "/cover/$ukuran/")
+            }
+            // Kitsu poster: tiny/small/medium/large/original.
+            "media.kitsu.app/anime/poster_images/" in bersih -> {
+                val ukuran = when {
+                    lebarPx <= 160 -> "small"
+                    lebarPx <= 320 -> "medium"
+                    else -> "large"
+                }
+                bersih.replace(
+                    Regex("/(tiny|small|medium|large)\\.(jpg|png|webp)$"),
+                    "/$ukuran.jpg")
+            }
+            // Kitsu banner: small/medium/large/original.
+            "media.kitsu.app/anime/cover_images/" in bersih -> {
+                val ukuran = when {
+                    lebarPx <= 480 -> "small"
+                    lebarPx <= 960 -> "medium"
+                    else -> "large"
+                }
+                bersih.replace(
+                    Regex("/(small|medium|large)\\.(jpg|png|webp)$"),
+                    "/$ukuran.jpg")
+            }
+            // Pola lebar TMDB /w185/ /w342/ /w500/ /original/.
+            Regex("/w\\d+/").containsMatchIn(bersih) -> {
+                val ukuran = listOf(92, 154, 185, 342, 500, 780)
+                    .firstOrNull { it >= lebarPx }
+                if (ukuran == null)
+                    bersih.replace(Regex("/w\\d+/"), "/original/")
+                else bersih.replace(
+                    Regex("/w\\d+/"), "/w$ukuran/")
+            }
+            else -> bersih
+        }
+    }
+
+    /** Kandidat ukuran persis dulu, lalu kandidat lama
+     *  (terbesar/asal) sebagai cadangan berurutan. */
+    fun kandidatUkuran(
+        url: String, penuh: Boolean, lebarPx: Int,
+    ): List<String> {
+        val lama = kandidat(url, penuh)
+        if (penuh || lebarPx <= 0) return lama
+        return (listOf(varianPersis(url, lebarPx)) + lama)
+            .filter { it.isNotBlank() }.distinct()
+    }
+
     /** Kunci cache memuat versi + ukuran decode: bitmap kecil
      *  lama tidak pernah disajikan untuk permintaan besar. */
     fun kunciCache(url: String, gambarVersi: Int,
                    lebarPx: Int, tinggiPx: Int): String =
         "$VERSI_CACHE|$url|gv$gambarVersi|${lebarPx}x$tinggiPx"
+}
+
+/**
+ * Dekode blurhash placeholder katalog menjadi piksel ARGB
+ * kecil (tanpa dependensi baru). Null bila teks bukan
+ * blurhash sah; pemanggil jatuh ke placeholder warna.
+ * Algoritma blurhash baku: komponen DCT, basis83, sRGB.
+ */
+object BlurhashKecil {
+    private const val BASIS83 =
+        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+            "abcdefghijklmnopqrstuvwxyz#\$%*+,-.:;=?@[]^_{|}~"
+
+    private fun nilai83(teks: String, awal: Int, panjang: Int): Int {
+        var hasil = 0
+        for (i in awal until awal + panjang) {
+            val v = BASIS83.indexOf(teks[i])
+            if (v < 0) return -1
+            hasil = hasil * 83 + v
+        }
+        return hasil
+    }
+
+    private fun srgbKeLinear(v: Int): Double {
+        val x = v / 255.0
+        return if (x <= 0.04045) x / 12.92
+        else Math.pow((x + 0.055) / 1.055, 2.4)
+    }
+
+    private fun linearKeSrgb(v: Double): Int {
+        val x = v.coerceIn(0.0, 1.0)
+        val y = if (x <= 0.0031308) x * 12.92
+        else 1.055 * Math.pow(x, 1 / 2.4) - 0.055
+        return (y * 255 + 0.5).toInt().coerceIn(0, 255)
+    }
+
+    private fun tandaPangkat(nilai: Double, pangkat: Double): Double =
+        if (nilai < 0) -Math.pow(-nilai, pangkat)
+        else Math.pow(nilai, pangkat)
+
+    /**
+     * Hasil Triple(lebar, tinggi, piksel ARGB) atau null.
+     * Ukuran keluar dibatasi kecil: placeholder memang buram.
+     */
+    fun dekode(
+        teks: String, lebar: Int = 24, tinggi: Int = 34,
+    ): Triple<Int, Int, IntArray>? {
+        val hash = teks.trim()
+        if (hash.length < 6 || lebar <= 0 || tinggi <= 0)
+            return null
+        val ukuran = nilai83(hash, 0, 1)
+        if (ukuran < 0) return null
+        val komponenY = ukuran / 9 + 1
+        val komponenX = ukuran % 9 + 1
+        if (hash.length != 4 + 2 * komponenX * komponenY)
+            return null
+        val maksAC = (nilai83(hash, 1, 1) + 1) / 166.0
+        if (maksAC <= 0) return null
+        val warna = Array(komponenX * komponenY) {
+            DoubleArray(3)
+        }
+        val dc = nilai83(hash, 2, 4)
+        if (dc < 0) return null
+        warna[0][0] = srgbKeLinear(dc shr 16)
+        warna[0][1] = srgbKeLinear((dc shr 8) and 255)
+        warna[0][2] = srgbKeLinear(dc and 255)
+        for (i in 1 until komponenX * komponenY) {
+            val ac = nilai83(hash, 4 + i * 2, 2)
+            if (ac < 0) return null
+            val r = ac / (19 * 19)
+            val g = (ac / 19) % 19
+            val b = ac % 19
+            warna[i][0] = tandaPangkat((r - 9) / 9.0, 2.0) * maksAC
+            warna[i][1] = tandaPangkat((g - 9) / 9.0, 2.0) * maksAC
+            warna[i][2] = tandaPangkat((b - 9) / 9.0, 2.0) * maksAC
+        }
+        val piksel = IntArray(lebar * tinggi)
+        for (y in 0 until tinggi) {
+            for (x in 0 until lebar) {
+                var r = 0.0; var g = 0.0; var b = 0.0
+                for (j in 0 until komponenY) {
+                    for (i in 0 until komponenX) {
+                        val dasar = Math.cos(
+                            Math.PI * x * i / lebar) * Math.cos(
+                            Math.PI * y * j / tinggi)
+                        val w = warna[j * komponenX + i]
+                        r += w[0] * dasar
+                        g += w[1] * dasar
+                        b += w[2] * dasar
+                    }
+                }
+                piksel[y * lebar + x] = (0xFF shl 24) or
+                    (linearKeSrgb(r) shl 16) or
+                    (linearKeSrgb(g) shl 8) or linearKeSrgb(b)
+            }
+        }
+        return Triple(lebar, tinggi, piksel)
+    }
 }

@@ -1414,6 +1414,29 @@ object Sumber {
         val kunci = Subtitel.kunciCacheCue(
             id, episode, bahasa, utama)
         if (Subtitel.bacaCacheCue(ctx, kunci) != null) return
+        // Sub final dari bundle statis (cdn utama, cadangan
+        // api..api5) didahulukan: cue final masuk cache cue
+        // yang sama dengan jalur lama, pemutar tidak berubah.
+        // Bundle episode berikut dipra-ambil di latar selagi
+        // episode ini disiapkan. Bundle absen/gagal = jalur
+        // sub progresif/terjemah lama di bawah persis.
+        lingkupBersama.launch {
+            Statis.praAmbilBundle(ctx, id, episode + 1, bahasa)
+        }
+        val teksBundle = try {
+            Statis.subFinalTeks(ctx, id, episode, bahasa)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (teksBundle != null) {
+            val cuesBundle = Subtitel.parseSemua(teksBundle)
+            if (Subtitel.hasilLayak(200, cuesBundle)) {
+                Subtitel.simpanCacheCue(ctx, kunci, cuesBundle)
+                return
+            }
+        }
         // Utama dulu, cadangan terjemah server sesudahnya,
         // sama urutan antrean pemutar untuk bahasa ini.
         val cadangan = if (bahasa == "id") {

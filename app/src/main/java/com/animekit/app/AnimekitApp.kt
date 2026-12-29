@@ -19,6 +19,11 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         runCatching {
             com.animekit.app.pemutar.TransportSegmen.siapkan(this)
         }
+        // Preconnect secukupnya ke cermin statis utama +
+        // satu cadangan, di latar, sekali per proses.
+        runCatching {
+            com.animekit.app.data.Statis.panaskan(this)
+        }
     }
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

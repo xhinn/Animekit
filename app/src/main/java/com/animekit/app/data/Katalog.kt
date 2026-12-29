@@ -258,6 +258,18 @@ object Katalog {
     }
 
     private fun terapkanAturan(o: JSONObject) {
+        // Alamat statis tambahan dari konfigurasi (mis. Pages)
+        // hanya menambah cermin artefak sesudah cdn utama;
+        // basis API tidak berubah oleh aturan.
+        konteks?.let { ctx ->
+            for (kunci in listOf("statis", "pages", "cdn")) {
+                val url = o.optString(kunci).ifBlank {
+                    o.optJSONObject(kunci)?.optString("url") ?: ""
+                }
+                if (url.isNotBlank())
+                    Statis.simpanCerminTambahan(ctx, url)
+            }
+        }
         // Isi penyiap aturan/cache lama diabaikan total:
         // basis APK tetap utama; failover tertanam saja.
         val p = o.optJSONArray("penyiap")
@@ -531,7 +543,8 @@ object Katalog {
             val dasar = uraiKatalog(teks).takeIf { it.isNotEmpty() }
             gabungCacheOverlay(dasar, versiDasar, overlay)
                 ?.also { muatBaruMasuk(ctx, it) }
-        }.getOrNull()
+        }.getOrNull() ?: Statis.dariLokal(ctx)
+            ?.also { muatBaruMasuk(ctx, it) }
     }
 
     /**
@@ -585,6 +598,53 @@ object Katalog {
                 ?.lastModified() ?: 0L)
         val cacheSegarUmur = berkas.exists() &&
             System.currentTimeMillis() - ubahTerakhir < 10 * 60 * 1000L
+
+        // Statis dulu: manifest ETag/304 di cdn utama lalu
+        // cadangan api..api5, hanya shard berubah diunduh dan
+        // hash-nya diverifikasi. Berhasil = katalog lokal
+        // utuh (Beranda/Cari/Detail nol server). Gagal/lebih
+        // tua = null dan seluruh jalur lama di bawah berjalan
+        // persis seperti sebelum statis ada.
+        val hasilStatis = Statis.sinkron(
+            ctx, versiCacheAwal, paksa = paksa)
+        if (hasilStatis != null) {
+            val cacheLama = daftarCacheAwal
+            if (hasilStatis.tidakBerubah && cacheLama != null &&
+                hasilStatis.versi == versiCacheAwal) {
+                runCatching {
+                    berkas.setLastModified(System.currentTimeMillis())
+                }
+                muatBaruMasuk(ctx, cacheLama)
+                catatSinkronSukses()
+                return@withContext cacheLama
+            }
+            val daftarStatis = hasilStatis.daftar
+            val diffStatis = if (cacheLama != null)
+                diffBaru(cacheLama, daftarStatis) else emptyList()
+            val tertulisStatis = runCatching {
+                val sementara = File(ctx.filesDir, "katalog.tmp")
+                sementara.writeText(
+                    teksKatalog(daftarStatis, hasilStatis.versi))
+                check(sementara.renameTo(berkas))
+                true
+            }.getOrDefault(false)
+            if (tertulisStatis) {
+                runCatching { berkasOverlay(ctx).delete() }
+                // Dasar statis bukan pasangan ETag ringkas lama.
+                simpanEtagRingkas(ctx, "")
+                simpanEtagRingkas2(ctx, "")
+            }
+            catatVersiAngka(ctx, hasilStatis.versi)
+            when {
+                diffStatis.isNotEmpty() -> simpanBaruMasuk(
+                    ctx, diffStatis, hasilStatis.versi)
+                cacheLama == null -> simpanBaruMasuk(
+                    ctx, emptyList(), hasilStatis.versi)
+                else -> muatBaruMasuk(ctx, daftarStatis)
+            }
+            catatSinkronSukses()
+            return@withContext daftarStatis
+        }
 
         // Tanpa ETag dan cache masih muda: cek versi ringan dulu.
         // Sama terbukti = selesai; lebih baru/gagal = unduh.
@@ -1030,6 +1090,9 @@ object Katalog {
     suspend fun detailJudul(id: Int): DetailJudul? =
         withContext(Dispatchers.IO) {
             if (id <= 0) return@withContext null
+            // Detail dari shard statis lokal: nol server bila
+            // shard membawa sinopsis English judul ini.
+            Statis.detailLokal(id)?.let { return@withContext it }
             val lama = bacaDetail(id)
             val umur = lama?.let {
                 kesegaran(it.first, System.currentTimeMillis()) }

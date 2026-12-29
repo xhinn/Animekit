@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -194,6 +195,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                         cadangan = judul.posterCadangan.ifBlank { judul.banner },
                         idJudul = judul.id, gambarVersi = judul.gambarVersi,
                         warnaPlaceholder = judul.warna,
+                        placeholderBuram = judul.placeholder,
                         lebarPx = lebarPx, tinggiPx = tinggiPx)
                 }
                 TeksKartu(judul)
@@ -209,6 +211,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
                 cadangan = judul.posterCadangan.ifBlank { judul.banner },
                 idJudul = judul.id, gambarVersi = judul.gambarVersi,
                 warnaPlaceholder = judul.warna,
+                placeholderBuram = judul.placeholder,
                 lebarPx = lebarPx, tinggiPx = tinggiPx)
         }
         TeksKartu(judul)
@@ -243,6 +246,9 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            idJudul: Int = 0,
            gambarVersi: Int = 0,
            warnaPlaceholder: String = "",
+           // Blurhash placeholder katalog; kosong/rusak =
+           // placeholder warna di bawah yang tampil.
+           placeholderBuram: String = "",
            jenisBanner: Boolean = false,
            // Ukuran decode tepat kartu bila pemanggil tahu
            // ukurannya; 0 = Coil mengikuti ukuran layout.
@@ -250,9 +256,13 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
     val ctx = LocalContext.current
     // Varian terbesar dulu + alamat bersih (GambarHD); URL
     // katalog asal hanya cadangan bila varian terbesar 404.
-    val rantaiKatalog = remember(url, cadangan, jenisBanner) {
-        (com.animekit.app.data.GambarHD.kandidat(url, jenisBanner) +
-            com.animekit.app.data.GambarHD.kandidat(cadangan, jenisBanner))
+    val rantaiKatalog = remember(url, cadangan, jenisBanner, lebarPx) {
+        // Varian persis ukuran tampil dulu (kartu tidak
+        // mengunduh original), kandidat lama cadangan 404.
+        (com.animekit.app.data.GambarHD.kandidatUkuran(
+            url, jenisBanner, lebarPx) +
+            com.animekit.app.data.GambarHD.kandidatUkuran(
+                cadangan, jenisBanner, lebarPx))
             .distinct()
     }
     // Tahap dikunci rantai alamat bersih, bukan URL mentah:
@@ -293,7 +303,21 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             Color(android.graphics.Color.parseColor(warnaPlaceholder))
         }.getOrDefault(KremGelap)
     }
-    val dasar = ColorPainter(warnaDasar)
+    // Placeholder buram katalog (blurhash) di atas warna:
+    // kartu tidak berkedip kosong selagi poster tiba.
+    val buram = remember(placeholderBuram) {
+        com.animekit.app.data.BlurhashKecil.dekode(placeholderBuram)
+            ?.let { (lebar, tinggi, piksel) ->
+                runCatching {
+                    androidx.compose.ui.graphics.painter.BitmapPainter(
+                        android.graphics.Bitmap.createBitmap(
+                            piksel, lebar, tinggi,
+                            android.graphics.Bitmap.Config.ARGB_8888)
+                            .asImageBitmap())
+                }.getOrNull()
+            }
+    }
+    val dasar = buram ?: ColorPainter(warnaDasar)
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,
         fallback = dasar, contentScale = contentScale,
         onSuccess = { hasil ->
