@@ -428,6 +428,6 @@
     <string name="notif_episode">New episodes</string>
     <string name="notif_selesai">Download complete</string>
     <string name="notif_selesai_isi">Episode %1$d downloaded</string>
-    <string name="inggris_diganti">English is not available, downloaded with Japanese audio.</string>
+    <string name="inggris_diganti">English is not available, downloaded with Japanese audio</string>
     <string name="pilih">Choose</string>
 </resources>
