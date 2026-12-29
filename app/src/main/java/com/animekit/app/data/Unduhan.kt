@@ -1027,6 +1027,7 @@ object PengelolaUnduhan {
         kabariSelesai(ctx, akhir)
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     private fun kabariSelesai(ctx: Context, item: ItemUnduhan) {
         if (!Simpanan.pengaturan(ctx, "notifUnduhan", true)) return
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
