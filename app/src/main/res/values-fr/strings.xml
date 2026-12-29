@@ -22,6 +22,7 @@
     <string name="unduh_episode">Télécharger l\'épisode %1$d</string>
     <string name="unduh_banyak_episode">Télécharger %1$d épisodes</string>
     <string name="memeriksa_kualitas">Vérification de la qualité…</string>
+    <string name="menyiapkan_unduhan">Préparation du téléchargement…</string>
     <string name="kualitas">Qualité</string>
     <string name="perkiraan">environ %1$s</string>
     <string name="per_episode">par épisode</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">plus que %1$d min</string>
     <string name="sisa_jam_menit">plus que %1$d h %2$d min</string>
     <string name="kanal_unduhan_ket">Progression des téléchargements d’épisodes</string>
-    <string name="menyiapkan_unduhan">Préparation du téléchargement</string>
+    <string name="menyiapkan_unduhan">Préparation du téléchargement…</string>
     <string name="notif_episode_kualitas">Épisode %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">en attente du Wi-Fi</string>
     <string name="notif_antre">en file</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">Aucune notification</string>
     <string name="belum_ada_notifikasi_ket">Les nouveaux épisodes de Ma liste apparaîtront ici</string>
     <string name="komentar_lihat_balasan">Voir les réponses (%1$d)</string>
-    <string name="komentar_dialog_judul">Connexion requise</string>
-    <string name="komentar_dialog_masuk">Veuillez vous connecter pour commenter</string>
+    <string name="komentar_dialog_judul">Rejoignez la discussion</string>
+    <string name="komentar_dialog_masuk">Connectez-vous à votre compte pour donner votre avis sur cet épisode</string>
     <string name="tulis_spoiler">Écrire un spoiler</string>
     <string name="tekan_lagi_keluar">Appuyez à nouveau pour quitter</string>
     <string name="kualitas_streaming">Qualité de diffusion</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">Utilisateur</string>
     <string name="cari_riwayat">Recherches récentes</string>
     <string name="cast_tidak_tersedia">Ouvrez Caster l’écran depuis le panneau de notifications</string>
+    <string name="dijeda">En pause</string>
 </resources>

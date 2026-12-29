@@ -472,7 +472,8 @@ object Simpanan {
             e.apply()
         }
         val v = p.getInt("kualitasUnduhan", 1080)
-        return if (v in listOf(360, 480, 720, 1080)) v else 0
+        // Pilihan "Otomatis" lama (0) dibaca sebagai 1080p.
+        return if (v in listOf(360, 480, 720, 1080)) v else 1080
     }
 
     fun ubahKualitasUnduhan(ctx: Context, kualitas: Int) =

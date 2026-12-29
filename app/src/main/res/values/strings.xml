@@ -23,6 +23,7 @@
     <string name="unduh_episode">Unduh Episode %1$d</string>
     <string name="unduh_banyak_episode">Unduh %1$d Episode</string>
     <string name="memeriksa_kualitas">Memeriksa kualitas…</string>
+    <string name="menyiapkan_unduhan">Menyiapkan unduhan…</string>
     <string name="kualitas">Kualitas</string>
     <string name="perkiraan">perkiraan %1$s</string>
     <string name="per_episode">per episode</string>
@@ -405,8 +406,8 @@
     <string name="belum_ada_notifikasi">Belum ada notifikasi</string>
     <string name="belum_ada_notifikasi_ket">Episode baru dari Daftar Saya akan muncul di sini</string>
     <string name="komentar_lihat_balasan">Lihat %1$d balasan</string>
-    <string name="komentar_dialog_judul">Masuk Diperlukan</string>
-    <string name="komentar_dialog_masuk">Silakan masuk ke akun Anda untuk menulis komentar</string>
+    <string name="komentar_dialog_judul">Ikut Berkomentar</string>
+    <string name="komentar_dialog_masuk">Masuk ke akun Anda untuk berbagi pendapat tentang episode ini</string>
     <string name="tulis_spoiler">Tulis spoiler</string>
     <string name="tekan_lagi_keluar">Tekan sekali lagi untuk keluar</string>
     <string name="kualitas_streaming">Kualitas Streaming</string>
@@ -467,4 +468,5 @@
     <string name="nama_pengguna">Pengguna</string>
     <string name="cari_riwayat">Terakhir dicari</string>
     <string name="cast_tidak_tersedia">Buka Smart View / Screen Cast dari panel notifikasi HP</string>
+    <string name="dijeda">Dijeda</string>
 </resources>

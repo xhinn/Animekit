@@ -1178,13 +1178,11 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit) {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
     var buka by remember { mutableStateOf("") }
     val gulir = rememberScrollState()
-    val otomatis = stringResource(R.string.otomatis)
     val tutup = { buka = "" }
     when (buka) {
         "kualitas" -> {
             LayarPilihan(stringResource(R.string.kualitas_unduhan_bawaan),
-                listOf(0, 1080, 720, 480, 360).map {
-                    it to if (it == 0) otomatis else "${it}p" },
+                listOf(1080, 720, 480, 360).map { it to "${it}p" },
                 kualitas, tutup) {
                 kualitas = it; Simpanan.ubahKualitasUnduhan(ctx, it)
             }
@@ -1196,7 +1194,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit) {
         KepalaHalaman(stringResource(R.string.unduhan))
         Spacer(Modifier.height(8.dp))
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
-            if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
+            "${kualitas}p") { buka = "kualitas" }
         Column(Modifier.padding(horizontal = 16.dp)) {
             BarisFolderUnduhan()
         }

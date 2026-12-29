@@ -22,6 +22,7 @@
     <string name="unduh_episode">एपिसोड %1$d डाउनलोड करें</string>
     <string name="unduh_banyak_episode">%1$d एपिसोड डाउनलोड करें</string>
     <string name="memeriksa_kualitas">क्वालिटी जाँची जा रही है…</string>
+    <string name="menyiapkan_unduhan">डाउनलोड तैयार हो रहा है…</string>
     <string name="kualitas">गुणवत्ता</string>
     <string name="perkiraan">लगभग %1$s</string>
     <string name="per_episode">प्रति एपिसोड</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">%1$d मिनट बाकी</string>
     <string name="sisa_jam_menit">%1$d घंटे %2$d मिनट बाकी</string>
     <string name="kanal_unduhan_ket">एपिसोड डाउनलोड प्रगति</string>
-    <string name="menyiapkan_unduhan">डाउनलोड तैयार हो रहा है</string>
+    <string name="menyiapkan_unduhan">डाउनलोड तैयार हो रहा है…</string>
     <string name="notif_episode_kualitas">एपिसोड %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">Wi-Fi की प्रतीक्षा</string>
     <string name="notif_antre">कतार में</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">अभी कोई सूचना नहीं</string>
     <string name="belum_ada_notifikasi_ket">मेरी सूची के नए एपिसोड यहाँ दिखेंगे</string>
     <string name="komentar_lihat_balasan">%1$d जवाब देखें</string>
-    <string name="komentar_dialog_judul">साइन इन आवश्यक</string>
-    <string name="komentar_dialog_masuk">टिप्पणी लिखने के लिए कृपया अपने खाते में साइन इन करें</string>
+    <string name="komentar_dialog_judul">चर्चा में शामिल हों</string>
+    <string name="komentar_dialog_masuk">इस एपिसोड पर अपनी राय देने के लिए अपने खाते में साइन इन करें</string>
     <string name="tulis_spoiler">स्पॉइलर लिखें</string>
     <string name="tekan_lagi_keluar">बाहर निकलने के लिए फिर से दबाएँ</string>
     <string name="kualitas_streaming">स्ट्रीमिंग क्वालिटी</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">उपयोगकर्ता</string>
     <string name="cari_riwayat">हाल की खोजें</string>
     <string name="cast_tidak_tersedia">नोटिफ़िकेशन पैनल से स्क्रीन कास्ट खोलें</string>
+    <string name="dijeda">रुका हुआ</string>
 </resources>

@@ -22,6 +22,7 @@
     <string name="unduh_episode">第%1$d話をダウンロード</string>
     <string name="unduh_banyak_episode">%1$d話をダウンロード</string>
     <string name="memeriksa_kualitas">画質を確認中…</string>
+    <string name="menyiapkan_unduhan">ダウンロードを準備中…</string>
     <string name="kualitas">画質</string>
     <string name="perkiraan">約 %1$s</string>
     <string name="per_episode">1話あたり</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">残り%1$d分</string>
     <string name="sisa_jam_menit">残り%1$d時間%2$d分</string>
     <string name="kanal_unduhan_ket">エピソードダウンロードの進行状況</string>
-    <string name="menyiapkan_unduhan">ダウンロードを準備中</string>
+    <string name="menyiapkan_unduhan">ダウンロードを準備中…</string>
     <string name="notif_episode_kualitas">第%1$d話 · %2$dp</string>
     <string name="notif_menunggu_wifi">Wi-Fi待ち</string>
     <string name="notif_antre">待機中</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">通知はまだありません</string>
     <string name="belum_ada_notifikasi_ket">マイリストの新しいエピソードがここに表示されます</string>
     <string name="komentar_lihat_balasan">返信 %1$d 件を表示</string>
-    <string name="komentar_dialog_judul">ログインが必要です</string>
-    <string name="komentar_dialog_masuk">コメントするにはログインしてください</string>
+    <string name="komentar_dialog_judul">会話に参加しよう</string>
+    <string name="komentar_dialog_masuk">アカウントにログインして、このエピソードの感想を共有しましょう</string>
     <string name="tulis_spoiler">ネタバレを書く</string>
     <string name="tekan_lagi_keluar">もう一度押すと終了します</string>
     <string name="kualitas_streaming">ストリーミング画質</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">ユーザー</string>
     <string name="cari_riwayat">最近の検索</string>
     <string name="cast_tidak_tersedia">通知パネルから画面のキャストを開いてください</string>
+    <string name="dijeda">一時停止中</string>
 </resources>

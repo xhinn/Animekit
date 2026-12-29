@@ -212,12 +212,14 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
     val epAktif = targetDetail?.episode
         ?: judul.episodeLayak(progres?.episode
             ?: judul.episodePertama)
+    val ctxUnduh = androidx.compose.ui.platform.LocalContext.current
     unduhEpisode?.let { daftarEp ->
         DialogUnduhEpisode(judul, daftarEp,
             onTutup = { unduhEpisode = null },
             onSelesai = { pesan ->
                 unduhEpisode = null
-                pesanUnduh = pesan
+                android.widget.Toast.makeText(ctxUnduh, pesan,
+                    android.widget.Toast.LENGTH_LONG).show()
             })
     }
     if (pesanUnduh.isNotEmpty()) LembarDialog(

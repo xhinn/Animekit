@@ -2814,8 +2814,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Unduhan ikut audio dan subtitel yang sedang ditonton.
         audioTonton = if (calon.getOrNull(indeks)?.dub ?: pilihanDub) "en" else "ja",
         subTonton = pilihanSub,
-        kualitasTonton = if (kualitasPilih != Kualitas.OTOMATIS)
-            kualitasPilih else kualitasJalan,
         onTutup = { dialogUnduh = false },
         onSelesai = { pesan ->
             dialogUnduh = false

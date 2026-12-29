@@ -170,8 +170,8 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
         subEpisode = listOf(item.episode),
         durasiDetik = item.durasiDetik)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Box(Modifier.width(84.dp).height(118.dp)
-            .clip(RoundedCornerShape(12.dp)).background(KremGelap)
+        Box(Modifier.width(64.dp).height(90.dp)
+            .clip(RoundedCornerShape(8.dp)).background(KremGelap)
             .clickable {
                 if (item.status == StatusUnduhan.SELESAI)
                     onPutar(judulPutar)
@@ -193,40 +193,25 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.judul, color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 14.sp, maxLines = 2,
+                fontSize = 14.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable {
                     judulKatalog?.let(onDetail)
                 })
-            val labelAudio = if (item.audio == "en")
+            // Satu baris: episode, resolusi, lalu dub atau bahasa sub.
+            val resolusi = if (item.tinggiAktual > 0) item.tinggiAktual
+                else item.kualitas
+            val bahasa = if (item.audio == "en")
                 androidx.compose.ui.res.stringResource(R.string.dub_inggris)
-            else androidx.compose.ui.res.stringResource(R.string.jepang)
-            val labelAktual = if (item.kualitasAktual > 0 &&
-                    item.lebarAktual > 0)
-                androidx.compose.ui.res.stringResource(
-                    R.string.aktual_resolusi,
-                    "${item.lebarAktual}x${item.tinggiAktual}") +
-                    if (item.audioAktual.isNotBlank())
-                        " · " + item.audioAktual else ""
-            else androidx.compose.ui.res.stringResource(
-                R.string.belum_terverifikasi)
-            Text(androidx.compose.ui.res.stringResource(
-                    R.string.episode) + " ${item.episode} · " +
-                androidx.compose.ui.res.stringResource(
-                    R.string.pilihan_kualitas, item.kualitas) +
-                " · " + labelAktual + " · " + labelAudio,
+            else item.subBahasa.joinToString(", ") { namaBahasaSub(ctx, it) }
+            Text(listOf(androidx.compose.ui.res.stringResource(
+                    R.string.episode) + " ${item.episode}",
+                    "${resolusi}p", bahasa)
+                    .filter { it.isNotBlank() }.joinToString(" · "),
                 color = TintaLembut, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(teksStatusUnduhan(item), color = TintaLembut, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (item.subBahasa.isNotEmpty())
-                Text(androidx.compose.ui.res.stringResource(
-                    R.string.subtitel_daftar,
-                    item.subBahasa.joinToString(", ") {
-                        namaBahasaSub(ctx, it) }),
-                    color = TintaLembut, fontSize = 12.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(teksStatusUnduhan(item), color = Putih, fontSize = 12.sp,
-                maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (item.status == StatusUnduhan.JALAN ||
                 item.status == StatusUnduhan.ANTRE ||
                 item.status == StatusUnduhan.JEDA ||
@@ -234,40 +219,34 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { item.progres },
-                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                    modifier = Modifier.fillMaxWidth().height(3.dp)
                         .clip(RoundedCornerShape(2.dp)),
                     color = Putih, trackColor = KremGelap)
             }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                when (item.status) {
-                    StatusUnduhan.SELESAI -> {
-                        AksiUnduhan(Icons.Filled.PlayArrow, androidx.compose.ui.res.stringResource(R.string.putar)) {
-                            onPutar(judulPutar)
-                        }
-                        if (!item.satuBerkas ||
-                                item.kualitasAktual == 0 ||
-                                item.audioAktual.isBlank())
-                            AksiUnduhan(Icons.Filled.Refresh,
-                                androidx.compose.ui.res.stringResource(R.string.ulang),
-                                onLanjut)
-                        AksiUnduhan(Icons.Filled.Delete, androidx.compose.ui.res.stringResource(R.string.hapus), onHapus)
-                    }
-                    StatusUnduhan.JALAN, StatusUnduhan.ANTRE,
-                    StatusUnduhan.TUNGGU_WIFI -> {
-                        AksiUnduhan(Icons.Filled.Pause, androidx.compose.ui.res.stringResource(R.string.jeda), onJeda)
-                        AksiUnduhan(Icons.Filled.Close, androidx.compose.ui.res.stringResource(R.string.batal), onBatal)
-                    }
-                    StatusUnduhan.JEDA -> {
-                        AksiUnduhan(Icons.Filled.PlayArrow, androidx.compose.ui.res.stringResource(R.string.lanjut),
-                            onLanjut)
-                        AksiUnduhan(Icons.Filled.Close, androidx.compose.ui.res.stringResource(R.string.batal), onBatal)
-                    }
-                    StatusUnduhan.GAGAL -> {
-                        AksiUnduhan(Icons.Filled.Refresh, androidx.compose.ui.res.stringResource(R.string.ulang), onLanjut)
-                        AksiUnduhan(Icons.Filled.Delete, androidx.compose.ui.res.stringResource(R.string.hapus), onHapus)
-                    }
+        }
+        // Aksi ringkas: ikon saja di sisi kanan.
+        Row(Modifier.align(Alignment.CenterVertically).padding(start = 4.dp)) {
+            val res = @Composable { id: Int ->
+                androidx.compose.ui.res.stringResource(id) }
+            when (item.status) {
+                StatusUnduhan.SELESAI -> {
+                    if (!item.satuBerkas || item.kualitasAktual == 0 ||
+                            item.audioAktual.isBlank())
+                        AksiUnduhan(Icons.Filled.Refresh, res(R.string.ulang), onLanjut)
+                    AksiUnduhan(Icons.Filled.Delete, res(R.string.hapus), onHapus)
+                }
+                StatusUnduhan.JALAN, StatusUnduhan.ANTRE,
+                StatusUnduhan.TUNGGU_WIFI -> {
+                    AksiUnduhan(Icons.Filled.Pause, res(R.string.jeda), onJeda)
+                    AksiUnduhan(Icons.Filled.Close, res(R.string.batal), onBatal)
+                }
+                StatusUnduhan.JEDA -> {
+                    AksiUnduhan(Icons.Filled.PlayArrow, res(R.string.lanjut), onLanjut)
+                    AksiUnduhan(Icons.Filled.Close, res(R.string.batal), onBatal)
+                }
+                StatusUnduhan.GAGAL -> {
+                    AksiUnduhan(Icons.Filled.Refresh, res(R.string.ulang), onLanjut)
+                    AksiUnduhan(Icons.Filled.Delete, res(R.string.hapus), onHapus)
                 }
             }
         }
@@ -279,12 +258,9 @@ private fun AksiUnduhan(
     ikon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String, onKlik: () -> Unit,
 ) {
-    Row(Modifier.clickable { onKlik() }.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(ikon, label, tint = Putih, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = Putih, fontSize = 12.sp,
-            fontWeight = FontWeight.Bold)
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
+        .clickable { onKlik() }, Alignment.Center) {
+        Icon(ikon, label, tint = Putih, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -295,17 +271,9 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
         maxOf(item.byteSelesai, item.bytePerkiraan))
     return when (item.status) {
         StatusUnduhan.SELESAI ->
-            // Klaim selesai hanya dari probe hasil akhir.
-            // Pesan lama "audio tertanam" tidak ditampilkan
-            // lagi untuk item yang belum terverifikasi.
+            // Yang belum terverifikasi tetap diberi tahu.
             if (item.satuBerkas && item.kualitasAktual > 0 &&
-                    item.audioAktual.isNotBlank())
-                androidx.compose.ui.res.stringResource(
-                    R.string.selesai_terverifikasi, ukuran,
-                    "${item.lebarAktual}x${item.tinggiAktual}",
-                    item.audioAktual) +
-                    if (item.namaBerkasAkhir.isNotBlank())
-                        " · " + item.namaBerkasAkhir else ""
+                    item.audioAktual.isNotBlank()) ukuran
             else androidx.compose.ui.res.stringResource(
                 R.string.selesai_belum_terverifikasi, ukuran)
         StatusUnduhan.JALAN -> buildString {
@@ -320,8 +288,8 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
         StatusUnduhan.ANTRE -> androidx.compose.ui.res.stringResource(
             R.string.antre_status, ukuran)
         StatusUnduhan.JEDA -> androidx.compose.ui.res.stringResource(
-            R.string.jeda_status, persen,
-            formatUkuran(item.byteSelesai), ukuran)
+            R.string.dijeda) + " · $persen% · " +
+            formatUkuran(item.byteSelesai)
         StatusUnduhan.TUNGGU_WIFI ->
             androidx.compose.ui.res.stringResource(
                 R.string.menunggu_wifi) + " · $persen%"
@@ -406,8 +374,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                        onTutup: () -> Unit,
                        onSelesai: (String) -> Unit,
                        audioTonton: String? = null,
-                       subTonton: String? = null,
-                       kualitasTonton: Int? = null) {
+                       subTonton: String? = null) {
     val ctx = LocalContext.current
     // Tombol Unduh langsung membuka pemilih lokasi; batal = tidak jadi unduh.
     var folderDipilih by rememberSaveable { mutableStateOf(false) }
@@ -447,11 +414,9 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         mutableStateOf<Map<String, Map<Int, Long>>>(emptyMap()) }
     var subTersedia by remember { mutableStateOf<List<String>>(emptyList()) }
     // 0 = Otomatis (bawaan).
-    // Pilihan awal ikut kualitas/mode yang sedang ditonton
-    // dari pemutar; simpanan global tidak ditimpa.
-    val kualitasAwal = remember {
-        kualitasTonton?.takeIf { it in listOf(360, 480, 720, 1080) }
-            ?: Simpanan.kualitasUnduhan(ctx) }
+    // Kualitas unduhan selalu ikut Pengaturan, bukan kualitas
+    // yang sedang diputar.
+    val kualitasAwal = remember { Simpanan.kualitasUnduhan(ctx) }
     var pilihanKualitas by remember {
         mutableIntStateOf(kualitasAwal) }
     var kualitasDiketuk by remember { mutableStateOf(false) }
@@ -589,28 +554,24 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         })
     }
 
-    if (!bisaUnduh) LembarDialog(
+    // Pemeriksaan berjalan tanpa dialog; dialog hanya muncul bila gagal.
+    LaunchedEffect(Unit) {
+        android.widget.Toast.makeText(ctx,
+            ctx.getString(R.string.menyiapkan_unduhan),
+            android.widget.Toast.LENGTH_SHORT).show()
+    }
+    if (!memuat && !bisaUnduh) LembarDialog(
         onDismissRequest = onTutup,
         title = { Text(androidx.compose.ui.res.stringResource(R.string.unduhan)) },
-        text = {
-            if (memuat) Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp), color = Putih)
-                Spacer(Modifier.width(12.dp))
-                Text(androidx.compose.ui.res.stringResource(R.string.memeriksa_kualitas),
-                    color = Putih, fontSize = 13.sp)
-            } else Text(masalah, color = Putih, fontSize = 13.sp)
-        },
+        text = { Text(masalah, color = Putih, fontSize = 13.sp) },
         confirmButton = {
             // Gagal: aksi utama mengulang pemeriksaan, Batal di sebelahnya.
-            if (memuat) TextButton(onTutup) {
-                Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
-            else TextButton({ memuat = true; ulang++ }) {
+            TextButton({ memuat = true; ulang++ }) {
                 Text(androidx.compose.ui.res.stringResource(R.string.coba_lagi)) }
         },
-        dismissButton = if (memuat) null else { {
+        dismissButton = {
             TextButton(onTutup) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
-        } })
+        })
 }
 
 @Composable

@@ -23,6 +23,7 @@
     <string name="unduh_episode">Download Episode %1$d</string>
     <string name="unduh_banyak_episode">Download %1$d Episodes</string>
     <string name="memeriksa_kualitas">Checking quality…</string>
+    <string name="menyiapkan_unduhan">Preparing download…</string>
     <string name="kualitas">Quality</string>
     <string name="perkiraan">about %1$s</string>
     <string name="per_episode">per episode</string>
@@ -273,7 +274,7 @@
     <string name="sisa_menit">%1$d min left</string>
     <string name="sisa_jam_menit">%1$d h %2$d min left</string>
     <string name="kanal_unduhan_ket">Episode download progress</string>
-    <string name="menyiapkan_unduhan">Preparing download</string>
+    <string name="menyiapkan_unduhan">Preparing download…</string>
     <string name="notif_episode_kualitas">Episode %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">waiting for Wi-Fi</string>
     <string name="notif_antre">queued</string>
@@ -405,8 +406,8 @@
     <string name="belum_ada_notifikasi">No notifications yet</string>
     <string name="belum_ada_notifikasi_ket">New episodes from My List will appear here</string>
     <string name="komentar_lihat_balasan">View %1$d replies</string>
-    <string name="komentar_dialog_judul">Sign In Required</string>
-    <string name="komentar_dialog_masuk">Please sign in to your account to write a comment</string>
+    <string name="komentar_dialog_judul">Join the Conversation</string>
+    <string name="komentar_dialog_masuk">Sign in to your account to share your thoughts on this episode</string>
     <string name="tulis_spoiler">Write a spoiler</string>
     <string name="tekan_lagi_keluar">Press back again to exit</string>
     <string name="kualitas_streaming">Streaming Quality</string>
@@ -467,4 +468,5 @@
     <string name="nama_pengguna">User</string>
     <string name="cari_riwayat">Recent searches</string>
     <string name="cast_tidak_tersedia">Open Smart View / Screen Cast from your notification panel</string>
+    <string name="dijeda">Paused</string>
 </resources>

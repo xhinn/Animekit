@@ -114,7 +114,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     }
     val koleksi = remember(ruang) { db.collection("komentar").document(ruang).collection("isi") }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
-    var lewatEmail by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
@@ -122,11 +121,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     LaunchedEffect(Unit) {
         com.animekit.app.data.MasukEmail.segarkan(ctx)
         profil = MasukGoogle.profil(ctx)
-    }
-    if (lewatEmail) {
-        LayarMasukEmail(onKembali = { lewatEmail = false },
-            onBerhasil = { lewatEmail = false })
-        return
     }
     val cacheAwal = remember(ruang) { CacheKomentar.ambil(ruang) }
     var daftar by remember(ruang) { mutableStateOf(cacheAwal?.daftar) }
@@ -492,17 +486,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     if (mintaMasuk && profil == null) LembarDialog(
         onDismissRequest = { mintaMasuk = false },
         title = { Text(stringResource(R.string.komentar_dialog_judul)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.komentar_dialog_masuk))
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = {
-                    mintaMasuk = false; lewatEmail = true }) {
-                    Text(stringResource(R.string.lanjut_email),
-                        fontWeight = FontWeight.Bold)
-                }
-            }
-        },
+        text = { Text(stringResource(R.string.komentar_dialog_masuk)) },
         confirmButton = {
             TextButton(onClick = {
                 mintaMasuk = false
@@ -518,7 +502,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                             galat = teksGagalMasuk
                     }
                 }
-            }) { Text(stringResource(R.string.lanjut_google), fontWeight = FontWeight.Bold) }
+            }) { Text(stringResource(R.string.masuk), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = { mintaMasuk = false }) {

@@ -22,6 +22,7 @@
     <string name="unduh_episode">Descargar episodio %1$d</string>
     <string name="unduh_banyak_episode">Descargar %1$d episodios</string>
     <string name="memeriksa_kualitas">Comprobando calidad…</string>
+    <string name="menyiapkan_unduhan">Preparando la descarga…</string>
     <string name="kualitas">Calidad</string>
     <string name="perkiraan">aprox. %1$s</string>
     <string name="per_episode">por episodio</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">quedan %1$d min</string>
     <string name="sisa_jam_menit">quedan %1$d h %2$d min</string>
     <string name="kanal_unduhan_ket">Progreso de descarga de episodios</string>
-    <string name="menyiapkan_unduhan">Preparando descarga</string>
+    <string name="menyiapkan_unduhan">Preparando la descarga…</string>
     <string name="notif_episode_kualitas">Episodio %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">esperando Wi-Fi</string>
     <string name="notif_antre">en cola</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">Aún no hay notificaciones</string>
     <string name="belum_ada_notifikasi_ket">Los episodios nuevos de Mi lista aparecerán aquí</string>
     <string name="komentar_lihat_balasan">Ver respuestas (%1$d)</string>
-    <string name="komentar_dialog_judul">Inicio de sesión necesario</string>
-    <string name="komentar_dialog_masuk">Inicie sesión en su cuenta para comentar</string>
+    <string name="komentar_dialog_judul">Únete a la conversación</string>
+    <string name="komentar_dialog_masuk">Inicia sesión en tu cuenta para opinar sobre este episodio</string>
     <string name="tulis_spoiler">Escribe un spoiler</string>
     <string name="tekan_lagi_keluar">Pulsa otra vez para salir</string>
     <string name="kualitas_streaming">Calidad de streaming</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">Usuario</string>
     <string name="cari_riwayat">Búsquedas recientes</string>
     <string name="cast_tidak_tersedia">Abre Enviar pantalla desde el panel de notificaciones</string>
+    <string name="dijeda">En pausa</string>
 </resources>

@@ -771,6 +771,11 @@ object PengelolaUnduhan {
         val app = ctx.applicationContext
         if (kunciJalan == kunci) {
             mintaJeda = kunci
+            // Layar berubah seketika; pekerja menyusul.
+            ubah(app, kunci) {
+                it.copy(status = StatusUnduhan.JEDA, kecepatanBps = 0)
+            }
+            MesinUnduh.putus()
         } else {
             ubah(app, kunci) {
                 if (it.status == StatusUnduhan.ANTRE ||
@@ -818,21 +823,29 @@ object PengelolaUnduhan {
     /** Batal: item dan berkas sebagian + sub dibersihkan. */
     fun batal(ctx: Context, kunci: String) {
         val app = ctx.applicationContext
-        if (kunciJalan == kunci) {
-            mintaBatal = kunci
-        } else {
-            hapus(app, kunci)
-        }
+        hapus(app, kunci)
     }
 
     /** Hapus item beserta video, sub pendamping, dan posternya. */
     fun hapus(ctx: Context, kunci: String) {
         val app = ctx.applicationContext
         if (kunciJalan == kunci) {
+            // Hilang dari daftar seketika; berkas dibersihkan
+            // pekerja sesudah berhenti menulis.
             mintaBatal = kunci
+            _daftar.update { l -> l.filter { it.kunci != kunci } }
+            simpan(app)
+            MesinUnduh.putus()
             return
         }
         val item = item(kunci) ?: return
+        _daftar.update { l -> l.filter { it.kunci != kunci } }
+        simpan(app)
+        // Hapus berkas di luar utas layar.
+        lingkup.launch(Dispatchers.IO) { hapusBerkas(app, item) }
+    }
+
+    private fun hapusBerkas(app: Context, item: ItemUnduhan) {
         // Berkas di folder pilihan ikut dihapus lewat URI-nya.
         hapusDokumenSaf(app, item.uriVideo)
         hapusDokumenSaf(app, item.uriAudio)
@@ -841,8 +854,6 @@ object PengelolaUnduhan {
             peta.keys().forEach { hapusDokumenSaf(app, peta.optString(it)) }
         }
         folderItem(app, item).deleteRecursively()
-        _daftar.update { l -> l.filter { it.kunci != kunci } }
-        simpan(app)
     }
 
     fun catatPosisi(ctx: Context, kunci: String, posisi: Long) {
@@ -1010,6 +1021,7 @@ object PengelolaUnduhan {
         if (jalan != null) {
             mintaTimeout = jalan
             mintaJeda = jalan
+            MesinUnduh.putus()
         } else {
             _daftar.update { daftar ->
                 daftar.map {
@@ -1070,7 +1082,8 @@ object PengelolaUnduhan {
                 return
             }
             ubah(ctx, kunci) {
-                it.copy(status = StatusUnduhan.JALAN, pesan = "")
+                if (mintaJeda == kunci) it
+                else it.copy(status = StatusUnduhan.JALAN, pesan = "")
             }
             // Calon segar tiap mulai/lanjut/ulang: tautan lama
             // tidak pernah disimpan, yang disimpan indeks segmen.
@@ -1079,6 +1092,11 @@ object PengelolaUnduhan {
                 percobaanSegar++
                 val itemSegar = item(kunci) ?: return
                 val calon = ambilCalonSegar(ctx, itemSegar)
+                when (kontrol(ctx, kunci)) {
+                    KontrolUnduh.JEDA -> throw JedaUnduh()
+                    KontrolUnduh.BATAL -> throw BatalUnduh()
+                    else -> Unit
+                }
                 if (calon.isEmpty()) throw GalatUnduh(
                     if (itemSegar.audio == "en")
                         "galat_dub_inggris_tidak_tersedia"
@@ -1127,7 +1145,10 @@ object PengelolaUnduhan {
             }
         } catch (e: JedaUnduh) {
             val karenaTimeout = mintaTimeout == kunci
-            ubah(ctx, kunci) {
+            // Sudah ditekan Lanjut lagi: jangan ditimpa jadi jeda.
+            val dilanjutkan = !karenaTimeout && !e.karenaWifi &&
+                mintaJeda != kunci
+            if (!dilanjutkan) ubah(ctx, kunci) {
                 it.copy(
                     status = when {
                         karenaTimeout -> StatusUnduhan.ANTRE
@@ -1153,14 +1174,7 @@ object PengelolaUnduhan {
                 }
             }
         } catch (e: BatalUnduh) {
-            val item = item(kunci)
-            if (item != null) {
-                hapusDokumenSaf(ctx, item.uriVideo)
-                hapusDokumenSaf(ctx, item.uriAudio)
-                folderItem(ctx, item).deleteRecursively()
-            }
-            _daftar.update { l -> l.filter { it.kunci != kunci } }
-            simpan(ctx)
+            // Dibersihkan di finally.
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             val kunciGalat = (e as? GalatUnduh)?.kunci
@@ -1193,6 +1207,7 @@ object PengelolaUnduhan {
                 }
             }
         } finally {
+            if (mintaBatal == kunci) hapusBerkas(ctx, awal)
             if (kunciJalan == kunci) kunciJalan = null
             if (mintaJeda == kunci) mintaJeda = null
             if (mintaBatal == kunci) mintaBatal = null

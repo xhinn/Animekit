@@ -22,6 +22,7 @@
     <string name="unduh_episode">下载第 %1$d 集</string>
     <string name="unduh_banyak_episode">下载 %1$d 集</string>
     <string name="memeriksa_kualitas">正在检查画质…</string>
+    <string name="menyiapkan_unduhan">正在准备下载…</string>
     <string name="kualitas">画质</string>
     <string name="perkiraan">约 %1$s</string>
     <string name="per_episode">每集</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">剩余 %1$d 分钟</string>
     <string name="sisa_jam_menit">剩余 %1$d 小时 %2$d 分钟</string>
     <string name="kanal_unduhan_ket">剧集下载进度</string>
-    <string name="menyiapkan_unduhan">正在准备下载</string>
+    <string name="menyiapkan_unduhan">正在准备下载…</string>
     <string name="notif_episode_kualitas">第%1$d集 · %2$dp</string>
     <string name="notif_menunggu_wifi">等待 Wi-Fi</string>
     <string name="notif_antre">排队中</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">暂无通知</string>
     <string name="belum_ada_notifikasi_ket">我的列表中的新剧集会显示在这里</string>
     <string name="komentar_lihat_balasan">查看 %1$d 条回复</string>
-    <string name="komentar_dialog_judul">需要登录</string>
-    <string name="komentar_dialog_masuk">请登录您的账号后发表评论</string>
+    <string name="komentar_dialog_judul">加入讨论</string>
+    <string name="komentar_dialog_masuk">登录你的账号，分享你对本集的看法</string>
     <string name="tulis_spoiler">写剧透</string>
     <string name="tekan_lagi_keluar">再按一次退出</string>
     <string name="kualitas_streaming">播放画质</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">用户</string>
     <string name="cari_riwayat">最近搜索</string>
     <string name="cast_tidak_tersedia">请从通知面板打开“投屏”</string>
+    <string name="dijeda">已暂停</string>
 </resources>

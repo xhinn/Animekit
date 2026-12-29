@@ -22,6 +22,7 @@
     <string name="unduh_episode">%1$d화 다운로드</string>
     <string name="unduh_banyak_episode">%1$d개 에피소드 다운로드</string>
     <string name="memeriksa_kualitas">화질 확인 중…</string>
+    <string name="menyiapkan_unduhan">다운로드 준비 중…</string>
     <string name="kualitas">화질</string>
     <string name="perkiraan">약 %1$s</string>
     <string name="per_episode">화당</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">%1$d분 남음</string>
     <string name="sisa_jam_menit">%1$d시간 %2$d분 남음</string>
     <string name="kanal_unduhan_ket">에피소드 다운로드 진행 상황</string>
-    <string name="menyiapkan_unduhan">다운로드 준비 중</string>
+    <string name="menyiapkan_unduhan">다운로드 준비 중…</string>
     <string name="notif_episode_kualitas">%1$d화 · %2$dp</string>
     <string name="notif_menunggu_wifi">Wi-Fi 대기 중</string>
     <string name="notif_antre">대기 중</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">아직 알림이 없습니다</string>
     <string name="belum_ada_notifikasi_ket">내 목록의 새 에피소드가 여기에 표시됩니다</string>
     <string name="komentar_lihat_balasan">답글 %1$d개 보기</string>
-    <string name="komentar_dialog_judul">로그인 필요</string>
-    <string name="komentar_dialog_masuk">댓글을 작성하려면 계정에 로그인해 주세요</string>
+    <string name="komentar_dialog_judul">대화에 참여하세요</string>
+    <string name="komentar_dialog_masuk">계정에 로그인하고 이 에피소드에 대한 생각을 나눠 보세요</string>
     <string name="tulis_spoiler">스포일러 작성</string>
     <string name="tekan_lagi_keluar">한 번 더 누르면 종료됩니다</string>
     <string name="kualitas_streaming">스트리밍 화질</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">사용자</string>
     <string name="cari_riwayat">최근 검색</string>
     <string name="cast_tidak_tersedia">알림창에서 화면 전송(Smart View)을 여세요</string>
+    <string name="dijeda">일시중지됨</string>
 </resources>

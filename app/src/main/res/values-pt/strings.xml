@@ -22,6 +22,7 @@
     <string name="unduh_episode">Baixar episódio %1$d</string>
     <string name="unduh_banyak_episode">Baixar %1$d episódios</string>
     <string name="memeriksa_kualitas">Verificando qualidade…</string>
+    <string name="menyiapkan_unduhan">Preparando o download…</string>
     <string name="kualitas">Qualidade</string>
     <string name="perkiraan">cerca de %1$s</string>
     <string name="per_episode">por episódio</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">restam %1$d min</string>
     <string name="sisa_jam_menit">restam %1$d h %2$d min</string>
     <string name="kanal_unduhan_ket">Progresso de download de episódios</string>
-    <string name="menyiapkan_unduhan">Preparando download</string>
+    <string name="menyiapkan_unduhan">Preparando o download…</string>
     <string name="notif_episode_kualitas">Episódio %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">aguardando Wi-Fi</string>
     <string name="notif_antre">na fila</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">Ainda não há notificações</string>
     <string name="belum_ada_notifikasi_ket">Os novos episódios da Minha lista aparecerão aqui</string>
     <string name="komentar_lihat_balasan">Ver respostas (%1$d)</string>
-    <string name="komentar_dialog_judul">Login necessário</string>
-    <string name="komentar_dialog_masuk">Entre na sua conta para comentar</string>
+    <string name="komentar_dialog_judul">Participe da conversa</string>
+    <string name="komentar_dialog_masuk">Entre na sua conta para dar sua opinião sobre este episódio</string>
     <string name="tulis_spoiler">Escreva um spoiler</string>
     <string name="tekan_lagi_keluar">Pressione novamente para sair</string>
     <string name="kualitas_streaming">Qualidade de streaming</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">Usuário</string>
     <string name="cari_riwayat">Buscas recentes</string>
     <string name="cast_tidak_tersedia">Abra Transmitir tela no painel de notificações</string>
+    <string name="dijeda">Pausado</string>
 </resources>

@@ -22,6 +22,7 @@
     <string name="unduh_episode">Episode %1$d herunterladen</string>
     <string name="unduh_banyak_episode">%1$d Episoden herunterladen</string>
     <string name="memeriksa_kualitas">Qualität wird geprüft…</string>
+    <string name="menyiapkan_unduhan">Download wird vorbereitet…</string>
     <string name="kualitas">Qualität</string>
     <string name="perkiraan">ca. %1$s</string>
     <string name="per_episode">pro Episode</string>
@@ -272,7 +273,7 @@
     <string name="sisa_menit">noch %1$d Min</string>
     <string name="sisa_jam_menit">noch %1$d Std. %2$d Min</string>
     <string name="kanal_unduhan_ket">Fortschritt der Episoden-Downloads</string>
-    <string name="menyiapkan_unduhan">Download wird vorbereitet</string>
+    <string name="menyiapkan_unduhan">Download wird vorbereitet…</string>
     <string name="notif_episode_kualitas">Episode %1$d · %2$dp</string>
     <string name="notif_menunggu_wifi">wartet auf WLAN</string>
     <string name="notif_antre">in Warteschlange</string>
@@ -404,8 +405,8 @@
     <string name="belum_ada_notifikasi">Noch keine Benachrichtigungen</string>
     <string name="belum_ada_notifikasi_ket">Neue Folgen aus Meine Liste erscheinen hier</string>
     <string name="komentar_lihat_balasan">Antworten ansehen (%1$d)</string>
-    <string name="komentar_dialog_judul">Anmeldung erforderlich</string>
-    <string name="komentar_dialog_masuk">Bitte melden Sie sich an, um zu kommentieren</string>
+    <string name="komentar_dialog_judul">Diskutiere mit</string>
+    <string name="komentar_dialog_masuk">Melde dich bei deinem Konto an, um deine Meinung zu dieser Folge zu teilen</string>
     <string name="tulis_spoiler">Spoiler schreiben</string>
     <string name="tekan_lagi_keluar">Zum Beenden erneut drücken</string>
     <string name="kualitas_streaming">Streaming-Qualität</string>
@@ -466,4 +467,5 @@
     <string name="nama_pengguna">Nutzer</string>
     <string name="cari_riwayat">Letzte Suchen</string>
     <string name="cast_tidak_tersedia">Öffne „Bildschirm übertragen“ in der Benachrichtigungsleiste</string>
+    <string name="dijeda">Pausiert</string>
 </resources>

@@ -402,6 +402,23 @@ object MesinUnduh {
         return b.build()
     }
 
+    /** Permintaan unduhan yang sedang jalan, supaya jeda/batal
+     * bisa memutusnya tanpa menunggu segmen selesai. */
+    private val panggilanAktif: MutableSet<okhttp3.Call> =
+        java.util.Collections.newSetFromMap(
+            java.util.concurrent.ConcurrentHashMap<okhttp3.Call, Boolean>())
+
+    fun putus() = panggilanAktif.forEach { it.cancel() }
+
+    private fun lemparBilaDihentikan(kontrol: (() -> KontrolUnduh)?) {
+        when (kontrol?.invoke()) {
+            KontrolUnduh.JEDA -> throw JedaUnduh()
+            KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
+            KontrolUnduh.BATAL -> throw BatalUnduh()
+            else -> Unit
+        }
+    }
+
     /**
      * Ambil byte dengan coba lagi hanya untuk galat sementara
      * (jaringan, 408/425/429/5xx). Retry-After gudang dihormati,
@@ -420,9 +437,13 @@ object MesinUnduh {
         for (percobaan in 0 until KebijakanCobaLagi.MAKS_PERCOBAAN) {
             var kode: Int? = null
             var retryAfter: Long? = null
+            val panggilan = http.newCall(permintaan(calon, url, rentang))
             try {
-                http.newCall(permintaan(calon, url, rentang))
-                    .execute().use { r ->
+                if (kontrol != null) {
+                    panggilanAktif.add(panggilan)
+                    lemparBilaDihentikan(kontrol)
+                }
+                panggilan.execute().use { r ->
                         kode = r.code
                         if (r.code == 403 || r.code == 404 || r.code == 410)
                             throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
@@ -447,7 +468,13 @@ object MesinUnduh {
                     }
             } catch (e: GalatUnduh) {
                 throw e
+            } catch (e: JedaUnduh) {
+                throw e
+            } catch (e: BatalUnduh) {
+                throw e
             } catch (e: Exception) {
+                // Diputus oleh jeda/batal bukan galat jaringan.
+                lemparBilaDihentikan(kontrol)
                 galatTerakhir = e
                 onGalatHttp?.invoke(kode)
                 val terakhir = percobaan ==
@@ -469,6 +496,8 @@ object MesinUnduh {
                     Thread.sleep(potong)
                     sisaTidur -= potong
                 }
+            } finally {
+                panggilanAktif.remove(panggilan)
             }
         }
         throw GalatUnduh("galat_segmen",
@@ -952,12 +981,17 @@ object MesinUnduh {
             }
             var kode: Int? = null
             var retryAfter: Long? = null
+            var panggilanMp4: okhttp3.Call? = null
             try {
                 val req = permintaan(calon, calon.url,
                     mulaiDari = sudah)
                 val mulaiWaktu = System.currentTimeMillis()
                 var byteSesi = 0L
-                http.newCall(req).execute().use { r ->
+                val panggilan = http.newCall(req)
+                panggilanMp4 = panggilan
+                panggilanAktif.add(panggilan)
+                lemparBilaDihentikan(kontrol)
+                panggilan.execute().use { r ->
                     kode = r.code
                     if (r.code == 403 || r.code == 404 ||
                         r.code == 410)
@@ -1079,6 +1113,7 @@ object MesinUnduh {
                 throw e
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                lemparBilaDihentikan(kontrol)
                 galatTerakhir = e
                 val mulaiNol = e.message == "mulai-nol"
                 val terakhir = percobaan ==
@@ -1103,6 +1138,8 @@ object MesinUnduh {
                         sisaTidur -= potong
                     }
                 }
+            } finally {
+                panggilanMp4?.let { panggilanAktif.remove(it) }
             }
         }
         throw GalatUnduh("galat_segmen",
