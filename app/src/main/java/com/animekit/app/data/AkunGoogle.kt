@@ -299,26 +299,30 @@ object MasukGoogle {
                     ambilKredensialCadangan(ctx).idToken, null))
                 .tungguHasil()
         }
-        // Komentar sendiri ikut dihapus; gagal di sini tidak
-        // menghalangi penghapusan akun.
+        // Kiriman tertunda dibatalkan supaya dokumen tidak dibuat lagi.
+        SinkronAkun.batal()
+        val db = runCatching {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance() }.getOrNull()
+        // Komentar sendiri ikut dihapus, per 450 (batas batch 500).
+        // Gagal di sini tidak menghalangi penghapusan akun.
         runCatching {
-            val db = com.google.firebase.firestore.FirebaseFirestore
-                .getInstance()
-            val hasil = db.collectionGroup("isi")
+            val hasil = db!!.collectionGroup("isi")
                 .whereEqualTo("uid", pengguna.uid).get().tungguHasil()
-            if (!hasil.isEmpty) {
+            hasil.documents.chunked(450).forEach { bagian ->
                 val batch = db.batch()
-                hasil.documents.forEach { batch.delete(it.reference) }
+                bagian.forEach { batch.delete(it.reference) }
                 batch.commit().tungguHasil()
             }
-            // Data sinkron progres akun ikut dihapus permanen.
-            runCatching {
-                db.collection("pengguna").document(pengguna.uid)
-                    .collection("sinkron").document("utama")
-                    .delete().tungguHasil()
-            }
         }
+        // Data sinkron dihapus terpisah, tidak ikut gagal bersama komentar.
+        runCatching {
+            db!!.collection("pengguna").document(pengguna.uid)
+                .collection("sinkron").document("utama")
+                .delete().tungguHasil()
+        }
+        val uid = pengguna.uid
         pengguna.delete().tungguHasil()
+        PisahAkun.lupakan(ctx.applicationContext, uid)
         runCatching {
             CredentialManager.create(ctx)
                 .clearCredentialState(ClearCredentialStateRequest())

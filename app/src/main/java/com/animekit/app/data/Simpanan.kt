@@ -56,6 +56,8 @@ object Simpanan {
     var versiProgres by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
+    fun segarkanProgres() { versiProgres++ }
+
     /** Kunci progres per episode: "$id:$episode". */
     fun kunciProgres(id: Int, episode: Int): String = "$id:$episode"
 

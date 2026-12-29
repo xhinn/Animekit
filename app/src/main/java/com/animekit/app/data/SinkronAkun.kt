@@ -106,6 +106,9 @@ object SinkronAkun {
             MasukGoogle.pastikan(aplikasi)
             FirebaseAuth.getInstance().addAuthStateListener { auth ->
                 val uid = auth.currentUser?.uid
+                // Pisahkan data lokal dulu, sebelum layar/sinkron membacanya.
+                if (uid.orEmpty() != PisahAkun.pemilik(aplikasi)) batal()
+                PisahAkun.ganti(aplikasi, uid.orEmpty())
                 if (uid != null && uid != uidTerakhir) {
                     uidTerakhir = uid
                     ruang.launch { sinkronSekarang(aplikasi) }
@@ -115,6 +118,9 @@ object SinkronAkun {
             }
         }
     }
+
+    /** Batalkan kiriman tertunda (ganti/hapus akun). */
+    fun batal() { pekerjaanTunda?.cancel() }
 
     // ---- Catatan perubahan lokal (antrean offline) ----
 
@@ -265,7 +271,8 @@ object SinkronAkun {
             val pr = e.progres
             if (pr == null) mapOf("hapus" to true, "waktu" to e.waktu)
             else mapOf(
-                "id" to pr.id, "ep" to pr.episode,
+                // Long: Firestore mengembalikan Long, Int selalu dianggap beda.
+                "id" to pr.id.toLong(), "ep" to pr.episode.toLong(),
                 "pos" to pr.posisi, "dur" to pr.durasi,
                 "judul" to pr.judul.take(200),
                 "poster" to pr.poster.take(500),
@@ -300,38 +307,46 @@ object SinkronAkun {
                 .collection("pengguna").document(pengguna.uid)
                 .collection("sinkron").document("utama")
             val jauh = dokumen.get().tungguHasil()
-            val progresGabung = gabungProgresSinkron(
-                progresLokal(ctx),
-                progresDariDokumen(jauh.get("progres")))
-            val favoritGabung = gabungFavoritSinkron(
-                favoritLokal(ctx),
-                favoritDariDokumen(jauh.get("favorit")))
-            // Terapkan ke lokal: progres nyata + favorit aktif.
-            Simpanan.terapkanHasilSinkron(ctx,
-                progresGabung.values.mapNotNull { it.progres },
-                favoritGabung.filterValues { it.aktif }.keys)
-            // Simpan nisan + waktu favorit hasil gabungan lokal
-            // supaya hapus dari perangkat lain tidak bangkit.
-            val nisan = JSONObject()
-            progresGabung.forEach { (kunci, e) ->
-                if (e.progres == null) nisan.put(kunci, e.waktu)
+            // Akun berganti selagi membaca: jangan campur data.
+            val (kotor, isiBaru) = synchronized(PisahAkun) {
+                if (PisahAkun.pemilik(ctx) != pengguna.uid) return
+                val progresGabung = gabungProgresSinkron(
+                    progresLokal(ctx),
+                    progresDariDokumen(jauh.get("progres")))
+                val favoritGabung = gabungFavoritSinkron(
+                    favoritLokal(ctx),
+                    favoritDariDokumen(jauh.get("favorit")))
+                // Terapkan ke lokal: progres nyata + favorit aktif.
+                Simpanan.terapkanHasilSinkron(ctx,
+                    progresGabung.values.mapNotNull { it.progres },
+                    favoritGabung.filterValues { it.aktif }.keys)
+                // Simpan nisan + waktu favorit hasil gabungan lokal
+                // supaya hapus dari perangkat lain tidak bangkit.
+                val nisan = JSONObject()
+                progresGabung.forEach { (kunci, e) ->
+                    if (e.progres == null) nisan.put(kunci, e.waktu)
+                }
+                val favWaktu = JSONObject()
+                favoritGabung.forEach { (id, e) ->
+                    favWaktu.put(id.toString(), JSONObject()
+                        .put("aktif", e.aktif).put("waktu", e.waktu))
+                }
+                prefs(ctx).edit()
+                    .putString("nisanProgres", nisan.toString())
+                    .putString("favoritWaktu", favWaktu.toString())
+                    .apply()
+                val kotor = prefs(ctx).getBoolean("kotor", false)
+                val isiBaru = dokumenDari(progresGabung, favoritGabung)
+                kotor to isiBaru
             }
-            val favWaktu = JSONObject()
-            favoritGabung.forEach { (id, e) ->
-                favWaktu.put(id.toString(), JSONObject()
-                    .put("aktif", e.aktif).put("waktu", e.waktu))
-            }
-            prefs(ctx).edit()
-                .putString("nisanProgres", nisan.toString())
-                .putString("favoritWaktu", favWaktu.toString())
-                .apply()
-            val kotor = prefs(ctx).getBoolean("kotor", false)
-            val isiBaru = dokumenDari(progresGabung, favoritGabung)
             if (kotor || !jauh.exists() ||
                 jauh.get("progres") != isiBaru["progres"] ||
                 jauh.get("favorit") != isiBaru["favorit"]
             ) {
-                dokumen.set(isiBaru, SetOptions.merge()).tungguHasil()
+                // Ganti isi field utuh: merge() biasa menyisakan "hapus"
+                // lama dan entri yang sudah dipangkas.
+                dokumen.set(isiBaru, SetOptions.mergeFields(
+                    "progres", "favorit", "diperbarui")).tungguHasil()
             }
             prefs(ctx).edit().putBoolean("kotor", false).apply()
         } catch (e: Exception) {
@@ -339,6 +354,10 @@ object SinkronAkun {
             if (e is kotlinx.coroutines.CancellationException) throw e
         } finally {
             sedangSinkron = false
+            // Akun berganti selagi sinkron: jalankan untuk akun baru.
+            val kini = PisahAkun.pemilik(ctx)
+            if (kini.isNotEmpty() && kini != pengguna.uid)
+                ruang.launch { sinkronSekarang(ctx) }
         }
     }
 }
