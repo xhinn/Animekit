@@ -1488,7 +1488,14 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     val ctx = LocalContext.current
     var calon by remember(j.id) { mutableStateOf<Calon?>(null) }
     var semuaCalon by remember(j.id) { mutableStateOf<List<Calon>>(emptyList()) }
-    var cues by remember(j.id) { mutableStateOf<List<CueSub>>(emptyList()) }
+    // Sub mengikuti bahasa aplikasi; sub "Mati" di pemutar tidak
+    // mematikan teks cuplikan.
+    val bahasaCuplikan = Simpanan.bahasaSub(ctx).let {
+        if (it == "off") Simpanan.bahasaAplikasi(ctx).substringBefore('-')
+        else it
+    }
+
+    var cues by remember(j.id, bahasaCuplikan) { mutableStateOf<List<CueSub>>(emptyList()) }
     var mulaiKlip by remember(j.id) { mutableStateOf(90_000L) }
     var posisi by remember(j.id) { mutableStateOf(0L) }
     var bingkai by remember(j.id) { mutableStateOf(false) }
@@ -1612,7 +1619,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         gantiCalon()
     }
 
-    // Sub Indonesia satu paket, pola REA Laftel: klip highlight
+    // Sub satu paket, pola REA Laftel: klip highlight
     // disiapkan beserta subnya, huruf 14 jarak bawah 16.
     // Animekit tidak punya klip server, jadi sub wajib merata
     // dari semua jalan: (1) trek Indonesia server dari SEMUA
@@ -1623,7 +1630,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     // cue tidak diubah. Jendela klip 60 detik dipilih yang
     // paling banyak dialognya bila 90-150 detik sepi cue,
     // meniru klip highlight REA yang memang adegan dialog.
-    LaunchedEffect(j.id, calon, semuaCalon) {
+    LaunchedEffect(j.id, calon, semuaCalon, bahasaCuplikan) {
         val c = calon ?: return@LaunchedEffect
         if (c.subMenempel || cues.isNotEmpty()) return@LaunchedEffect
         val pool = (listOf(c) + semuaCalon).distinctBy { it.url }
@@ -1664,9 +1671,11 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         }
         // 1+2: server, dari semua calon.
         val utama = pool.flatMap { it.subs }
-            .filter { it.lang == "id" }
+            .filter { it.lang == bahasaCuplikan }
             .map { Subtitel.normalisasiUrl(it.url) }.distinct()
-        val cadangan = pool.flatMap { it.subs }
+        // Terjemahan server hanya menghasilkan Indonesia.
+        val cadangan = if (bahasaCuplikan != "id") emptyList()
+        else pool.flatMap { it.subs }
             .sortedBy { if (it.lang == "en") 0 else 1 }
             .mapNotNull { Subtitel.urlTerjemahId(it.url) }
             .distinct().filter { it !in utama }.take(3)
@@ -1679,7 +1688,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         val trekLangsung = pool.flatMap { pemilik ->
             pemilik.subs.map { pemilik to it } }
             .sortedBy { when (it.second.lang) {
-                "en" -> 0; "id" -> 1; else -> 2 } }
+                bahasaCuplikan -> 0; "en" -> 1; else -> 2 } }
             .mapNotNull { (pemilik, trek) ->
                 val dalam = Subtitel.sumberDalam(trek.url)
                     ?: trek.url.takeIf { !it.contains("altare.global") }
@@ -1697,7 +1706,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             val jendelaCue = mentah.filter {
                 it.selesaiMs > mulai && it.mulaiMs < mulai + 60_000L }
             if (jendelaCue.isEmpty()) continue
-            if (lang == "id") { pasang(mentah); return@LaunchedEffect }
+            if (lang == bahasaCuplikan) { pasang(mentah); return@LaunchedEffect }
+            val tl = if (bahasaCuplikan == "zh") "zh-CN"
+                else bahasaCuplikan
             val terjemah = withContext(Dispatchers.IO) {
                 cobaBatal {
                     val gabung = jendelaCue.joinToString("\n@@@\n") {
@@ -1710,7 +1721,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                             "q=" + java.net.URLEncoder.encode(
                                 cue.teks.replace("\n", " "), "UTF-8") }
                         val u = "https://clients5.google.com/translate_a/t?" +
-                            "client=dict-chrome-ex&sl=auto&tl=id&" + q
+                            "client=dict-chrome-ex&sl=auto&tl=$tl&" + q
                         val teks = Katalog.http.newBuilder().callTimeout(15,
                             java.util.concurrent.TimeUnit.SECONDS).build()
                             .newCall(Request.Builder().url(u)
@@ -1731,7 +1742,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                     for (basis in if (hasil != null) emptyList() else listOf(
                         "https://translate.googleapis.com/translate_a/single?client=gtx",
                         "https://translate.google.co.id/translate_a/single?client=gtx")) {
-                        val u = basis + "&sl=auto&tl=id&dt=t&q=" +
+                        val u = basis + "&sl=auto&tl=$tl&dt=t&q=" +
                             java.net.URLEncoder.encode(gabung, "UTF-8")
                         val teks = cobaBatal {
                             Katalog.http.newBuilder().callTimeout(15,

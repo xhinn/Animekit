@@ -325,6 +325,12 @@ object Simpanan {
             e.apply()
         }
         if (!prefs(ctx).contains("bahasaSub")) return "sistem"
+        // Pilihan sub hanya berlaku untuk bahasa aplikasi saat ia
+        // dibuat. Bahasa aplikasi berganti (lewat jalan apa pun) =
+        // kembali ikut bahasa aplikasi. "Mati" tetap dihormati.
+        if (prefs(ctx).getString("bahasaSub", null) != "off" &&
+            prefs(ctx).getString("subUntukBahasa", null) !=
+                bahasaAplikasi(ctx)) return "sistem"
         val tersimpan = prefs(ctx).getString("bahasaSub", "id") ?: "id"
         return if (tersimpan == "off") "off"
             else normalisasiKodeBahasa(tersimpan) ?: "id"
@@ -350,6 +356,7 @@ object Simpanan {
 
     fun ubahBahasaSub(ctx: Context, kode: String) =
         prefs(ctx).edit().putBoolean("subMigrasiSistem", true)
+            .putString("subUntukBahasa", bahasaAplikasi(ctx))
             .putString("bahasaSub",
             when (kode) {
                 "sistem" -> "sistem"
