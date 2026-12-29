@@ -1,5 +1,6 @@
 package com.animekit.app
 
+import com.animekit.app.data.DebugWaktu
 import com.animekit.app.data.PenghitungCacheSegmen
 import com.animekit.app.pemutar.ruteSegmenCronet
 import org.junit.Assert.assertEquals
@@ -55,6 +56,16 @@ class UjiTransportSegmenTest {
             "file:///data/unduhan/episode.mp4", ""))
         assertFalse(ruteSegmenCronet(
             "content://media/external/video/1", ""))
+    }
+
+    @Test
+    fun panelDebugHidupDiSemuaBuild() {
+        // Aturan pengguna: panel DEBUG hidup tiap APK sampai
+        // rilis, termasuk release/perkecil yang dikirim.
+        // AKTIF tidak boleh kembali digerbang BuildConfig.DEBUG.
+        assertTrue(DebugWaktu.AKTIF)
+        assertTrue(DebugWaktu.baris().any {
+            it.startsWith("cacheSeg kena=") })
     }
 
     @Test
