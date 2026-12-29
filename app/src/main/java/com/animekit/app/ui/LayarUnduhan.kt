@@ -450,7 +450,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     // Pilihan awal ikut kualitas/mode yang sedang ditonton
     // dari pemutar; simpanan global tidak ditimpa.
     val kualitasAwal = remember {
-        kualitasTonton?.takeIf { it in listOf(480, 720, 1080) }
+        kualitasTonton?.takeIf { it in listOf(360, 480, 720, 1080) }
             ?: Simpanan.kualitasUnduhan(ctx) }
     var pilihanKualitas by remember {
         mutableIntStateOf(kualitasAwal) }

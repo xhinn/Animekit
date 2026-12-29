@@ -230,9 +230,9 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 /**
  * Kualitas OTOMATIS adaptif (perintah pengguna 2026-12-23:
  * jangan dikunci 720p, mengikuti kekuatan jaringan). Bawaan
- * Otomatis: ABR bebas naik/turun 480..1080 mengikuti bandwidth
+ * Otomatis: ABR bebas naik/turun 360..1080 mengikuti bandwidth
  * terukur dan kesehatan buffer, mulai aman dari tebakan
- * bandwidth terakhir. Memilih 1080/720/480 di panel mengunci
+ * bandwidth terakhir. Memilih 1080/720/480/360 di panel mengunci
  * ember itu sampai penonton kembali memilih Otomatis; mode
  * tersimpan persisten. Tersendat di Otomatis menurunkan ember
  * dulu lewat ABR; gagal jalur tetap ganti calon bersih+selaras.
@@ -242,7 +242,9 @@ private val AbuPutar = Color(0xFFABABAB) // REA DARKGRAY400
 
 internal fun ukuranEmber(ember: Int): Pair<Int, Int> = when (ember) {
     1080 -> 1920 to 1080
+    720 -> 1280 to 720
     480 -> 854 to 480
+    360 -> 640 to 360
     else -> 1280 to 720
 }
 
@@ -3571,7 +3573,10 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                             kualitasPilih == Kualitas.OTOMATIS, uk,
                             androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mengikuti_jaringan)) {
                             tutup { onKualitas(Kualitas.OTOMATIS) } }
-                        (kualitasAda + kualitasPilih + kualitasEfektif)
+                        // Hanya varian nyata episode ini yang tampil;
+                        // pilihan manual lama yang tidak ada di sini
+                        // tidak dikarang jadi baris panel.
+                        (kualitasAda + kualitasEfektif)
                             .filter { it in Kualitas.EMBER }.distinct()
                             .sortedDescending()
                             .forEach { h -> BarisPilihan("${h}p",

@@ -858,7 +858,7 @@ private fun LayarPutarAkun(onKembali: () -> Unit) {
     var buka by remember { mutableStateOf("") }
     val otomatisTeks = stringResource(R.string.otomatis)
     fun namaKualitas(k: Int) = if (k == 0) otomatisTeks else "${k}p"
-    val opsiBatas = listOf(0, 1080, 720, 480).map { it to namaKualitas(it) }
+    val opsiBatas = listOf(0, 1080, 720, 480, 360).map { it to namaKualitas(it) }
     val tutup = { buka = "" }
     var lompat by remember { mutableIntStateOf(Simpanan.detikKetukGanda(ctx)) }
     val opsiLompat = listOf(5, 10, 15, 30).map { it to stringResource(R.string.nilai_detik, it) }
@@ -1030,7 +1030,7 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit) {
     when (buka) {
         "kualitas" -> {
             LayarPilihan(stringResource(R.string.kualitas_unduhan_bawaan),
-                listOf(0, 1080, 720, 480).map {
+                listOf(0, 1080, 720, 480, 360).map {
                     it to if (it == 0) otomatis else "${it}p" },
                 kualitas, tutup) {
                 kualitas = it; Simpanan.ubahKualitasUnduhan(ctx, it)

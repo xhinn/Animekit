@@ -812,7 +812,7 @@ class UjiUnduhanTest {
         assertEquals("https://gudang.example/720nama.m3u8",
             UraiHls.pilihVarian(master.varian, 720)?.url)
         assertEquals(480, UraiHls.kelasKualitas(854, 360))
-        assertEquals(0, UraiHls.kelasKualitas(640, 360))
+        assertEquals(360, UraiHls.kelasKualitas(640, 360))
         // Hanya audio Inggris tersedia, minta Jepang = null
         // (gagal jelas), bukan audio bahasa salah diam-diam.
         assertNull(UraiHls.pilihRendisiAudio(
@@ -831,8 +831,10 @@ class UjiUnduhanTest {
             """.trimIndent(), "https://gudang.example/master.m3u8")
         assertNull("480p tidak boleh jatuh ke 360p/240p",
             UraiHls.pilihVarian(rendah.varian, 480))
-        assertEquals(0, rendah.varian[0].kelasKualitas)
+        assertEquals(360, rendah.varian[0].kelasKualitas)
         assertEquals(0, rendah.varian[1].kelasKualitas)
+        assertEquals(360,
+            UraiHls.pilihVarian(rendah.varian, 360)?.tinggi)
         // Varian berlabel NAME 480p tetapi RESOLUTION 640x360
         // juga ditolak: resolusi nyata menang atas label.
         val labelBohong = UraiHls.urai(

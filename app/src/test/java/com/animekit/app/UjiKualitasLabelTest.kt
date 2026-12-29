@@ -33,7 +33,7 @@ class UjiKualitasLabelTest {
     }
 
     @Test
-    fun manifest1080Dan360PanelHanya1080() {
+    fun manifest1080Dan360PanelDuaKualitasNyata() {
         val kualitas = Sumber.kualitasDariMaster(master(
             "#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080",
             "1080.m3u8",
@@ -43,25 +43,28 @@ class UjiKualitasLabelTest {
         val calon = Calon(url = "https://contoh.test/m.m3u8",
             referer = "", label = "Sub", tinggi = 720,
             kualitas = kualitas, bersih = true)
-        // Label tinggi 720 yang salah tidak menambah ember 720.
-        assertEquals(setOf(1080), Kualitas.emberCalon(calon))
-        assertEquals(listOf(1080), Kualitas.lebur(listOf(calon)))
+        // Label tinggi 720 yang salah tidak menambah ember 720;
+        // 360 nyata tampil sebagai kualitas keempat.
+        assertEquals(setOf(1080, 360), Kualitas.emberCalon(calon))
+        assertEquals(listOf(1080, 360), Kualitas.lebur(listOf(calon)))
     }
 
     @Test
-    fun manifest1080_720_480TampilPersis() {
+    fun manifestEmpatKualitasTampilPersis() {
         val kualitas = Sumber.kualitasDariMaster(master(
             "#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080",
             "1080.m3u8",
             "#EXT-X-STREAM-INF:BANDWIDTH=2100000,RESOLUTION=1280x720",
             "720.m3u8",
             "#EXT-X-STREAM-INF:BANDWIDTH=1300000,RESOLUTION=854x480",
-            "480.m3u8"))
-        assertEquals(listOf(1080, 720, 480), kualitas)
+            "480.m3u8",
+            "#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360",
+            "360.m3u8"))
+        assertEquals(listOf(1080, 720, 480, 360), kualitas)
         val calon = Calon(url = "https://contoh.test/m.m3u8",
             referer = "", label = "Sub", tinggi = 720,
             kualitas = kualitas, bersih = true)
-        assertEquals(listOf(1080, 720, 480),
+        assertEquals(listOf(1080, 720, 480, 360),
             Kualitas.lebur(listOf(calon)))
     }
 
@@ -152,7 +155,8 @@ class UjiKualitasLabelTest {
         // diklaim 720 yang jalan.
         assertEquals("720p • 480p",
             Kualitas.labelMode("Otomatis", 720, 480))
-        assertNull(Kualitas.ember(360, 640))
+        assertEquals(360, Kualitas.ember(360, 640))
+        assertNull(Kualitas.ember(240, 426))
         assertEquals(480, Kualitas.ember(360, 854))
     }
 }

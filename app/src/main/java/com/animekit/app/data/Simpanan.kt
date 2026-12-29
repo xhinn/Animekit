@@ -380,7 +380,7 @@ object Simpanan {
 
     // Mode kualitas pemutar, persisten lintas episode/judul:
     // 0 = Otomatis adaptif (bawaan, mengikuti jaringan),
-    // 1080/720/480 = manual terkunci sampai penonton kembali
+    // 1080/720/480/360 = manual terkunci sampai penonton kembali
     // memilih Otomatis. Simpanan lama 720p manual dari zaman
     // kunci-720 dimigrasikan SEKALI ke Otomatis (perintah
     // pengguna 2026-12-23); pilihan manual sesudah migrasi
@@ -406,11 +406,11 @@ object Simpanan {
     fun ubahModeKualitas(ctx: Context, mode: Int) =
         prefs(ctx).edit()
             .putInt("modeKualitas",
-                if (mode in listOf(1080, 720, 480)) mode else 0)
+                if (mode in listOf(1080, 720, 480, 360)) mode else 0)
             .putBoolean("kualitasMigrasiOtomatis", true).apply()
 
     // Batas kualitas Otomatis per jenis jaringan, pilihan
-    // penonton: 0 = tanpa batas, 1080/720/480 = ember maks
+    // penonton: 0 = tanpa batas, 1080/720/480/360 = ember maks
     // Otomatis di jaringan itu. Pilihan manual di pemutar
     // tidak diubah batas ini (manual persis). Bawaan tanpa
     // batas di kedua jaringan: tidak mengunci kualitas
@@ -421,17 +421,17 @@ object Simpanan {
             // Bawaan Wi-Fi Otomatis, seluler 720p; pilihan penonton
             // tetap dihormati.
             if (wifi) 0 else 720)
-        return if (v in listOf(1080, 720, 480)) v else 0
+        return if (v in listOf(1080, 720, 480, 360)) v else 0
     }
 
     fun ubahBatasKualitasJaringan(ctx: Context, wifi: Boolean,
                                   batas: Int) =
         prefs(ctx).edit().putInt(
             if (wifi) "batasKualitasWifi" else "batasKualitasSelular",
-            if (batas in listOf(1080, 720, 480)) batas else 0).apply()
+            if (batas in listOf(1080, 720, 480, 360)) batas else 0).apply()
 
     // Kualitas unduhan pilihan penonton, tidak dikunci 720p:
-    // 0 (Otomatis)/480/720/1080 (bawaan), pilihan terakhir diingat.
+    // 0 (Otomatis)/360/480/720/1080 (bawaan), pilihan diingat.
     fun kualitasUnduhan(ctx: Context): Int {
         // Sekali saja: 720 lama ditulis otomatis oleh dialog unduh,
         // kembalikan ke Otomatis.
@@ -443,13 +443,13 @@ object Simpanan {
             e.apply()
         }
         val v = p.getInt("kualitasUnduhan", 1080)
-        return if (v in listOf(480, 720, 1080)) v else 0
+        return if (v in listOf(360, 480, 720, 1080)) v else 0
     }
 
     fun ubahKualitasUnduhan(ctx: Context, kualitas: Int) =
         prefs(ctx).edit().putBoolean("unduhMigrasiOtomatis", true)
             .putInt("kualitasUnduhan",
-                if (kualitas in listOf(480, 720, 1080)) kualitas else 0)
+                if (kualitas in listOf(360, 480, 720, 1080)) kualitas else 0)
             .apply()
 
     /** Otomatis: tertinggi yang tersedia di bawah batas jaringan.

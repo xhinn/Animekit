@@ -49,10 +49,14 @@ class UjiAdaptifPutarTest {
     }
 
     @Test fun capAwalDanBatasJaringan() {
-        val ada = listOf(1080, 720, 480)
+        val ada = listOf(1080, 720, 480, 360)
         // Belum terbukti: mulai 480 walau Wi-Fi (kasus HP).
         assertEquals(480, AdaptifPutar.capAwal(0, 0, ada, 0))
         assertEquals(480, AdaptifPutar.capAwal(0, 0, ada, 900_000))
+        // Bandwidth terbukti sangat lambat: cap 360, bukan kunci;
+        // jaringan terbukti kencang tetap naik ke 720/1080 di atas.
+        assertEquals(360, AdaptifPutar.capAwal(0, 0, ada, 500_000))
+        assertEquals(360, AdaptifPutar.capAwal(360, 720, ada, 9_000_000))
         assertEquals(720, AdaptifPutar.capAwal(0, 0, ada, 2_500_000))
         assertEquals(1080, AdaptifPutar.capAwal(0, 0, ada, 9_000_000))
         // Batas jaringan pilihan penonton menang atas tebakan.
@@ -374,12 +378,13 @@ class UjiAdaptifPutarTest {
         assertTrue(Kualitas.EMBER.contains(480))
     }
 
-    @Test fun lantai480DanGantiAwalLambat() {
-        // 360p ditolak bila ember nyata ada, boleh bila
-        // jalur hanya punya 360p.
+    @Test fun lantai360DanGantiAwalLambat() {
+        // Di bawah ember (240p) ditolak bila ember nyata ada,
+        // boleh bila jalur hanya punya itu; 360p ember nyata.
         assertFalse(AdaptifPutar.bolehFormatOtomatis(null, true))
         assertTrue(AdaptifPutar.bolehFormatOtomatis(null, false))
         assertTrue(AdaptifPutar.bolehFormatOtomatis(480, true))
+        assertTrue(AdaptifPutar.bolehFormatOtomatis(360, true))
         // Frame pertama: pindah pada 6 dtk sekali saja,
         // hanya ke tujuan bersih.
         assertFalse(AdaptifPutar.gantiAwalLambat(5_999, true, false))

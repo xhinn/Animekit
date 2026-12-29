@@ -254,9 +254,9 @@ object UraiHls {
      */
     fun kelasKualitas(lebar: Int, tinggi: Int,
                       nama: String = ""): Int {
-        if (tinggi in listOf(480, 720, 1080)) return tinggi
+        if (tinggi in listOf(360, 480, 720, 1080)) return tinggi
         val efektif = maxOf(tinggi, lebar * 9 / 16)
-        for (standar in listOf(1080, 720, 480)) {
+        for (standar in listOf(1080, 720, 480, 360)) {
             if (efektif in (standar * 92 / 100)..(standar * 108 / 100))
                 return standar
         }
@@ -264,7 +264,7 @@ object UraiHls {
         // Label "480p" pada resolusi nyata 640x360 adalah label
         // bohong dan tidak boleh mengalahkan resolusi nyata.
         if (lebar > 0 || tinggi > 0) return 0
-        val dariNama = Regex("(480|720|1080)p")
+        val dariNama = Regex("(360|480|720|1080)p")
             .find(nama.lowercase())?.groupValues?.get(1)?.toIntOrNull()
         return dariNama ?: 0
     }
@@ -312,6 +312,7 @@ object UraiHls {
     fun perkiraanByte(bandwidth: Long, durasiDetik: Double,
                       kualitas: Int): Long {
         val bps = if (bandwidth > 0) bandwidth else when (kualitas) {
+            360 -> 600_000L
             480 -> 1_000_000L
             1080 -> 4_500_000L
             else -> 2_000_000L
@@ -462,7 +463,7 @@ object MesinUnduh {
             // menyatakan kelas itu; hasil akhir tetap diprobe
             // resolusi nyatanya sebelum disimpan sebagai sukses.
             val t = calon.tinggi.takeIf {
-                it in listOf(480, 720, 1080) &&
+                it in listOf(360, 480, 720, 1080) &&
                     calon.kualitas == listOf(it) }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
@@ -475,7 +476,7 @@ object MesinUnduh {
             // yang dinyatakan calon DAN ada di daftar kualitas
             // tervalidasi. Label saja tidak cukup.
             val t = calon.tinggi.takeIf {
-                it in listOf(480, 720, 1080) &&
+                it in listOf(360, 480, 720, 1080) &&
                     calon.kualitas == listOf(it) }
                 ?: return emptyMap()
             return mapOf(t to UraiHls.perkiraanByte(0,
@@ -485,7 +486,7 @@ object MesinUnduh {
             // Codec terbukti tidak bisa dimux MP4 ditolak di
             // probe awal, bukan sesudah unduh penuh.
             .filter { !codecVideoTakBisaMux(it.codecs) }
-            .filter { it.kelasKualitas in listOf(480, 720, 1080) }
+            .filter { it.kelasKualitas in listOf(360, 480, 720, 1080) }
             .groupBy { it.kelasKualitas }
             .mapValues { (kelas, daftar) ->
                 val terbaik = daftar.maxByOrNull { it.bandwidth }!!

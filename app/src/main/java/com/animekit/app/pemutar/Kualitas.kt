@@ -10,11 +10,11 @@ import com.animekit.app.data.Calon
 /**
  * Kualitas dilebur dari SEMUA sumber (perintah pengguna
  * 2026-12-17: "Tidak bisa dilebur supaya ada 4 kualitas?").
- * Panel menampilkan ember 1080p/720p/480p yang NYATA ada
+ * Panel menampilkan ember 1080p/720p/480p/360p yang NYATA ada
  * di salah satu calon bersih/selaras episode ini, sesudah
  * baris Otomatis. Otomatis adalah bawaan: ABR bebas naik/turun
  * mengikuti bandwidth dan kesehatan buffer (maks 1080p,
- * lantai 480p bila varian itu ada). Ember manual mengunci
+ * lantai 360p bila varian itu ada). Ember manual mengunci
  * kualitas itu sampai penonton kembali memilih Otomatis.
  * Ember yang tidak disediakan sumber mana pun tidak ditampilkan
  * (tidak mengarang kualitas). Memilih ember yang tidak ada di
@@ -26,9 +26,10 @@ import com.animekit.app.data.Calon
  */
 @UnstableApi
 object Kualitas {
-    val EMBER = listOf(1080, 720, 480) // 360p dibuang pengguna 2026-12-18: hanya 3 kualitas
+    // 4 kualitas nyata atas perintah pengguna 2026-12-29.
+    val EMBER = listOf(1080, 720, 480, 360)
 
-    /** Mode Otomatis adaptif; ember manual adalah 1080/720/480. */
+    /** Mode Otomatis adaptif; ember manual 1080/720/480/360. */
     const val OTOMATIS = 0
 
     /**
@@ -78,8 +79,9 @@ object Kualitas {
         in 900..1080 -> 1080
         in 600..899 -> 720
         in 400..599 -> 480
-        // <400 (360p) bukan ember: tidak tampil, tidak dipilih;
-        // fallback naik ke ember nyata terdekat di atasnya.
+        in 300..399 -> 360
+        // <300 (240p/270p) bukan ember: tidak tampil sebagai
+        // pilihan; label efektif tetap tinggi nyatanya.
         else -> null
     }
 
@@ -188,11 +190,11 @@ object Kualitas {
     /**
      * Terapkan mode [tinggi] di jalur kini tanpa mengulang
      * putar: posisi dan sub tidak berubah.
-     * Manual (1080/720/480): override satu ember, terkunci.
+     * Manual (1080/720/480/360): override satu ember, terkunci.
      * Otomatis (0): override berisi SEMUA ember nyata
-     * 480..1080 di jalur ini, ABR bebas berpindah di dalam
-     * kolam itu mengikuti bandwidth/buffer; 360p dan di atas
-     * 1080p tidak ikut. Trek crop se-ember ikut (816 = 1080p).
+     * 360..1080 di jalur ini, ABR bebas berpindah di dalam
+     * kolam itu mengikuti bandwidth/buffer; di bawah 360p
+     * dan di atas 1080p tidak ikut. Trek crop se-ember ikut (816 = 1080p).
      * Jalur tanpa ember dikenal: tanpa override, batas
      * 1920x1080 saja yang menjaga maks.
      */
@@ -221,10 +223,10 @@ object Kualitas {
                 if (grup.isTrackSelected(i)) {
                     val f = grup.getTrackFormat(i)
                     ember(f.height, f.width)?.let { return it }
-                    // Trek terpilih di luar ember (360p, 2160p):
+                    // Trek terpilih di luar ember (240p, 2160p):
                     // label tinggi nyatanya apa adanya, bukan
-                    // dibulatkan ke ember terdekat (360 dulu
-                    // tampil 480p, 2160 tampil 1080p). Tanpa
+                    // dibulatkan ke ember terdekat (240 tidak
+                    // tampil 360p, 2160 tidak tampil 1080p). Tanpa
                     // tinggi dikenal tetap 0 = netral.
                     if (f.height > 0) return f.height
                 }

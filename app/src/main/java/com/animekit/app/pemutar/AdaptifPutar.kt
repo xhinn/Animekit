@@ -64,6 +64,7 @@ object AdaptifPutar {
         1080 -> 3_500_000L
         720 -> 1_800_000L
         480 -> 900_000L
+        360 -> 450_000L
         else -> 0L
     }
 
@@ -83,6 +84,7 @@ object AdaptifPutar {
         val ada = tersedia.filter { it in Kualitas.EMBER }
         var cap = when {
             bandwidthTersimpanBps <= 0L -> 480
+            bandwidthTersimpanBps < 800_000L -> 360
             bandwidthTersimpanBps < 1_500_000L -> 480
             bandwidthTersimpanBps < 4_000_000L -> 720
             else -> 1080
@@ -209,11 +211,13 @@ object AdaptifPutar {
         }
     }
 
-    /** Lantai Otomatis 480p: varian di luar ember (360p)
+    /** Lantai Otomatis 360p: varian di luar ember (240p)
      *  tidak dipilih bila jalur ini punya ember nyata
-     *  480..1080 (HP 2026-12-29: Otomatis jalan 360p padahal
-     *  throughput 4,4Mbps, karena cap hanya membatasi atas).
-     *  Jalur hanya-360p tetap boleh jalan apa adanya. */
+     *  360..1080. 360p kini ember nyata pilihan penonton;
+     *  Otomatis tetap naik mengikuti jaringan lewat cap
+     *  (HP 2026-12-29: jalan 360p padahal throughput
+     *  4,4Mbps, karena cap hanya membatasi atas).
+     *  Jalur hanya-240p tetap boleh jalan apa adanya. */
     fun bolehFormatOtomatis(ember: Int?,
                             adaEmberNyata: Boolean): Boolean =
         ember != null || !adaEmberNyata
@@ -270,7 +274,7 @@ object AdaptifPutar {
      * Simulator lama vs pola ini (180 dtk/skenario): total
      * rebuffer 32,0 -> 17,2 dtk, kualitas rata-rata naik,
      * ganti host sama; ayunan naik karena naik bertahap
-     * 480->720->1080, bukan siklus (naik-turun periodik
+     * 360->480->720->1080, bukan siklus (naik-turun periodik
      * rebuffer 9,0 -> 0).
      */
     fun nilai(k: Keadaan): Hasil {

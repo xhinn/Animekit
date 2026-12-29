@@ -186,7 +186,7 @@ class UjiPutarTest {
         assertTrue(Kualitas.migrasiMode(null, sudahMigrasi = false) == 0)
         assertTrue(Kualitas.migrasiMode(720, sudahMigrasi = true) == 720)
         assertTrue(Kualitas.migrasiMode(0, sudahMigrasi = true) == 0)
-        assertTrue(Kualitas.migrasiMode(360, sudahMigrasi = true) == 0)
+        assertTrue(Kualitas.migrasiMode(360, sudahMigrasi = true) == 360)
         // Mode persisten di Simpanan: manual bertahan, kembali
         // ke Otomatis bertahan, nilai rusak jatuh Otomatis.
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
