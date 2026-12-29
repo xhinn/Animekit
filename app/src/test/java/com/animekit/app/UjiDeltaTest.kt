@@ -334,7 +334,7 @@ class UjiDeltaTest {
             judul(2).copy(genre = listOf("Drama")))
         val pertama = indeks.perbarui(awal, "id", label)
         assertEquals(2, labelDipanggil)
-        assertTrue(pertama.getValue(1).semua.contains("label-action"))
+        assertTrue(pertama.getValue(1).semua.contains("label action"))
         // Delta: id1 objek sama persis, id2 berubah genre,
         // id3 baru. Hanya yang berubah diindeks ulang.
         val sesudah = listOf(awal[0],
@@ -342,7 +342,7 @@ class UjiDeltaTest {
             judul(3).copy(genre = listOf("Action")))
         val kedua = indeks.perbarui(sesudah, "id", label)
         assertEquals(4, labelDipanggil)
-        assertTrue(kedua.getValue(2).semua.contains("label-comedy"))
+        assertTrue(kedua.getValue(2).semua.contains("label comedy"))
         // Ganti bahasa: label genre berubah, indeks ulang semua.
         indeks.perbarui(sesudah, "en", label)
         assertEquals(7, labelDipanggil)
