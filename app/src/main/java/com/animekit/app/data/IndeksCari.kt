@@ -69,9 +69,12 @@ class EntriCari(val judul: String, val romaji: String, genre: String) {
     }
 }
 
+// Dikompilasi sekali (AK-1230-042543).
+private val polaBukanHurufCari = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+
 fun rapikanCari(s: String): String = s.lowercase()
     .replace("×", " x ")
-    .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ")
+    .replace(polaBukanHurufCari, " ")
     .trim()
 
 /** Jarak Levenshtein. */

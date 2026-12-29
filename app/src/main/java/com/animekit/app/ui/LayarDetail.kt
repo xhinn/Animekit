@@ -578,11 +578,10 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
     }
 }
 
+// Pola bersama dikompilasi sekali di Sinopsis.kt
+// (AK-1230-042543), bukan Regex baru per panggilan.
 private fun bersihkanSinopsis(s: String): String =
-    s.replace(Regex("<[^>]*>"), "")
-        .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
-        .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
-        .trim()
+    com.animekit.app.data.bersihkanTeksSinopsis(s)
 
 
 

@@ -3811,11 +3811,10 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
     }
 }
 
+// Pola bersama dikompilasi sekali di Sinopsis.kt
+// (AK-1230-042543), bukan Regex baru per panggilan.
 private fun bersihSinopsisPutar(s: String): String =
-    s.replace(Regex("<[^>]*>"), "")
-        .replace(Regex("""\s*\[Written by [^\]]*]"""), "")
-        .replace(Regex("""\s*\((Source|Sumber):[^)]*\)"""), "")
-        .trim()
+    com.animekit.app.data.bersihkanTeksSinopsis(s)
 
 
 

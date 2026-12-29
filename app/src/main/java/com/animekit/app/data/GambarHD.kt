@@ -20,6 +20,16 @@ object GambarHD {
     /** Versi kunci cache gambar; naik = cache buram lama mati. */
     const val VERSI_CACHE = "hd2"
 
+    // Pola varian dikompilasi sekali: kandidatUkuran dipanggil
+    // dari komposisi tiap kartu poster (AK-1230-042543).
+    private val polaCoverAniList =
+        Regex("/cover/(small|medium|large|extraLarge)/")
+    private val polaPosterKitsu =
+        Regex("/(tiny|small|medium|large)\\.(jpg|png|webp)$")
+    private val polaBannerKitsu =
+        Regex("/(small|medium|large)\\.(jpg|png|webp)$")
+    private val polaLebarTmdb = Regex("/w\\d+/")
+
     private val hostBersih = setOf(
         "media.kitsu.app", "s4.anilist.co", "artworks.thetvdb.com",
         "cdn.myanimelist.net",
@@ -96,7 +106,7 @@ object GambarHD {
                     else -> "extraLarge"
                 }
                 bersih.replace(
-                    Regex("/cover/(small|medium|large|extraLarge)/"),
+                    polaCoverAniList,
                     "/cover/$ukuran/")
             }
             // Kitsu poster: tiny/small/medium/large/original.
@@ -108,7 +118,7 @@ object GambarHD {
                     else -> "large"
                 }
                 bersih.replace(
-                    Regex("/(tiny|small|medium|large)\\.(jpg|png|webp)$"),
+                    polaPosterKitsu,
                     "/$ukuran.jpg")
             }
             // Kitsu banner: small/medium/large/original.
@@ -119,17 +129,17 @@ object GambarHD {
                     else -> "large"
                 }
                 bersih.replace(
-                    Regex("/(small|medium|large)\\.(jpg|png|webp)$"),
+                    polaBannerKitsu,
                     "/$ukuran.jpg")
             }
             // Pola lebar TMDB /w185/ /w342/ /w500/ /original/.
-            Regex("/w\\d+/").containsMatchIn(bersih) -> {
+            polaLebarTmdb.containsMatchIn(bersih) -> {
                 val ukuran = listOf(92, 154, 185, 342, 500, 780)
                     .firstOrNull { it >= lebarPx }
                 if (ukuran == null)
-                    bersih.replace(Regex("/w\\d+/"), "/original/")
+                    bersih.replace(polaLebarTmdb, "/original/")
                 else bersih.replace(
-                    Regex("/w\\d+/"), "/w$ukuran/")
+                    polaLebarTmdb, "/w$ukuran/")
             }
             else -> bersih
         }

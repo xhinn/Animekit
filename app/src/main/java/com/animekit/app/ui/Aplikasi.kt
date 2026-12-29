@@ -152,6 +152,9 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+// Dikompilasi sekali (AK-1230-042543).
+private val polaPisahCue = Regex("""\n?@@@\n?""")
+
 // Ikon Intip: kotak tegak membulat + segitiga putar + garis tegak
 // kiri-kanan, tanpa titik (pola final pengguna).
 private val IkonIntip: ImageVector = ImageVector.Builder(
@@ -1287,9 +1290,17 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             LaunchedEffect(sekarang.id) {
                 com.animekit.app.data.SinopsisPrefetch.antre(sekarang)
             }
-            val kutip = (com.animekit.app.data.sinopsisEnglish(sekarang)
-                ?: com.animekit.app.data.SinopsisPrefetch.siap[sekarang.id]
-                ?: "").substringBefore(". ").trim()
+            // remember: sinopsisEnglish menyaring teks; tanpa
+            // ini tiap recomposisi hero mengulang saringan di
+            // main thread (AK-1230-042543).
+            val siapHero = com.animekit.app.data
+                .SinopsisPrefetch.siap[sekarang.id]
+            val kutip = remember(sekarang.id,
+                sekarang.sinopsisDasar, sekarang.bahasaDasar,
+                siapHero) {
+                (com.animekit.app.data.sinopsisEnglish(sekarang)
+                    ?: siapHero ?: "")
+                    .substringBefore(". ").trim() }
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(kutip, color = Color(0xFFE2E2E2), textAlign = TextAlign.Center,
@@ -1499,9 +1510,16 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                         LaunchedEffect(j.id) {
                             com.animekit.app.data.SinopsisPrefetch.antre(j)
                         }
-                        val sinopsis = (com.animekit.app.data.sinopsisEnglish(j)
-                            ?: com.animekit.app.data.SinopsisPrefetch.siap[j.id]
-                            ?: "").replace(Regex("<[^>]*>"), "").trim()
+                        val siapCuplikan = com.animekit.app.data
+                            .SinopsisPrefetch.siap[j.id]
+                        val sinopsis = remember(j.id,
+                            j.sinopsisDasar, j.bahasaDasar,
+                            siapCuplikan) {
+                            com.animekit.app.data
+                                .bersihkanTeksSinopsis(
+                                    com.animekit.app.data
+                                        .sinopsisEnglish(j)
+                                        ?: siapCuplikan ?: "") }
                         if (sinopsis.isNotBlank()) {
                             Text(sinopsis, color = Color(0xFFABABAB),
                                 fontSize = 11.sp, lineHeight = 16.5.sp,
@@ -1874,7 +1892,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                                 append(segmen.optJSONArray(i)
                                     ?.optString(0) ?: "")
                         }
-                        val bagian = keluar.split(Regex("""\n?@@@\n?"""))
+                        val bagian = keluar.split(polaPisahCue)
                         if (bagian.size >=
                                 (jendelaCue.size + 1) / 2) {
                             hasil = jendelaCue.mapIndexed { i, cue ->

@@ -22,12 +22,22 @@ package com.animekit.app.data
  *  menyimpang; nama Jepang/Indonesia di teks English
  *  tidak membuang sinopsis English karena penanda
  *  English-nya jauh lebih banyak. */
+// Pola dikompilasi sekali seumur proses: membuat Regex di
+// jalur komposisi (hero/cuplikan/detail) mengompilasi ulang
+// Pattern di main thread dan membuat layar macet
+// (AK-1230-042543). Semua pola statis tinggal di sini.
+private val polaTagSinopsis = Regex("<[^>]*>")
+private val polaWrittenBy = Regex("\\s*\\[Written by [^\\]]*]")
+private val polaSourceSinopsis = Regex("\\s*\\((Source|Sumber):[^)]*\\)")
+private val polaKataSinopsis = Regex("[a-zà-ÿ']+")
+private val polaSpasiSinopsis = Regex("\\s+")
+
 fun bersihkanTeksSinopsis(s: String): String =
-    s.replace(Regex("<[^>]*>"), "")
+    s.replace(polaTagSinopsis, "")
         .replace("&quot;", "\"").replace("&#039;", "'")
         .replace("&amp;", "&")
-        .replace(Regex("\\s*\\[Written by [^\\]]*]"), "")
-        .replace(Regex("\\s*\\((Source|Sumber):[^)]*\\)"), "")
+        .replace(polaWrittenBy, "")
+        .replace(polaSourceSinopsis, "")
         .trim()
 
 private val kataIndonesiaKuat = """
@@ -49,7 +59,7 @@ seorang seperti sepuluh sering serta setelah setiap spesial sudah
 supaya tambahan tanpa teater telah tentang tentu terakhir terhadap
 termasuk tersebut terutama tidak tiga trilogi tujuh ulang untuk
 walau yaitu yakni yang
-""".trim().split(Regex("\\s+")).toSet()
+""".trim().split(polaSpasiSinopsis).toSet()
 
 private val kataIndonesiaLemah = """
 anak anime baru besar cerita cinta datang depan desa dunia episode
@@ -57,7 +67,7 @@ film gadis hari hati hidup karya kecil kekuatan keluarga kembali
 kerajaan kisah kota laki lalu manga masa mimpi muda musuh orang
 panjang pemuda pendek perang perempuan pergi remaja sahabat sekolah
 seri serial singkat tahun teman tua volume
-""".trim().split(Regex("\\s+")).toSet()
+""".trim().split(polaSpasiSinopsis).toSet()
 
 private val kataEnglishSinopsis = """
 about across adaptation after again against along although an and
@@ -70,7 +80,7 @@ second series she since special story than that the their them then
 there they third this through to together too two under until upon
 very volumes was what when where which while who will with within
 without woman world would years young
-""".trim().split(Regex("\\s+")).toSet()
+""".trim().split(polaSpasiSinopsis).toSet()
 
 private class NilaiSinopsis(
     val kuat: Int, val lemah: Int, val english: Int,
@@ -78,7 +88,7 @@ private class NilaiSinopsis(
 )
 
 private fun nilaiBahasaSinopsis(teks: String): NilaiSinopsis {
-    val kata = Regex("[a-zà-ÿ']+").findAll(teks.lowercase())
+    val kata = polaKataSinopsis.findAll(teks.lowercase())
         .map { it.value.trim('\'') }.filter { it.isNotEmpty() }
         .toList()
     val nonLatin = teks.count {

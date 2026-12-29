@@ -60,6 +60,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// Dikompilasi sekali (AK-1230-042543).
+private val polaTautanKomentar =
+    Regex("(https?://|www\\.)", RegexOption.IGNORE_CASE)
+
 private data class Komen(val id: String, val uid: String, val nama: String,
     val teks: String, val induk: String, val spoiler: Boolean,
     val suka: List<String>, val waktu: Long, val foto: String = "")
@@ -252,7 +256,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         galat = when {
             isi.isEmpty() -> return
             kini - kirimTerakhir < 10_000 -> teksTunggu
-            Regex("(https?://|www\\.)", RegexOption.IGNORE_CASE).containsMatchIn(isi) ->
+            polaTautanKomentar.containsMatchIn(isi) ->
                 teksTautanDilarang
             else -> ""
         }
