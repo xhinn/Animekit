@@ -107,6 +107,7 @@
     <string name="semua">すべて</string>
     <string name="urut_popularitas">人気順</string>
     <string name="urut_skor_tertinggi">評価順</string>
+    <string name="urut_diperbarui">更新順</string>
     <string name="urut_terbaru">新着順</string>
     <string name="urut_judul_az">タイトル順</string>
     <string name="label_populer">人気</string>

@@ -107,6 +107,7 @@
     <string name="semua">전체</string>
     <string name="urut_popularitas">인기순</string>
     <string name="urut_skor_tertinggi">평점순</string>
+    <string name="urut_diperbarui">최근 업데이트</string>
     <string name="urut_terbaru">최신순</string>
     <string name="urut_judul_az">제목순</string>
     <string name="label_populer">인기</string>

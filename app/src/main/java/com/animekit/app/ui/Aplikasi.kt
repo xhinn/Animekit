@@ -427,9 +427,14 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         detail != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukHalaman(geserX = 120f)) {
             simpan.SaveableStateProvider("detail") {
-                LayarDetail(detail!!,
-                    onKembali = { tutupDetail() },
-                    onPutar = { ep -> putarLokal = null; putar = detail!! to ep })
+                // key: pindah musim memulai layar Detail baru.
+                key(detail!!.id) {
+                    LayarDetail(detail!!,
+                        onKembali = { tutupDetail() },
+                        onPutar = { ep -> putarLokal = null; putar = detail!! to ep },
+                        semua = daftarTampil,
+                        onPindah = { detail = it })
+                }
             }
         }
         bukaNotif && profil != null && tab == 0 -> {
@@ -619,6 +624,58 @@ private suspend fun ambilBarisBeranda(
             .put("donghua", JSONArray(donghua)).toString())
     }
     episode to donghua
+}
+
+/** Id judul urut episode paling baru diperbarui, untuk urutan Cari.
+ *  Sampai 10 halaman @100 dari sumber yang sama dengan Episode
+ *  Terbaru; berhenti bila halaman kosong/gagal/tanpa id baru.
+ *  Disimpan 30 menit. [onSementara] menerima simpanan lama atau
+ *  simpanan Beranda selagi jaringan berjalan / saat gagal. */
+internal suspend fun ambilUrutanDiperbarui(
+    ctx: Context, onSementara: (List<Int>) -> Unit,
+): List<Int> = withContext(Dispatchers.IO) {
+    val berkas = File(ctx.filesDir, "urutan-diperbarui.json")
+    val (waktu, lama) = runCatching {
+        val o = JSONObject(berkas.readText())
+        val a = o.getJSONArray("id")
+        o.getLong("waktu") to List(a.length()) { a.getInt(it) }
+    }.getOrDefault(0L to emptyList<Int>())
+    if (lama.isNotEmpty() &&
+        System.currentTimeMillis() - waktu < 30 * 60 * 1000L) {
+        return@withContext lama
+    }
+    val cadangan = lama.ifEmpty {
+        bacaBarisSimpanan(File(ctx.filesDir, "baris-beranda.json"))
+            .second.first.map { it.first }
+    }
+    onSementara(cadangan)
+    val http = Katalog.http.newBuilder()
+        .callTimeout(15, TimeUnit.SECONDS).build()
+    val hasil = LinkedHashSet<Int>()
+    for (halaman in 1..10) {
+        val req = Request.Builder()
+            .url("https://anikotoapi.site/recent-anime?page=$halaman&per_page=100")
+            .header("User-Agent", "animekit/1.0").build()
+        val id = cobaBatal {
+            http.newCall(req).batalBisa { r ->
+                val teks = if (r.isSuccessful) r.body?.string() else null
+                val data = teks?.let { JSONObject(it).optJSONArray("data") }
+                    ?: JSONArray()
+                List(data.length()) { data.getJSONObject(it).optInt("ani_id") }
+                    .filter { it > 0 }
+            }
+        }.getOrNull().orEmpty()
+        if (!hasil.addAll(id)) break
+    }
+    if (hasil.isEmpty()) return@withContext cadangan
+    // Sisa simpanan lama tetap di belakang hasil segar.
+    val gabung = (hasil + cadangan).distinct().take(2000)
+    runCatching {
+        berkas.writeText(JSONObject()
+            .put("waktu", System.currentTimeMillis())
+            .put("id", JSONArray(gabung)).toString())
+    }
+    gabung
 }
 
 /** URL gambar unggulan resolusi tinggi.

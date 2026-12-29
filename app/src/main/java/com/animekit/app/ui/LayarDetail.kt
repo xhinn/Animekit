@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import com.animekit.app.data.judulDasar
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Simpanan
 import com.animekit.app.data.Sumber
@@ -83,7 +85,8 @@ import com.animekit.app.data.labelStatus
 private const val PER_RENTANG = 30
 
 @Composable
-fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
+fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
+                semua: List<Judul> = emptyList(), onPindah: (Judul) -> Unit = {}) {
     val ctx = LocalContext.current
     // Info tayang + sinopsis Detail segar satu permintaan:
     // status/jumlah tersedia/episode berikutnya dari server
@@ -405,6 +408,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                             androidx.compose.ui.platform.LocalDensity
                                 .current) { 54.sp.toDp() }))
                 }
+                PilihMusim(judul, semua, onPindah)
                 DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
                     { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
@@ -412,6 +416,52 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         }
         // Tanpa panah kembali: kembali lewat tombol/geser HP.
     }
+}
+
+/** Tombol pindah musim: judul berjudul dasar sama, urut tahun.
+ *  Hanya tampil bila ada lebih dari satu; film tidak ikut. */
+@Composable
+private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Unit) {
+    // Di luar thread utama: katalog ±10 ribu judul.
+    val musim by androidx.compose.runtime.produceState(
+        emptyList<Judul>(), judul.id, semua) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val dasar = judulDasar(judul.judul)
+            if (dasar.isEmpty() || judul.format == "MOVIE" || judul.format == "MUSIC")
+                emptyList()
+            else (listOf(judul) + semua.filter {
+                    it.id != judul.id && !it.sembunyi &&
+                        it.format != "MOVIE" && it.format != "MUSIC" &&
+                        it.format != "SPECIAL" && judulDasar(it.judul) == dasar
+                })
+                .distinctBy { it.judul.lowercase() }
+                .sortedWith(compareBy<Judul> { if (it.tahun > 0) it.tahun else Int.MAX_VALUE }
+                    .thenBy { it.judul.lowercase() })
+        }
+    }
+    if (musim.size < 2) return
+    var buka by remember { mutableStateOf(false) }
+    // Gaya tombol aplikasi: pil, tinggi 36, teks 12 tebal.
+    Row(Modifier.clip(CircleShape)
+        .background(Color(0xFF1F1F1F))
+        .clickable { buka = true }
+        .heightIn(min = 36.dp)
+        .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(judul.judul, Modifier.weight(1f, fill = false), color = Putih,
+            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Filled.KeyboardArrowDown, null, tint = Putih,
+            modifier = Modifier.size(16.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+    if (buka) LembarPilihan(musim.map { it.judul }, judul.judul,
+        onPilih = { nama ->
+            musim.firstOrNull { it.judul == nama && it.id != judul.id }
+                ?.let(onPindah)
+        },
+        onTutup = { buka = false })
 }
 
 @Composable

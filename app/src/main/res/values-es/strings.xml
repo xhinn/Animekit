@@ -107,6 +107,7 @@
     <string name="semua">Todo</string>
     <string name="urut_popularitas">Popularidad</string>
     <string name="urut_skor_tertinggi">Puntuación más alta</string>
+    <string name="urut_diperbarui">Actualizados recientemente</string>
     <string name="urut_terbaru">Más recientes</string>
     <string name="urut_judul_az">Título A-Z</string>
     <string name="label_populer">Popular</string>

@@ -6,6 +6,34 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Pilih musim di Detail (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: tombol pindah musim seperti contoh screenshot
+- Perubahan: tombol judul di atas daftar episode membuka lembar bawah berisi musim lain (judul dasar sama, urut tahun); film, spesial, musik tidak ikut
+- File: ui/LayarDetail.kt, ui/Aplikasi.kt
+- Catatan: pengelompokan lewat judul; musim bernama sangat berbeda tidak ikut
+
+## Urutan "Baru diperbarui" di Cari (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: tambah pilihan seperti "Recently updated"
+- Perubahan: pilihan urut baru memakai daftar episode terbaru dari sumber, sisanya menurut urutan masuk katalog
+- File: ui/LayarLain.kt, ui/Aplikasi.kt, res/values*/strings.xml
+- Lalu (permintaan pengguna "yang lain hapus"): pilihan Skor, Terbaru, A-Z dihapus; tersisa Populer dan Baru diperbarui
+- Perbaikan cakupan: daftar diambil sampai 10 halaman (maks 1000 per ambil), disimpan 30 menit; paginasi sumber belum diuji dari sini. Belum ada tanggal update per judul untuk seluruh katalog
+
+## Urutkan jadi lembar bawah (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, menunggu bukti HP)
+- Permintaan pengguna: ubah jadi slide dari bawah
+- Perubahan: pilihan Urutkan tidak lagi dialog tengah, sekarang meluncur dari bawah (ModalBottomSheet); bisa ditutup dengan geser ke bawah, ketuk luar, atau Batal; tampilan mengikuti contoh pengguna (tanpa judul dan pegangan, centang di kiri, garis, Batal berikon X, latar belakang lebih gelap)
+- File: ui/Komponen.kt, ui/LayarLain.kt
+- Sengaja tidak diubah: dialog lain (LembarDialog)
+
 ## Perbaikan bug unduhan, notifikasi, sinopsis (nomor disesuaikan saat digabung)
 - Tanggal: 2026-12-29
 - Oleh: Claude

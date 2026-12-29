@@ -148,10 +148,8 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
     LaunchedEffect(Unit) {
         if (genre == "Semua") genre = ""
         if (format == "Semua format") format = ""
-        urut = when (urut) {
-            "Popularitas" -> "populer"; "Skor Tertinggi" -> "skor"
-            "Terbaru" -> "terbaru"; "Judul A-Z" -> "az"; else -> urut
-        }
+        // Pilihan yang sudah dihapus kembali ke Populer.
+        if (urut != "diperbarui") urut = "populer"
     }
     val kodeFormat = format
     val tabGenre = listOf("" to R.string.semua, "Action" to R.string.genre_aksi,
@@ -182,11 +180,22 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         pemegangIndeks.perbarui(daftar, bahasaIndeks) { g ->
             labelGenre(ctx, g) }
     }
-    val terurut = remember(daftar, urut) {
+    // Urutan "Baru diperbarui": diambil saat pilihan ini dipakai.
+    val idDiperbarui by androidx.compose.runtime.produceState(
+        emptyList<Int>(), urut) {
+        if (urut == "diperbarui")
+            value = ambilUrutanDiperbarui(ctx.applicationContext) { value = it }
+    }
+    val terurut = remember(daftar, urut, idDiperbarui) {
         when (urut) {
-            "skor" -> daftar.sortedByDescending { it.skor }
-            "terbaru" -> daftar.sortedByDescending { it.tahun }
-            "az" -> daftar.sortedBy { it.judul.lowercase() }
+            // Di luar daftar itu: menurut urutan masuk katalog.
+            "diperbarui" -> {
+                val posisi = idDiperbarui.withIndex()
+                    .associate { it.value to it.index }
+                daftar.sortedWith(compareBy<Judul> { posisi[it.id] ?: Int.MAX_VALUE }
+                    .thenByDescending { it.urutanMasuk }
+                    .thenByDescending { it.masukPadaMs })
+            }
             // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
             else -> daftar.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
                 .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
@@ -207,8 +216,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
     }
     val filterAktif = genre.isNotEmpty() || format.isNotEmpty() || urut != "populer"
     val labelUrut = mapOf("populer" to R.string.label_populer,
-        "skor" to R.string.label_skor, "terbaru" to R.string.urut_terbaru,
-        "az" to 0)
+        "diperbarui" to R.string.urut_diperbarui)
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         // Kolom cari: sudut lembut, garis tipis, tombol hapus berupa ikon.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
@@ -308,12 +316,11 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                     Spacer(Modifier.width(12.dp))
                 }
                 PilMenu(
-                    labelUrut[urut]?.takeIf { it != 0 }
-                        ?.let { stringResource(it) } ?: "A-Z",
+                    stringResource(labelUrut[urut] ?: R.string.label_populer),
                     urut != "populer",
-                    listOf("populer", "skor", "terbaru", "az"), urut,
-                    { kode -> labelUrut[kode]?.takeIf { it != 0 }
-                        ?.let { ctx.getString(it) } ?: "A-Z" }) { urut = it }
+                    listOf("populer", "diperbarui"), urut,
+                    { kode -> ctx.getString(
+                        labelUrut[kode] ?: R.string.label_populer) }) { urut = it }
             }
             }
             }.map { it.measure(batas.copy(minHeight = 0)) }
@@ -360,7 +367,7 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
     PilFilter(teks, aktif, buka) { buka = true }
     if (buka) {
         val nama = pilihan.map(label)
-        LembarPilihan(stringResource(R.string.urutkan), nama, label(terpilih),
+        LembarPilihan(nama, label(terpilih),
             onPilih = { n -> onPilih(pilihan[nama.indexOf(n)]) },
             onTutup = { buka = false })
     }

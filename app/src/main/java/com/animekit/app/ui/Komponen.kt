@@ -42,8 +42,14 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -379,36 +385,58 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 }
 
 
-/** Dialog pilihan (Urutan): pilihan aktif diberi latar + centang. */
+/** Lembar bawah pilihan (Urutan): meluncur dari bawah, pilihan
+ *  aktif diberi centang di kiri, lalu garis dan Batal. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
+fun LembarPilihan(pilihan: List<String>, terpilih: String,
                   onPilih: (String) -> Unit, onTutup: () -> Unit) {
-    LembarDialog(
+    val lembar = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lingkup = rememberCoroutineScope()
+    // Tutup dengan animasi turun dulu, baru lepas dari komposisi.
+    val tutup: () -> Unit = {
+        lingkup.launch { lembar.hide() }.invokeOnCompletion {
+            if (!lembar.isVisible) onTutup()
+        }
+    }
+    ModalBottomSheet(
         onDismissRequest = onTutup,
-        title = { Text(judul) },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                pilihan.forEach { p ->
-                    val on = p == terpilih
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (on) Color(0xFF262626) else Color.Transparent)
-                        .clickable { onPilih(p); onTutup() }
-                        .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(p, Modifier.weight(1f), color = Putih, fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold)
-                        if (on) Icon(Icons.Filled.Check, null, tint = Putih,
-                            modifier = Modifier.size(16.dp))
-                    }
-                }
+        sheetState = lembar,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = Hitam,
+        contentColor = Tinta,
+        scrimColor = Color(0x99000000),
+        dragHandle = null) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(vertical = 4.dp)) {
+            pilihan.forEach { p ->
+                val on = p == terpilih
+                BarisLembar(p, if (on) Icons.Filled.Check else null,
+                    Modifier.selectable(selected = on, role = Role.RadioButton) {
+                        onPilih(p); tutup()
+                    })
             }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onTutup) {
-                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal))
-            }
-        })
+            Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                .fillMaxWidth().height(1.dp).background(Color(0xFF262626)))
+            BarisLembar(stringResource(R.string.batal), Icons.Filled.Close,
+                Modifier.clickable(role = Role.Button) { tutup() })
+        }
+    }
+}
+
+/** Satu baris lembar: ruang ikon 24 dp tetap supaya teks sejajar. */
+@Composable
+private fun BarisLembar(teks: String, ikon: ImageVector?, modifier: Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp)) {
+            if (ikon != null) Icon(ikon, null, tint = Tinta,
+                modifier = Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(teks, color = Tinta, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 
