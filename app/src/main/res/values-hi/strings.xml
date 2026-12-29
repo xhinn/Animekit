@@ -427,5 +427,5 @@
     <string name="notif_episode">नए एपिसोड</string>
     <string name="notif_selesai">डाउनलोड पूरा</string>
     <string name="notif_selesai_isi">एपिसोड %1$d डाउनलोड हो गया</string>
-    <string name="inggris_diganti">अंग्रेज़ी उपलब्ध नहीं है, जापानी ऑडियो के साथ डाउनलोड किया गया।</string>
+    <string name="inggris_diganti">अंग्रेज़ी उपलब्ध नहीं है, जापानी ऑडियो के साथ डाउनलोड किया गया</string>
 </resources>
