@@ -465,4 +465,5 @@
     <string name="privasi_isi">We collect as little data as possible.\n\nWhen you sign in, your name, email, and profile photo are stored by the account service provider. Comments you write are public with your name and profile photo.\n\nHistory, lists, ratings, downloads, and settings stay on this phone.\n\nData is not sold and not used for ads. Data is only shared with service providers that run accounts and comments.\n\nDeleting your account in the Account tab deletes your account and comments</string>
     <string name="isian_nama">Display name</string>
     <string name="nama_pengguna">User</string>
+    <string name="cari_riwayat">Recent searches</string>
 </resources>

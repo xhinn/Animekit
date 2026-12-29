@@ -464,4 +464,5 @@
     <string name="privasi_isi">Recopilamos la menor cantidad de datos posible.\n\nAl iniciar sesión, el proveedor del servicio de cuentas guarda tu nombre, correo y foto de perfil. Tus comentarios son públicos con tu nombre y foto.\n\nHistorial, listas, valoraciones, descargas y ajustes se quedan en este teléfono.\n\nLos datos no se venden ni se usan para anuncios. Solo se comparten con proveedores que operan cuentas y comentarios.\n\nEliminar tu cuenta en la pestaña Cuenta borra tu cuenta y comentarios</string>
     <string name="isian_nama">Nombre visible</string>
     <string name="nama_pengguna">Usuario</string>
+    <string name="cari_riwayat">Búsquedas recientes</string>
 </resources>

@@ -465,4 +465,5 @@
     <string name="privasi_isi">Kami mengumpulkan data sesedikit mungkin.\n\nSaat masuk, nama, email, dan foto profil disimpan oleh penyedia layanan akun. Komentar yang Anda tulis tampil publik bersama nama dan foto profil.\n\nRiwayat, daftar, nilai, unduhan, dan pengaturan tersimpan di HP ini.\n\nData tidak dijual dan tidak dipakai untuk iklan. Data hanya dibagikan ke penyedia layanan yang menjalankan akun dan komentar.\n\nMenghapus akun di tab Akun menghapus akun dan komentar Anda</string>
     <string name="isian_nama">Nama tampilan</string>
     <string name="nama_pengguna">Pengguna</string>
+    <string name="cari_riwayat">Terakhir dicari</string>
 </resources>

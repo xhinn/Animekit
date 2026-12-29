@@ -464,4 +464,5 @@
     <string name="privasi_isi">Nous collectons le moins de données possible.\n\nÀ la connexion, le fournisseur du service de comptes stocke votre nom, e-mail et photo de profil. Vos commentaires sont publics avec votre nom et votre photo.\n\nHistorique, listes, notes, téléchargements et réglages restent sur ce téléphone.\n\nLes données ne sont ni vendues ni utilisées pour la publicité. Elles ne sont partagées qu\'avec les fournisseurs qui gèrent comptes et commentaires.\n\nSupprimer votre compte dans l\'onglet Compte efface votre compte et vos commentaires</string>
     <string name="isian_nama">Nom affiché</string>
     <string name="nama_pengguna">Utilisateur</string>
+    <string name="cari_riwayat">Recherches récentes</string>
 </resources>

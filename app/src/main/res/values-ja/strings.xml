@@ -464,4 +464,5 @@
     <string name="privasi_isi">収集するデータは最小限です。\n\nログイン時、名前、メール、プロフィール写真はアカウントサービス提供者に保存されます。コメントは名前と写真とともに公開されます。\n\n履歴、リスト、評価、ダウンロード、設定はこの端末に残ります。\n\nデータは販売されず、広告にも使われません。アカウントとコメントを運営する提供者とのみ共有されます。\n\nアカウントタブで削除すると、アカウントとコメントが消えます</string>
     <string name="isian_nama">表示名</string>
     <string name="nama_pengguna">ユーザー</string>
+    <string name="cari_riwayat">最近の検索</string>
 </resources>

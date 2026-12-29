@@ -464,4 +464,5 @@
     <string name="privasi_isi">데이터는 최소한만 수집합니다.\n\n로그인하면 이름, 이메일, 프로필 사진이 계정 서비스 제공자에 저장됩니다. 댓글은 이름과 사진과 함께 공개됩니다.\n\n기록, 목록, 평가, 다운로드, 설정은 이 휴대폰에 남습니다.\n\n데이터는 판매되지 않고 광고에도 쓰이지 않습니다. 계정과 댓글을 운영하는 제공자와만 공유됩니다.\n\n계정 탭에서 삭제하면 계정과 댓글이 지워집니다</string>
     <string name="isian_nama">표시 이름</string>
     <string name="nama_pengguna">사용자</string>
+    <string name="cari_riwayat">최근 검색</string>
 </resources>

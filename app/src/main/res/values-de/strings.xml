@@ -464,4 +464,5 @@
     <string name="privasi_isi">Wir sammeln so wenig Daten wie möglich.\n\nBei der Anmeldung speichert der Kontodienstleister Name, E-Mail und Profilfoto. Deine Kommentare sind mit Name und Foto öffentlich.\n\nVerlauf, Listen, Bewertungen, Downloads und Einstellungen bleiben auf diesem Handy.\n\nDaten werden nicht verkauft und nicht für Werbung genutzt. Sie werden nur mit Dienstleistern geteilt, die Konten und Kommentare betreiben.\n\nDas Löschen deines Kontos im Tab Konto löscht Konto und Kommentare</string>
     <string name="isian_nama">Anzeigename</string>
     <string name="nama_pengguna">Nutzer</string>
+    <string name="cari_riwayat">Letzte Suchen</string>
 </resources>

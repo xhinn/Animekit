@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import com.animekit.app.data.rapikanCari
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LibraryAdd
@@ -201,13 +202,33 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
         }
     }
-    val kueri = cari.trim().lowercase()
+    val kueri = rapikanCari(cari)
+    val riwayatSimpan = remember {
+        ctx.getSharedPreferences("riwayat_cari", android.content.Context.MODE_PRIVATE) }
+    var riwayat by remember { mutableStateOf(
+        riwayatSimpan.getString("daftar", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    fun aturRiwayat(baru: List<String>) {
+        riwayat = baru
+        riwayatSimpan.edit().putString("daftar", baru.joinToString("\n")).apply()
+    }
+    fun catat() {
+        val t = cari.trim()
+        if (t.isNotEmpty()) aturRiwayat(
+            (listOf(t) + riwayat.filter { !it.equals(t, true) }).take(8))
+    }
+    val fokus = androidx.compose.ui.platform.LocalFocusManager.current
+    // Saat mengetik, cari di semua genre. Paling cocok di atas;
+    // kalau kosong, tampilkan judul yang ejaannya mirip.
     val hasil = remember(terurut, teksIndeks, kueri, genre, kodeFormat) {
-        terurut.filter {
+        val cocok = if (kueri.isEmpty()) terurut.filter {
             cocokGenre(it) &&
-                (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true)) &&
-                (kueri.isBlank() || teksIndeks[it.id]?.contains(kueri) == true)
-        }.distinctBy { it.id }
+                (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true))
+        } else terurut.mapNotNull { j -> teksIndeks[j.id]?.skor(kueri)?.let { j to it } }
+            .sortedBy { it.second }.map { it.first }
+            .ifEmpty {
+                terurut.filter { teksIndeks[it.id]?.mirip(kueri) == true }
+            }
+        cocok.distinctBy { it.id }
             // Entri katalog ganda persis (judul+tahun+format sama)
             // tampil satu; musim berbeda tetap tampil semua.
             .distinctBy {
@@ -231,6 +252,10 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                     fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.foundation.text.BasicTextField(
                     cari, { cari = it }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = { catat(); fokus.clearFocus() }),
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = Color(0xFFF7F7F7), fontSize = 14.sp,
                         fontWeight = FontWeight.Bold),
@@ -244,7 +269,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             }
         }
         // Tab genre pola REA Laftel: teks polos, garis bawah aktif 2dp.
-        Box(Modifier.fillMaxWidth()) {
+        if (kueri.isEmpty()) Box(Modifier.fillMaxWidth()) {
             LazyRow(Modifier.fillMaxWidth().height(44.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -278,6 +303,9 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 geser = 0f; tandaFilter = tanda; kisi.scrollToItem(0)
             }
         }
+        LaunchedEffect(kisi.isScrollInProgress) {
+            if (kisi.isScrollInProgress) fokus.clearFocus()
+        }
         val gulir = remember {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
                 override fun onPostScroll(
@@ -298,6 +326,26 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             val kepala = subcompose("kepala") {
             Box(Modifier.fillMaxWidth()
                 .graphicsLayer { translationY = geser }.background(Hitam)) {
+            Column {
+            if (kueri.isEmpty() && riwayat.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                    Text(stringResource(R.string.cari_riwayat), color = Color(0xFFF7F7F7),
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text(stringResource(R.string.hapus), color = Color(0xFFABABAB), fontSize = 13.sp,
+                        modifier = Modifier.clickable { aturRiwayat(emptyList()) })
+                }
+                LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(riwayat) { t ->
+                        Text(t, color = Color(0xFFF7F7F7), fontSize = 13.sp, maxLines = 1,
+                            modifier = Modifier.clip(CircleShape).background(Color(0xFF1F1F1F))
+                                .clickable { cari = t }
+                                .padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
+                }
+            }
             // Baris hasil + urutan teks polos pola REA Laftel, tanpa kapsul.
             // Format tidak ada di pola Laftel, jadi tidak ditampilkan di baris ini.
             Row(Modifier.fillMaxWidth()
@@ -323,6 +371,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                         labelUrut[kode] ?: R.string.label_populer) }) { urut = it }
             }
             }
+            }
             }.map { it.measure(batas.copy(minHeight = 0)) }
             val tinggi = kepala.maxOfOrNull { it.height } ?: 0
             tinggiKepala = tinggi
@@ -335,7 +384,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Kosong(stringResource(R.string.tidak_ada_judul_cocok))
                 }
-                items(hasil, key = { it.id }) { j -> KartuCari(j) { onDetail(j) } }
+                items(hasil, key = { it.id }) { j -> KartuCari(j, kueri) { catat(); onDetail(j) } }
             }
             }.map { it.measure(batas) }
             layout(batas.maxWidth, batas.maxHeight) {
@@ -375,7 +424,7 @@ private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
 
 /** Kartu hasil Cari: poster 2:3, lencana skor, judul 2 baris, tahun + format. */
 @Composable
-private fun KartuCari(j: Judul, onKlik: () -> Unit) {
+private fun KartuCari(j: Judul, kueri: String, onKlik: () -> Unit) {
     LaunchedEffect(j.id) {
         com.animekit.app.data.SinopsisPrefetch.antre(j)
     }
@@ -394,10 +443,23 @@ private fun KartuCari(j: Judul, onKlik: () -> Unit) {
                 lebarPx = lebarPx, tinggiPx = lebarPx * 176 / 124)
         }
         Spacer(Modifier.height(4.dp))
-        Text(j.judul, color = Color(0xFFF7F7F7), fontSize = 14.sp,
+        Text(sorot(j.judul, kueri), color = Color(0xFFF7F7F7), fontSize = 14.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** Warnai bagian judul yang cocok dengan kata kunci. */
+private fun sorot(judul: String, kueri: String) =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(judul)
+        for (k in kueri.split(" ").filter { it.isNotEmpty() }) {
+            var i = judul.indexOf(k, ignoreCase = true)
+            while (i >= 0) {
+                addStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFC107)), i, i + k.length)
+                i = judul.indexOf(k, i + k.length, ignoreCase = true)
+            }
+        }
+    }
 
 // ---------- Pustaka ----------
 @Composable
