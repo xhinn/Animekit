@@ -839,10 +839,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
                 else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
-                .background(Garis))
-            Spacer(Modifier.height(12.dp))
+            PemisahPutar()
             // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
             Text(stringResource(R.string.pusat_bantuan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
@@ -937,10 +934,11 @@ private fun PemisahPutar() {
 private fun LayarBahasaAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var aplikasi by remember {
-        mutableStateOf(Simpanan.bahasaAplikasi(ctx)) }
+        mutableStateOf(Simpanan.pilihanBahasaAplikasi(ctx)) }
     val gulir = rememberScrollState()
     // Nama bahasa dalam bahasanya sendiri.
     val bahasaTersedia = listOf(
+        "sistem" to stringResource(R.string.otomatis),
         "en" to "English",
         "id" to "Indonesia",
         "es" to "Español",
@@ -990,7 +988,7 @@ private fun KepalaHalaman(judul: String) {
 @Composable
 private fun BarisRingkas(judul: String, nilai: String, onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
-        .padding(horizontal = 16.dp, vertical = 12.dp),
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(judul, color = Putih, fontWeight = FontWeight.Bold,
             fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -1064,9 +1062,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit) {
         }
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
             if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
-        Spacer(Modifier.height(12.dp))
         Column(Modifier.padding(horizontal = 16.dp)) {
             BarisFolderUnduhan()
         }
@@ -1085,10 +1080,10 @@ private fun TajukBahasaAkun(teks: String) {
 private fun BarisPilihanBahasaAkun(teks: String, terpilih: Boolean,
                                    onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onKlik() }
-        .padding(horizontal = 16.dp, vertical = 12.dp),
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold,
-            fontSize = 15.sp, modifier = Modifier.weight(1f))
+            fontSize = 14.sp, modifier = Modifier.weight(1f))
         if (terpilih) Icon(Icons.Filled.Check, stringResource(R.string.terpilih), tint = Putih,
             modifier = Modifier.size(24.dp))
     }
@@ -1308,14 +1303,14 @@ private fun BarisAkun(teks: String, kanan: String? = null,
     // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
     Row(Modifier.fillMaxWidth()
         .then(if (onKlik != null) Modifier.clickable { onKlik() } else Modifier)
-        .padding(horizontal = 16.dp, vertical = 12.dp),
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
         if (onKlik != null) {
             Spacer(Modifier.width(4.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color(0xFFABABAB),
                 modifier = Modifier.size(16.dp))
         }
     }
@@ -1324,7 +1319,7 @@ private fun BarisAkun(teks: String, kanan: String? = null,
 @Composable
 private fun BarisSaklarAkun(teks: String, nilai: Boolean,
                             onUbah: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f).padding(end = 12.dp))
@@ -1367,14 +1362,12 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(20.dp))
+        Column {
+            Spacer(Modifier.height(8.dp))
             BarisNotif(stringResource(R.string.notif_episode),
                 stringResource(R.string.notif_episode_ket), notif) { ubah("notif", it) }
-            Spacer(Modifier.height(24.dp))
             BarisNotif(stringResource(R.string.notif_perdana),
                 stringResource(R.string.notif_perdana_ket), perdana) { ubah("notifPerdana", it) }
-            Spacer(Modifier.height(24.dp))
             BarisNotif(stringResource(R.string.notif_selesai),
                 stringResource(R.string.notif_selesai_ket), selesai) { ubah("notifUnduhan", it) }
         }
@@ -1384,7 +1377,8 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
 @Composable
 private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
                        onUbah: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(judul, color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 14.sp)

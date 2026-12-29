@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.animekit.app.R
 
@@ -373,7 +374,7 @@ fun BarisFolderUnduhan() {
         // Batal memilih: folder lama/default tetap berlaku.
     }
     Row(Modifier.fillMaxWidth().clickable { pemilih.launch(null) }
-        .padding(vertical = 12.dp),
+        .heightIn(min = 48.dp).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(androidx.compose.ui.res.stringResource(R.string.folder_tujuan),

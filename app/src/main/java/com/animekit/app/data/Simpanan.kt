@@ -134,6 +134,11 @@ object Simpanan {
             else kodeLocaleAplikasi("sistem", bahasaHp(ctx))
     }
 
+    /** Pilihan tersimpan untuk layar Bahasa; belum memilih = "sistem" (Otomatis). */
+    fun pilihanBahasaAplikasi(ctx: Context): String =
+        prefs(ctx).getString("bahasaAplikasi", null)
+            ?.takeIf { it in BAHASA_GLOBAL } ?: "sistem"
+
     fun ubahBahasaAplikasi(ctx: Context, kode: String) {
         val nilai = if (kode == "sistem" || kode in BAHASA_GLOBAL)
             kode else "sistem"
