@@ -427,5 +427,5 @@
     <string name="notif_episode">Novos episódios</string>
     <string name="notif_selesai">Download concluído</string>
     <string name="notif_selesai_isi">Episódio %1$d baixado</string>
-    <string name="inggris_diganti">O inglês não está disponível, baixado com áudio em japonês.</string>
+    <string name="inggris_diganti">O inglês não está disponível, baixado com áudio em japonês</string>
 </resources>

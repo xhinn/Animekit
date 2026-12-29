@@ -428,5 +428,5 @@
     <string name="notif_episode">Episode baru</string>
     <string name="notif_selesai">Unduhan selesai</string>
     <string name="notif_selesai_isi">Episode %1$d selesai diunduh</string>
-    <string name="inggris_diganti">Inggris tidak tersedia, diunduh dengan audio Jepang.</string>
+    <string name="inggris_diganti">Inggris tidak tersedia, diunduh dengan audio Jepang</string>
 </resources>

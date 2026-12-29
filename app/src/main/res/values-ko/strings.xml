@@ -427,5 +427,5 @@
     <string name="notif_episode">새 에피소드</string>
     <string name="notif_selesai">다운로드 완료</string>
     <string name="notif_selesai_isi">%1$d화 다운로드 완료</string>
-    <string name="inggris_diganti">영어를 사용할 수 없어 일본어 오디오로 다운로드했습니다.</string>
+    <string name="inggris_diganti">영어를 사용할 수 없어 일본어 오디오로 다운로드했습니다</string>
 </resources>

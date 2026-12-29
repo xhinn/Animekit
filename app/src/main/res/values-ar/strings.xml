@@ -427,5 +427,5 @@
     <string name="notif_episode">حلقات جديدة</string>
     <string name="notif_selesai">اكتمل التنزيل</string>
     <string name="notif_selesai_isi">تم تنزيل الحلقة %1$d</string>
-    <string name="inggris_diganti">الإنجليزية غير متاحة، تم التنزيل بالصوت الياباني.</string>
+    <string name="inggris_diganti">الإنجليزية غير متاحة، تم التنزيل بالصوت الياباني</string>
 </resources>
