@@ -90,6 +90,22 @@ class UjiSubTotalTest {
     }
 
     @Test
+    fun cueGandaDibuangDanSebagianDigabungUrut() {
+        // Tanda ASS berulang + cue tidak urut (Onegai AiPri):
+        // satu cue tampil, gabungan awal+sisa urut waktu.
+        val vtt = "WEBVTT\n\n00:03:44.010 --> 00:03:48.980\nJudul\n\n" +
+            "00:03:44.010 --> 00:03:48.980\nJudul\n\n" +
+            "00:00:01.000 --> 00:00:02.000\nHalo\n"
+        assertEquals(listOf("Halo", "Judul"),
+            Subtitel.parse(vtt).map { it.teks })
+        val gabung = Subtitel.gabungCue(
+            listOf(CueSub(0, 1_000, "Awal")),
+            listOf(CueSub(0, 1_000, "Awal"),
+                CueSub(400_000, 401_000, "Sisa")))
+        assertEquals(listOf("Awal", "Sisa"), gabung.map { it.teks })
+    }
+
+    @Test
     fun headerLangsungMenambahOriginSah() {
         val dariReferer = Subtitel.headerLangsung(
             emptyMap(), "https://gudang.contoh/putar/123?x=1")

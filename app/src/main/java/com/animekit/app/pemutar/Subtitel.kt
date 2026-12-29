@@ -46,11 +46,20 @@ object Subtitel {
                 .trim()
             if (bersih.isNotEmpty() && selesai > mulai) hasil += CueSub(mulai, selesai, rapiTeks(bersih))
         }
-        return hasil
+        return gabungCue(hasil)
     }
 
     fun cuePada(cues: List<CueSub>, posisiMs: Long): CueSub? =
         cues.firstOrNull { posisiMs in it.mulaiMs until it.selesaiMs }
+
+    /** Gabung cue sebagian + sisa: buang ganda persis
+     *  (tanda ASS sering berulang belasan kali) dan urutkan
+     *  waktu. Cue beda teks pada waktu sama tetap disimpan. */
+    fun gabungCue(vararg daftar: List<CueSub>): List<CueSub> =
+        daftar.flatMap { it }
+            .distinctBy { Triple(it.mulaiMs, it.selesaiMs, it.teks) }
+            .sortedWith(compareBy<CueSub> { it.mulaiMs }
+                .thenBy { it.selesaiMs }.thenBy { it.teks })
 
     /**
      * Buang titik akhir kalimat tiap baris cue supaya tampil
@@ -132,7 +141,7 @@ object Subtitel {
                     }
                 }
             }
-            if (hasil.isNotEmpty()) return hasil.sortedBy { it.mulaiMs }
+            if (hasil.isNotEmpty()) return gabungCue(hasil)
         }
         return parse(isi)
     }

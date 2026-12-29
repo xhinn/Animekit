@@ -1528,15 +1528,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     EntriAntreanSub(it, "utama-ulang") }) +
                 listOfNotNull(utama?.takeIf { putaran == 0 }?.let {
                     EntriAntreanSub(it, "utama-jeda") })
+            // Cue sebagian yang sudah tiba (bagian awal
+            // progresif server): langsung tampil, tidak dibuang
+            // bila sisa respons putus/terlambat.
+            var sebagian = emptyList<CueSub>()
             for (entri in antrean) {
-                val (kode, mentah) = withContext(Dispatchers.IO) {
+                val (kode, mentah, utuh) = withContext(Dispatchers.IO) {
                     cobaBatal {
                         val url = entri.url
                         if (url.startsWith("file:")) {
                             val teks = java.io.File(
                                 url.removePrefix("file://")).readText()
-                            return@cobaBatal 200 to
-                                Subtitel.parseSemua(teks)
+                            return@cobaBatal Triple(200,
+                                Subtitel.parseSemua(teks), true)
                         }
                         if (url.startsWith("tanam:")) {
                             val bahasa = url.removePrefix("tanam://")
@@ -1544,7 +1548,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 ?.url ?: ""
                             val hasil = com.animekit.app.data.MuxMp4
                                 .bacaSubTertanam(ctx, alamatVideo, bahasa)
-                            return@cobaBatal 200 to hasil
+                            return@cobaBatal Triple(200, hasil, true)
                         }
                         if (url.startsWith("content:")) {
                             // Sub folder pilihan SAF dibaca lewat
@@ -1553,10 +1557,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 .openInputStream(android.net.Uri.parse(url))
                                 ?.use { it.readBytes()
                                     .toString(Charsets.UTF_8) } ?: ""
-                            return@cobaBatal 200 to
-                                Subtitel.parseSemua(teks)
+                            return@cobaBatal Triple(200,
+                                Subtitel.parseSemua(teks), true)
                         }
-                        // Batas panggil 30 dtk, header UA persis
+                        // Baca bertahap: server mengirim cue awal
+                        // progresif lalu sisa menyusul; menunggu
+                        // badan utuh (batas lama 30 dtk) membuang
+                        // cue awal dan sub tidak tampil selama
+                        // terjemahan dingin. Batas diam 90 dtk,
+                        // bukan batas total panggilan.
+                        // Header UA persis
                         // pemutar + header pemilik trek langsung.
                         val req = Request.Builder().url(url)
                             .header("User-Agent",
@@ -1566,16 +1576,46 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         entri.headers.forEach { (k, v) ->
                             req.header(k, v) }
                         Katalog.http.newBuilder()
-                            .callTimeout(30,
+                            .readTimeout(90,
                                 java.util.concurrent.TimeUnit.SECONDS)
                             .build().newCall(req.build())
                             .batalBisa { r ->
-                                r.code to if (r.isSuccessful)
-                                    Subtitel.parseSemua(
-                                        r.body?.string() ?: "")
-                                else emptyList()
+                                if (!r.isSuccessful) {
+                                    return@batalBisa Triple(r.code,
+                                        emptyList<CueSub>(), false)
+                                }
+                                val pembaca = r.body?.byteStream()
+                                    ?.bufferedReader(Charsets.UTF_8)
+                                    ?: return@batalBisa Triple(r.code,
+                                        emptyList<CueSub>(), false)
+                                val isi = StringBuilder()
+                                val potong = CharArray(8192)
+                                while (true) {
+                                    val n = pembaca.read(potong)
+                                    if (n < 0) break
+                                    isi.append(potong, 0, n)
+                                    // Tampilkan cue yang sudah tiba
+                                    // begitu terurai, tanpa menunggu
+                                    // sisa paket. Trek yang masih
+                                    // perlu diterjemahkan di HP
+                                    // menunggu utuh seperti semula.
+                                    if (entri.langLangsung == null ||
+                                        entri.langLangsung == subEfektif) {
+                                        val tiba = Subtitel.parseSemua(
+                                            isi.toString())
+                                        if (tiba.isNotEmpty()) {
+                                            sebagian =
+                                                Subtitel.gabungCue(
+                                                    sebagian, tiba)
+                                            cues = sebagian
+                                        }
+                                    }
+                                }
+                                Triple(r.code,
+                                    Subtitel.parseSemua(isi.toString()),
+                                    true)
                             }
-                    }.getOrDefault(0 to emptyList())
+                    }.getOrDefault(Triple(0, emptyList(), false))
                 }
                 kodeTerakhir = kode
                 var hasil = mentah
@@ -1584,7 +1624,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     entri.langLangsung != subEfektif) {
                     hasil = terjemahBatch(hasil, subEfektif) ?: emptyList()
                 }
-                if (Subtitel.hasilLayak(kode, hasil)) {
+                if (utuh && Subtitel.hasilLayak(kode, hasil)) {
                     cacheCues[kunci] = hasil
                     cues = hasil
                     DebugWaktu.sub(pilihanSub, hasil.size, kode,
@@ -1595,8 +1635,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // calon berikut, bukan pasang kosong.
                 if (entri.jalur == "utama" && cadangan.isEmpty() &&
                     langsung.isEmpty()) delay(1500)
-                if (entri.jalur == "utama-ulang" && putaran == 0)
+                if (entri.jalur == "utama-ulang" && putaran == 0 &&
+                    sebagian.isEmpty())
                     delay(40000)
+            }
+            if (sebagian.isNotEmpty()) {
+                // Awal sudah tampil; putaran berikut mengambil
+                // paket utuh dari cache server yang menghangat.
+                cues = sebagian
+                DebugWaktu.sub(pilihanSub, sebagian.size,
+                    kodeTerakhir, "sebagian") // DEBUG-WAKTU
+                return@coba null
             }
             cues = emptyList()
             DebugWaktu.sub(pilihanSub, 0, kodeTerakhir, "gagal") // DEBUG-WAKTU
