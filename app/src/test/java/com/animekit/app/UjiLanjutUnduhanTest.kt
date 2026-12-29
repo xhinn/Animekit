@@ -154,6 +154,13 @@ class UjiLanjutUnduhanTest {
             listOf("megaplay")))
         assertTrue(Sumber.penyediaDitolak("megaplay",
             listOf("s1")))
+        // Kontrak final: s3=zoko, asing=s0 diterima.
+        assertEquals(Sumber.keluarga("zokoanime"),
+            Sumber.keluarga("s3"))
+        assertEquals(Sumber.keluarga("zoko"),
+            Sumber.keluarga("s3"))
+        assertEquals("s0", Sumber.kodeTampil("s0"))
+        assertEquals("s0", Sumber.kodeTampil("asing-baru"))
     }
 
     @Test

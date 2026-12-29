@@ -64,21 +64,21 @@ object Sumber {
         when (penyedia.trim().lowercase()) {
             "s1" -> "megaplay"
             "s2" -> "vidtube"
-            "s3" -> "zokoanime"
+            "s3", "zoko" -> "zokoanime"
             "s4" -> "strmcx"
+            "s0" -> "asing"
             else -> penyedia.trim().lowercase()
         }
 
-    /** Kode generik untuk tampilan debug; nama lama tidak
-     *  pernah tampil, kode s1-s4 tampil apa adanya. */
+    /** Kode generik internal saja; nama/kode sumber tidak
+     *  pernah tampil ke UI, termasuk panel DEBUG. */
     internal fun kodeTampil(penyedia: String): String =
-        when (penyedia.trim().lowercase()) {
-            "s1", "s2", "s3", "s4" -> penyedia.trim().lowercase()
+        when (kodeInternal(penyedia)) {
             "megaplay" -> "s1"
             "vidtube" -> "s2"
             "zokoanime" -> "s3"
             "strmcx" -> "s4"
-            else -> "s?"
+            else -> "s0"
         }
 
     /** Penyedia ditolak per judul: cocok kode generik maupun

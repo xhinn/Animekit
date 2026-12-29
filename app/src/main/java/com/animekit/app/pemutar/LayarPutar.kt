@@ -1219,7 +1219,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 calon = pertama + calon.filter { c ->
                                     pertama.none { it.url == c.url } }
                                 indeks = indeksMulai(calon); memuat = false
-                                DebugWaktu.calonTiba(Sumber.kodeTampil(calon[indeks].penyedia), calon[indeks].selaras) // DEBUG-WAKTU
+                                DebugWaktu.calonTiba("", calon[indeks].selaras) // DEBUG-WAKTU
                                 android.util.Log.i("AnimekitPutar",
                                     "calonPertama langsung penyedia=${calon[indeks].penyedia} " +
                                     "bersih=${calon[indeks].bersih} selaras=${calon[indeks].selaras}")
@@ -1247,7 +1247,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         else {
             calon = daftarPenuh
             indeks = indeksMulai(calon)
-            DebugWaktu.calonTiba(Sumber.kodeTampil(calon[indeks].penyedia), calon[indeks].selaras) // DEBUG-WAKTU
+            DebugWaktu.calonTiba("", calon[indeks].selaras) // DEBUG-WAKTU
             siapkan(calon[indeks], awal)
             memuat = false
         }

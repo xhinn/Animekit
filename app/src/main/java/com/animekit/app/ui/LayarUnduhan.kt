@@ -536,13 +536,15 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
     val subEnAda = "en" in subTersedia
 
+    val teksSubHilang = if (subHilang.isEmpty()) ""
+        else androidx.compose.ui.res.stringResource(
+            R.string.galat_sub_tidak_tersedia,
+            subHilang.joinToString("+").uppercase())
     // Tanpa pilihan: langsung antre memakai bawaan di Pengaturan.
     val masalah = when {
         memuat -> ""
         galat.isNotEmpty() -> galat
-        subHilang.isNotEmpty() -> ctx.getString(
-            R.string.galat_sub_tidak_tersedia,
-            subHilang.joinToString("+").uppercase())
+        subHilang.isNotEmpty() -> teksSubHilang
         kualitas !in kualitasAudio -> ctx.getString(R.string.sumber_belum_ditemukan)
         !ruangCukup -> ctx.getString(R.string.ruang_tidak_cukup)
         else -> ""

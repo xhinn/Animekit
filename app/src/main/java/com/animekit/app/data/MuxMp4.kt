@@ -155,7 +155,11 @@ object MuxMp4 {
                             ex.selectTrack(i)
                             var n = 0
                             while (n < 5 && ex.sampleTime >= 0) {
-                                if (ex.sampleSize > 2) n++
+                                // getSampleSize API 28+;
+                                // di bawah itu sampel trek
+                                // sub tetap dihitung cue.
+                                if (android.os.Build.VERSION.SDK_INT < 28 ||
+                                    ex.sampleSize > 2) n++
                                 if (!ex.advance()) break
                             }
                             ex.unselectTrack(i)
