@@ -695,6 +695,8 @@ object PengelolaUnduhan {
         // untuk bawaan): perbarui pilihan sub item itu,
         // jangan buat dobel dan jangan abaikan pilihan baru.
         _daftar.value.firstOrNull {
+            // Kunci baru sudah ada: ditangani di bawah, tanpa dobel.
+            item(baru.kunci) == null &&
             it.id == baru.id && it.episode == baru.episode &&
                 it.kualitas == baru.kualitas &&
                 it.audio == baru.audio &&
@@ -710,16 +712,18 @@ object PengelolaUnduhan {
                             it.kualitasAktual == 0 ||
                             it.audioAktual.isBlank())))
         }?.let { lama ->
-            ubah(app, lama.kunci) {
-                it.copy(subPilihan = baru.subPilihan,
-                    subBahasa = baru.subBahasa,
-                    status = StatusUnduhan.ANTRE,
-                    percobaanAntreUlang = 0,
-                    antreUlangPada = 0, pesan = "")
-            }
+            val diubah = lama.copy(subPilihan = baru.subPilihan,
+                subBahasa = baru.subBahasa,
+                status = StatusUnduhan.ANTRE,
+                percobaanAntreUlang = 0,
+                antreUlangPada = 0, pesan = "")
+            // Kunci (dan nama folder) ikut pilihan sub: pindahkan
+            // berkas sebagian supaya tetap tersambung.
+            folderItem(app, lama).renameTo(folderItem(app, diubah))
+            ubah(app, lama.kunci) { diubah }
             jalankanPekerja(app)
             PekerjaUnduhan.jadwalkan(app)
-            return item(lama.kunci)!! to false
+            return diubah to false
         }
         item(baru.kunci)?.let { lama ->
             // Item selesai lama sebelum gerbang probe (kualitas/
