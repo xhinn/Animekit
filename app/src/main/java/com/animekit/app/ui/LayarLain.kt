@@ -1014,8 +1014,6 @@ private fun <T> LayarPilihan(judul: String, opsi: List<Pair<T, String>>,
 @Composable
 private fun LayarUnduhanAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
-    var wifiSaja by remember {
-        mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
     var kualitas by remember {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
     var buka by remember { mutableStateOf("") }
@@ -1037,17 +1035,6 @@ private fun LayarUnduhanAkun(onKembali: () -> Unit) {
         .verticalScroll(gulir)) {
         KepalaHalaman(stringResource(R.string.unduhan))
         Spacer(Modifier.height(8.dp))
-        BarisSaklarAkun(stringResource(R.string.unduh_wifi_saja_judul), wifiSaja) { v ->
-            wifiSaja = v
-            Simpanan.ubahWifiSajaUnduhan(ctx, v)
-            if (!v) com.animekit.app.data.PengelolaUnduhan.daftar.value
-                .filter { it.status ==
-                    com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
-                .forEach {
-                    com.animekit.app.data.PengelolaUnduhan
-                        .lanjut(ctx, it.kunci)
-                }
-        }
         BarisRingkas(stringResource(R.string.kualitas_unduhan_bawaan),
             if (kualitas == 0) otomatis else "${kualitas}p") { buka = "kualitas" }
         Column(Modifier.padding(horizontal = 16.dp)) {

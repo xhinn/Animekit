@@ -332,13 +332,9 @@ object Simpanan {
             ?: tersedia.minOrNull() ?: plafon
     }
 
-    // Unduhan hanya lewat Wi-Fi, bawaan menyala supaya kuota
-    // seluler penonton global tidak habis diam-diam.
-    fun wifiSajaUnduhan(ctx: Context): Boolean =
-        prefs(ctx).getBoolean("unduhWifiSaja", false)
-
-    fun ubahWifiSajaUnduhan(ctx: Context, nilai: Boolean) =
-        prefs(ctx).edit().putBoolean("unduhWifiSaja", nilai).apply()
+    // Sakelar "hanya Wi-Fi" sudah dihapus: nilai lama yang tersimpan
+    // diabaikan supaya unduhan tidak tertahan tanpa cara mematikannya.
+    fun wifiSajaUnduhan(ctx: Context): Boolean = false
 
     // Folder tujuan unduhan pilihan penonton lewat Storage Access
     // Framework: yang disimpan hanya URI pohon + nama tampilnya,

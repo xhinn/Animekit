@@ -293,7 +293,7 @@ object PengelolaUnduhan {
     fun namaHasilUnduhan(item: ItemUnduhan): String {
         val kualitas = item.kualitasAktual.takeIf { it > 0 }
             ?: item.kualitas
-        val audio = "Audio " + item.audio.uppercase()
+        val audio = if (item.audio == "en") "Audio EN" else "Audio JA"
         val sub = when (item.subPilihan) {
             "off" -> "Sub OFF"
             "en" -> "Sub EN"
