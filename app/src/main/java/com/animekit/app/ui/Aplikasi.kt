@@ -310,7 +310,11 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             repeat(4) { ronde ->
                 val suksesSebelum = Katalog.sinkronSuksesTerakhirMs
                 val segar = Katalog.muat(ctx, paksa = paksa && ronde == 0)
-                if (segar.isNotEmpty() || katalog == null) katalog = segar
+                // Gagal pertama belum tentu galat: kerangka tetap tampil
+                // selagi dicoba sekali lagi.
+                val sukses = Katalog.sinkronSuksesTerakhirMs != suksesSebelum
+                if (segar.isNotEmpty() || (katalog == null && (sukses || ronde >= 1)))
+                    katalog = segar
                 // Detail terbuka ikut segar tanpa pasang ulang:
                 // status/jumlah tersedia/episode berikutnya
                 // dan daftar episode mengikuti katalog terbaru
@@ -1522,7 +1526,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         if (!aktif) delay(1_500)
         val ep = j.episodePertama
         gagal = false
-        runCatching {
+        // cobaBatal: pencarian yang dibatalkan (geser halaman) tidak
+        // boleh lanjut ke bawah lalu dianggap gagal.
+        com.animekit.app.data.cobaBatal {
             Sumber.calon(j.id, ep, cadanganId = j.cadanganId,
                 cadanganRute = j.cadanganRute,
                 bersihTambahan = j.bersihTambahan,

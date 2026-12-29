@@ -147,6 +147,12 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         memuat = true
         koleksi.orderBy("waktu", Query.Direction.DESCENDING).startAfter(dari)
             .limit(UKURAN_HALAMAN).get().addOnSuccessListener { hasil ->
+                // Saat offline, cache kosong bukan akhir daftar.
+                if (hasil.isEmpty && hasil.metadata.isFromCache) {
+                    galat = teksGagalMuat; memuat = false
+                    return@addOnSuccessListener
+                }
+                if (galat == teksGagalMuat) galat = ""
                 daftar = (daftar.orEmpty() + petakan(hasil.documents))
                     .distinctBy { it.id }.sortedByDescending { it.waktu }
                 kursor = hasil.documents.lastOrNull() ?: kursor
@@ -174,6 +180,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                 // Cache kosong saat offline bukan berarti belum ada komentar.
                 if (hasil == null || (hasil.isEmpty && hasil.metadata.isFromCache))
                     return@addSnapshotListener
+                // Berhasil dimuat: pesan gagal yang lama dihapus.
+                if (e == null && galat == teksGagalMuat) galat = ""
                 val sebelumnya = daftar.orEmpty().associateBy { it.id }
                 val uidKu = profil?.uid
                 val baru = petakan(hasil.documents).map { k ->
