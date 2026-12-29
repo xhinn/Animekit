@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,9 +51,11 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
     val lingkup = rememberCoroutineScope()
     var daftar by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
+    var nama by rememberSaveable { mutableStateOf("") }
     var sandi by remember { mutableStateOf("") }
     var terlihat by remember { mutableStateOf(false) }
     var sibuk by remember { mutableStateOf(false) }
+    var selesaiDaftar by rememberSaveable { mutableStateOf(false) }
     var pesan by remember { mutableStateOf<Int?>(null) }
     BackHandler { onKembali() }
 
@@ -61,6 +66,7 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
             !android.util.Patterns.EMAIL_ADDRESS.matcher(alamat).matches() ->
                 R.string.email_tidak_valid
             !aturUlang && sandi.isEmpty() -> R.string.sandi_kosong
+            !aturUlang && daftar && nama.isBlank() -> R.string.isian_nama
             !aturUlang && daftar && sandi.length < 6 -> R.string.sandi_pendek
             else -> null
         }
@@ -71,9 +77,11 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 if (aturUlang) {
                     MasukEmail.aturUlang(ctx, alamat)
                     pesan = R.string.tautan_terkirim
+                } else if (daftar) {
+                    MasukEmail.daftar(ctx, alamat, sandi, nama)
+                    selesaiDaftar = true
                 } else {
-                    if (daftar) MasukEmail.daftar(ctx, alamat, sandi)
-                    else MasukEmail.masuk(ctx, alamat, sandi)
+                    MasukEmail.masuk(ctx, alamat, sandi)
                     onBerhasil()
                 }
             } catch (e: CancellationException) {
@@ -98,16 +106,27 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(24.dp))
+            if (daftar) {
+                Isian(nama, { nama = it; pesan = null },
+                    stringResource(R.string.isian_nama),
+                    Icons.Outlined.Email,
+                    KeyboardOptions(imeAction = ImeAction.Next),
+                    jenisIsi = AutofillType.PersonFullName)
+                Spacer(Modifier.height(12.dp))
+            }
             Isian(email, { email = it; pesan = null },
                 stringResource(R.string.isian_email), Icons.Outlined.Email,
                 KeyboardOptions(keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next))
+                    imeAction = ImeAction.Next),
+                jenisIsi = AutofillType.EmailAddress)
             Spacer(Modifier.height(12.dp))
             Isian(sandi, { sandi = it; pesan = null },
                 stringResource(R.string.isian_sandi), Icons.Outlined.Lock,
                 KeyboardOptions(keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done),
                 selesai = { jalankan() },
+                jenisIsi = if (daftar) AutofillType.NewPassword
+                    else AutofillType.Password,
                 ubahan = if (terlihat) VisualTransformation.None
                     else PasswordVisualTransformation()) {
                 Box(Modifier.size(44.dp).clip(CircleShape)
@@ -129,7 +148,14 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                     modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.height(16.dp))
-            TombolMasuk(stringResource(when {
+            if (selesaiDaftar) {
+                Text(stringResource(R.string.verifikasi_terkirim),
+                    color = Putih, fontSize = 13.sp,
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                TombolMasuk(stringResource(R.string.lanjut),
+                    Kuning, Hitam, onBerhasil)
+            } else TombolMasuk(stringResource(when {
                 sibuk -> R.string.masuk_google_sibuk
                 daftar -> R.string.daftar_akun
                 else -> R.string.masuk
@@ -151,6 +177,7 @@ private fun Isian(
     nilai: String, onUbah: (String) -> Unit, petunjuk: String,
     ikon: ImageVector, papanKetik: KeyboardOptions,
     selesai: (() -> Unit)? = null,
+    jenisIsi: AutofillType? = null,
     ubahan: VisualTransformation = VisualTransformation.None,
     akhiran: @Composable () -> Unit = {},
 ) {
@@ -159,7 +186,9 @@ private fun Isian(
         verticalAlignment = Alignment.CenterVertically) {
         Icon(ikon, null, tint = TintaLembut, modifier = Modifier.size(20.dp))
         BasicTextField(nilai, onUbah,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
+                .then(if (jenisIsi != null) Modifier.semantics {
+                    contentType = jenisIsi } else Modifier),
             singleLine = true, textStyle = TextStyle(Putih, 14.sp),
             cursorBrush = SolidColor(Putih), keyboardOptions = papanKetik,
             keyboardActions = if (selesai == null) KeyboardActions.Default

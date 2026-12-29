@@ -72,4 +72,15 @@ class UjiAkunGoogleTest {
         assertEquals("sesi@example.com", sesi.email)
         assertEquals("https://example.com/sesi.png", sesi.avatar)
     }
+
+    @Test fun potonganEmailTidakJadiNamaPublik() {
+        val profil = profilTampil(
+            uid = "uid-3", namaSesi = null,
+            emailSesi = "rahasia@example.com", avatarSesi = null,
+            namaKredensial = null, emailKredensial = null,
+            avatarKredensial = null,
+        )
+        assertEquals("", profil.nama)
+        assertEquals("rahasia@example.com", profil.email)
+    }
 }

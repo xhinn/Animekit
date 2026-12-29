@@ -451,4 +451,16 @@
     <string name="email_terlalu_sering">Demasiados intentos. Inténtalo más tarde</string>
     <string name="email_belum_aktif">El acceso con correo aún no está disponible</string>
     <string name="tautan_terkirim">Revisa tu correo para restablecer la contraseña</string>
+    <string name="verifikasi_terkirim">Revisa tu correo para verificar tu cuenta</string>
+    <string name="email_belum_terverifikasi">Correo aún no verificado</string>
+    <string name="kirim_ulang_verifikasi">Reenviar verificación</string>
+    <string name="hapus_akun">Eliminar cuenta</string>
+    <string name="hapus_akun_judul">¿Eliminar la cuenta para siempre?</string>
+    <string name="hapus_akun_ket">Tu cuenta y comentarios se eliminan para siempre. Los datos de este teléfono se quedan</string>
+    <string name="hapus_akun_sandi">Ingresa tu contraseña para eliminar tu cuenta</string>
+    <string name="komentar_verifikasi_dulu">Verifica tu correo primero para comentar</string>
+    <string name="ketentuan_isi">Al usar Animekit, aceptas estos términos.\n\nTu cuenta es para comentarios y funciones personales. Cuida tu contraseña; la actividad de tu cuenta es tu responsabilidad.\n\nLos comentarios deben ser respetuosos y legales. Los comentarios que infrinjan pueden eliminarse y las cuentas limitarse.\n\nTítulos, imágenes y videos se ofrecen tal cual y pueden cambiar o desaparecer en cualquier momento.\n\nPuedes eliminar tu cuenta cuando quieras en la pestaña Cuenta.</string>
+    <string name="privasi_isi">Recopilamos la menor cantidad de datos posible.\n\nAl iniciar sesión, el proveedor del servicio de cuentas guarda tu nombre, correo y foto de perfil. Tus comentarios son públicos con tu nombre y foto.\n\nHistorial, listas, valoraciones, descargas y ajustes se quedan en este teléfono.\n\nLos datos no se venden ni se usan para anuncios. Solo se comparten con proveedores que operan cuentas y comentarios.\n\nEliminar tu cuenta en la pestaña Cuenta borra tu cuenta y comentarios.</string>
+    <string name="isian_nama">Nombre visible</string>
+    <string name="nama_pengguna">Usuario</string>
 </resources>

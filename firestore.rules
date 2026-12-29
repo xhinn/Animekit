@@ -1,33 +1,96 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Hanya provider aplikasi + email terverifikasi (Google
+    // otomatis terverifikasi). Anonim/custom ditolak.
+    function masuk() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider
+             in ['google.com', 'password']
+        && request.auth.token.email_verified == true;
+    }
+    // Saklar blokir admin: dokumen blokir/{uid} di konsol.
+    function tidakDiblokir(database) {
+      return !exists(/databases/$(database)/documents/blokir/$(request.auth.uid));
+    }
+    // Nama terikat token: klaim name, atau label generik
+    // "Pengguna" 11 bahasa untuk akun email lama tanpa nama.
+    function namaSah(nama) {
+      return nama in ['Pengguna','User','Usuario','Usuário',
+                      'Utilisateur','Nutzer','ユーザー','사용자',
+                      '用户','उपयोगकर्ता','مستخدم']
+        || (('name' in request.auth.token
+             && request.auth.token.name is string
+             && request.auth.token.name.size() > 0)
+            && (nama == request.auth.token.name
+                || (request.auth.token.name.size() > 60
+                    && nama.size() == 60)));
+    }
     match /komentar/{ruang}/isi/{id} {
       allow read: if true;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid','nama','teks','induk','spoiler','suka','waktu','foto'])
-        && (!('foto' in request.resource.data)
-          || (request.resource.data.foto is string
-            && request.resource.data.foto.size() <= 500
-            && request.resource.data.foto.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
+      allow create: if masuk() && tidakDiblokir(database)
+        && ruang.matches('[0-9]+_[0-9]+')
+        && id.size() <= 64
+        && request.resource.data.keys().hasAll(
+             ['uid','nama','teks','induk','spoiler','suka','waktu'])
+        && request.resource.data.keys().hasOnly(
+             ['uid','nama','teks','induk','spoiler','suka','waktu','foto'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.nama is string && request.resource.data.nama.size() <= 60
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() >= 1
+        && request.resource.data.nama.size() <= 60
+        && namaSah(request.resource.data.nama)
+        && (!('foto' in request.resource.data)
+            || (request.resource.data.foto is string
+                && request.resource.data.foto.size() <= 500
+                && 'picture' in request.auth.token
+                && request.resource.data.foto == request.auth.token.picture))
         && request.resource.data.teks is string
-        && request.resource.data.teks.size() > 0 && request.resource.data.teks.size() <= 500
+        && request.resource.data.teks.size() > 0
+        && request.resource.data.teks.size() <= 500
+        && request.resource.data.teks.matches('(?s).*\\S.*')
+        && !request.resource.data.teks.matches('(?is).*(https?://|www\\.).*')
         && request.resource.data.induk is string
+        && request.resource.data.induk.matches('[A-Za-z0-9_-]{0,64}')
         && request.resource.data.spoiler is bool
         && request.resource.data.suka == []
         && request.resource.data.waktu == request.time;
-      // Hanya menambah/mencabut suka milik sendiri.
-      allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suka'])
-        && request.resource.data.suka.toSet().difference(resource.data.suka.toSet())
+      allow update: if masuk()
+        && resource.data.suka is list
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['suka'])
+        && request.resource.data.suka is list
+        && request.resource.data.suka.toSet().size()
+             == request.resource.data.suka.size()
+        && request.resource.data.suka.size()
+             <= resource.data.suka.size() + 1
+        && request.resource.data.suka.size()
+             >= resource.data.suka.size() - 1
+        && (request.resource.data.suka.size() <= 10000
+            || request.resource.data.suka.size() < resource.data.suka.size())
+        && request.resource.data.suka.toSet()
+             .difference(resource.data.suka.toSet())
              .hasOnly([request.auth.uid])
-        && resource.data.suka.toSet().difference(request.resource.data.suka.toSet())
+        && resource.data.suka.toSet()
+             .difference(request.resource.data.suka.toSet())
              .hasOnly([request.auth.uid]);
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
     }
     match /laporan/{id} {
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow create: if masuk() && tidakDiblokir(database)
+        && request.resource.data.keys().hasOnly(
+             ['uid','ruang','komentar','waktu'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ruang is string
+        && request.resource.data.ruang.matches('[0-9]+_[0-9]+')
+        && request.resource.data.komentar is string
+        && request.resource.data.komentar.matches('[A-Za-z0-9_-]{1,64}')
+        && request.resource.data.waktu == request.time
+        && id == request.resource.data.ruang + '_'
+               + request.resource.data.komentar + '_'
+               + request.auth.uid
+        && exists(/databases/$(database)/documents/komentar/$(request.resource.data.ruang)/isi/$(request.resource.data.komentar));
     }
   }
 }

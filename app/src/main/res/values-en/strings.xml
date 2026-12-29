@@ -452,4 +452,16 @@
     <string name="email_terlalu_sering">Too many attempts. Try again later</string>
     <string name="email_belum_aktif">Email sign-in is not available yet</string>
     <string name="tautan_terkirim">Check your email to reset your password</string>
+    <string name="verifikasi_terkirim">Check your email to verify your account</string>
+    <string name="email_belum_terverifikasi">Email not verified yet</string>
+    <string name="kirim_ulang_verifikasi">Resend verification</string>
+    <string name="hapus_akun">Delete account</string>
+    <string name="hapus_akun_judul">Permanently delete account?</string>
+    <string name="hapus_akun_ket">Your account and comments are permanently deleted. Data on this phone stays</string>
+    <string name="hapus_akun_sandi">Enter your password to delete your account</string>
+    <string name="komentar_verifikasi_dulu">Verify your email first to comment</string>
+    <string name="ketentuan_isi">By using Animekit, you agree to these terms.\n\nYour account is for comments and personal features. Keep your password safe; activity from your account is your responsibility.\n\nComments must be respectful and lawful. Violating comments may be removed and accounts may be restricted.\n\nTitles, images, and videos are provided as-is and may change or disappear at any time.\n\nYou can delete your account anytime in the Account tab.</string>
+    <string name="privasi_isi">We collect as little data as possible.\n\nWhen you sign in, your name, email, and profile photo are stored by the account service provider. Comments you write are public with your name and profile photo.\n\nHistory, lists, ratings, downloads, and settings stay on this phone.\n\nData is not sold and not used for ads. Data is only shared with service providers that run accounts and comments.\n\nDeleting your account in the Account tab deletes your account and comments.</string>
+    <string name="isian_nama">Display name</string>
+    <string name="nama_pengguna">User</string>
 </resources>

@@ -15,26 +15,62 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 object MasukEmail {
     private fun auth(ctx: Context): FirebaseAuth {
         MasukGoogle.pastikan(ctx)
-        return FirebaseAuth.getInstance()
+        val a = FirebaseAuth.getInstance()
+        // Email verifikasi/reset mengikuti bahasa aplikasi.
+        runCatching {
+            val kode = Simpanan.pilihanBahasaAplikasi(ctx)
+            a.setLanguageCode(when (kode) {
+                "sistem" -> java.util.Locale.getDefault().language
+                "zh-Hans" -> "zh-CN"
+                "in" -> "id"
+                else -> kode
+            })
+        }
+        return a
     }
 
-    private suspend fun <T> Task<T>.tunggu() =
-        suspendCancellableCoroutine<Unit> { lanjut ->
-            addOnCompleteListener { t ->
-                if (t.isSuccessful) lanjut.resume(Unit)
-                else lanjut.resumeWithException(
-                    t.exception ?: IllegalStateException())
-            }
-        }
+    private suspend fun <T> Task<T>.tunggu() { tungguHasil() }
 
     suspend fun masuk(ctx: Context, email: String, sandi: String) =
         auth(ctx).signInWithEmailAndPassword(email, sandi).tunggu()
 
-    suspend fun daftar(ctx: Context, email: String, sandi: String) =
-        auth(ctx).createUserWithEmailAndPassword(email, sandi).tunggu()
+    /** Daftar lalu kirim tautan verifikasi email. */
+    suspend fun daftar(ctx: Context, email: String, sandi: String,
+                       nama: String = "") {
+        val hasil = auth(ctx)
+            .createUserWithEmailAndPassword(email, sandi).tungguHasil()
+        if (nama.isNotBlank()) runCatching {
+            hasil.user?.updateProfile(
+                com.google.firebase.auth.UserProfileChangeRequest
+                    .Builder().setDisplayName(nama.trim().take(60))
+                    .build())?.tungguHasil()
+        }
+        runCatching { hasil.user?.sendEmailVerification()?.tungguHasil() }
+    }
 
-    suspend fun aturUlang(ctx: Context, email: String) =
-        auth(ctx).sendPasswordResetEmail(email).tunggu()
+    /**
+     * Atur ulang sandi tanpa membocorkan email terdaftar atau
+     * tidak: jawaban selalu sama.
+     */
+    suspend fun aturUlang(ctx: Context, email: String) {
+        try {
+            auth(ctx).sendPasswordResetEmail(email).tunggu()
+        } catch (e: FirebaseAuthException) {
+            if (e.errorCode != "ERROR_USER_NOT_FOUND") throw e
+        }
+    }
+
+    /** Kirim ulang tautan verifikasi ke email akun yang masuk. */
+    suspend fun kirimVerifikasi(ctx: Context) {
+        val pengguna = auth(ctx).currentUser
+            ?: throw IllegalStateException()
+        pengguna.sendEmailVerification().tunggu()
+    }
+
+    /** Muat ulang keadaan akun (mis. sesudah klik tautan verifikasi). */
+    suspend fun segarkan(ctx: Context) {
+        runCatching { auth(ctx).currentUser?.reload()?.tungguHasil() }
+    }
 
     /** Id teks galat yang tampil di bawah isian. */
     fun pesanGalat(e: Throwable): Int = when {
@@ -51,3 +87,13 @@ object MasukEmail {
         }
     }
 }
+
+/** Tunggu tugas Firebase; dipakai lapisan akun. */
+internal suspend fun <T> Task<T>.tungguHasil(): T =
+    suspendCancellableCoroutine { lanjut ->
+        addOnCompleteListener { t ->
+            if (t.isSuccessful) lanjut.resume(t.result)
+            else lanjut.resumeWithException(
+                t.exception ?: IllegalStateException())
+        }
+    }

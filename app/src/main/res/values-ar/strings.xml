@@ -377,7 +377,7 @@
     <string name="pemutaran">تفضيلات الفيديو</string>
     <string name="status_gratis">ارتقِ بتجربتك</string>
     <string name="status_vip">Premium</string>
-    <string name="upgrade">اشترك في Premium</string>
+    <string name="upgrade">سجّل في Premium</string>
     <string name="laporkan">إبلاغ</string>
     <string name="lapor_video">الفيديو لا يعمل</string>
     <string name="lapor_audio">مشكلة في الصوت</string>
@@ -436,12 +436,12 @@
     <string name="galat_durasi_hasil">مدة النتيجة %1$s ثانية لا تطابق مدة الحلقة %2$s ثانية</string>
     <string name="masuk_email_judul">تسجيل الدخول بالبريد</string>
     <string name="buat_akun">إنشاء حساب</string>
-    <string name="daftar_akun">اشتراك</string>
+    <string name="daftar_akun">إنشاء حساب</string>
     <string name="isian_email">البريد الإلكتروني</string>
     <string name="isian_sandi">كلمة المرور</string>
     <string name="lihat_sandi">إظهار كلمة المرور</string>
     <string name="lupa_sandi">نسيت كلمة المرور؟</string>
-    <string name="belum_punya_akun">ليس لديك حساب؟ اشترك</string>
+    <string name="belum_punya_akun">ليس لديك حساب؟ سجّل</string>
     <string name="sudah_punya_akun">لديك حساب؟ سجّل الدخول</string>
     <string name="email_tidak_valid">تحقق من البريد الإلكتروني</string>
     <string name="sandi_kosong">أدخل كلمة المرور</string>
@@ -451,4 +451,16 @@
     <string name="email_terlalu_sering">محاولات كثيرة. حاول لاحقًا</string>
     <string name="email_belum_aktif">الدخول بالبريد غير متاح بعد</string>
     <string name="tautan_terkirim">تحقق من بريدك لإعادة تعيين كلمة المرور</string>
+    <string name="verifikasi_terkirim">تحقق من بريدك لتأكيد حسابك</string>
+    <string name="email_belum_terverifikasi">البريد غير مؤكد بعد</string>
+    <string name="kirim_ulang_verifikasi">إعادة إرسال التأكيد</string>
+    <string name="hapus_akun">حذف الحساب</string>
+    <string name="hapus_akun_judul">حذف الحساب نهائيًا؟</string>
+    <string name="hapus_akun_ket">سيُحذف حسابك وتعليقاتك نهائيًا. بيانات هذا الهاتف تبقى</string>
+    <string name="hapus_akun_sandi">أدخل كلمة المرور لحذف حسابك</string>
+    <string name="komentar_verifikasi_dulu">أكد بريدك أولًا للتعليق</string>
+    <string name="ketentuan_isi">باستخدام Animekit فأنت توافق على هذه الشروط.\n\nالحساب للتعليقات والمزايا الشخصية. حافظ على كلمة المرور؛ نشاط حسابك مسؤوليتك.\n\nيجب أن تكون التعليقات محترمة وقانونية. قد تُحذف التعليقات المخالفة وتُقيَّد الحسابات.\n\nالعناوين والصور والفيديو كما هي وقد تتغير أو تختفي في أي وقت.\n\nيمكنك حذف حسابك في أي وقت من تبويب الحساب.</string>
+    <string name="privasi_isi">نجمع أقل قدر ممكن من البيانات.\n\nعند تسجيل الدخول يحفظ مزود خدمة الحساب الاسم والبريد وصورة الملف. تعليقاتك عامة مع اسمك وصورتك.\n\nالسجل والقوائم والتقييمات والتنزيلات والإعدادات تبقى على هذا الهاتف.\n\nلا تُباع البيانات ولا تُستخدم للإعلانات. تُشارك فقط مع مزودي تشغيل الحسابات والتعليقات.\n\nحذف الحساب من تبويب الحساب يمسح الحساب والتعليقات.</string>
+    <string name="isian_nama">اسم العرض</string>
+    <string name="nama_pengguna">مستخدم</string>
 </resources>

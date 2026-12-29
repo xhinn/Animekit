@@ -452,4 +452,16 @@
     <string name="email_terlalu_sering">Terlalu banyak percobaan. Coba lagi nanti</string>
     <string name="email_belum_aktif">Masuk dengan email belum tersedia</string>
     <string name="tautan_terkirim">Cek email untuk mengatur ulang kata sandi</string>
+    <string name="verifikasi_terkirim">Cek email untuk memverifikasi akun</string>
+    <string name="email_belum_terverifikasi">Email belum terverifikasi</string>
+    <string name="kirim_ulang_verifikasi">Kirim ulang verifikasi</string>
+    <string name="hapus_akun">Hapus akun</string>
+    <string name="hapus_akun_judul">Hapus akun permanen?</string>
+    <string name="hapus_akun_ket">Akun dan komentar Anda dihapus permanen. Data di HP ini tetap tersimpan</string>
+    <string name="hapus_akun_sandi">Masukkan kata sandi untuk menghapus akun</string>
+    <string name="komentar_verifikasi_dulu">Verifikasi email dulu untuk berkomentar</string>
+    <string name="ketentuan_isi">Dengan memakai Animekit, Anda menyetujui ketentuan ini.\n\nAkun dipakai untuk komentar dan fitur pribadi. Jaga kata sandi Anda; kegiatan dari akun Anda adalah tanggung jawab Anda.\n\nKomentar harus sopan dan tidak melanggar hukum. Komentar yang melanggar dapat dihapus dan akun dapat dibatasi.\n\nJudul, gambar, dan video disediakan apa adanya dan dapat berubah atau hilang sewaktu-waktu.\n\nAnda dapat menghapus akun kapan saja di tab Akun.</string>
+    <string name="privasi_isi">Kami mengumpulkan data sesedikit mungkin.\n\nSaat masuk, nama, email, dan foto profil disimpan oleh penyedia layanan akun. Komentar yang Anda tulis tampil publik bersama nama dan foto profil.\n\nRiwayat, daftar, nilai, unduhan, dan pengaturan tersimpan di HP ini.\n\nData tidak dijual dan tidak dipakai untuk iklan. Data hanya dibagikan ke penyedia layanan yang menjalankan akun dan komentar.\n\nMenghapus akun di tab Akun menghapus akun dan komentar Anda.</string>
+    <string name="isian_nama">Nama tampilan</string>
+    <string name="nama_pengguna">Pengguna</string>
 </resources>

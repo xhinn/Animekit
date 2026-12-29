@@ -451,4 +451,16 @@
     <string name="email_terlalu_sering">시도가 너무 많습니다. 나중에 다시 하세요</string>
     <string name="email_belum_aktif">이메일 로그인은 아직 사용할 수 없습니다</string>
     <string name="tautan_terkirim">이메일에서 비밀번호를 재설정하세요</string>
+    <string name="verifikasi_terkirim">이메일을 확인해 계정을 인증하세요</string>
+    <string name="email_belum_terverifikasi">이메일 미인증</string>
+    <string name="kirim_ulang_verifikasi">인증 다시 보내기</string>
+    <string name="hapus_akun">계정 삭제</string>
+    <string name="hapus_akun_judul">계정을 영구 삭제할까요?</string>
+    <string name="hapus_akun_ket">계정과 댓글이 영구 삭제됩니다. 이 휴대폰의 데이터는 남습니다</string>
+    <string name="hapus_akun_sandi">계정을 삭제하려면 비밀번호를 입력하세요</string>
+    <string name="komentar_verifikasi_dulu">댓글을 쓰려면 먼저 이메일을 인증하세요</string>
+    <string name="ketentuan_isi">Animekit을 사용하면 이 약관에 동의한 것으로 봅니다.\n\n계정은 댓글과 개인 기능용입니다. 비밀번호를 지키세요. 계정 활동은 본인 책임입니다.\n\n댓글은 정중하고 합법적이어야 합니다. 위반 댓글은 삭제되고 계정이 제한될 수 있습니다.\n\n제목, 이미지, 영상은 있는 그대로 제공되며 언제든 바뀌거나 사라질 수 있습니다.\n\n계정 탭에서 언제든 계정을 삭제할 수 있습니다.</string>
+    <string name="privasi_isi">데이터는 최소한만 수집합니다.\n\n로그인하면 이름, 이메일, 프로필 사진이 계정 서비스 제공자에 저장됩니다. 댓글은 이름과 사진과 함께 공개됩니다.\n\n기록, 목록, 평가, 다운로드, 설정은 이 휴대폰에 남습니다.\n\n데이터는 판매되지 않고 광고에도 쓰이지 않습니다. 계정과 댓글을 운영하는 제공자와만 공유됩니다.\n\n계정 탭에서 삭제하면 계정과 댓글이 지워집니다.</string>
+    <string name="isian_nama">표시 이름</string>
+    <string name="nama_pengguna">사용자</string>
 </resources>

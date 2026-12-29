@@ -110,9 +110,19 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     }
     val koleksi = remember(ruang) { db.collection("komentar").document(ruang).collection("isi") }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
+    var lewatEmail by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
+    }
+    LaunchedEffect(Unit) {
+        com.animekit.app.data.MasukEmail.segarkan(ctx)
+        profil = MasukGoogle.profil(ctx)
+    }
+    if (lewatEmail) {
+        LayarMasukEmail(onKembali = { lewatEmail = false },
+            onBerhasil = { lewatEmail = false })
+        return
     }
     val cacheAwal = remember(ruang) { CacheKomentar.ambil(ruang) }
     var daftar by remember(ruang) { mutableStateOf(cacheAwal?.daftar) }
@@ -243,11 +253,12 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         teks = ""; balas = null; spoiler = false
         val ref = koleksi.document()
         baruKirim = baruKirim + ref.id
-        val lokal = Komen(ref.id, p.uid, p.nama.take(60), isi,
+        val namaKirim = p.nama.ifBlank { ctx.getString(R.string.nama_pengguna) }
+        val lokal = Komen(ref.id, p.uid, namaKirim.take(60), isi,
             indukKirim?.id ?: "", spoilerKirim, emptyList(), kini, p.avatar.orEmpty())
         daftar = (listOf(lokal) + daftar.orEmpty()).distinctBy { it.id }
         simpanCache()
-        val data = mapOf("uid" to p.uid, "nama" to p.nama.take(60), "teks" to isi,
+        val data = mapOf("uid" to p.uid, "nama" to namaKirim.take(60), "teks" to isi,
             "induk" to (indukKirim?.id ?: ""), "spoiler" to spoilerKirim,
             "suka" to emptyList<String>(), "waktu" to FieldValue.serverTimestamp())
         val foto = p.avatar.orEmpty()
@@ -291,6 +302,10 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         Text("${stringResource(R.string.komentar_jumlah)} ($jumlah)", color = Putih,
             fontWeight = FontWeight.Bold, fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 4.dp))
+        if (daftar != null && urut.isEmpty())
+            Text(stringResource(R.string.belum_ada_komentar),
+                color = Abu, fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 12.dp))
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
             var menu by remember { mutableStateOf(false) }
@@ -424,15 +439,56 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     val lingkup = rememberCoroutineScope()
     val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
     var mintaMasuk by remember { mutableStateOf(false) }
+    var mintaVerifikasi by remember { mutableStateOf(false) }
     // Tamu melihat kolom yang sama (foto + isian); ketuk = dialog masuk.
     if (profil == null) Box(bawah) {
         KolomKomentar(draf, onKirim = {}, onSpoiler = {})
         Box(Modifier.matchParentSize().clickable { mintaMasuk = true })
     }
+    // Email belum terverifikasi: kolom tertutup sampai verifikasi.
+    if (profil != null && profil?.emailTerverifikasi == false)
+        Box(bawah) {
+            KolomKomentar(draf, onKirim = {}, onSpoiler = {})
+            Box(Modifier.matchParentSize()
+                .clickable { mintaVerifikasi = true })
+        }
+    if (mintaVerifikasi) LembarDialog(
+        onDismissRequest = { mintaVerifikasi = false },
+        title = { Text(stringResource(R.string.email_belum_terverifikasi)) },
+        text = { Text(stringResource(R.string.komentar_verifikasi_dulu)) },
+        confirmButton = {
+            TextButton(onClick = {
+                mintaVerifikasi = false
+                lingkup.launch {
+                    galat = try {
+                        com.animekit.app.data.MasukEmail
+                            .kirimVerifikasi(ctx)
+                        ctx.getString(R.string.verifikasi_terkirim)
+                    } catch (e: Exception) {
+                        teksGagalMasuk
+                    }
+                }
+            }) { Text(stringResource(R.string.kirim_ulang_verifikasi),
+                fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = { mintaVerifikasi = false }) {
+                Text(stringResource(R.string.batal)) }
+        })
     if (mintaMasuk && profil == null) LembarDialog(
         onDismissRequest = { mintaMasuk = false },
         title = { Text(stringResource(R.string.komentar_dialog_judul)) },
-        text = { Text(stringResource(R.string.komentar_dialog_masuk)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.komentar_dialog_masuk))
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = {
+                    mintaMasuk = false; lewatEmail = true }) {
+                    Text(stringResource(R.string.lanjut_email),
+                        fontWeight = FontWeight.Bold)
+                }
+            }
+        },
         confirmButton = {
             TextButton(onClick = {
                 mintaMasuk = false
@@ -448,13 +504,14 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                             galat = teksGagalMasuk
                     }
                 }
-            }) { Text(stringResource(R.string.masuk), fontWeight = FontWeight.Bold) }
+            }) { Text(stringResource(R.string.lanjut_google), fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = { mintaMasuk = false }) {
                 Text(stringResource(R.string.batal)) }
         })
-    if (profil != null) Column(bawah) {
+    if (profil != null && profil?.emailTerverifikasi != false)
+        Column(bawah) {
         balas?.let { b ->
             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
                 Pil(stringResource(R.string.komentar_membalas, b.nama) + "  ✕", false) { balas = null }

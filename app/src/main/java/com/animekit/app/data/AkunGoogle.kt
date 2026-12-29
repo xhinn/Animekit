@@ -32,6 +32,8 @@ data class ProfilAkun(
     val nama: String,
     val email: String,
     val avatar: String,
+    val emailTerverifikasi: Boolean = true,
+    val penyedia: String = "google.com",
 )
 
 enum class GalatMasukGoogle {
@@ -75,10 +77,10 @@ fun profilTampil(
     avatarKredensial: String?,
 ): ProfilAkun = ProfilAkun(
     uid = uid,
+    // Potongan email tidak dipakai nama publik (bocor identitas).
     nama = namaSesi?.takeIf { it.isNotBlank() }
         ?: namaKredensial?.takeIf { it.isNotBlank() }
-        ?: emailSesi?.substringBefore('@')?.takeIf { it.isNotBlank() }
-        ?: emailKredensial?.substringBefore('@').orEmpty(),
+        ?: "",
     email = emailSesi?.takeIf { it.isNotBlank() }
         ?: emailKredensial.orEmpty(),
     avatar = avatarSesi?.takeIf { it.isNotBlank() }
@@ -108,7 +110,7 @@ object MasukGoogle {
         kredensial: GoogleIdTokenCredential? = null,
     ): ProfilAkun? {
         val u = pengguna ?: return null
-        return profilTampil(
+        val dasar = profilTampil(
             uid = u.uid,
             namaSesi = u.displayName,
             emailSesi = u.email,
@@ -116,6 +118,12 @@ object MasukGoogle {
             namaKredensial = kredensial?.displayName,
             emailKredensial = kredensial?.id,
             avatarKredensial = kredensial?.profilePictureUri?.toString(),
+        )
+        return dasar.copy(
+            emailTerverifikasi = u.isEmailVerified,
+            penyedia = u.providerData.map { it.providerId }
+                .firstOrNull { it == "password" || it == "google.com" }
+                ?: u.providerData.firstOrNull()?.providerId.orEmpty(),
         )
     }
 
@@ -269,6 +277,47 @@ object MasukGoogle {
      */
     suspend fun gantiAkun(ctx: Context): ProfilAkun =
         tukarToken(ctx, ambilKredensialCadangan(ctx))
+
+    /**
+     * Hapus akun permanen. Masuk ulang dulu (sandi untuk email,
+     * pemilih Google untuk Google), komentar sendiri dihapus,
+     * lalu akun dihapus. Batal masuk ulang = akun utuh.
+     */
+    suspend fun hapusAkun(ctx: Context, sandi: String? = null) {
+        val auth = auth(ctx)
+        val pengguna = auth.currentUser
+            ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
+        val penyedia = pengguna.providerData.map { it.providerId }
+        when {
+            "password" in penyedia && sandi != null -> pengguna
+                .reauthenticate(
+                    com.google.firebase.auth.EmailAuthProvider
+                        .getCredential(pengguna.email.orEmpty(), sandi))
+                .tungguHasil()
+            "google.com" in penyedia -> pengguna.reauthenticate(
+                GoogleAuthProvider.getCredential(
+                    ambilKredensialCadangan(ctx).idToken, null))
+                .tungguHasil()
+        }
+        // Komentar sendiri ikut dihapus; gagal di sini tidak
+        // menghalangi penghapusan akun.
+        runCatching {
+            val db = com.google.firebase.firestore.FirebaseFirestore
+                .getInstance()
+            val hasil = db.collectionGroup("isi")
+                .whereEqualTo("uid", pengguna.uid).get().tungguHasil()
+            if (!hasil.isEmpty) {
+                val batch = db.batch()
+                hasil.documents.forEach { batch.delete(it.reference) }
+                batch.commit().tungguHasil()
+            }
+        }
+        pengguna.delete().tungguHasil()
+        runCatching {
+            CredentialManager.create(ctx)
+                .clearCredentialState(ClearCredentialStateRequest())
+        }
+    }
 
     suspend fun keluar(ctx: Context) {
         runCatching { auth(ctx).signOut() }

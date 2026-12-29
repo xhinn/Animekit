@@ -412,6 +412,21 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         onDispose { lepas() }
     }
     val (sibukGoogle, masukGoogle) = aksiMasukGoogle { profil = it }
+    var tampilMasuk by remember { mutableStateOf(false) }
+    var segeraPustaka by remember { mutableStateOf(false) }
+    if (segeraPustaka) LembarDialog(
+        onDismissRequest = { segeraPustaka = false },
+        title = { Text(stringResource(R.string.segera_hadir)) },
+        text = { Text(stringResource(R.string.fitur_disiapkan)) },
+        confirmButton = {
+            TextButton({ segeraPustaka = false }) {
+                Text(stringResource(R.string.tutup)) } })
+    if (tampilMasuk && profil == null) {
+        LayarMasuk(onTutup = { tampilMasuk = false },
+            onSegera = { segeraPustaka = true },
+            onGoogle = masukGoogle, sibukGoogle = sibukGoogle)
+        return
+    }
     val tabNama = listOf(R.string.terakhir_ditonton, R.string.daftar_saya,
         R.string.unduhan, R.string.dinilai)
     // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
@@ -445,7 +460,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         HorizontalPager(pagerPustaka, Modifier.fillMaxSize()) { halamanTab ->
         Column(Modifier.fillMaxSize()) {
         if (profil == null && halamanTab != 2)
-            AjakanMasuk(sibukGoogle, masukGoogle)
+            AjakanMasuk(sibukGoogle) { tampilMasuk = true }
         else when (halamanTab) {
             0 -> {
                 // Judul yang sudah hilang dari katalog tidak dihitung dan
@@ -687,11 +702,13 @@ private fun LembarKeluar(nama: String, email: String, foto: String,
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(nama.ifBlank { stringResource(R.string.akun_google) }, color = Putih,
+                    Text(nama.ifBlank { stringResource(R.string.nama_pengguna) }, color = Putih,
                         fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.keluar_akun_ket),
+                        color = TintaLembut, fontSize = 12.sp)
                 }
             }
         },
@@ -713,6 +730,9 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     var segera by remember { mutableStateOf(false) }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
     var konfirmasiKeluar by remember { mutableStateOf(false) }
+    var konfirmasiHapus by remember { mutableStateOf(false) }
+    var dokumen by remember { mutableStateOf("") }
+    var pesanAkun by remember { mutableStateOf(0) }
     val lingkupAkun = rememberCoroutineScope()
     DisposableEffect(Unit) {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
@@ -721,6 +741,14 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     val (sibukGoogle, masukGoogle) = aksiMasukGoogle {
         profil = it
         halaman = ""
+    }
+    val (sibukGanti, gantiAkun) = aksiMasukGoogle(pilihAkun = true) {
+        profil = it
+    }
+    // Segarkan keadaan verifikasi saat tab Akun dibuka.
+    LaunchedEffect(Unit) {
+        com.animekit.app.data.MasukEmail.segarkan(ctx)
+        profil = MasukGoogle.profil(ctx)
     }
     if (konfirmasiKeluar) LembarKeluar(
         nama = profil?.nama.orEmpty(), email = profil?.email.orEmpty(),
@@ -733,6 +761,37 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 profil = null
             }
         })
+    if (pesanAkun != 0) LembarDialog(
+        onDismissRequest = { pesanAkun = 0 },
+        title = { Text(stringResource(R.string.masuk)) },
+        text = { Text(stringResource(pesanAkun)) },
+        confirmButton = {
+            TextButton({ pesanAkun = 0 }) {
+                Text(stringResource(R.string.tutup)) } })
+    if (konfirmasiHapus) LembarHapusAkun(
+        perluSandi = profil?.penyedia == "password",
+        onTutup = { konfirmasiHapus = false },
+        onHapus = { sandi ->
+            konfirmasiHapus = false
+            lingkupAkun.launch {
+                try {
+                    MasukGoogle.hapusAkun(ctx, sandi)
+                    profil = null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: MasukGoogleException) {
+                    if (e.galat != GalatMasukGoogle.BATAL)
+                        pesanAkun = R.string.masuk_google_gagal
+                } catch (e: Exception) {
+                    pesanAkun =
+                        com.animekit.app.data.MasukEmail.pesanGalat(e)
+                }
+            }
+        })
+    if (dokumen.isNotEmpty()) {
+        LayarDokumen(dokumen) { dokumen = "" }
+        return
+    }
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
     if (tentang) LembarDialog(
         onDismissRequest = { tentang = false },
@@ -796,7 +855,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                     Column(Modifier.weight(1f)) {
                         Text(
                             akun.nama.ifBlank {
-                                stringResource(R.string.akun_google)
+                                stringResource(R.string.nama_pengguna)
                             },
                             color = Putih, fontWeight = FontWeight.Bold,
                             fontSize = 18.sp, maxLines = 1,
@@ -834,12 +893,38 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
                 else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
+            if (profil != null) {
+                BarisAkun(stringResource(R.string.ganti_akun)) {
+                    if (!sibukGanti) gantiAkun() }
+                if (profil?.emailTerverifikasi == false) {
+                    BarisAkun(
+                        stringResource(R.string.email_belum_terverifikasi),
+                        stringResource(R.string.kirim_ulang_verifikasi)) {
+                        lingkupAkun.launch {
+                            pesanAkun = try {
+                                com.animekit.app.data.MasukEmail
+                                    .kirimVerifikasi(ctx)
+                                R.string.verifikasi_terkirim
+                            } catch (e: Exception) {
+                                com.animekit.app.data.MasukEmail
+                                    .pesanGalat(e)
+                            }
+                        }
+                    }
+                }
+                BarisAkun(stringResource(R.string.hapus_akun)) {
+                    konfirmasiHapus = true }
+            }
             PemisahPutar()
             // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
             Text(stringResource(R.string.pusat_bantuan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
+            BarisAkun(stringResource(R.string.ketentuan)) {
+                dokumen = "ketentuan" }
+            BarisAkun(stringResource(R.string.kebijakan_privasi)) {
+                dokumen = "privasi" }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }
     }
@@ -1160,6 +1245,11 @@ private fun LayarMasuk(
 ) {
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
+    var dokumen by remember { mutableStateOf("") }
+    if (dokumen.isNotEmpty()) {
+        LayarDokumen(dokumen) { dokumen = "" }
+        return
+    }
     if (lewatEmail) {
         LayarMasukEmail(onKembali = { lewatEmail = false }, onBerhasil = onTutup)
         return
@@ -1212,13 +1302,25 @@ private fun LayarMasuk(
             val tSyaratAwal = stringResource(R.string.syarat_awal)
             val tKetentuan = stringResource(R.string.ketentuan)
             val tKebijakan = stringResource(R.string.kebijakan_privasi)
-            Text(androidx.compose.ui.text.buildAnnotatedString {
+            val teksSyarat = androidx.compose.ui.text.buildAnnotatedString {
                 append(tSyaratAwal + "\n")
+                pushStringAnnotation("dokumen", "ketentuan")
                 withStyle(garis) { append(tKetentuan) }
+                pop()
                 append(" & ")
+                pushStringAnnotation("dokumen", "privasi")
                 withStyle(garis) { append(tKebijakan) }
-            }, color = TintaLembut, fontSize = 13.sp, lineHeight = 19.sp,
-                textAlign = TextAlign.Center)
+                pop()
+            }
+            androidx.compose.foundation.text.ClickableText(
+                teksSyarat,
+                style = androidx.compose.ui.text.TextStyle(
+                    color = TintaLembut, fontSize = 13.sp,
+                    lineHeight = 19.sp, textAlign = TextAlign.Center),
+            ) { posisi ->
+                teksSyarat.getStringAnnotations("dokumen", posisi, posisi)
+                    .firstOrNull()?.let { dokumen = it.item }
+            }
         }
     }
 }
@@ -1362,3 +1464,88 @@ private fun BarisNotif(judul: String, nilai: Boolean,
 
 
 
+
+/** Dokumen Ketentuan/Privasi di dalam aplikasi, 11 bahasa. */
+@Composable
+private fun LayarDokumen(jenis: String, onTutup: () -> Unit) {
+    BackHandler { onTutup() }
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(48.dp)
+            .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape)
+                .clickable { onTutup() }, Alignment.Center) {
+                Icon(Icons.Filled.Close,
+                    stringResource(R.string.tutup), tint = Putih,
+                    modifier = Modifier.size(24.dp))
+            }
+            Text(stringResource(
+                if (jenis == "ketentuan") R.string.ketentuan
+                else R.string.kebijakan_privasi),
+                color = Putih, fontWeight = FontWeight.Bold,
+                fontSize = 16.sp)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        Text(stringResource(
+            if (jenis == "ketentuan") R.string.ketentuan_isi
+            else R.string.privasi_isi),
+            color = Color(0xFFD6D6D6), fontSize = 14.sp,
+            lineHeight = 21.sp,
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .navigationBarsPadding())
+    }
+}
+
+/** Konfirmasi hapus akun; akun email wajib sandi. */
+@Composable
+private fun LembarHapusAkun(perluSandi: Boolean,
+                            onTutup: () -> Unit,
+                            onHapus: (String?) -> Unit) {
+    var sandi by remember { mutableStateOf("") }
+    LembarDialog(
+        onDismissRequest = onTutup,
+        title = { Text(stringResource(R.string.hapus_akun_judul)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.hapus_akun_ket))
+                if (perluSandi) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.hapus_akun_sandi),
+                        fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        sandi, { sandi = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            Putih, 14.sp),
+                        cursorBrush = androidx.compose.ui.graphics
+                            .SolidColor(Putih),
+                        keyboardOptions = androidx.compose.foundation.text
+                            .KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text
+                                    .input.KeyboardType.Password),
+                        visualTransformation = androidx.compose.ui.text
+                            .input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF2E2E2E))
+                            .padding(horizontal = 16.dp, vertical = 12.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                { onHapus(if (perluSandi) sandi else null) },
+                enabled = !perluSandi || sandi.isNotEmpty()) {
+                Text(stringResource(R.string.hapus_akun),
+                    color = Color(0xFFFF6B6B))
+            }
+        },
+        dismissButton = {
+            TextButton(onTutup) {
+                Text(stringResource(R.string.batal)) }
+        },
+        bahaya = true)
+}
