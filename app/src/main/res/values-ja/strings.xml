@@ -18,7 +18,7 @@
     <string name="audio">音声</string>
     <string name="jepang">日本語</string>
     <string name="inggris">英語</string>
-    <string name="dub_inggris">英語吹替</string>
+    <string name="dub_inggris">英語</string>
     <string name="unduh_episode">第%1$d話をダウンロード</string>
     <string name="unduh_banyak_episode">%1$d話をダウンロード</string>
     <string name="memeriksa_kualitas">画質を確認中…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">音声のAAC変換に失敗しました: %1$s</string>
     <string name="galat_sub_kosong">%1$s字幕が空のため埋め込めません</string>
     <string name="galat_struktur_mp4">MP4構造を読み取れませんでした（moov）</string>
-    <string name="galat_dub_inggris_tidak_tersedia">このエピソードでは英語吹替を利用できません</string>
+    <string name="galat_dub_inggris_tidak_tersedia">このエピソードでは英語音声を利用できません</string>
     <string name="galat_sumber_tidak_ditemukan">このエピソードの動画ソースが見つかりません</string>
     <string name="galat_kualitas_pilih_lain">%1$dpは利用できません。別の画質を選んでください</string>
     <string name="galat_folder_tidak_bisa_ditulis">選択したフォルダに書き込めません</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">エラー記録</string>
     <string name="urutkan">並べ替え</string>
     <string name="notif_episode">新しいエピソード</string>
-    <string name="notif_episode_ket">マイリストから</string>
-    <string name="notif_perdana">アニメのプレミア</string>
-    <string name="notif_perdana_ket">リマインダーを設定した作品</string>
     <string name="notif_selesai">ダウンロード完了</string>
-    <string name="notif_selesai_ket">エピソードがオフラインで見られるとき</string>
     <string name="notif_selesai_isi">エピソード%1$dをダウンロードしました</string>
+    <string name="inggris_diganti">英語を利用できないため、日本語音声でダウンロードしました。</string>
 </resources>

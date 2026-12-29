@@ -173,7 +173,6 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
         // berkala 6 jam yang sama dengan pengaturan
         // notifikasi; memasang pengingat adalah izin
         // menyalakannya untuk judul ini.
-        Simpanan.ubahPengaturan(ctx, "notifPerdana", true)
         CekEpisode.atur(ctx, true)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx,

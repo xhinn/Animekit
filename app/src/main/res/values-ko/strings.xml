@@ -18,7 +18,7 @@
     <string name="audio">오디오</string>
     <string name="jepang">일본어</string>
     <string name="inggris">영어</string>
-    <string name="dub_inggris">영어 더빙</string>
+    <string name="dub_inggris">영어</string>
     <string name="unduh_episode">%1$d화 다운로드</string>
     <string name="unduh_banyak_episode">%1$d개 에피소드 다운로드</string>
     <string name="memeriksa_kualitas">화질 확인 중…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">오디오 AAC 변환에 실패했습니다: %1$s</string>
     <string name="galat_sub_kosong">%1$s 자막이 비어 있어 넣을 수 없습니다</string>
     <string name="galat_struktur_mp4">MP4 구조를 읽을 수 없습니다(moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">이 에피소드에서는 영어 더빙을 사용할 수 없습니다</string>
+    <string name="galat_dub_inggris_tidak_tersedia">이 에피소드에서는 영어 오디오를 사용할 수 없습니다</string>
     <string name="galat_sumber_tidak_ditemukan">이 에피소드의 영상 소스를 찾지 못했습니다</string>
     <string name="galat_kualitas_pilih_lain">%1$dp를 사용할 수 없습니다. 다른 화질을 고르세요</string>
     <string name="galat_folder_tidak_bisa_ditulis">선택한 폴더에 쓸 수 없습니다</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">오류 기록</string>
     <string name="urutkan">정렬</string>
     <string name="notif_episode">새 에피소드</string>
-    <string name="notif_episode_ket">내 목록에서</string>
-    <string name="notif_perdana">애니메이션 첫 방송</string>
-    <string name="notif_perdana_ket">알림을 설정한 작품</string>
     <string name="notif_selesai">다운로드 완료</string>
-    <string name="notif_selesai_ket">에피소드를 오프라인으로 볼 수 있을 때</string>
     <string name="notif_selesai_isi">%1$d화 다운로드 완료</string>
+    <string name="inggris_diganti">영어를 사용할 수 없어 일본어 오디오로 다운로드했습니다.</string>
 </resources>

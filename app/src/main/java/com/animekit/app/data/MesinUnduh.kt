@@ -950,7 +950,9 @@ object MesinUnduh {
             "id" -> listOf("id")
             "en" -> listOf("en")
             "off" -> emptyList()
-            else -> listOf("id", "en")
+            // Kode bahasa lain (mis. "es"): ikut yang ditonton.
+            else -> if (pilihan.length in 2..3) listOf(pilihan)
+                else listOf("id", "en")
         }
         return mau.filter { bahasa ->
             bahasa in tersedia ||

@@ -18,7 +18,7 @@
     <string name="audio">Áudio</string>
     <string name="jepang">Japonês</string>
     <string name="inggris">Inglês</string>
-    <string name="dub_inggris">Dublagem em inglês</string>
+    <string name="dub_inggris">Inglês</string>
     <string name="unduh_episode">Baixar episódio %1$d</string>
     <string name="unduh_banyak_episode">Baixar %1$d episódios</string>
     <string name="memeriksa_kualitas">Verificando qualidade…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">A transcodificação de áudio para AAC falhou: %1$s</string>
     <string name="galat_sub_kosong">As legendas %1$s estão vazias e não podem ser incorporadas</string>
     <string name="galat_struktur_mp4">Não foi possível ler a estrutura MP4 (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">A dublagem em inglês não está disponível para este episódio</string>
+    <string name="galat_dub_inggris_tidak_tersedia">O áudio em inglês não está disponível para este episódio</string>
     <string name="galat_sumber_tidak_ditemukan">Nenhuma fonte de vídeo encontrada para este episódio</string>
     <string name="galat_kualitas_pilih_lain">%1$dp indisponível. Escolha outra qualidade</string>
     <string name="galat_folder_tidak_bisa_ditulis">Não é possível gravar na pasta escolhida</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">Registro de erros</string>
     <string name="urutkan">Ordenar por</string>
     <string name="notif_episode">Novos episódios</string>
-    <string name="notif_episode_ket">Da minha lista</string>
-    <string name="notif_perdana">Estreias de anime</string>
-    <string name="notif_perdana_ket">Títulos com lembrete</string>
     <string name="notif_selesai">Download concluído</string>
-    <string name="notif_selesai_ket">Quando um episódio estiver pronto offline</string>
     <string name="notif_selesai_isi">Episódio %1$d baixado</string>
+    <string name="inggris_diganti">O inglês não está disponível, baixado com áudio em japonês.</string>
 </resources>

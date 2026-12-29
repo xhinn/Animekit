@@ -18,7 +18,7 @@
     <string name="audio">音频</string>
     <string name="jepang">日语</string>
     <string name="inggris">英语</string>
-    <string name="dub_inggris">英语配音</string>
+    <string name="dub_inggris">英语</string>
     <string name="unduh_episode">下载第 %1$d 集</string>
     <string name="unduh_banyak_episode">下载 %1$d 集</string>
     <string name="memeriksa_kualitas">正在检查画质…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">音频转 AAC 失败：%1$s</string>
     <string name="galat_sub_kosong">%1$s 字幕为空，无法嵌入</string>
     <string name="galat_struktur_mp4">无法读取 MP4 结构（moov）</string>
-    <string name="galat_dub_inggris_tidak_tersedia">此集没有英语配音</string>
+    <string name="galat_dub_inggris_tidak_tersedia">此集没有英语音频</string>
     <string name="galat_sumber_tidak_ditemukan">未找到此集的视频来源</string>
     <string name="galat_kualitas_pilih_lain">%1$dp 不可用，请选择其他画质</string>
     <string name="galat_folder_tidak_bisa_ditulis">无法写入所选文件夹</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">错误记录</string>
     <string name="urutkan">排序方式</string>
     <string name="notif_episode">新剧集</string>
-    <string name="notif_episode_ket">来自我的列表</string>
-    <string name="notif_perdana">动画首播</string>
-    <string name="notif_perdana_ket">你设置了提醒的作品</string>
     <string name="notif_selesai">下载完成</string>
-    <string name="notif_selesai_ket">当剧集可离线观看时</string>
     <string name="notif_selesai_isi">第 %1$d 集已下载</string>
+    <string name="inggris_diganti">英语不可用，已使用日语音频下载。</string>
 </resources>

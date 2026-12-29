@@ -25,7 +25,6 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         val pengingat = Simpanan.pengingat(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         val episodeAktif = Simpanan.pengaturan(ctx, "notif", false)
-        val perdanaAktif = Simpanan.pengaturan(ctx, "notifPerdana", episodeAktif)
         nm.createNotificationChannel(
             NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
         katalog.filter { it.id in favorit || it.id in pengingat }
@@ -37,7 +36,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
             // Favorit biasa: hanya bila episode benar naik.
             val kabari = perluKabariEpisode(
                 j.id in pengingat, lama, kini)
-            val diizinkan = if (j.id in pengingat) perdanaAktif else episodeAktif
+            val diizinkan = j.id in pengingat || episodeAktif
             if (kabari && diizinkan && nm.areNotificationsEnabled()) {
                 val buka = Intent(ctx, MainActivity::class.java)
                     .putExtra("bukaId", j.id).putExtra("episode", kini)

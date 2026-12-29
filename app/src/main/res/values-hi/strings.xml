@@ -18,7 +18,7 @@
     <string name="audio">ऑडियो</string>
     <string name="jepang">जापानी</string>
     <string name="inggris">अंग्रेज़ी</string>
-    <string name="dub_inggris">अंग्रेज़ी डब</string>
+    <string name="dub_inggris">अंग्रेज़ी</string>
     <string name="unduh_episode">एपिसोड %1$d डाउनलोड करें</string>
     <string name="unduh_banyak_episode">%1$d एपिसोड डाउनलोड करें</string>
     <string name="memeriksa_kualitas">क्वालिटी जाँची जा रही है…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">ऑडियो AAC ट्रांसकोड विफल: %1$s</string>
     <string name="galat_sub_kosong">%1$s उपशीर्षक खाली हैं, एम्बेड नहीं हो सकते</string>
     <string name="galat_struktur_mp4">MP4 संरचना नहीं पढ़ी जा सकी (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">इस एपिसोड के लिए अंग्रेज़ी डब उपलब्ध नहीं है</string>
+    <string name="galat_dub_inggris_tidak_tersedia">इस एपिसोड के लिए अंग्रेज़ी ऑडियो उपलब्ध नहीं है</string>
     <string name="galat_sumber_tidak_ditemukan">इस एपिसोड का वीडियो स्रोत नहीं मिला</string>
     <string name="galat_kualitas_pilih_lain">%1$dp उपलब्ध नहीं। दूसरी क्वालिटी चुनें</string>
     <string name="galat_folder_tidak_bisa_ditulis">चुने फ़ोल्डर में लिखा नहीं जा सकता</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">गड़बड़ी का लॉग</string>
     <string name="urutkan">क्रमबद्ध करें</string>
     <string name="notif_episode">नए एपिसोड</string>
-    <string name="notif_episode_ket">मेरी सूची से</string>
-    <string name="notif_perdana">एनीमे प्रीमियर</string>
-    <string name="notif_perdana_ket">जिन शीर्षकों पर रिमाइंडर लगाया</string>
     <string name="notif_selesai">डाउनलोड पूरा</string>
-    <string name="notif_selesai_ket">जब एपिसोड ऑफ़लाइन तैयार हो</string>
     <string name="notif_selesai_isi">एपिसोड %1$d डाउनलोड हो गया</string>
+    <string name="inggris_diganti">अंग्रेज़ी उपलब्ध नहीं है, जापानी ऑडियो के साथ डाउनलोड किया गया।</string>
 </resources>

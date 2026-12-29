@@ -18,7 +18,7 @@
     <string name="audio">Audio</string>
     <string name="jepang">Japonais</string>
     <string name="inggris">Anglais</string>
-    <string name="dub_inggris">Doublage anglais</string>
+    <string name="dub_inggris">Anglais</string>
     <string name="unduh_episode">Télécharger l\'épisode %1$d</string>
     <string name="unduh_banyak_episode">Télécharger %1$d épisodes</string>
     <string name="memeriksa_kualitas">Vérification de la qualité…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">Le transcodage audio vers AAC a échoué : %1$s</string>
     <string name="galat_sub_kosong">Les sous-titres %1$s sont vides et ne peuvent pas être intégrés</string>
     <string name="galat_struktur_mp4">La structure MP4 est illisible (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">Le doublage anglais n’est pas disponible pour cet épisode</string>
+    <string name="galat_dub_inggris_tidak_tersedia">L'audio anglais n’est pas disponible pour cet épisode</string>
     <string name="galat_sumber_tidak_ditemukan">Aucune source vidéo trouvée pour cet épisode</string>
     <string name="galat_kualitas_pilih_lain">%1$dp indisponible. Choisissez une autre qualité</string>
     <string name="galat_folder_tidak_bisa_ditulis">Impossible d’écrire dans le dossier choisi</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">Journal d’erreurs</string>
     <string name="urutkan">Trier par</string>
     <string name="notif_episode">Nouveaux épisodes</string>
-    <string name="notif_episode_ket">De ma liste</string>
-    <string name="notif_perdana">Premières d\'anime</string>
-    <string name="notif_perdana_ket">Titres avec rappel</string>
     <string name="notif_selesai">Téléchargement terminé</string>
-    <string name="notif_selesai_ket">Quand un épisode est prêt hors ligne</string>
     <string name="notif_selesai_isi">Épisode %1$d téléchargé</string>
+    <string name="inggris_diganti">L\'anglais n’est pas disponible, téléchargé avec l\'audio japonais.</string>
 </resources>

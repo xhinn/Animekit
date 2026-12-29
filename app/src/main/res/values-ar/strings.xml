@@ -18,7 +18,7 @@
     <string name="audio">الصوت</string>
     <string name="jepang">اليابانية</string>
     <string name="inggris">الإنجليزية</string>
-    <string name="dub_inggris">دبلجة إنجليزية</string>
+    <string name="dub_inggris">الإنجليزية</string>
     <string name="unduh_episode">تنزيل الحلقة %1$d</string>
     <string name="unduh_banyak_episode">تنزيل %1$d حلقات</string>
     <string name="memeriksa_kualitas">جارٍ فحص الجودة…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">فشل تحويل الصوت إلى AAC: %1$s</string>
     <string name="galat_sub_kosong">ترجمة %1$s فارغة ولا يمكن تضمينها</string>
     <string name="galat_struktur_mp4">تعذر قراءة بنية MP4 (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">الدبلجة الإنجليزية غير متاحة لهذه الحلقة</string>
+    <string name="galat_dub_inggris_tidak_tersedia">الصوت الإنجليزي غير متاح لهذه الحلقة</string>
     <string name="galat_sumber_tidak_ditemukan">لم يُعثر على مصدر فيديو لهذه الحلقة</string>
     <string name="galat_kualitas_pilih_lain">%1$dp غير متاحة. اختر جودة أخرى</string>
     <string name="galat_folder_tidak_bisa_ditulis">لا يمكن الكتابة في المجلد المختار</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">سجل الأخطاء</string>
     <string name="urutkan">ترتيب حسب</string>
     <string name="notif_episode">حلقات جديدة</string>
-    <string name="notif_episode_ket">من قائمتي</string>
-    <string name="notif_perdana">العروض الأولى للأنمي</string>
-    <string name="notif_perdana_ket">العناوين التي ضبطت لها تذكيرًا</string>
     <string name="notif_selesai">اكتمل التنزيل</string>
-    <string name="notif_selesai_ket">عندما تكون الحلقة جاهزة دون اتصال</string>
     <string name="notif_selesai_isi">تم تنزيل الحلقة %1$d</string>
+    <string name="inggris_diganti">الإنجليزية غير متاحة، تم التنزيل بالصوت الياباني.</string>
 </resources>

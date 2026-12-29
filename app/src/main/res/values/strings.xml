@@ -19,7 +19,7 @@
     <string name="audio">Audio</string>
     <string name="jepang">Jepang</string>
     <string name="inggris">Inggris</string>
-    <string name="dub_inggris">Dub Inggris</string>
+    <string name="dub_inggris">Inggris</string>
     <string name="unduh_episode">Unduh Episode %1$d</string>
     <string name="unduh_banyak_episode">Unduh %1$d Episode</string>
     <string name="memeriksa_kualitas">Memeriksa kualitas…</string>
@@ -335,7 +335,7 @@
     <string name="galat_transcode_gagal">Transcode audio ke AAC gagal: %1$s</string>
     <string name="galat_sub_kosong">Subtitel %1$s kosong, tidak bisa ditanam</string>
     <string name="galat_struktur_mp4">Struktur MP4 tidak terbaca (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">Dub Inggris tidak tersedia untuk episode ini</string>
+    <string name="galat_dub_inggris_tidak_tersedia">Audio Inggris tidak tersedia untuk episode ini</string>
     <string name="galat_sumber_tidak_ditemukan">Video tidak ditemukan untuk episode ini</string>
     <string name="galat_kualitas_pilih_lain">%1$dp tidak tersedia. Pilih kualitas lain</string>
     <string name="galat_folder_tidak_bisa_ditulis">Folder pilihan tidak bisa ditulis</string>
@@ -426,10 +426,7 @@
     <string name="galat_catatan">Catatan galat</string>
     <string name="urutkan">Urutkan</string>
     <string name="notif_episode">Episode baru</string>
-    <string name="notif_episode_ket">Dari Daftar Saya</string>
-    <string name="notif_perdana">Anime tayang perdana</string>
-    <string name="notif_perdana_ket">Judul yang kamu beri pengingat</string>
     <string name="notif_selesai">Unduhan selesai</string>
-    <string name="notif_selesai_ket">Saat episode siap ditonton offline</string>
     <string name="notif_selesai_isi">Episode %1$d selesai diunduh</string>
+    <string name="inggris_diganti">Inggris tidak tersedia, diunduh dengan audio Jepang.</string>
 </resources>

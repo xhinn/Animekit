@@ -1,5 +1,7 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.animekit.app.R
@@ -333,6 +335,24 @@ private fun teksStatusUnduhan(item: ItemUnduhan): String {
     }
 }
 
+/** Simpan folder pilihan beserta izin URI persisten. */
+private fun simpanFolderPilihan(ctx: android.content.Context, uri: Uri) {
+    runCatching {
+        ctx.contentResolver.takePersistableUriPermission(uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    }
+    val namaBaru = runCatching {
+        val dokumen = DocumentsContract.buildDocumentUriUsingTree(uri,
+            DocumentsContract.getTreeDocumentId(uri))
+        ctx.contentResolver.query(dokumen, arrayOf(OpenableColumns.DISPLAY_NAME),
+            null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.substringAfterLast(":")
+        ?: ctx.getString(R.string.folder_pilihan)
+    Simpanan.ubahFolderUnduhan(ctx, uri.toString(), namaBaru)
+}
+
 /**
  * Baris folder tujuan unduhan: tampil di dialog unduh dan
  * Akun > Unduhan. Pilih folder memakai Storage Access
@@ -350,25 +370,7 @@ fun BarisFolderUnduhan() {
     val pemilih = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
-                ctx.contentResolver.takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            }
-            val namaBaru = runCatching {
-                val dokumen = DocumentsContract
-                    .buildDocumentUriUsingTree(uri,
-                        DocumentsContract.getTreeDocumentId(uri))
-                ctx.contentResolver.query(dokumen,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null, null, null)?.use { kursor ->
-                    if (kursor.moveToFirst()) kursor.getString(0)
-                    else null
-                }
-            }.getOrNull()?.takeIf { it.isNotBlank() }
-                ?: uri.lastPathSegment?.substringAfterLast(":")
-                ?: ctx.getString(R.string.folder_pilihan)
-            Simpanan.ubahFolderUnduhan(ctx, uri.toString(), namaBaru)
+            simpanFolderPilihan(ctx, uri)
             nama = PengelolaUnduhan.namaFolderTujuan(ctx)
         }
         // Batal memilih: folder lama/default tetap berlaku.
@@ -402,8 +404,31 @@ fun BarisFolderUnduhan() {
 @Composable
 fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                        onTutup: () -> Unit,
-                       onSelesai: (String) -> Unit) {
+                       onSelesai: (String) -> Unit,
+                       audioTonton: String? = null,
+                       subTonton: String? = null) {
     val ctx = LocalContext.current
+    // Tombol Unduh langsung membuka pemilih lokasi; batal = tidak jadi unduh.
+    var folderDipilih by rememberSaveable { mutableStateOf(false) }
+    var pemilihDibuka by rememberSaveable { mutableStateOf(false) }
+    val pemilihAwal = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri == null) onTutup() else {
+            simpanFolderPilihan(ctx, uri)
+            folderDipilih = true
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!pemilihDibuka) {
+            pemilihDibuka = true
+            val awal = Simpanan.folderUnduhanUri(ctx)
+            // HP tanpa pemilih folder: lanjut ke dialog dengan folder bawaan.
+            runCatching {
+                pemilihAwal.launch(if (awal.isBlank()) null else Uri.parse(awal))
+            }.onFailure { folderDipilih = true }
+        }
+    }
+    if (!folderDipilih) return
     var memuat by remember { mutableStateOf(true) }
     var galat by remember { mutableStateOf("") }
     // kualitas tersedia per audio: "ja"/"en" -> kualitas -> byte.
@@ -414,11 +439,13 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     var pilihanKualitas by remember {
         mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
     var kualitasDiketuk by remember { mutableStateOf(false) }
-    var audio by remember { mutableStateOf(Simpanan.bahasaAudio(ctx)) }
+    val audioDiminta = remember { audioTonton ?: Simpanan.bahasaAudio(ctx) }
+    var audio by remember { mutableStateOf(audioDiminta) }
     var wifiSaja by remember {
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
-    var pilihanSub by remember {
-        mutableStateOf(Simpanan.pilihanSubUnduhan(ctx)) }
+    val subDiminta = remember { subTonton ?: Simpanan.bahasaSub(ctx) }
+    // Dub Inggris diunduh tanpa subtitel; selain itu ikut yang ditonton.
+    val pilihanSub = if (audio == "en") "off" else subDiminta
     val izinNotif = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { }
 
@@ -490,160 +517,67 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
     val subEnAda = "en" in subTersedia
 
-    LembarDialog(
+    // Tanpa pilihan: langsung antre memakai bawaan di Pengaturan.
+    val masalah = when {
+        memuat -> ""
+        galat.isNotEmpty() -> galat
+        kualitas !in kualitasAudio -> ctx.getString(R.string.sumber_belum_ditemukan)
+        !ruangCukup -> ctx.getString(R.string.ruang_tidak_cukup)
+        else -> ""
+    }
+    androidx.compose.runtime.LaunchedEffect(memuat) {
+        if (!bisaUnduh) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33) runCatching {
+            izinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // Kualitas bawaan tidak ada di judul ini: beri tahu penggantinya.
+        val bawaan = Simpanan.kualitasUnduhan(ctx)
+        val catatan = if (bawaan != 0 && bawaan != kualitas)
+            "${bawaan}p → ${kualitas}p. " else ""
+        val catatanAudio = if (audio != audioDiminta)
+            ctx.getString(R.string.inggris_diganti) + " " else ""
+        var baru = 0
+        var sudahAda = 0
+        for (ep in episodeList) {
+            val (_, dibuat) = PengelolaUnduhan.antrekan(ctx,
+                ItemUnduhan(
+                    id = judul.id, episode = ep,
+                    judul = judul.judul, poster = judul.poster,
+                    banner = judul.banner, kualitas = kualitas,
+                    audio = audio, subBahasa = subIkut,
+                    subPilihan = pilihanSub,
+                    bytePerkiraan = perkiraanSatu,
+                    durasiDetik = judul.durasiDetik,
+                    cadanganId = judul.cadanganId,
+                    cadanganRute = judul.cadanganRute,
+                    bersihTambahan = judul.bersihTambahan,
+                    tolakPenyedia = judul.tolakPenyedia,
+                    cadanganEpisode = judul.cadanganEpisode,
+                    donghua = "donghua" in judul.baris))
+            if (dibuat) baru++ else sudahAda++
+        }
+        onSelesai(catatan + catatanAudio + when {
+            baru > 0 && sudahAda > 0 ->
+                ctx.getString(R.string.antre_campur, baru, sudahAda)
+            baru == 1 -> ctx.getString(R.string.antre_satu)
+            baru > 0 -> ctx.getString(R.string.antre_banyak, baru)
+            else -> ctx.getString(R.string.sudah_di_unduhan)
+        })
+    }
+
+    if (!bisaUnduh) LembarDialog(
         onDismissRequest = onTutup,
-        title = {
-            Text(if (episodeList.size == 1)
-                androidx.compose.ui.res.stringResource(R.string.unduh_episode, episodeList.first())
-            else androidx.compose.ui.res.stringResource(R.string.unduh_banyak_episode,
-                episodeList.size))
-        },
+        title = { Text(androidx.compose.ui.res.stringResource(R.string.unduhan)) },
         text = {
-            Column {
-                if (memuat) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp), color = Putih)
-                        Spacer(Modifier.width(12.dp))
-                        Text(androidx.compose.ui.res.stringResource(R.string.memeriksa_kualitas),
-                            color = Putih, fontSize = 13.sp)
-                    }
-                } else if (galat.isNotEmpty()) {
-                    Text(galat, color = Putih, fontSize = 13.sp)
-                } else {
-                    Text(androidx.compose.ui.res.stringResource(R.string.kualitas), color = TintaLembut, fontSize = 12.sp)
-                    BarisPilihUnduh(
-                        label = androidx.compose.ui.res.stringResource(
-                            R.string.otomatis_kualitas, kualitasOtomatis),
-                        dipilih = pilihanKualitas == 0,
-                        aktif = true) {
-                        pilihanKualitas = 0; kualitasDiketuk = true }
-                    listOf(480, 720, 1080).forEach { k ->
-                        val ada = k in kualitasAudio
-                        BarisPilihUnduh(
-                            label = "${k}p" + if (ada)
-                                " · " + androidx.compose.ui.res.stringResource(R.string.perkiraan,
-                                    formatUkuran(kualitasAudio[k] ?: 0)) +
-                                    if (episodeList.size > 1)
-                                        " " + androidx.compose.ui.res.stringResource(R.string.per_episode)
-                                    else ""
-                            else " · " + androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
-                            dipilih = pilihanKualitas == k,
-                            aktif = ada) {
-                            pilihanKualitas = k; kualitasDiketuk = true }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(androidx.compose.ui.res.stringResource(R.string.audio), color = TintaLembut, fontSize = 12.sp)
-                    BarisPilihUnduh(androidx.compose.ui.res.stringResource(R.string.jepang), audio == "ja",
-                        aktif = "ja" in tersedia) { audio = "ja" }
-                    BarisPilihUnduh(
-                        if ("en" in tersedia) androidx.compose.ui.res.stringResource(R.string.dub_inggris)
-                        else androidx.compose.ui.res.stringResource(R.string.dub_inggris) + " · " +
-                            androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
-                        audio == "en", aktif = "en" in tersedia) {
-                        audio = "en"
-                        if (pilihanKualitas !in (tersedia["en"] ?: emptyMap()))
-                            pilihanKualitas = 0
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(androidx.compose.ui.res.stringResource(R.string.subtitel_tertanam), color = TintaLembut,
-                        fontSize = 12.sp)
-                    BarisPilihUnduh(
-                        androidx.compose.ui.res.stringResource(R.string.sub_id_en) +
-                            if (subIdAda && subEnAda) ""
-                            else " · " + androidx.compose.ui.res.stringResource(
-                                R.string.tidak_lengkap_tersedia),
-                        pilihanSub == "id+en",
-                        aktif = subIdAda && subEnAda) {
-                        pilihanSub = "id+en" }
-                    BarisPilihUnduh(
-                        androidx.compose.ui.res.stringResource(R.string.sub_id_saja) +
-                            if (subIdAda) "" else " · " +
-                                androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
-                        pilihanSub == "id", aktif = subIdAda) {
-                        pilihanSub = "id" }
-                    BarisPilihUnduh(
-                        androidx.compose.ui.res.stringResource(R.string.sub_en_saja) +
-                            if (subEnAda) "" else " · " +
-                                androidx.compose.ui.res.stringResource(R.string.tidak_tersedia),
-                        pilihanSub == "en", aktif = subEnAda) {
-                        pilihanSub = "en" }
-                    BarisPilihUnduh(androidx.compose.ui.res.stringResource(R.string.tanpa_sub),
-                        pilihanSub == "off", aktif = true) {
-                        pilihanSub = "off" }
-                    Text(if (pilihanSub == "off")
-                        androidx.compose.ui.res.stringResource(R.string.hasil_tanpa_sub)
-                    else androidx.compose.ui.res.stringResource(R.string.hasil_dengan_sub),
-                        color = TintaLembut, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(androidx.compose.ui.res.stringResource(R.string.wifi_saja), color = Putih,
-                                fontSize = 13.sp)
-                            Text(if (wifiSaja &&
-                                    !PengelolaUnduhan.adaWifi(ctx))
-                                androidx.compose.ui.res.stringResource(R.string.wifi_bukan_sekarang)
-                            else androidx.compose.ui.res.stringResource(R.string.hemat_kuota),
-                                color = TintaLembut, fontSize = 12.sp)
-                        }
-                        SaklarApp(wifiSaja, { wifiSaja = it })
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    BarisFolderUnduhan()
-                    Spacer(Modifier.height(8.dp))
-                    Text(androidx.compose.ui.res.stringResource(R.string.perkiraan_total,
-                        formatUkuran(perkiraanTotal),
-                        formatUkuran(ruang)),
-                        color = if (ruangCukup) TintaLembut
-                        else Color(0xFFFF8A80), fontSize = 12.sp)
-                    if (!ruangCukup) Text(
-                        androidx.compose.ui.res.stringResource(R.string.ruang_tidak_cukup),
-                        color = Color(0xFFFF8A80), fontSize = 12.sp)
-                }
-            }
+            if (memuat) Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp), color = Putih)
+                Spacer(Modifier.width(12.dp))
+                Text(androidx.compose.ui.res.stringResource(R.string.memeriksa_kualitas),
+                    color = Putih, fontSize = 13.sp)
+            } else Text(masalah, color = Putih, fontSize = 13.sp)
         },
         confirmButton = {
-            TextButton(enabled = bisaUnduh, onClick = {
-                if (Build.VERSION.SDK_INT >= 33) runCatching {
-                    izinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                if (kualitasDiketuk)
-                    Simpanan.ubahKualitasUnduhan(ctx, pilihanKualitas)
-                Simpanan.ubahBahasaAudio(ctx, audio)
-                Simpanan.ubahWifiSajaUnduhan(ctx, wifiSaja)
-                Simpanan.ubahPilihanSubUnduhan(ctx, pilihanSub)
-                var baru = 0
-                var sudahAda = 0
-                for (ep in episodeList) {
-                    val (_, dibuat) = PengelolaUnduhan.antrekan(ctx,
-                        ItemUnduhan(
-                            id = judul.id, episode = ep,
-                            judul = judul.judul, poster = judul.poster,
-                            banner = judul.banner, kualitas = kualitas,
-                            audio = audio, subBahasa = subIkut,
-                            subPilihan = pilihanSub,
-                            bytePerkiraan = perkiraanSatu,
-                            durasiDetik = judul.durasiDetik,
-                            cadanganId = judul.cadanganId,
-                            cadanganRute = judul.cadanganRute,
-                            bersihTambahan = judul.bersihTambahan,
-                            tolakPenyedia = judul.tolakPenyedia,
-                            cadanganEpisode = judul.cadanganEpisode,
-                            donghua = "donghua" in judul.baris))
-                    if (dibuat) baru++ else sudahAda++
-                }
-                onSelesai(when {
-                    baru > 0 && sudahAda > 0 ->
-                        ctx.getString(R.string.antre_campur, baru, sudahAda)
-                    baru == 1 -> ctx.getString(R.string.antre_satu)
-                    baru > 0 -> ctx.getString(R.string.antre_banyak, baru)
-                    else -> ctx.getString(R.string.sudah_di_unduhan)
-                })
-            }) { Text(androidx.compose.ui.res.stringResource(R.string.unduh), color = if (bisaUnduh) Putih
-                else TintaLembut) }
-        },
-        dismissButton = {
             TextButton(onTutup) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
         })
 }

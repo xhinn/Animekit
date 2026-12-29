@@ -293,12 +293,13 @@ object PengelolaUnduhan {
     fun namaHasilUnduhan(item: ItemUnduhan): String {
         val kualitas = item.kualitasAktual.takeIf { it > 0 }
             ?: item.kualitas
-        val audio = if (item.audio == "en") "Dub EN" else "Audio JA"
+        val audio = if (item.audio == "en") "Audio EN" else "Audio JA"
         val sub = when (item.subPilihan) {
             "off" -> "Sub OFF"
             "en" -> "Sub EN"
             "id" -> "Sub ID"
-            else -> "Sub ID+EN"
+            "id+en" -> "Sub ID+EN"
+            else -> "Sub " + item.subPilihan.uppercase()
         }
         return (item.judul + " Episode " + item.episode + " " +
             kualitas + "p " + audio + " " + sub + ".mp4")
@@ -1029,7 +1030,6 @@ object PengelolaUnduhan {
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun kabariSelesai(ctx: Context, item: ItemUnduhan) {
-        if (!Simpanan.pengaturan(ctx, "notifUnduhan", true)) return
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             androidx.core.content.ContextCompat.checkSelfPermission(ctx,
                 android.Manifest.permission.POST_NOTIFICATIONS) !=

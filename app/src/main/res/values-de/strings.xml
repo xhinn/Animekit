@@ -18,7 +18,7 @@
     <string name="audio">Audio</string>
     <string name="jepang">Japanisch</string>
     <string name="inggris">Englisch</string>
-    <string name="dub_inggris">Englische Synchro</string>
+    <string name="dub_inggris">Englisch</string>
     <string name="unduh_episode">Episode %1$d herunterladen</string>
     <string name="unduh_banyak_episode">%1$d Episoden herunterladen</string>
     <string name="memeriksa_kualitas">Qualität wird geprüft…</string>
@@ -334,7 +334,7 @@
     <string name="galat_transcode_gagal">Audio-Transcodieren zu AAC fehlgeschlagen: %1$s</string>
     <string name="galat_sub_kosong">%1$s-Untertitel sind leer und können nicht eingebettet werden</string>
     <string name="galat_struktur_mp4">Die MP4-Struktur konnte nicht gelesen werden (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">Englische Synchronisation ist für diese Episode nicht verfügbar</string>
+    <string name="galat_dub_inggris_tidak_tersedia">Englisches Audio ist für diese Episode nicht verfügbar</string>
     <string name="galat_sumber_tidak_ditemukan">Keine Videoquelle für diese Episode gefunden</string>
     <string name="galat_kualitas_pilih_lain">%1$dp nicht verfügbar. Andere Qualität wählen</string>
     <string name="galat_folder_tidak_bisa_ditulis">In den gewählten Ordner kann nicht geschrieben werden</string>
@@ -425,10 +425,7 @@
     <string name="galat_catatan">Fehlerprotokoll</string>
     <string name="urutkan">Sortieren nach</string>
     <string name="notif_episode">Neue Folgen</string>
-    <string name="notif_episode_ket">Aus meiner Liste</string>
-    <string name="notif_perdana">Anime-Premieren</string>
-    <string name="notif_perdana_ket">Titel mit Erinnerung</string>
     <string name="notif_selesai">Download abgeschlossen</string>
-    <string name="notif_selesai_ket">Wenn eine Folge offline bereit ist</string>
     <string name="notif_selesai_isi">Folge %1$d heruntergeladen</string>
+    <string name="inggris_diganti">Englisch ist nicht verfügbar, mit japanischem Audio heruntergeladen.</string>
 </resources>

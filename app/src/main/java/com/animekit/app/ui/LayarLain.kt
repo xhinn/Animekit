@@ -1331,19 +1331,10 @@ private fun BarisSaklarAkun(teks: String, nilai: Boolean,
 internal fun LayarNotifikasi(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var notif by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notif", false)) }
-    var perdana by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifPerdana", notif)) }
-    var selesai by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifUnduhan", true)) }
-    var diminta by rememberSaveable { mutableStateOf("notif") }
-    fun atur(kunci: String, nilai: Boolean) {
-        when (kunci) {
-            "notif" -> notif = nilai
-            "notifPerdana" -> perdana = nilai
-            else -> selesai = nilai
-        }
-        // Simpan keduanya agar bawaan "perdana" tidak ikut berubah.
-        Simpanan.ubahPengaturan(ctx, "notifPerdana", perdana)
-        Simpanan.ubahPengaturan(ctx, kunci, nilai)
-        CekEpisode.atur(ctx, notif || perdana)
+    fun atur(nilai: Boolean) {
+        notif = nilai; Simpanan.ubahPengaturan(ctx, "notif", nilai)
+        // Pengingat tetap dicek walau "Episode baru" mati.
+        CekEpisode.atur(ctx, nilai || Simpanan.pengingat(ctx).isNotEmpty())
     }
     fun bukaPengaturan() {
         runCatching {
@@ -1353,36 +1344,28 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
     }
     // Izin ditolak (termasuk permanen): arahkan ke pengaturan sistem.
     val izin = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { atur(diminta, it); if (!it) bukaPengaturan() }
-    fun ubah(kunci: String, nilai: Boolean) {
-        if (nilai && Build.VERSION.SDK_INT >= 33) {
-            diminta = kunci
-            izin.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else atur(kunci, nilai)
-    }
+        ActivityResultContracts.RequestPermission()) { atur(it); if (!it) bukaPengaturan() }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column {
             Spacer(Modifier.height(8.dp))
-            BarisNotif(stringResource(R.string.notif_episode),
-                stringResource(R.string.notif_episode_ket), notif) { ubah("notif", it) }
-            BarisNotif(stringResource(R.string.notif_perdana),
-                stringResource(R.string.notif_perdana_ket), perdana) { ubah("notifPerdana", it) }
-            BarisNotif(stringResource(R.string.notif_selesai),
-                stringResource(R.string.notif_selesai_ket), selesai) { ubah("notifUnduhan", it) }
+            BarisNotif(stringResource(R.string.notif_episode), notif) {
+                if (it && Build.VERSION.SDK_INT >= 33)
+                    izin.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else atur(it)
+            }
         }
     }
 }
 
 @Composable
-private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
+private fun BarisNotif(judul: String, nilai: Boolean,
                        onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(judul, color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 14.sp)
-            Text(ket, color = TintaLembut, fontSize = 12.sp)
         }
         Spacer(Modifier.width(16.dp))
         SaklarApp(nilai, onUbah)

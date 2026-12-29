@@ -19,7 +19,7 @@
     <string name="audio">Audio</string>
     <string name="jepang">Japanese</string>
     <string name="inggris">English</string>
-    <string name="dub_inggris">English Dub</string>
+    <string name="dub_inggris">English</string>
     <string name="unduh_episode">Download Episode %1$d</string>
     <string name="unduh_banyak_episode">Download %1$d Episodes</string>
     <string name="memeriksa_kualitas">Checking quality…</string>
@@ -335,7 +335,7 @@
     <string name="galat_transcode_gagal">Audio transcoding to AAC failed: %1$s</string>
     <string name="galat_sub_kosong">%1$s subtitles are empty and cannot be embedded</string>
     <string name="galat_struktur_mp4">The MP4 structure could not be read (moov)</string>
-    <string name="galat_dub_inggris_tidak_tersedia">English dub is not available for this episode</string>
+    <string name="galat_dub_inggris_tidak_tersedia">English audio is not available for this episode</string>
     <string name="galat_sumber_tidak_ditemukan">No video source found for this episode</string>
     <string name="galat_kualitas_pilih_lain">%1$dp unavailable. Choose another quality</string>
     <string name="galat_folder_tidak_bisa_ditulis">The chosen folder cannot be written to</string>
@@ -426,10 +426,7 @@
     <string name="galat_catatan">Error log</string>
     <string name="urutkan">Sort by</string>
     <string name="notif_episode">New episodes</string>
-    <string name="notif_episode_ket">From My List</string>
-    <string name="notif_perdana">Anime premieres</string>
-    <string name="notif_perdana_ket">Titles you set a reminder for</string>
     <string name="notif_selesai">Download complete</string>
-    <string name="notif_selesai_ket">When an episode is ready offline</string>
     <string name="notif_selesai_isi">Episode %1$d downloaded</string>
+    <string name="inggris_diganti">English is not available, downloaded with Japanese audio.</string>
 </resources>
