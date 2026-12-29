@@ -135,8 +135,8 @@ class UjiLanjutUnduhanTest {
         // Sub kini: lewati dub, ambil sub keluarga beda.
         assertEquals(2, Sumber.indeksBedaKeluarga(
             daftar, 1, "s1", dubKini = false) { true })
-        // Kualitas: calon dub tidak dipilih untuk sub.
-        assertEquals(2, Kualitas.calonUntuk(
+        // Kualitas: sub kini dipertahankan, dub tidak dipilih.
+        assertEquals(0, Kualitas.calonUntuk(
             daftar, 720, 0, dubKini = false))
         assertEquals(1, Kualitas.calonUntuk(
             daftar, 720, 0, dubKini = true))

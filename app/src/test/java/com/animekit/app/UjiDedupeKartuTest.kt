@@ -82,7 +82,8 @@ class UjiDedupeKartuTest {
     }
     @Test fun katalogTanpaRailTemaTidakCrash() {
         val daftar = listOf(Judul(1, "Dandadan",
-            poster = "https://x/1.jpg", banner = "https://x/img/banner/1.jpg"))
+            poster = "https://x/1.jpg", banner = "https://x/img/banner/1.jpg",
+            episode = 1, subEpisode = listOf(1)))
         val data = susunBeranda(daftar, emptySet(),
             emptyList(), emptyList())
         assertEquals(listOf(1), data.unggulan.map { it.id })
