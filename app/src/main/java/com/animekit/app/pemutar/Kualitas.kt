@@ -96,7 +96,7 @@ object Kualitas {
     /**
      * Lebur ember semua calon sub (bukan dub: memilih kualitas
      * tidak boleh diam-diam mengganti audio jadi dub) yang
-     * bersih+selaras terbukti tanpa sub menempel. Calon dub
+     * bersih terbukti tanpa sub menempel. Calon dub
      * hanya ikut bila tidak ada calon sub sama sekali.
      */
     fun lebur(calon: List<Calon>, dub: Boolean? = null): List<Int> {
@@ -104,12 +104,12 @@ object Kualitas {
         // yang sama, memilih kualitas tidak mengganti dub/sub.
         if (dub != null) {
             val sama = calon.filter {
-                it.dub == dub && it.bersih && it.selaras && !it.subMenempel }
+                it.dub == dub && it.bersih && !it.subMenempel }
             val adaSama = sama.flatMap { emberCalon(it) }.toSet()
             return EMBER.filter { it in adaSama }
         }
-        val sub = calon.filter { !it.dub && it.bersih && it.selaras && !it.subMenempel }
-        val pakai = sub.ifEmpty { calon.filter { it.bersih && it.selaras && !it.subMenempel } }
+        val sub = calon.filter { !it.dub && it.bersih && !it.subMenempel }
+        val pakai = sub.ifEmpty { calon.filter { it.bersih && !it.subMenempel } }
         val ada = pakai.flatMap { emberCalon(it) }.toSet()
         return EMBER.filter { it in ada }
     }
