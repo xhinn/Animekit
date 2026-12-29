@@ -6,7 +6,10 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
 class AnimekitApp : Application(), SingletonImageLoader.Factory {
@@ -43,6 +46,18 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         runCatching { cacheDir.resolve("image_cache").deleteRecursively() }
         return ImageLoader.Builder(context)
             .crossfade(true)
+            // Bawaan OkHttp hanya 5 unduhan per host; poster
+            // di layar jangan antre di belakang pra-ambil.
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = {
+                    OkHttpClient.Builder()
+                        .dispatcher(Dispatcher().apply {
+                            maxRequests = 64
+                            maxRequestsPerHost = 16
+                        })
+                        .build()
+                }))
+            }
             // Coil 3 mengabaikan header Cache-Control secara
             // bawaan: alamat gambar stabil, kunci cache berversi.
             .memoryCache {

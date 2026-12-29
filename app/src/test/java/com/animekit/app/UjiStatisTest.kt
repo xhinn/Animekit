@@ -215,6 +215,8 @@ class UjiStatisTest {
         assertTrue(GambarHD.varianPersis(kitsu, 200)
             .endsWith("/medium.jpg"))
         assertTrue(GambarHD.varianPersis(kitsu, 372)
+            .endsWith("/medium.jpg"))
+        assertTrue(GambarHD.varianPersis(kitsu, 500)
             .endsWith("/large.jpg"))
         // Kandidat kartu: persis dulu, asal tetap cadangan.
         val kandidat = GambarHD.kandidatUkuran(kitsu, false, 200)

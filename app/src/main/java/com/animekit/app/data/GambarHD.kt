@@ -103,7 +103,8 @@ object GambarHD {
             "media.kitsu.app/anime/poster_images/" in bersih -> {
                 val ukuran = when {
                     lebarPx <= 160 -> "small"
-                    lebarPx <= 320 -> "medium"
+                    // medium 390 px: cukup untuk kartu di HP umum.
+                    lebarPx <= 400 -> "medium"
                     else -> "large"
                 }
                 bersih.replace(

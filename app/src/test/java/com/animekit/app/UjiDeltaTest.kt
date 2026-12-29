@@ -354,13 +354,13 @@ class UjiDeltaTest {
             wifi = true, terukur = false, dataSaver = false,
             hematBaterai = false, turunKbps = 0)
         assertFalse(wifi.hemat)
-        assertEquals(24, wifi.maksPraPoster)
+        assertEquals(12, wifi.maksPraPoster)
         assertTrue(wifi.praEpisodeBerikut)
         val selulerLemah = kebijakanJaringan(
             wifi = false, terukur = false, dataSaver = false,
             hematBaterai = false, turunKbps = 800)
         assertTrue(selulerLemah.hemat)
-        assertEquals(8, selulerLemah.maksPraPoster)
+        assertEquals(6, selulerLemah.maksPraPoster)
         assertFalse(selulerLemah.praEpisodeBerikut)
         assertTrue(kebijakanJaringan(
             wifi = true, terukur = true, dataSaver = false,

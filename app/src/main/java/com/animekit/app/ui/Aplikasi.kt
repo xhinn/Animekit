@@ -867,22 +867,25 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         // hemat: lebih sedikit dan lebih kecil, sisanya dimuat
         // Coil saat kartu benar-benar terlihat.
         val kebijakan = com.animekit.app.data.HematData.kebijakan(ctx)
+        // Ukuran sama persis dengan hitungan KartuPoster.
+        val lebarKartu = (124 * ctx.resources.configuration.screenWidthDp /
+            360f * ctx.resources.displayMetrics.density).toInt()
+            .coerceAtLeast(1)
+        val tinggiKartu = lebarKartu * 176 / 124
         (data.tren + data.rilisan + data.episodeTerbaru + data.donghua)
             .distinctBy { it.id }.take(kebijakan.maksPraPoster)
             .forEach { j ->
                 // Alamat + kunci cache persis permintaan kartu:
                 // pra-ambil beda kunci tidak pernah kepakai.
                 val url = com.animekit.app.data.GambarHD
-                    .kandidat(j.poster, penuh = false).firstOrNull()
+                    .kandidatUkuran(j.poster, false, lebarKartu).firstOrNull()
                 if (!url.isNullOrBlank()) {
                     val kunci = com.animekit.app.data.GambarHD.kunciCache(
-                        url, j.gambarVersi, kebijakan.lebarPraPoster,
-                        kebijakan.tinggiPraPoster)
+                        url, j.gambarVersi, lebarKartu, tinggiKartu)
                     ctx.imageLoader.enqueue(
                         ImageRequest.Builder(ctx).data(url)
                             .diskCacheKey(kunci).memoryCacheKey(kunci)
-                            .size(kebijakan.lebarPraPoster,
-                                kebijakan.tinggiPraPoster).build())
+                            .size(lebarKartu, tinggiKartu).build())
                 }
             }
         unggulan.take(kebijakan.maksPraBanner).forEach { j ->

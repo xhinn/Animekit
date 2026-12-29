@@ -41,13 +41,13 @@ fun kebijakanJaringan(
         hemat = true, wifi = wifi,
         // Ukuran pra-ambil sama ukuran tampil kartu/banner:
         // hemat hanya jumlahnya, bukan ketajamannya.
-        maksPraPoster = 8, lebarPraPoster = 372, tinggiPraPoster = 528,
+        maksPraPoster = 6, lebarPraPoster = 372, tinggiPraPoster = 528,
         maksPraBanner = 3, ukuranPraBanner = 1080,
         maksPraVideo = 1, praEpisodeBerikut = false,
     ) else KebijakanJaringan(
         hemat = false, wifi = wifi,
-        maksPraPoster = 24, lebarPraPoster = 372, tinggiPraPoster = 528,
-        maksPraBanner = 10, ukuranPraBanner = 1080,
+        maksPraPoster = 12, lebarPraPoster = 372, tinggiPraPoster = 528,
+        maksPraBanner = 4, ukuranPraBanner = 1080,
         maksPraVideo = 5, praEpisodeBerikut = true,
     )
 }
