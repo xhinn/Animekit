@@ -254,7 +254,8 @@ object UraiHls {
      */
     fun kelasKualitas(lebar: Int, tinggi: Int,
                       nama: String = ""): Int {
-        if (tinggi in listOf(360, 480, 720, 1080)) return tinggi
+        // Efektif dari lebar menang atas tinggi persis:
+        // crop 854x360 adalah kelas 480, bukan 360.
         val efektif = maxOf(tinggi, lebar * 9 / 16)
         for (standar in listOf(1080, 720, 480, 360)) {
             if (efektif in (standar * 92 / 100)..(standar * 108 / 100))
