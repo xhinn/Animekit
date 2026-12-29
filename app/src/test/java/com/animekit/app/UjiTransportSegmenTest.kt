@@ -1,6 +1,8 @@
 package com.animekit.app
 
+import com.animekit.app.data.PenghitungCacheSegmen
 import com.animekit.app.pemutar.ruteSegmenCronet
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,5 +55,18 @@ class UjiTransportSegmenTest {
             "file:///data/unduhan/episode.mp4", ""))
         assertFalse(ruteSegmenCronet(
             "content://media/external/video/1", ""))
+    }
+
+    @Test
+    fun penghitungCacheSegmenTidakDobel() {
+        val hitung = PenghitungCacheSegmen(maksIngat = 3)
+        assertTrue(hitung.catat("seg1@0", kenaCache = true))
+        // Range/retry permintaan sama tidak dihitung lagi.
+        assertFalse(hitung.catat("seg1@0", kenaCache = true))
+        assertTrue(hitung.catat("seg2@0", kenaCache = false))
+        assertTrue(hitung.catat("seg1@500000", kenaCache = true))
+        assertEquals(2, hitung.kena)
+        assertEquals(1, hitung.meleset)
+        assertEquals("kena=2 meleset=1 66%", hitung.ringkasan())
     }
 }

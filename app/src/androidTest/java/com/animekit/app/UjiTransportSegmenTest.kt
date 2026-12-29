@@ -30,22 +30,31 @@ class UjiTransportSegmenTest {
 
     private class SumberPalsu(
         private val isi: ByteArray?,
+        private val gagalBacaSesudah: Int = -1,
+        private val catatPosisiBuka: ((Long) -> Unit)? = null,
     ) : DataSource {
         private var posisi = 0
+        private var terbaca = 0
         override fun addTransferListener(
             listener: TransferListener) = Unit
         override fun open(dataSpec: DataSpec): Long {
             val data = isi ?: throw IOException("palsu gagal")
-            posisi = 0
-            return data.size.toLong()
+            posisi = dataSpec.position.toInt()
+            terbaca = 0
+            catatPosisiBuka?.invoke(dataSpec.position)
+            return (data.size - posisi).toLong()
         }
         override fun read(buffer: ByteArray, offset: Int,
                           length: Int): Int {
             val data = isi ?: return -1
+            if (gagalBacaSesudah >= 0 &&
+                terbaca >= gagalBacaSesudah)
+                throw IOException("palsu putus tengah")
             if (posisi >= data.size) return -1
             val n = minOf(length, data.size - posisi)
             System.arraycopy(data, posisi, buffer, offset, n)
             posisi += n
+            terbaca += n
             return n
         }
         override fun getUri(): Uri? = null
@@ -137,5 +146,56 @@ class UjiTransportSegmenTest {
         )
         val ds = pabrik.createDataSource()
         ds.close()
+    }
+
+    @Test
+    fun cronetPutusTengahLanjutOkHttpPosisiSama() {
+        var posisiOkHttp = -1L
+        val rute = DataSourceRute(
+            pabrikOkHttp = DataSource.Factory {
+                SumberPalsu("0123456789".toByteArray(),
+                    catatPosisiBuka = { posisiOkHttp = it }) },
+            pabrikCronet = {
+                DataSource.Factory {
+                    SumberPalsu("0123456789".toByteArray(),
+                        gagalBacaSesudah = 4) } },
+            urlPlaylist = "",
+        )
+        rute.open(spec("https://host.example/seg-003.ts"))
+        val buf = ByteArray(10)
+        assertEquals(4, rute.read(buf, 0, 4))
+        // Baca berikut putus di Cronet: kelanjutan OkHttp
+        // dibuka pada posisi 4 dan byte sisanya utuh.
+        assertEquals(6, rute.read(buf, 4, 6))
+        assertEquals(4L, posisiOkHttp)
+        assertEquals("0123456789", String(buf))
+        rute.close()
+    }
+
+    @Test
+    fun cronetPutusOkHttpJugaGagalTidakMematikan() {
+        val rute = DataSourceRute(
+            pabrikOkHttp = DataSource.Factory {
+                SumberPalsu(null) },
+            pabrikCronet = {
+                DataSource.Factory {
+                    SumberPalsu("0123456789".toByteArray(),
+                        gagalBacaSesudah = 4) } },
+            urlPlaylist = "",
+        )
+        rute.open(spec("https://host.example/seg-004.ts"))
+        val buf = ByteArray(10)
+        assertEquals(4, rute.read(buf, 0, 4))
+        var gagal = false
+        try {
+            rute.read(buf, 4, 6)
+        } catch (e: IOException) {
+            gagal = true
+        }
+        assertTrue(gagal)
+        // Host mati bukan salah transport: kegagalan ini
+        // tidak dihitung menuju mati-sisa-sesi (bukti kode:
+        // catat hanya sesudah OkHttp berhasil membuka).
+        rute.close()
     }
 }

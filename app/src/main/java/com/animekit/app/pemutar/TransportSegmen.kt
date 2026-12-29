@@ -215,6 +215,8 @@ internal class DataSourceRute(
 ) : DataSource {
     private var aktif: DataSource? = null
     private var aktifCronet = false
+    private var specKini: DataSpec? = null
+    private var terbaca = 0L
     private val pendengar = mutableListOf<TransferListener>()
 
     override fun addTransferListener(
@@ -229,6 +231,8 @@ internal class DataSourceRute(
     }
 
     override fun open(dataSpec: DataSpec): Long {
+        specKini = dataSpec
+        terbaca = 0L
         val url = dataSpec.uri.toString()
         val cronet = if (ruteSegmenCronet(url, urlPlaylist))
             pabrikCronet() else null
@@ -268,16 +272,45 @@ internal class DataSourceRute(
                       length: Int): Int {
         val ds = aktif ?: return -1
         try {
-            return ds.read(buffer, offset, length)
+            val n = ds.read(buffer, offset, length)
+            if (n > 0) terbaca += n
+            return n
         } catch (e: IOException) {
-            // Gagal di tengah segmen: pemutar mengulang muat
-            // dari posisi cache terakhir. Hitung sebagai
-            // kegagalan transport hanya bila Cronet aktif;
-            // dua kali berturut-turut mematikan Cronet sesi
-            // ini sehingga pengulangan berikutnya OkHttp.
-            if (aktifCronet)
-                TransportSegmen.catatGagalCronetOkHttpSukses()
-            throw e
+            // Gagal di tengah segmen lewat Cronet: permintaan
+            // yang sama dilanjutkan lewat OkHttp dari byte
+            // terakhir terbaca. Kegagalan hanya dihitung
+            // menuju mati-sisa-sesi bila OkHttp terbukti
+            // berhasil membuka kelanjutannya; host mati yang
+            // juga gagal di OkHttp bukan salah transport dan
+            // tidak mematikan Cronet.
+            val spec = specKini
+            if (!aktifCronet || spec == null) throw e
+            runCatching { ds.close() }
+            aktif = null
+            aktifCronet = false
+            val sisa = if (spec.length ==
+                androidx.media3.common.C.LENGTH_UNSET.toLong())
+                androidx.media3.common.C.LENGTH_UNSET.toLong()
+            else (spec.length - terbaca).coerceAtLeast(0)
+            val lanjut = spec.buildUpon()
+                .setPosition(spec.position + terbaca)
+                .setLength(sisa)
+                .build()
+            val dsOk = pabrikOkHttp.createDataSource()
+            pasang(dsOk)
+            try {
+                dsOk.open(lanjut)
+            } catch (eOk: IOException) {
+                aktif = null
+                throw eOk
+            }
+            TransportSegmen.catatGagalCronetOkHttpSukses()
+            Log.i("TransportSegmen",
+                "segmen lanjut okhttp: " +
+                    e.javaClass.simpleName)
+            val n = dsOk.read(buffer, offset, length)
+            if (n > 0) terbaca += n
+            return n
         }
     }
 
@@ -291,5 +324,7 @@ internal class DataSourceRute(
         aktif?.close()
         aktif = null
         aktifCronet = false
+        specKini = null
+        terbaca = 0L
     }
 }

@@ -96,7 +96,7 @@ object Kualitas {
     /**
      * Lebur ember semua calon sub (bukan dub: memilih kualitas
      * tidak boleh diam-diam mengganti audio jadi dub) yang
-     * bersih atau sub Indonesia menempel terbukti. Calon dub
+     * bersih+selaras terbukti tanpa sub menempel. Calon dub
      * hanya ikut bila tidak ada calon sub sama sekali.
      */
     fun lebur(calon: List<Calon>, dub: Boolean? = null): List<Int> {
@@ -104,12 +104,12 @@ object Kualitas {
         // yang sama, memilih kualitas tidak mengganti dub/sub.
         if (dub != null) {
             val sama = calon.filter {
-                it.dub == dub && (it.bersih || it.subMenempel) }
+                it.dub == dub && it.bersih && it.selaras && !it.subMenempel }
             val adaSama = sama.flatMap { emberCalon(it) }.toSet()
             return EMBER.filter { it in adaSama }
         }
-        val sub = calon.filter { !it.dub && (it.bersih || it.subMenempel) }
-        val pakai = sub.ifEmpty { calon.filter { it.bersih || it.subMenempel } }
+        val sub = calon.filter { !it.dub && it.bersih && it.selaras && !it.subMenempel }
+        val pakai = sub.ifEmpty { calon.filter { it.bersih && it.selaras && !it.subMenempel } }
         val ada = pakai.flatMap { emberCalon(it) }.toSet()
         return EMBER.filter { it in ada }
     }
@@ -117,7 +117,7 @@ object Kualitas {
     /**
      * Indeks calon terbaik yang punya [ember]: jalur kini dulu
      * (tidak pindah sumber tanpa perlu), lalu bersih+selaras
-     * terbukti, bersih, sub menempel, tercepat. Dub tidak
+     * terbukti, lalu tercepat. Dub tidak
      * dipilih untuk kualitas. Null bila tidak ada yang punya.
      */
     fun calonUntuk(calon: List<Calon>, ember: Int, indeksKini: Int,
@@ -125,9 +125,12 @@ object Kualitas {
         calon.getOrNull(indeksKini)
             ?.takeIf { it.dub == dubKini && punya(it, ember) }
             ?.let { return indeksKini }
+        // Gerbang bersih mutlak: pindah demi ember manual
+        // hanya ke calon bersih+selaras tanpa sub menempel.
         return calon.withIndex()
             .filter { it.value.dub == dubKini &&
-                (it.value.bersih || it.value.subMenempel) &&
+                it.value.bersih && it.value.selaras &&
+                !it.value.subMenempel &&
                 punya(it.value, ember) }
             .sortedWith(compareBy<IndexedValue<Calon>> {
                     !(it.value.bersih && it.value.selaras) }

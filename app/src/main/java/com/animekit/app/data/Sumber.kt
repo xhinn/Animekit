@@ -44,6 +44,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
+import com.animekit.app.pemutar.Subtitel
 
 /**
  * Provider modular: sumber utama + sumber cadangan, banyak host di belakangnya.
@@ -124,7 +125,11 @@ object Sumber {
             val c = calon[i]
             // Ganti calon tidak mengganti audio diam-diam:
             // keluarga beda wajib keluarga audio yang sama.
-            return c.dub == dubKini &&
+            // Gerbang bersih mutlak: calon tidak bersih atau
+            // sub menempel tidak pernah menang, termasuk
+            // cadangan keluarga beda dan tidak selaras.
+            return c.bersih && !c.subMenempel &&
+                c.dub == dubKini &&
                 keluarga(c.penyedia) != keluargaGagal &&
                 (!wajibSelaras || c.selaras) && kualitasCocok(c)
         }
@@ -458,6 +463,42 @@ object Sumber {
                         jalur.endsWith(".gif") || jalur.endsWith(".m4v") ||
                         host.contains("googlevideo.com") ||
                         jalur.contains("pixeldrain.com/api/file/")
+                    // Ukur kena/meleset cache segmen sesi ini
+                    // untuk panel DEBUG: segmen layak cache
+                    // kena bila span tersimpan menutup posisi
+                    // permintaan; segmen media tanpa ekstensi
+                    // dikenal selalu meleset (tidak pernah
+                    // masuk cache) dan ikut terhitung supaya
+                    // celahnya terlihat angka. Playlist, kunci,
+                    // dan sub tidak dihitung. Kunci cache tidak
+                    // diubah tanpa angka HP ini.
+                    if (DebugWaktu.AKTIF) {
+                        val kunciCache = dataSpec.key
+                            ?: dataSpec.uri.toString()
+                        val kunciHitung =
+                            kunciCache + "@" + dataSpec.position
+                        if (segmen) {
+                            val kena = runCatching {
+                                cache.getCachedSpans(kunciCache)
+                                    .any { it.isCached &&
+                                        it.position <=
+                                            dataSpec.position &&
+                                        it.position + it.length >
+                                            dataSpec.position }
+                            }.getOrDefault(false)
+                            DebugWaktu.cacheSegmen(
+                                kunciHitung, kena)
+                        } else if ((dataSpec.uri.scheme == "http" ||
+                                dataSpec.uri.scheme == "https") &&
+                            !jalur.endsWith(".m3u8") &&
+                            !jalur.endsWith(".key") &&
+                            !jalur.endsWith(".vtt") &&
+                            !jalur.endsWith(".srt") &&
+                            !jalur.endsWith(".ass")) {
+                            DebugWaktu.cacheSegmen(
+                                kunciHitung, false)
+                        }
+                    }
                     val ds = if (segmen) pabrikSegmen.createDataSource()
                         else upstream.createDataSource()
                     pendengar.forEach { ds.addTransferListener(it) }
@@ -580,11 +621,11 @@ object Sumber {
             // bersih+selaras terbukti yang boleh dikirim ke
             // pemutar, termasuk jalur cache dan paksa. Tanpa
             // calon selaras: tidak kirim, tunggu/siapkan ulang.
-            val siapBersih = daftar.distinctBy { it.url }
-                .filter { it.bersih && it.selaras && !it.dub }
-            val siap = (if (siapBersih.isNotEmpty()) siapBersih else
-                daftar.distinctBy { it.url }
-                    .filter { it.selaras && !it.dub })
+            // Tanpa cadangan tidak bersih: daftar hanya
+            // selaras tidak cukup, wajib bersih terbukti.
+            val siap = daftar.distinctBy { it.url }
+                .filter { it.bersih && !it.subMenempel &&
+                    it.selaras && !it.dub }
                 .sortedWith(compareBy<Calon> { it.subMenempel }
                     .thenBy { skorEmber(it) }
                     .thenBy { urutanPintu(it.penyedia) }
@@ -621,7 +662,8 @@ object Sumber {
                     // pemutar menunggu daftar penuh dan kehilangan
                     // frame pertama cepat pra-ambil Detail.
                     val selarasSaja = it.second.filter {
-                        c -> c.selaras && !c.dub }
+                        c -> c.bersih && !c.subMenempel &&
+                            c.selaras && !c.dub }
                     if (selarasSaja.isNotEmpty()) {
                         kirimPertama(selarasSaja)
                         return@withContext it.second }
@@ -776,9 +818,11 @@ object Sumber {
         // Tanpa keduanya, gagal jujur, jangan putar stream bersub
         // menempel di bawah overlay Indonesia.
         // Fail-closed: antrean putar/ganti-jalur hanya selaras.
-        val bersihSaja = semuaUnik.filter { it.bersih && (it.selaras || it.dub) }
-        val unik = if (bersihSaja.any { !it.dub }) bersihSaja
-            else semuaUnik.filter { it.selaras || it.dub }
+        // Gerbang bersih mutlak: tanpa calon bersih, antrean
+        // kosong dan gagal jujur. Calon selaras tetapi tidak
+        // bersih / sub menempel tidak jadi cadangan apa pun.
+        val unik = semuaUnik.filter {
+            it.bersih && !it.subMenempel && (it.selaras || it.dub) }
         // Balapan sumber selesai tanpa calon selaras: calon bersih
         // yang ada langsung diputar, validasi segmen tidak menahan
         // frame pertama; gagal di pemutar = ganti jalur otomatis.
@@ -1344,6 +1388,55 @@ object Sumber {
         antrePra?.cancel()
     }
 
+    /**
+     * Pra-ambil sub utama calon teratas: URL yang sama persis
+     * dengan yang akan diminta pemutar, lewat ambil-sekali
+     * bersama (klik Putar di tengah pra-ambil tidak mengunduh
+     * dua kali), hasil utuh layak masuk cache cue persisten.
+     * Pilihan sub mati = tidak pra-ambil. Jaringan hemat/
+     * terukur = tidak pra-ambil. Bahasa tanpa trek asli
+     * (jalur terjemah di HP) dilewati: pemutar yang bekerja.
+     * Tidak memblokir Putar, gagal diam (pemutar mencoba lagi
+     * dengan antrean lengkapnya).
+     */
+    private suspend fun praAmbilSub(id: Int, episode: Int,
+                                    teratas: Calon) {
+        val ctx = konteks ?: return
+        if (teratas.subMenempel || !teratas.bersih) return
+        if (HematData.kebijakan(ctx).hemat) return
+        val pilihan = Simpanan.bahasaSub(ctx)
+        if (pilihan == "off") return
+        val bahasa = Subtitel.subEfektif(pilihan,
+            teratas.subs.map { it.lang }, offline = false)
+        val utama = teratas.subs
+            .firstOrNull { it.lang == bahasa }?.url
+            ?.let { Subtitel.normalisasiUrl(it) } ?: return
+        val kunci = Subtitel.kunciCacheCue(
+            id, episode, bahasa, utama)
+        if (Subtitel.bacaCacheCue(ctx, kunci) != null) return
+        // Utama dulu, cadangan terjemah server sesudahnya,
+        // sama urutan antrean pemutar untuk bahasa ini.
+        val cadangan = if (bahasa == "id") {
+            teratas.subs.sortedBy { if (it.lang == "en") 0 else 1 }
+                .mapNotNull { Subtitel.urlTerjemahId(it.url) }
+                .distinct().filter { it != utama }.take(2)
+        } else emptyList()
+        for (url in listOf(utama) + cadangan) {
+            val hasil = try {
+                Subtitel.ambilUrlSekali(url,
+                    tampilSebagian = false,
+                    simpan = { cues ->
+                        Subtitel.simpanCacheCue(ctx, kunci, cues) })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            if (hasil.third && Subtitel.hasilLayak(
+                    hasil.first, hasil.second)) return
+        }
+    }
+
     /** Pra-ambil saat Detail dibuka: calon tersimpan di cache calon +
      *  dua segmen pertama varian <=720p calon teratas disimpan ke cache
      *  segmen HP, jadi ketuk Putar langsung frame dari lokal, bukan
@@ -1469,9 +1562,13 @@ object Sumber {
             donghua = donghua, dariPraAmbil = true,
             onPertama = { daftar ->
                 daftar.firstOrNull()?.let { c ->
-                    induk.launch { hangatkanCalon(c) } }
+                    induk.launch { hangatkanCalon(c) }
+                    if (!dariAntre) induk.launch {
+                        praAmbilSub(id, episode, c) }
+                }
             }).firstOrNull() }.getOrNull() ?: return@coroutineScope
         hangatkanCalon(teratas)
+        if (!dariAntre) praAmbilSub(id, episode, teratas)
         }
     }
 

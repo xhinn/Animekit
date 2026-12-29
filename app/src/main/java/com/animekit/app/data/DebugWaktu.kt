@@ -74,6 +74,10 @@ object DebugWaktu {
     @Volatile private var segAkhirInfo = "-"
     @Volatile private var throughputInfo = "-"
     @Volatile private var transportInfo = "-"
+    // Kena/meleset cache segmen sesi proses ini: angka untuk
+    // memutuskan normalisasi kunci cache dari bukti HP,
+    // bukan tebakan. Permintaan sama (kunci+posisi) sekali.
+    private val penghitungCache = PenghitungCacheSegmen()
 
     private fun sekarang() = System.currentTimeMillis()
     private fun sentuh() { versi.intValue++ }
@@ -117,6 +121,12 @@ object DebugWaktu {
     fun transport(status: String) {
         if (!AKTIF || status == transportInfo) return
         transportInfo = status; sentuh()
+    }
+
+    /** Catat kena/meleset cache satu permintaan segmen. */
+    fun cacheSegmen(kunciPermintaan: String, kena: Boolean) {
+        if (!AKTIF) return
+        if (penghitungCache.catat(kunciPermintaan, kena)) sentuh()
     }
 
     /** Hasil muat sub overlay: pilihan, jumlah cue, kode HTTP, jalur. */
@@ -244,6 +254,7 @@ object DebugWaktu {
             "segAwal $segAwalInfo segAkhir $segAkhirInfo",
             "throughput $throughputInfo",
             "transport $transportInfo",
+            "cacheSeg ${penghitungCache.ringkasan()}",
             "sub $subInfo",
         )
     }
@@ -267,3 +278,37 @@ fun PanelDebugWaktu(modifier: Modifier = Modifier) {
 }
 
 
+
+/**
+ * Penghitung kena/meleset cache segmen murni (diuji unit):
+ * permintaan yang sama (kunci+posisi) hanya dihitung sekali
+ * walau range/retry membukanya berulang; ingatan kunci
+ * dibatasi supaya sesi panjang tidak membengkak.
+ */
+internal class PenghitungCacheSegmen(
+    private val maksIngat: Int = 1024,
+) {
+    private val terlihat = LinkedHashSet<String>()
+    var kena = 0
+        private set
+    var meleset = 0
+        private set
+
+    /** True bila permintaan ini baru dan terhitung. */
+    @Synchronized
+    fun catat(kunciPermintaan: String, kenaCache: Boolean): Boolean {
+        if (!terlihat.add(kunciPermintaan)) return false
+        while (terlihat.size > maksIngat) {
+            val tertua = terlihat.firstOrNull() ?: break
+            terlihat.remove(tertua)
+        }
+        if (kenaCache) kena++ else meleset++
+        return true
+    }
+
+    fun ringkasan(): String {
+        val total = kena + meleset
+        val persen = if (total == 0) 0 else kena * 100 / total
+        return "kena=$kena meleset=$meleset $persen%"
+    }
+}

@@ -1,6 +1,16 @@
 package com.animekit.app.pemutar
 
 import com.animekit.app.data.Katalog
+import com.animekit.app.data.batalBisa
+import com.animekit.app.data.cobaBatal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import okhttp3.Request
+import java.io.File
+import java.security.MessageDigest
 
 /** Satu baris subtitle WebVTT. */
 data class CueSub(val mulaiMs: Long, val selesaiMs: Long, val teks: String)
@@ -49,8 +59,35 @@ object Subtitel {
         return gabungCue(hasil)
     }
 
-    fun cuePada(cues: List<CueSub>, posisiMs: Long): CueSub? =
-        cues.firstOrNull { posisiMs in it.mulaiMs until it.selesaiMs }
+    /** Cue aktif pada posisi: binary search atas daftar cue
+     *  terurut mulaiMs (gabungCue/parse selalu mengurutkan).
+     *  Cue tumpang tindih beda teks: yang mulai paling akhir
+     *  dan masih aktif yang menang, sama seperti pindai lama
+     *  untuk cue dialog biasa yang tidak tumpang tindih. */
+    fun cuePada(cues: List<CueSub>, posisiMs: Long): CueSub? {
+        var lo = 0
+        var hi = cues.size - 1
+        var calon = -1
+        while (lo <= hi) {
+            val tengah = (lo + hi) / 2
+            if (cues[tengah].mulaiMs <= posisiMs) {
+                calon = tengah
+                lo = tengah + 1
+            } else hi = tengah - 1
+        }
+        // Mundur dari calon terakhir: cue panjang yang mulai
+        // lebih awal bisa masih aktif saat cue pendek sesudahnya
+        // sudah selesai. Batas mundur kecil, dialog normal
+        // berhenti di langkah pertama.
+        var i = calon
+        var langkah = 0
+        while (i >= 0 && langkah < 8) {
+            val cue = cues[i]
+            if (posisiMs < cue.selesaiMs) return cue
+            i--; langkah++
+        }
+        return null
+    }
 
     /** Gabung cue sebagian + sisa: buang ganda persis
      *  (tanda ASS sering berulang belasan kali) dan urutkan
@@ -321,5 +358,262 @@ object Subtitel {
             if (teks.isNullOrEmpty()) cue.copy(teks = rapiTeks(cue.teks)) else cue.copy(teks = rapiTeks(teks))
         }
     }
-}
 
+    // ---- Cache cue persisten + ambil sekali (singleflight) ----
+    // Pra-ambil Detail/episode berikut dan pemutar memakai
+    // jalur ambil yang sama: URL sub yang sama tidak diunduh
+    // atau diterjemahkan dua kali, dan cue utuh yang layak
+    // disimpan di disk per judul+episode+bahasa+versi calon
+    // (hash URL utama) supaya masuk ulang episode yang sama
+    // langsung bersub tanpa jaringan. Cue kosong/gagal tidak
+    // pernah disimpan sebagai sukses.
+
+    /** Umur cache cue: 3 hari. Lewat itu cue dianggap basi
+     *  dan diambil segar; hasil segar selalu menang. */
+    const val UMUR_CACHE_CUE_MS = 3L * 24 * 60 * 60 * 1000
+
+    /** Batas jumlah berkas cache cue; tertua dibuang dulu. */
+    const val MAKS_BERKAS_CACHE_CUE = 120
+
+    /** Batas total ukuran cache cue (byte). */
+    const val MAKS_BYTE_CACHE_CUE = 24L * 1024 * 1024
+
+    private fun hashSingkat(teks: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(teks.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(24)
+
+    /** Kunci cache cue: judul, episode, bahasa tujuan, dan
+     *  versi calon (hash URL sub utama). Calon/trek berubah =
+     *  kunci berubah = cue lama tidak menang atas trek baru. */
+    fun kunciCacheCue(id: Int, episode: Int, bahasa: String,
+                      urlUtama: String): String =
+        "$id-$episode-${bahasa.lowercase()}-" +
+            hashSingkat(normalisasiUrl(urlUtama))
+
+    fun cacheCueBasi(dibuatMs: Long, sekarangMs: Long): Boolean =
+        dibuatMs <= 0 || sekarangMs - dibuatMs > UMUR_CACHE_CUE_MS ||
+            dibuatMs > sekarangMs + 60_000
+
+    /** Serialisasi cue: baris kepala waktu simpan, lalu satu
+     *  cue per baris mulai<TAB>selesai<TAB>teks lolos. */
+    fun serialisasiCue(cues: List<CueSub>, dibuatMs: Long): String {
+        val sb = StringBuilder()
+        sb.append("v1\t").append(dibuatMs).append('\n')
+        for (cue in gabungCue(cues)) {
+            sb.append(cue.mulaiMs).append('\t')
+                .append(cue.selesaiMs).append('\t')
+                .append(cue.teks.replace("\\", "\\\\")
+                    .replace("\n", "\\n")
+                    .replace("\t", "\\t"))
+                .append('\n')
+        }
+        return sb.toString()
+    }
+
+    /** Urai cache cue; null bila rusak, kosong, atau basi. */
+    fun uraiCacheCue(isi: String,
+                     sekarangMs: Long): List<CueSub>? {
+        val baris = isi.lines()
+        val kepala = baris.firstOrNull()?.split("\t") ?: return null
+        if (kepala.size != 2 || kepala[0] != "v1") return null
+        val dibuat = kepala[1].toLongOrNull() ?: return null
+        if (cacheCueBasi(dibuat, sekarangMs)) return null
+        val hasil = mutableListOf<CueSub>()
+        for (b in baris.drop(1)) {
+            if (b.isBlank()) continue
+            val potong = b.split("\t", limit = 3)
+            if (potong.size != 3) return null
+            val mulai = potong[0].toLongOrNull() ?: return null
+            val selesai = potong[1].toLongOrNull() ?: return null
+            val teks = run {
+                val sb = StringBuilder()
+                var j = 0
+                val mentah = potong[2]
+                while (j < mentah.length) {
+                    if (mentah[j] == '\\' && j + 1 < mentah.length) {
+                        when (mentah[j + 1]) {
+                            'n' -> sb.append('\n')
+                            't' -> sb.append('\t')
+                            '\\' -> sb.append('\\')
+                            else -> sb.append(mentah[j + 1])
+                        }
+                        j += 2
+                    } else {
+                        sb.append(mentah[j]); j++
+                    }
+                }
+                sb.toString()
+            }
+            if (selesai > mulai && teks.isNotBlank())
+                hasil += CueSub(mulai, selesai, rapiTeks(teks))
+        }
+        return hasil.takeIf { it.isNotEmpty() }
+            ?.let { gabungCue(it) }
+    }
+
+    /** Pilih berkas yang dibuang: basi dulu, lalu tertua
+     *  sampai jumlah dan total ukuran di bawah batas. */
+    fun pilihBuangCacheCue(
+        berkas: List<Triple<String, Long, Long>>,
+        sekarangMs: Long,
+        maksBerkas: Int = MAKS_BERKAS_CACHE_CUE,
+        maksByte: Long = MAKS_BYTE_CACHE_CUE,
+    ): List<String> {
+        val urut = berkas.sortedBy { it.second }
+        val buang = mutableListOf<String>()
+        var sisa = urut.filter {
+            val basi = sekarangMs - it.second > UMUR_CACHE_CUE_MS
+            if (basi) buang += it.first
+            !basi
+        }
+        while (sisa.size > maksBerkas ||
+            sisa.sumOf { it.third } > maksByte) {
+            val tertua = sisa.firstOrNull() ?: break
+            buang += tertua.first
+            sisa = sisa.drop(1)
+        }
+        return buang
+    }
+
+    private fun folderCacheCue(ctx: android.content.Context): File =
+        File(ctx.filesDir, "cache-cue").apply { mkdirs() }
+
+    /** Baca cue persisten; basi/rusak dibuang dan null. */
+    fun bacaCacheCue(ctx: android.content.Context,
+                     kunci: String): List<CueSub>? {
+        val berkas = File(folderCacheCue(ctx), "$kunci.cue")
+        if (!berkas.isFile) return null
+        val hasil = runCatching {
+            uraiCacheCue(berkas.readText(Charsets.UTF_8),
+                System.currentTimeMillis())
+        }.getOrNull()
+        if (hasil == null) runCatching { berkas.delete() }
+        return hasil
+    }
+
+    /** Simpan cue utuh layak; kosong tidak disimpan. Sesudah
+     *  simpan, eviction basi/tertua dijalankan. */
+    fun simpanCacheCue(ctx: android.content.Context,
+                       kunci: String, cues: List<CueSub>) {
+        if (cues.isEmpty()) return
+        runCatching {
+            val folder = folderCacheCue(ctx)
+            val tujuan = File(folder, "$kunci.cue")
+            val sementara = File(folder, "$kunci.tmp")
+            sementara.writeText(
+                serialisasiCue(cues, System.currentTimeMillis()),
+                Charsets.UTF_8)
+            if (!sementara.renameTo(tujuan)) {
+                tujuan.writeText(sementara.readText(Charsets.UTF_8),
+                    Charsets.UTF_8)
+                sementara.delete()
+            }
+            val semua = folder.listFiles()
+                ?.filter { it.name.endsWith(".cue") }
+                ?.map { Triple(it.name, it.lastModified(),
+                    it.length()) } ?: emptyList()
+            pilihBuangCacheCue(semua, System.currentTimeMillis())
+                .forEach { runCatching {
+                    File(folder, it).delete() } }
+        }
+    }
+
+    // Singleflight ambil URL sub: pemilik pertama mengunduh
+    // (cue sebagian progresif diteruskan ke pemilik), yang
+    // datang belakangan menunggu hasil yang sama. Lingkup
+    // sendiri: pembatalan pra-ambil/pemutar tidak membatalkan
+    // unduhan yang sedang dipakai pihak lain.
+    private val lingkupAmbil = CoroutineScope(
+        Dispatchers.IO + SupervisorJob())
+    private val ambilBerjalan =
+        mutableMapOf<String, Deferred<*>>()
+
+    /** Singleflight umum: kunci sama yang sedang berjalan
+     *  dipakai bersama, kerja hanya jalan sekali. */
+    internal suspend fun <T> sekali(kunci: String,
+                                    kerja: suspend () -> T): T {
+        val tugas = synchronized(ambilBerjalan) {
+            @Suppress("UNCHECKED_CAST")
+            (ambilBerjalan[kunci] as? Deferred<T>)
+                ?: lingkupAmbil.async { kerja() }.also { baru ->
+                    ambilBerjalan[kunci] = baru
+                    baru.invokeOnCompletion {
+                        synchronized(ambilBerjalan) {
+                            if (ambilBerjalan[kunci] === baru)
+                                ambilBerjalan.remove(kunci)
+                        }
+                    }
+                }
+        }
+        return tugas.await()
+    }
+
+    /** Ambil satu URL sub sekali saja untuk kunci yang sama.
+     *  [simpan] dipanggil pemilik bila hasil utuh layak, walau
+     *  pemanggil awal sudah pergi. Hasil: kode, cue, utuh. */
+    suspend fun ambilUrlSekali(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        tampilSebagian: Boolean = true,
+        onSebagian: (List<CueSub>) -> Unit = {},
+        simpan: (List<CueSub>) -> Unit = {},
+    ): Triple<Int, List<CueSub>, Boolean> {
+        val kunci = url + "|" + headers.entries
+            .sortedBy { it.key }
+            .joinToString(",") { "${it.key}=${it.value}" }
+        return sekali(kunci) {
+            val hasil = unduhCue(url, headers,
+                tampilSebagian, onSebagian)
+            if (hasil.third && hasilLayak(hasil.first,
+                    hasil.second))
+                runCatching { simpan(hasil.second) }
+            hasil
+        }
+    }
+
+    /** Unduh + urai satu URL sub, cue awal progresif tampil
+     *  begitu tiba (perilaku pemutar yang sudah terbukti). */
+    private suspend fun unduhCue(
+        url: String,
+        headers: Map<String, String>,
+        tampilSebagian: Boolean,
+        onSebagian: (List<CueSub>) -> Unit,
+    ): Triple<Int, List<CueSub>, Boolean> = cobaBatal {
+        val req = Request.Builder().url(url)
+            .header("User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) " +
+                "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/149.0.0.0 Mobile Safari/537.36")
+        headers.forEach { (k, v) -> req.header(k, v) }
+        Katalog.http.newBuilder()
+            .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+            .build().newCall(req.build())
+            .batalBisa { r ->
+                if (!r.isSuccessful) {
+                    return@batalBisa Triple(r.code,
+                        emptyList<CueSub>(), false)
+                }
+                val pembaca = r.body?.byteStream()
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?: return@batalBisa Triple(r.code,
+                        emptyList<CueSub>(), false)
+                val isi = StringBuilder()
+                val potong = CharArray(8192)
+                var sebagian = emptyList<CueSub>()
+                while (true) {
+                    val n = pembaca.read(potong)
+                    if (n < 0) break
+                    isi.append(potong, 0, n)
+                    if (tampilSebagian) {
+                        val tiba = parseSemua(isi.toString())
+                        if (tiba.isNotEmpty()) {
+                            sebagian = gabungCue(sebagian, tiba)
+                            onSebagian(sebagian)
+                        }
+                    }
+                }
+                Triple(r.code, parseSemua(isi.toString()), true)
+            }
+    }.getOrDefault(Triple(0, emptyList(), false))
+}

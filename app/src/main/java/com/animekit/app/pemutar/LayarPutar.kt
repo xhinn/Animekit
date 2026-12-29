@@ -594,14 +594,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Meter bersama: ABR membaca estimasi jaringan yang sama
             // dengan yang mengunduh segmen, bertahan antar-episode.
             .setBandwidthMeter(Sumber.meterBandwidth(ctx))
-            // Buffer 40-60 dtk sesudah jalan. Mulai sesudah 0,8 dtk
-            // buffer, lanjut sesudah macet hanya bila 3,0 dtk buffer
+            // Buffer 40-60 dtk sesudah jalan. Mulai sesudah 0,5 dtk
+            // buffer, lanjut sesudah macet hanya bila 5,0 dtk buffer
             // terkumpul: ambang lama 0,25/1,0 dtk membuat pemutar
             // jalan-macet berulang (panel HP Dandadan ep1
             // 2026-12-23 buffering x15, segmen pertama 3,3 MB
             // selesai 7,4 dtk) karena 1 dtk media habis sebelum
             // segmen berikut tiba. Frame pertama tetap cepat
-            // (0,8 dtk media dari irisan segmen pertama), sesudah
+            // (0,5 dtk media dari irisan segmen pertama), sesudah
             // macet tidak berkedip. ABR menyesuaikan ember.
             .setLoadControl(DefaultLoadControl.Builder()
                 .setBufferDurationsMs(40_000, 60_000, 500, 5_000)
@@ -705,16 +705,22 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
       try {
         com.animekit.app.data.LaporanGalat.jejak("siapkan penyedia=${c.penyedia} selaras=${c.selaras} " +
             "bersih=${c.bersih} mp4=${c.url.contains(".mp4")}")
-        // FAIL-CLOSED: calon selaras=false tidak pernah prepare.
-        if (!c.selaras) {
+        // FAIL-CLOSED bersih mutlak: calon tidak bersih,
+        // sub menempel, atau selaras=false tidak pernah
+        // prepare, dalam keadaan apa pun. Lompat ke calon
+        // bersih+selaras berikutnya se-audio yang sama;
+        // tidak ada = gagal jujur tanpa cadangan menempel.
+        if (!c.bersih || c.subMenempel || !c.selaras) {
             val berikut = calon.withIndex().firstOrNull {
-                it.index > indeks && it.value.selaras && it.value.bersih }
+                it.index > indeks && it.value.dub == c.dub &&
+                    it.value.bersih && !it.value.subMenempel &&
+                    it.value.selaras }
             if (berikut != null) {
                 indeks = berikut.index
                 siapkan(berikut.value, posisiAwal)
             } else {
                 gagal = true; memuat = false
-                com.animekit.app.data.LaporanGalat.kejadian("Tidak ada sumber dengan subtitel selaras", "id=${judul.id} ep=$episode")
+                com.animekit.app.data.LaporanGalat.kejadian("Tidak ada sumber bersih selaras", "id=${judul.id} ep=$episode")
             }
             return
         }
@@ -872,7 +878,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Calon audio terpilih = yang terbaik, bukan yang pertama:
     // bersih + selaras + sub tidak menempel + sub Indonesia.
     fun indeksAudioTerbaik(daftar: List<Calon>, dub: Boolean): Int =
-        daftar.withIndex().filter { it.value.dub == dub }
+        daftar.withIndex().filter { it.value.dub == dub &&
+            it.value.bersih && it.value.selaras &&
+            !it.value.subMenempel }
             .maxWithOrNull(compareBy(
                 { it.value.bersih }, { it.value.selaras },
                 { !it.value.subMenempel },
@@ -883,11 +891,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // ada; tidak ada = calon pertama (Jepang) tanpa menghapus
     // pilihan tersimpan.
     fun indeksMulai(daftar: List<Calon>): Int {
-        // Bawaan Jepang: calon pertama seperti sebelumnya
+        // Bawaan Jepang: calon bersih+selaras pertama
         // (urutSehat sudah menaruh dub paling belakang).
-        if (daftar.isEmpty() || !pilihanDub) return 0
-        val i = indeksAudioTerbaik(daftar, true)
-        return if (i >= 0) i else 0
+        // Tidak ada yang bersih: 0, siapkan gagal jujur.
+        if (daftar.isEmpty()) return 0
+        if (pilihanDub) {
+            val i = indeksAudioTerbaik(daftar, true)
+            if (i >= 0) return i
+        }
+        val pertama = daftar.indexOfFirst {
+            it.bersih && it.selaras && !it.subMenempel }
+        return if (pertama >= 0) pertama else 0
     }
 
     var galatJaringanLokal = false
@@ -928,14 +942,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Tujuan berikutnya beda audio: cari se-audio
             // sesudahnya, tidak diam-diam ganti dub/sub.
             (berikutnya until calon.size).firstOrNull {
-                calon[it].dub == dubKini &&
+                calon[it].dub == dubKini && calon[it].bersih &&
+                    calon[it].selaras && !calon[it].subMenempel &&
                     (kualitasPilih == 0 ||
                         Kualitas.punya(calon[it], kualitasPilih)) }
                 ?: berikutnya
         else if (kualitasPilih > 0 && berikutnya < calon.size &&
             !Kualitas.punya(calon[berikutnya], kualitasPilih))
             (berikutnya until calon.size).firstOrNull {
-                calon[it].dub == dubKini &&
+                calon[it].dub == dubKini && calon[it].bersih &&
+                    calon[it].selaras && !calon[it].subMenempel &&
                     Kualitas.punya(calon[it], kualitasPilih) }
                 ?: berikutnya
         else berikutnya
@@ -1467,6 +1483,25 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             cacheCues[kunci]?.takeIf { it.isNotEmpty() }?.let {
                 kunciCues = kunci; cues = it; return@coba it
             }
+            // Cache cue persisten (pra-ambil Detail/episode
+            // berikut atau kunjungan sebelumnya): masuk ulang
+            // episode yang sama langsung bersub, tanpa unduh
+            // dan terjemah ulang. Basi/rusak = null, antrean
+            // jaringan di bawah yang bekerja.
+            val kunciPersisten = if (offline || utama == null)
+                null else Subtitel.kunciCacheCue(
+                    judul.id, episode, subEfektif, utama)
+            if (kunciPersisten != null) {
+                val tersimpan = withContext(Dispatchers.IO) {
+                    Subtitel.bacaCacheCue(ctx, kunciPersisten) }
+                if (tersimpan != null) {
+                    cacheCues[kunci] = tersimpan
+                    kunciCues = kunci; cues = tersimpan
+                    DebugWaktu.sub(pilihanSub, tersimpan.size,
+                        200, "cache-cue") // DEBUG-WAKTU
+                    return@coba tersimpan
+                }
+            }
             if (kunciCues != kunci) {
                 kunciCues = kunci; cues = emptyList()
             }
@@ -1533,9 +1568,36 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // bila sisa respons putus/terlambat.
             var sebagian = emptyList<CueSub>()
             for (entri in antrean) {
-                val (kode, mentah, utuh) = withContext(Dispatchers.IO) {
+                val urlEntri = entri.url
+                val (kode, mentah, utuh) =
+                if (urlEntri.startsWith("http")) {
+                    // Ambil-sekali bersama pra-ambil: URL yang
+                    // sama tidak diunduh dua kali. Cue awal
+                    // progresif tampil begitu tiba; trek yang
+                    // masih perlu diterjemahkan di HP menunggu
+                    // utuh. Hasil utuh bahasa tujuan langsung
+                    // masuk cache cue persisten oleh pemilik
+                    // unduhan, walau layar pergi.
+                    Subtitel.ambilUrlSekali(urlEntri,
+                        entri.headers,
+                        tampilSebagian =
+                            entri.langLangsung == null ||
+                                entri.langLangsung == subEfektif,
+                        onSebagian = { tiba ->
+                            sebagian = tiba
+                            cues = tiba
+                        },
+                        simpan = { cueUtuh ->
+                            if (kunciPersisten != null &&
+                                (entri.langLangsung == null ||
+                                    entri.langLangsung ==
+                                        subEfektif))
+                                Subtitel.simpanCacheCue(
+                                    ctx, kunciPersisten, cueUtuh)
+                        })
+                } else withContext(Dispatchers.IO) {
                     cobaBatal {
-                        val url = entri.url
+                        val url = urlEntri
                         if (url.startsWith("file:")) {
                             val teks = java.io.File(
                                 url.removePrefix("file://")).readText()
@@ -1560,61 +1622,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             return@cobaBatal Triple(200,
                                 Subtitel.parseSemua(teks), true)
                         }
-                        // Baca bertahap: server mengirim cue awal
-                        // progresif lalu sisa menyusul; menunggu
-                        // badan utuh (batas lama 30 dtk) membuang
-                        // cue awal dan sub tidak tampil selama
-                        // terjemahan dingin. Batas diam 90 dtk,
-                        // bukan batas total panggilan.
-                        // Header UA persis
-                        // pemutar + header pemilik trek langsung.
-                        val req = Request.Builder().url(url)
-                            .header("User-Agent",
-                                "Mozilla/5.0 (Linux; Android 14) " +
-                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
-                                "Chrome/149.0.0.0 Mobile Safari/537.36")
-                        entri.headers.forEach { (k, v) ->
-                            req.header(k, v) }
-                        Katalog.http.newBuilder()
-                            .readTimeout(90,
-                                java.util.concurrent.TimeUnit.SECONDS)
-                            .build().newCall(req.build())
-                            .batalBisa { r ->
-                                if (!r.isSuccessful) {
-                                    return@batalBisa Triple(r.code,
-                                        emptyList<CueSub>(), false)
-                                }
-                                val pembaca = r.body?.byteStream()
-                                    ?.bufferedReader(Charsets.UTF_8)
-                                    ?: return@batalBisa Triple(r.code,
-                                        emptyList<CueSub>(), false)
-                                val isi = StringBuilder()
-                                val potong = CharArray(8192)
-                                while (true) {
-                                    val n = pembaca.read(potong)
-                                    if (n < 0) break
-                                    isi.append(potong, 0, n)
-                                    // Tampilkan cue yang sudah tiba
-                                    // begitu terurai, tanpa menunggu
-                                    // sisa paket. Trek yang masih
-                                    // perlu diterjemahkan di HP
-                                    // menunggu utuh seperti semula.
-                                    if (entri.langLangsung == null ||
-                                        entri.langLangsung == subEfektif) {
-                                        val tiba = Subtitel.parseSemua(
-                                            isi.toString())
-                                        if (tiba.isNotEmpty()) {
-                                            sebagian =
-                                                Subtitel.gabungCue(
-                                                    sebagian, tiba)
-                                            cues = sebagian
-                                        }
-                                    }
-                                }
-                                Triple(r.code,
-                                    Subtitel.parseSemua(isi.toString()),
-                                    true)
-                            }
+                        Triple(0, emptyList<CueSub>(), false)
                     }.getOrDefault(Triple(0, emptyList(), false))
                 }
                 kodeTerakhir = kode
@@ -1626,6 +1634,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 }
                 if (utuh && Subtitel.hasilLayak(kode, hasil)) {
                     cacheCues[kunci] = hasil
+                    if (kunciPersisten != null)
+                        withContext(Dispatchers.IO) {
+                            Subtitel.simpanCacheCue(
+                                ctx, kunciPersisten, hasil) }
                     cues = hasil
                     DebugWaktu.sub(pilihanSub, hasil.size, kode,
                         entri.jalur) // DEBUG-WAKTU
