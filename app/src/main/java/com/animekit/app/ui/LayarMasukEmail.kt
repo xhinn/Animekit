@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -111,22 +111,22 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                     stringResource(R.string.isian_nama),
                     Icons.Outlined.Email,
                     KeyboardOptions(imeAction = ImeAction.Next),
-                    jenisIsi = AutofillType.PersonFullName)
+                    jenisIsi = ContentType.PersonFullName)
                 Spacer(Modifier.height(12.dp))
             }
             Isian(email, { email = it; pesan = null },
                 stringResource(R.string.isian_email), Icons.Outlined.Email,
                 KeyboardOptions(keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next),
-                jenisIsi = AutofillType.EmailAddress)
+                jenisIsi = ContentType.EmailAddress)
             Spacer(Modifier.height(12.dp))
             Isian(sandi, { sandi = it; pesan = null },
                 stringResource(R.string.isian_sandi), Icons.Outlined.Lock,
                 KeyboardOptions(keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done),
                 selesai = { jalankan() },
-                jenisIsi = if (daftar) AutofillType.NewPassword
-                    else AutofillType.Password,
+                jenisIsi = if (daftar) ContentType.NewPassword
+                    else ContentType.Password,
                 ubahan = if (terlihat) VisualTransformation.None
                     else PasswordVisualTransformation()) {
                 Box(Modifier.size(44.dp).clip(CircleShape)
@@ -177,7 +177,7 @@ private fun Isian(
     nilai: String, onUbah: (String) -> Unit, petunjuk: String,
     ikon: ImageVector, papanKetik: KeyboardOptions,
     selesai: (() -> Unit)? = null,
-    jenisIsi: AutofillType? = null,
+    jenisIsi: ContentType? = null,
     ubahan: VisualTransformation = VisualTransformation.None,
     akhiran: @Composable () -> Unit = {},
 ) {
