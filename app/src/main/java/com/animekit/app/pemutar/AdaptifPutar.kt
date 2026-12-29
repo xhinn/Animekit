@@ -45,10 +45,8 @@ import com.animekit.app.data.Calon
  *   per episode karena throughput: bila semua calon lambat,
  *   sebabnya rute/jaringan penonton, bukan satu host, dan
  *   berpindah terus hanya membuang buffer.
- * - Pra-ambil segmen berikut sudah dibatasi LoadControl
- *   existing (buffer 40-60 detik, utamakan durasi): cukup,
- *   tidak diperbesar, karena di throughput < bitrate buffer
- *   lebih besar hanya menunda macet sambil membakar data.
+ * - Panjang buffer diatur batasBufferMs (LayarPutar.kt):
+ *   membantu jaringan naik-turun, bukan yang terus lambat.
  */
 @UnstableApi
 object AdaptifPutar {

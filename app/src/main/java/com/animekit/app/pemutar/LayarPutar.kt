@@ -268,14 +268,14 @@ internal fun jedaUlangMs(kodeHttp: Int?, jumlahGalat: Int, bawaan: Long): Long =
 /**
  * Retry satu lapis untuk banyak calon: manifest cukup 1x ulang
  * (host mati cepat ditinggalkan ke calon berikut), segmen media
- * 3x (galat sesaat lebih murah diulang di tempat daripada ganti
+ * 5x (galat sesaat lebih murah diulang di tempat daripada ganti
  * calon dan menggeser posisi/sub).
  */
 @OptIn(UnstableApi::class)
 internal fun kebijakanGalatPutar(): LoadErrorHandlingPolicy =
     object : DefaultLoadErrorHandlingPolicy() {
         override fun getMinimumLoadableRetryCount(dataType: Int): Int =
-            if (dataType == C.DATA_TYPE_MANIFEST) 1 else 3
+            if (dataType == C.DATA_TYPE_MANIFEST) 1 else 5
 
         override fun getRetryDelayMsFor(
             loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
@@ -289,6 +289,18 @@ internal fun kebijakanGalatPutar(): LoadErrorHandlingPolicy =
             return jedaUlangMs(kode, loadErrorInfo.errorCount,
                 super.getRetryDelayMsFor(loadErrorInfo))
         }
+    }
+
+/**
+ * Buffer minimum dan maksimum (ms). Cadangan panjang menutup
+ * jaringan naik-turun. Wi-Fi 120 dtk, seluler 90 dtk (kuota).
+ * HP dengan heap kecil tetap 60 dtk supaya tidak kehabisan memori.
+ */
+internal fun batasBufferMs(wifi: Boolean, heapMb: Int): Pair<Int, Int> =
+    when {
+        heapMb < 256 -> 40_000 to 60_000
+        wifi -> 60_000 to 120_000
+        else -> 50_000 to 90_000
     }
 
 /** Tamat: sisa <30 detik DAN >=90% durasi. */
@@ -586,6 +598,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
     val player = remember {
         Sumber.siapkanCache(ctx)
+        val (bufferMin, bufferMaks) = batasBufferMs(
+            HematData.kebijakan(ctx).wifi,
+            ctx.getSystemService(android.app.ActivityManager::class.java)
+                ?.memoryClass ?: 0)
         ExoPlayer.Builder(ctx).setTrackSelector(pemilih)
             // Decoder cadangan: bila decoder perangkat keras
             // gagal inisialisasi untuk codec ini, Media3 boleh
@@ -599,7 +615,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // Meter bersama: ABR membaca estimasi jaringan yang sama
             // dengan yang mengunduh segmen, bertahan antar-episode.
             .setBandwidthMeter(Sumber.meterBandwidth(ctx))
-            // Buffer 40-60 dtk sesudah jalan. Mulai sesudah 0,5 dtk
+            // Buffer sesudah jalan diatur batasBufferMs. Mulai sesudah 0,5 dtk
             // buffer, lanjut sesudah macet hanya bila 5,0 dtk buffer
             // terkumpul: ambang lama 0,25/1,0 dtk membuat pemutar
             // jalan-macet berulang (panel HP Dandadan ep1
@@ -609,7 +625,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // (0,5 dtk media dari irisan segmen pertama), sesudah
             // macet tidak berkedip. ABR menyesuaikan ember.
             .setLoadControl(DefaultLoadControl.Builder()
-                .setBufferDurationsMs(40_000, 60_000, 500, 5_000)
+                .setBufferDurationsMs(bufferMin, bufferMaks, 500, 5_000)
                 // Utamakan durasi buffer daripada ukuran byte: di 4G
                 // naik-turun kualitas varian berubah, target waktu
                 // buffer tetap tercapai (fitur Media3 terbuka).

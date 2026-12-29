@@ -83,8 +83,8 @@ class UjiPutarTest {
         assertTrue(kebijakan.getMinimumLoadableRetryCount(
             C.DATA_TYPE_MANIFEST) == 1)
         assertTrue(kebijakan.getMinimumLoadableRetryCount(
-            C.DATA_TYPE_MEDIA) == 3)
-        Log.i("UjiPutar", "kebijakanUlang manifest=1 media=3 " +
+            C.DATA_TYPE_MEDIA) == 5)
+        Log.i("UjiPutar", "kebijakanUlang manifest=1 media=5 " +
             "403/404/410 langsung ganti calon")
     }
 
