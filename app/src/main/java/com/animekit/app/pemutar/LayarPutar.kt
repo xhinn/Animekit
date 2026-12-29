@@ -181,7 +181,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener // DEBUG-WAKTU
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.animekit.app.data.Calon
@@ -570,9 +569,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // terlalu sering; manual mempersempit kolam override
         // jadi satu ember lewat Kualitas.pilih.
         DefaultTrackSelector(ctx,
-            AdaptiveTrackSelection.Factory(15_000, 30_000, 30_000, 0.75f)).apply {
+            PabrikPilihanMulus()).apply {
             parameters = buildUponParameters()
                 .setPreferredTextLanguage("id")
+                .setAllowVideoMixedMimeTypeAdaptiveness(true)
                 .setMaxVideoSize(1920, 1080)
                 .setExceedVideoConstraintsIfNecessary(true)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -813,17 +813,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // exceed=true hanya supaya ember nyata terdekat tetap
             // bisa tampil bila jalur ini tidak punya ember itu.
             .setExceedVideoConstraintsIfNecessary(true)
-            .setMaxVideoSize(
-                if (kualitasPilih == Kualitas.OTOMATIS) 1920
-                else ukuranEmber(kualitasPilih).first,
-                if (kualitasPilih == Kualitas.OTOMATIS) 1080
-                else ukuranEmber(kualitasPilih).second)
-            .setMaxVideoBitrate(when (kualitasPilih) {
-                480 -> 1_300_000
-                720 -> 2_100_000
-                else -> 4_500_000
-            })
+            // Batas tetap untuk semua pilihan: ember diatur
+            // BatasEmber sehingga ganti kualitas tidak memuat ulang.
+            .setMaxVideoSize(1920, 1080)
+            .setMaxVideoBitrate(4_500_000)
             .build()
+        BatasEmber.kunci =
+            if (kualitasPilih == Kualitas.OTOMATIS) 0 else kualitasPilih
+        BatasEmber.maks =
+            if (kualitasPilih != Kualitas.OTOMATIS) 0
+            else emberMaksOtomatis.value.takeIf { it > 0 }
+                ?: capAwalOtomatis(emptyList())
         // Timer macet wajib mulai dari nol untuk calon ini: timer
         // lama membuat calon berikutnya hanya dapat sisa waktu
         // dan semua calon habis bergiliran (audit 2026-12-17).

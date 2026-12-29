@@ -1,8 +1,6 @@
 package com.animekit.app.pemutar
 
-import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.animekit.app.data.Calon
@@ -401,29 +399,8 @@ object AdaptifPutar {
                               pemilih: DefaultTrackSelector,
                               emberMaks: Int) {
         if (emberMaks !in Kualitas.EMBER) return
-        val b = pemilih.buildUponParameters()
-            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-            .setMaxVideoSize(
-                when (emberMaks) { 1080 -> 1920; 480 -> 854; else -> 1280 },
-                when (emberMaks) { 1080 -> 1080; 480 -> 480; else -> 720 })
-            .setMaxVideoBitrate(when (emberMaks) {
-                1080 -> 4_500_000; 480 -> 1_300_000; else -> 2_100_000
-            })
-            .setExceedVideoConstraintsIfNecessary(true)
-        for (grup in player.currentTracks.groups) {
-            if (grup.type != C.TRACK_TYPE_VIDEO) continue
-            val indeks = (0 until grup.length).filter {
-                val f = grup.getTrackFormat(it)
-                val e = Kualitas.ember(f.height, f.width)
-                e != null && e <= emberMaks
-            }
-            if (indeks.isNotEmpty()) {
-                b.addOverride(TrackSelectionOverride(
-                    grup.mediaTrackGroup, indeks))
-                break
-            }
-        }
-        pemilih.parameters = b.build()
+        BatasEmber.kunci = 0
+        BatasEmber.maks = emberMaks
     }
 }
 

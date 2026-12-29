@@ -197,74 +197,24 @@ object Kualitas {
      * 1920x1080 saja yang menjaga maks.
      */
     fun pilih(player: Player, pemilih: DefaultTrackSelector, tinggi: Int) {
-        val b = pemilih.buildUponParameters()
-            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-        // Trek video yang sudah terbaca: tingginya menentukan
-        // apakah batas maks boleh dilonggarkan. Semua trek
-        // bertinggi dikenal dan tidak ada ember nyata (mis.
-        // hanya 2160p) = batas keras, 2160 tidak dipilih
-        // diam-diam. Trek belum terbaca / tanpa tinggi
-        // (bandwidth saja) tetap longgar supaya jalur itu
-        // tidak hitam; label efektifnya netral dari terpilih().
-        val tinggiTrek = player.currentTracks.groups
-            .filter { it.type == C.TRACK_TYPE_VIDEO }
-            .flatMap { grup ->
-                (0 until grup.length).map {
-                    grup.getTrackFormat(it).height } }
-        val longgarTanpaEmber = tinggiTrek.isEmpty() ||
-            tinggiTrek.any { it <= 0 }
         if (tinggi == OTOMATIS) {
-            b.setMaxVideoSize(1920, 1080)
-                .setMaxVideoBitrate(4_500_000)
-            var adaKolam = false
-            for (grup in player.currentTracks.groups) {
-                if (grup.type != C.TRACK_TYPE_VIDEO) continue
-                val indeks = (0 until grup.length).filter {
-                    grup.getTrackFormat(it).let { f ->
-                        ember(f.height, f.width) } in EMBER }
-                if (indeks.isNotEmpty()) {
-                    adaKolam = true
-                    b.addOverride(TrackSelectionOverride(
-                        grup.mediaTrackGroup, indeks))
-                    break
-                }
-            }
-            b.setExceedVideoConstraintsIfNecessary(
-                adaKolam || longgarTanpaEmber)
+            BatasEmber.kunci = 0
         } else if (tinggi in EMBER) {
-            // Jalur ini tidak punya ember yang diminta (mis. tanpa 720p):
-            // pakai ember terdekat, jangan biarkan ABR bebas naik ke 1080p.
-            val sasaran = terdekat(tinggi, tersedia(player)) ?: tinggi
-            // Batas ukuran+bitrate ember sasaran tetap dipasang:
-            // dulu pilih() membuka batas ke 1920x1080 tanpa batas
-            // bitrate, ABR bisa memilih varian se-ember berbitrate
-            // raksasa dan segmen membengkak (rebuffer di 4G).
-            // Angka sama dengan batas prepare di LayarPutar.
-            b.setMaxVideoSize(
-                when (sasaran) { 1080 -> 1920; 480 -> 854; else -> 1280 },
-                when (sasaran) { 1080 -> 1080; 480 -> 480; else -> 720 })
-                .setMaxVideoBitrate(when (sasaran) {
-                    1080 -> 4_500_000; 480 -> 1_300_000; else -> 2_100_000
-                })
-            var adaSasaran = false
-            for (grup in player.currentTracks.groups) {
-                if (grup.type != C.TRACK_TYPE_VIDEO) continue
-                val indeks = (0 until grup.length).filter {
-                    grup.getTrackFormat(it).let { f -> ember(f.height, f.width) } == sasaran }
-                if (indeks.isNotEmpty()) {
-                    adaSasaran = true
-                    b.addOverride(TrackSelectionOverride(grup.mediaTrackGroup, indeks))
-                    break
-                }
-            }
-            b.setExceedVideoConstraintsIfNecessary(
-                adaSasaran || longgarTanpaEmber)
+            // Jalur ini tidak punya ember yang diminta: terdekat.
+            BatasEmber.maks = 0
+            BatasEmber.kunci =
+                terdekat(tinggi, tersedia(player)) ?: tinggi
         }
-        pemilih.parameters = b.build()
     }
 
     /** Ember varian yang sedang diputar; 0 bila belum diketahui. */
     fun terpilih(player: Player): Int {
+        // Varian yang benar-benar sedang didekode.
+        (player as? androidx.media3.exoplayer.ExoPlayer)?.videoFormat
+            ?.let { f ->
+                ember(f.height, f.width)?.let { return it }
+                if (f.height > 0) return f.height
+            }
         for (grup in player.currentTracks.groups) {
             if (grup.type != C.TRACK_TYPE_VIDEO) continue
             for (i in 0 until grup.length) {
