@@ -182,11 +182,21 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         pemilik.lifecycle.addObserver(pengamat)
         onDispose { pemilik.lifecycle.removeObserver(pengamat) }
     }
-    DisposableEffect(ruang, terlihat) {
+    // Gagal muat tidak ditampilkan: coba lagi diam-diam, maks 5 kali.
+    var cobaUlang by remember(ruang) { mutableStateOf(0) }
+    var gagalMuat by remember(ruang) { mutableStateOf(false) }
+    LaunchedEffect(gagalMuat, terlihat) {
+        if (gagalMuat && terlihat && cobaUlang < 5) {
+            kotlinx.coroutines.delay(5_000)
+            gagalMuat = false
+            cobaUlang++
+        }
+    }
+    DisposableEffect(ruang, terlihat, cobaUlang) {
         val pendengar = if (!terlihat) null else koleksi
             .orderBy("waktu", Query.Direction.DESCENDING).limit(UKURAN_HALAMAN)
             .addSnapshotListener { hasil, e ->
-                if (e != null) galat = teksGagalMuat
+                if (e != null) { galat = teksGagalMuat; gagalMuat = true }
                 // Cache kosong saat offline bukan berarti belum ada komentar.
                 if (hasil == null || (hasil.isEmpty && hasil.metadata.isFromCache))
                     return@addSnapshotListener
@@ -432,7 +442,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         .onSizeChanged { tinggiBawah = it.height }) {
     val bawah = Modifier.imePadding().navigationBarsPadding()
-    if (galat.isNotEmpty()) Text(galat, color = Putih, fontSize = 12.sp,
+    if (galat.isNotEmpty() && galat != teksGagalMuat) Text(galat, color = Putih, fontSize = 12.sp,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .clip(CircleShape).background(Color(0xFF1F1F1F))
             .padding(horizontal = 12.dp, vertical = 4.dp))
