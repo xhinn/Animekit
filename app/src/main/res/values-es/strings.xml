@@ -423,4 +423,12 @@
     <string name="galat_fungsi">Función fallida</string>
     <string name="galat_ringan">Error leve</string>
     <string name="galat_catatan">Registro de errores</string>
+    <string name="urutkan">Ordenar por</string>
+    <string name="notif_episode">Episodios nuevos</string>
+    <string name="notif_episode_ket">De mi lista</string>
+    <string name="notif_perdana">Estrenos de anime</string>
+    <string name="notif_perdana_ket">Títulos con recordatorio</string>
+    <string name="notif_selesai">Descarga completa</string>
+    <string name="notif_selesai_ket">Cuando un episodio esté listo sin conexión</string>
+    <string name="notif_selesai_isi">Episodio %1$d descargado</string>
 </resources>

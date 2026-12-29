@@ -424,4 +424,12 @@
     <string name="galat_fungsi">Fungsi gagal</string>
     <string name="galat_ringan">Galat ringan</string>
     <string name="galat_catatan">Catatan galat</string>
+    <string name="urutkan">Urutkan</string>
+    <string name="notif_episode">Episode baru</string>
+    <string name="notif_episode_ket">Dari Daftar Saya</string>
+    <string name="notif_perdana">Anime tayang perdana</string>
+    <string name="notif_perdana_ket">Judul yang kamu beri pengingat</string>
+    <string name="notif_selesai">Unduhan selesai</string>
+    <string name="notif_selesai_ket">Saat episode siap ditonton offline</string>
+    <string name="notif_selesai_isi">Episode %1$d selesai diunduh</string>
 </resources>

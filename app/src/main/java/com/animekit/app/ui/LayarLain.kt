@@ -20,9 +20,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -78,8 +76,6 @@ import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -343,8 +339,6 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
     }
 }
 
-private val LEBAR_PIL = 104.dp
-
 /** Pil filter ringkas: label + panah (berputar saat menu terbuka), kuning bila aktif. */
 @Composable
 private fun PilFilter(teks: String, aktif: Boolean, buka: Boolean, onKlik: () -> Unit) {
@@ -358,38 +352,17 @@ private fun PilFilter(teks: String, aktif: Boolean, buka: Boolean, onKlik: () ->
     }
 }
 
-/**
- * Pil + menu turun: menu selebar pil (104dp, sama untuk Format dan Populer), tepat di
- * bawah pil dan rata kiri-kanan dengannya; membesar halus (skala + pudar).
- */
+/** Pil + lembar pilihan yang muncul dari bawah. */
 @Composable
 private fun PilMenu(teks: String, aktif: Boolean, pilihan: List<String>,
                     terpilih: String, label: (String) -> String, onPilih: (String) -> Unit) {
     var buka by remember { mutableStateOf(false) }
-    val latar = Color(0xFF1C1C1F)
-    Box {
-        PilFilter(teks, aktif, buka) { buka = !buka }
-        DropdownMenu(expanded = buka, onDismissRequest = { buka = false },
-            offset = DpOffset(0.dp, 8.dp),
-            modifier = Modifier.width(LEBAR_PIL),
-            shape = RoundedCornerShape(16.dp), containerColor = latar,
-            tonalElevation = 0.dp, shadowElevation = 16.dp,
-            border = BorderStroke(1.dp, Garis)) {
-            pilihan.forEachIndexed { i, p ->
-                val on = p == terpilih
-                DropdownMenuItem(
-                    text = { Text(label(p), color = Putih, fontSize = 14.sp, maxLines = 1,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                    trailingIcon = if (on) ({ Icon(Icons.Filled.Check,
-                        null, tint = Kuning, modifier = Modifier.size(16.dp)) }) else null,
-                    modifier = Modifier.height(44.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    onClick = { onPilih(p); buka = false })
-                if (i < pilihan.lastIndex)
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp)
-                        .height(1.dp).background(Garis))
-            }
-        }
+    PilFilter(teks, aktif, buka) { buka = true }
+    if (buka) {
+        val nama = pilihan.map(label)
+        LembarPilihan(stringResource(R.string.urutkan), nama, label(terpilih),
+            onPilih = { n -> onPilih(pilihan[nama.indexOf(n)]) },
+            onTutup = { buka = false })
     }
 }
 
@@ -1363,10 +1336,19 @@ private fun BarisSaklarAkun(teks: String, nilai: Boolean,
 internal fun LayarNotifikasi(onKembali: () -> Unit) {
     val ctx = LocalContext.current
     var notif by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notif", false)) }
-    var acara by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifAcara", true)) }
-    fun aturNotif(nilai: Boolean) {
-        notif = nilai; Simpanan.ubahPengaturan(ctx, "notif", nilai)
-        CekEpisode.atur(ctx, nilai)
+    var perdana by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifPerdana", notif)) }
+    var selesai by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notifUnduhan", true)) }
+    var diminta by rememberSaveable { mutableStateOf("notif") }
+    fun atur(kunci: String, nilai: Boolean) {
+        when (kunci) {
+            "notif" -> notif = nilai
+            "notifPerdana" -> perdana = nilai
+            else -> selesai = nilai
+        }
+        // Simpan keduanya agar bawaan "perdana" tidak ikut berubah.
+        Simpanan.ubahPengaturan(ctx, "notifPerdana", perdana)
+        Simpanan.ubahPengaturan(ctx, kunci, nilai)
+        CekEpisode.atur(ctx, notif || perdana)
     }
     fun bukaPengaturan() {
         runCatching {
@@ -1376,31 +1358,37 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
     }
     // Izin ditolak (termasuk permanen): arahkan ke pengaturan sistem.
     val izin = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { aturNotif(it); if (!it) bukaPengaturan() }
+        ActivityResultContracts.RequestPermission()) { atur(diminta, it); if (!it) bukaPengaturan() }
+    fun ubah(kunci: String, nilai: Boolean) {
+        if (nilai && Build.VERSION.SDK_INT >= 33) {
+            diminta = kunci
+            izin.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else atur(kunci, nilai)
+    }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(20.dp))
-            BarisNotif(stringResource(R.string.pembaruan_konten), notif) {
-                if (it && Build.VERSION.SDK_INT >= 33)
-                    izin.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else aturNotif(it)
-            }
+            BarisNotif(stringResource(R.string.notif_episode),
+                stringResource(R.string.notif_episode_ket), notif) { ubah("notif", it) }
             Spacer(Modifier.height(24.dp))
-            BarisNotif(stringResource(R.string.acara_manfaat), acara) {
-                acara = it; Simpanan.ubahPengaturan(ctx, "notifAcara", it)
-            }
+            BarisNotif(stringResource(R.string.notif_perdana),
+                stringResource(R.string.notif_perdana_ket), perdana) { ubah("notifPerdana", it) }
+            Spacer(Modifier.height(24.dp))
+            BarisNotif(stringResource(R.string.notif_selesai),
+                stringResource(R.string.notif_selesai_ket), selesai) { ubah("notifUnduhan", it) }
         }
     }
 }
 
 @Composable
-private fun BarisNotif(judul: String, nilai: Boolean,
+private fun BarisNotif(judul: String, ket: String, nilai: Boolean,
                        onUbah: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(judul, color = Putih, fontWeight = FontWeight.Bold,
                 fontSize = 14.sp)
+            Text(ket, color = TintaLembut, fontSize = 12.sp)
         }
         Spacer(Modifier.width(16.dp))
         SaklarApp(nilai, onUbah)

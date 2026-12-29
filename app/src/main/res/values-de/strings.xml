@@ -423,4 +423,12 @@
     <string name="galat_fungsi">Funktion fehlgeschlagen</string>
     <string name="galat_ringan">Kleiner Fehler</string>
     <string name="galat_catatan">Fehlerprotokoll</string>
+    <string name="urutkan">Sortieren nach</string>
+    <string name="notif_episode">Neue Folgen</string>
+    <string name="notif_episode_ket">Aus meiner Liste</string>
+    <string name="notif_perdana">Anime-Premieren</string>
+    <string name="notif_perdana_ket">Titel mit Erinnerung</string>
+    <string name="notif_selesai">Download abgeschlossen</string>
+    <string name="notif_selesai_ket">Wenn eine Folge offline bereit ist</string>
+    <string name="notif_selesai_isi">Folge %1$d heruntergeladen</string>
 </resources>

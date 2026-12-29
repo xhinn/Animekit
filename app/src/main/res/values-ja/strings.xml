@@ -423,4 +423,12 @@
     <string name="galat_fungsi">機能エラー</string>
     <string name="galat_ringan">軽微なエラー</string>
     <string name="galat_catatan">エラー記録</string>
+    <string name="urutkan">並べ替え</string>
+    <string name="notif_episode">新しいエピソード</string>
+    <string name="notif_episode_ket">マイリストから</string>
+    <string name="notif_perdana">アニメのプレミア</string>
+    <string name="notif_perdana_ket">リマインダーを設定した作品</string>
+    <string name="notif_selesai">ダウンロード完了</string>
+    <string name="notif_selesai_ket">エピソードがオフラインで見られるとき</string>
+    <string name="notif_selesai_isi">エピソード%1$dをダウンロードしました</string>
 </resources>

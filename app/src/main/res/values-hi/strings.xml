@@ -423,4 +423,12 @@
     <string name="galat_fungsi">सुविधा विफल</string>
     <string name="galat_ringan">मामूली गड़बड़ी</string>
     <string name="galat_catatan">गड़बड़ी का लॉग</string>
+    <string name="urutkan">क्रमबद्ध करें</string>
+    <string name="notif_episode">नए एपिसोड</string>
+    <string name="notif_episode_ket">मेरी सूची से</string>
+    <string name="notif_perdana">एनीमे प्रीमियर</string>
+    <string name="notif_perdana_ket">जिन शीर्षकों पर रिमाइंडर लगाया</string>
+    <string name="notif_selesai">डाउनलोड पूरा</string>
+    <string name="notif_selesai_ket">जब एपिसोड ऑफ़लाइन तैयार हो</string>
+    <string name="notif_selesai_isi">एपिसोड %1$d डाउनलोड हो गया</string>
 </resources>

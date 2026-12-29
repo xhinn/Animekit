@@ -423,4 +423,12 @@
     <string name="galat_fungsi">기능 실패</string>
     <string name="galat_ringan">경미한 오류</string>
     <string name="galat_catatan">오류 기록</string>
+    <string name="urutkan">정렬</string>
+    <string name="notif_episode">새 에피소드</string>
+    <string name="notif_episode_ket">내 목록에서</string>
+    <string name="notif_perdana">애니메이션 첫 방송</string>
+    <string name="notif_perdana_ket">알림을 설정한 작품</string>
+    <string name="notif_selesai">다운로드 완료</string>
+    <string name="notif_selesai_ket">에피소드를 오프라인으로 볼 수 있을 때</string>
+    <string name="notif_selesai_isi">%1$d화 다운로드 완료</string>
 </resources>

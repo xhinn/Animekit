@@ -1024,6 +1024,30 @@ object PengelolaUnduhan {
                     uriVideo = it.uriVideo,
                     namaBerkasAkhir = it.namaBerkasAkhir)))
         }
+        kabariSelesai(ctx, akhir)
+    }
+
+    private fun kabariSelesai(ctx: Context, item: ItemUnduhan) {
+        if (!Simpanan.pengaturan(ctx, "notifUnduhan", true)) return
+        runCatching {
+            val teks = Simpanan.konteksBahasa(ctx)
+            val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
+            nm.createNotificationChannel(android.app.NotificationChannel(
+                "unduhan_selesai", teks.getString(com.animekit.app.R.string.notif_selesai),
+                android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            val buka = android.app.PendingIntent.getActivity(ctx, 0,
+                android.content.Intent(ctx, com.animekit.app.MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                    android.app.PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(item.kunci, 7102,
+                androidx.core.app.NotificationCompat.Builder(ctx, "unduhan_selesai")
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setContentTitle(item.judul)
+                    .setContentText(teks.getString(com.animekit.app.R.string.notif_selesai_isi, item.episode))
+                    .setContentIntent(buka).setAutoCancel(true).build())
+        }
     }
 
     private suspend fun unduhSatu(ctx: Context, itemAwal: ItemUnduhan,

@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.toggleable
@@ -352,38 +353,48 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 
 
 /**
- * Lembar pilihan dari bawah (Format, Urutan): satu gaya seluruh aplikasi.
- * Pilihan aktif = centang putih + teks tebal.
+ * Lembar pilihan dari bawah (Urutan): sudut besar, gagang geser,
+ * pilihan aktif diberi latar + centang.
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
                   onPilih: (String) -> Unit, onTutup: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onTutup,
+    val keadaan = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = true)
+    val lingkup = androidx.compose.runtime.rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onTutup, sheetState = keadaan,
         containerColor = Color(0xFF000000), contentColor = Putih,
-        scrimColor = Color(0xB3000000), // peredup REA hitam 70%
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        scrimColor = Color.Transparent,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text(judul, color = Putih, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 6.dp))
-            pilihan.forEachIndexed { i, p ->
+            Text(judul, color = Putih, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 12.dp, bottom = 12.dp))
+            pilihan.forEach { p ->
                 val on = p == terpilih
-                Row(Modifier.fillMaxWidth().height(45.dp).clickable { onPilih(p) }, // baris urut REA min 45
+                Row(Modifier.fillMaxWidth().height(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Color(0xFF1F1F1F) else Color.Transparent)
+                    .clickable {
+                        // Turun dulu dengan animasi, baru terapkan pilihan.
+                        lingkup.launch { keadaan.hide() }.invokeOnCompletion {
+                            onPilih(p); onTutup()
+                        }
+                    }
+                    .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(p, Modifier.weight(1f), color = Putih, fontSize = 14.sp,
+                    Text(p, Modifier.weight(1f), color = if (on) Putih else Color(0xFFBDBDBD),
+                        fontSize = 15.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                    if (on) Icon(Icons.Filled.Check, null, tint = Putih,
-                        modifier = Modifier.size(22.dp))
+                    if (on) Icon(Icons.Filled.Check, null, tint = Kuning,
+                        modifier = Modifier.size(20.dp))
                 }
-                if (i < pilihan.lastIndex)
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
 }
-
-
 
 
 

@@ -423,4 +423,12 @@
     <string name="galat_fungsi">功能失败</string>
     <string name="galat_ringan">轻微错误</string>
     <string name="galat_catatan">错误记录</string>
+    <string name="urutkan">排序方式</string>
+    <string name="notif_episode">新剧集</string>
+    <string name="notif_episode_ket">来自我的列表</string>
+    <string name="notif_perdana">动画首播</string>
+    <string name="notif_perdana_ket">你设置了提醒的作品</string>
+    <string name="notif_selesai">下载完成</string>
+    <string name="notif_selesai_ket">当剧集可离线观看时</string>
+    <string name="notif_selesai_isi">第 %1$d 集已下载</string>
 </resources>

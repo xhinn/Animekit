@@ -423,4 +423,12 @@
     <string name="galat_fungsi">فشلت الوظيفة</string>
     <string name="galat_ringan">خطأ بسيط</string>
     <string name="galat_catatan">سجل الأخطاء</string>
+    <string name="urutkan">ترتيب حسب</string>
+    <string name="notif_episode">حلقات جديدة</string>
+    <string name="notif_episode_ket">من قائمتي</string>
+    <string name="notif_perdana">العروض الأولى للأنمي</string>
+    <string name="notif_perdana_ket">العناوين التي ضبطت لها تذكيرًا</string>
+    <string name="notif_selesai">اكتمل التنزيل</string>
+    <string name="notif_selesai_ket">عندما تكون الحلقة جاهزة دون اتصال</string>
+    <string name="notif_selesai_isi">تم تنزيل الحلقة %1$d</string>
 </resources>

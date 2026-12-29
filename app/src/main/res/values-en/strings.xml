@@ -424,4 +424,12 @@
     <string name="galat_fungsi">Feature failed</string>
     <string name="galat_ringan">Minor error</string>
     <string name="galat_catatan">Error log</string>
+    <string name="urutkan">Sort by</string>
+    <string name="notif_episode">New episodes</string>
+    <string name="notif_episode_ket">From My List</string>
+    <string name="notif_perdana">Anime premieres</string>
+    <string name="notif_perdana_ket">Titles you set a reminder for</string>
+    <string name="notif_selesai">Download complete</string>
+    <string name="notif_selesai_ket">When an episode is ready offline</string>
+    <string name="notif_selesai_isi">Episode %1$d downloaded</string>
 </resources>
