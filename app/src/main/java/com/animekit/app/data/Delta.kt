@@ -289,6 +289,7 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
         episodeBerikut = uraiEpisodeBerikut(o),
         episodeBerikutPadaMs = uraiWaktuBerikut(o),
         episodeTersedia = tersedia,
+        gambarEpisode = uraiGambarEpisode(o),
     )
 }
 
@@ -646,3 +647,46 @@ fun terapkanDelta(
             itemBerubah = itemBaru, hapusId = hapus.toList(),
             hash = hashServer, hashIsi = hashIsi)
     }.getOrNull()
+
+/** Thumbnail episode asli dari katalog: objek nomor->URL
+ *  atau daftar URL urut episode. URL kosong, sama dengan
+ *  banner/poster seri, atau berulang di banyak episode
+ *  dibuang: itu bukan thumbnail asli dan membuat daftar
+ *  episode tidak seragam (sebagian banner, sebagian
+ *  poster saat gagal muat). Berlaku semua judul. */
+internal fun uraiGambarEpisode(o: JSONObject): Map<Int, String> {
+    val mentah = LinkedHashMap<Int, String>()
+    for (nama in listOf("gambarEpisode", "episodeGambar",
+            "episodeThumbnails", "thumbnails")) {
+        val obj = o.optJSONObject(nama)
+        if (obj != null) {
+            val kunci = obj.keys()
+            while (kunci.hasNext()) {
+                val k = kunci.next()
+                val ep = k.trim().toIntOrNull() ?: continue
+                val url = obj.optString(k).trim()
+                if (ep > 0 && url.isNotBlank()) mentah[ep] = url
+            }
+            if (mentah.isNotEmpty()) break
+        }
+        val arr = o.optJSONArray(nama)
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val url = arr.optString(i).trim()
+                if (url.isNotBlank()) mentah[i + 1] = url
+            }
+            if (mentah.isNotEmpty()) break
+        }
+    }
+    if (mentah.isEmpty()) return emptyMap()
+    val seri = listOf("poster", "posterUtama", "banner",
+        "bannerUtama", "posterCadangan", "bannerCadangan")
+        .map { o.optString(it).substringBefore('?').trim().lowercase() }
+        .filter { it.isNotEmpty() }.toSet()
+    val hitung = mentah.values.groupingBy {
+        it.substringBefore('?').trim().lowercase() }.eachCount()
+    return mentah.filterValues { url ->
+        val kunci = url.substringBefore('?').trim().lowercase()
+        kunci !in seri && (hitung[kunci] ?: 0) == 1
+    }
+}

@@ -532,11 +532,24 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 .let { if (terbalik) it.reversed() else it }).forEach { ep ->
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
+                // Daftar episode bawah seragam semua judul:
+                // thumbnail asli bila ada, selain itu ubin
+                // nomor episode. Banner atas tetap beda;
+                // banner/poster seri tidak dipakai di sini,
+                // jadi gagal muat tidak mencampur gambar.
                 Box(Modifier.width(120.dp).height(68.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
-                    Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
-                        Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                        cadangan = judul.poster)
+                    .clip(RoundedCornerShape(12.dp)).background(KremGelap),
+                    contentAlignment = Alignment.Center) {
+                    val gambarEp = judul.gambarEpisodeAsli(ep)
+                    if (gambarEp.isNotBlank()) {
+                        Gambar(gambarEp, judul.judul,
+                            Modifier.matchParentSize(),
+                            contentScale = ContentScale.Crop)
+                    } else {
+                        Text(ep.toString(), color = Putih,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp)
+                    }
                     if (ep == aktif) Lencana(stringResource(R.string.terakhir),
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
