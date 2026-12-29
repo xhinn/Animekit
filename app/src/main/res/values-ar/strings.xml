@@ -86,7 +86,7 @@
     <string name="hapus_unduhan_isi">حذف %1$s الحلقة %2$d %3$dp (%4$s) من الهاتف؟</string>
     <string name="lanjut_menonton">متابعة المشاهدة</string>
     <string name="sedang_tren">الرائج الآن</string>
-    <string name="rilisan_terbaru_tahun_ini">أحدث إصدارات هذا العام</string>
+    <string name="rilisan_terbaru_tahun_ini">أحدث الإصدارات</string>
     <string name="episode_terbaru">أحدث الحلقات</string>
     <string name="donghua">دونغهوا</string>
     <string name="lencana_baru">جديد</string>

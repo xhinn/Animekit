@@ -549,8 +549,15 @@ private suspend fun ambilBarisBeranda(
     val berkas = File(ctx.filesDir, "baris-beranda.json")
     val (waktuLama, lama) = bacaBarisSimpanan(berkas)
     val (episodeLama, donghuaLama) = lama
-    if (episodeLama.isNotEmpty() && donghuaLama.isNotEmpty() &&
-        System.currentTimeMillis() - waktuLama < 6 * 60 * 60 * 1000L) {
+    // Tiap bagian punya waktu sendiri: yang gagal dicoba lagi,
+    // yang berhasil tidak ikut diambil ulang.
+    val waktuDonghuaLama = runCatching {
+        JSONObject(berkas.readText()).optLong("waktuDonghua") }.getOrDefault(0L)
+    fun segar(waktu: Long) =
+        System.currentTimeMillis() - waktu < 6 * 60 * 60 * 1000L
+    val episodeSegar = episodeLama.isNotEmpty() && segar(waktuLama)
+    val donghuaSegar = donghuaLama.isNotEmpty() && segar(waktuDonghuaLama)
+    if (episodeSegar && donghuaSegar) {
         return@withContext episodeLama to donghuaLama
     }
     val idKatalog = daftar.filter { !it.sembunyi }.map { it.id }.toSet()
@@ -563,6 +570,7 @@ private suspend fun ambilBarisBeranda(
     }.getOrNull()
     val (episodeBaru, donghuaBaru) = coroutineScope {
         val tugasEpisode = async {
+            if (episodeSegar) return@async emptyList<Pair<Int, Int>>()
             // Urutan jawaban = episode paling baru diperbarui dulu.
             val teks = ambilTeks(Request.Builder()
                 .url("https://anikotoapi.site/recent-anime?page=1&per_page=100")
@@ -583,6 +591,7 @@ private suspend fun ambilBarisBeranda(
             }.getOrDefault(emptyList())
         }
         val tugasDonghua = async {
+            if (donghuaSegar) return@async emptyList<Int>()
             // Donghua = negara asal CN di AniList, populer dulu;
             // halaman diambil sampai cukup yang ada di katalog.
             val hasil = mutableListOf<Int>()
@@ -617,9 +626,12 @@ private suspend fun ambilBarisBeranda(
     }
     val episode = episodeBaru.ifEmpty { episodeLama }
     val donghua = donghuaBaru.ifEmpty { donghuaLama }
-    if (episode.isNotEmpty() && donghua.isNotEmpty()) runCatching {
+    if (episodeBaru.isNotEmpty() || donghuaBaru.isNotEmpty()) runCatching {
+        val sekarang = System.currentTimeMillis()
         berkas.writeText(JSONObject()
-            .put("waktu", System.currentTimeMillis())
+            .put("waktu", if (episodeBaru.isNotEmpty()) sekarang else waktuLama)
+            .put("waktuDonghua",
+                if (donghuaBaru.isNotEmpty()) sekarang else waktuDonghuaLama)
             .put("episode", JSONArray(episode.map { JSONArray(listOf(it.first, it.second)) }))
             .put("donghua", JSONArray(donghua)).toString())
     }
@@ -766,10 +778,13 @@ internal fun susunBeranda(
     val lencanaBaru = entriBaru.filter { e -> e.id in perIdAwal }
         .associate { it.id to it.episodeBaru }
     val barisTren = ambil(tren, 10)
-    // Rilisan tahun berjalan saja, skor tertinggi dulu.
+    // Rilisan tahun berjalan dulu, skor tertinggi dulu; bila belum
+    // cukup (awal tahun) dilengkapi rilisan tahun sebelumnya.
     val tahunIni = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-    val rilisan = ambil(daftar.filter { it.tahun == tahunIni }
-        .sortedByDescending { it.skor }, 12)
+    val rilisan = ambil(
+        daftar.filter { it.tahun == tahunIni || it.tahun == tahunIni - 1 }
+            .sortedWith(compareByDescending<Judul> { it.tahun }
+                .thenByDescending { it.skor }), 12)
     val perId = perIdAwal
     // Episode Terbaru: entri diff katalog (judul baru masuk /
     // episode naik, terbukti dari diff cache) di urutan depan,
@@ -796,17 +811,10 @@ internal fun susunBeranda(
         else minOf(36, maxOf(12, diffDepan.size + 12))
     val episodeSumber = episodeIds.mapNotNull { perId[it.first] }
         .filter { berepisode(it) }
-    // Calon Episode Terbaru yang membawa metadata masuk resmi
-    // diurutkan resmi terbaru dulu; yang tanpa metadata tetap
-    // urutan sumber sesudahnya (sort stabil).
-    val episodeSumberUrut =
-        if (episodeSumber.any { it.urutanMasuk > 0 || it.masukPadaMs > 0 })
-            episodeSumber.sortedWith(
-                compareByDescending<Judul> { it.urutanMasuk }
-                    .thenByDescending { it.masukPadaMs })
-        else episodeSumber
+    // Calon sumber tetap urutan sumber (episode paling baru
+    // dulu); urutan masuk katalog hanya untuk entri diff.
     val episodeTerbaru = ambil(
-        diffDepan + episodeSumberUrut, maksEpisode)
+        diffDepan + episodeSumber, maksEpisode)
     // Nomor lencana: episode naik dari diff menang atas nomor
     // sumber; judul baru (episodeBaru=0) lencananya BARU.
     val nomorEpisodeTerbaru = episodeIds.toMap() +
@@ -889,7 +897,14 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     var dataSiap by remember { mutableStateOf(dataTersimpan != null) }
     LaunchedEffect(daftar, lanjut, barisTambahan, entriBaru) {
         data = withContext(Dispatchers.Default) {
-            susunBeranda(daftar, lanjut.map { it.id }.toSet(),
+            // Hanya yang benar tampil di Lanjut Menonton yang
+            // dikeluarkan dari baris lain; yang tamat tetap tampil.
+            val perId = daftar.associateBy { it.id }
+            val diRel = lanjut.filter { p ->
+                perId[p.id]?.let {
+                    com.animekit.app.data.targetLanjut(it, p) } != null
+            }.map { it.id }.toSet()
+            susunBeranda(daftar, diRel,
                 barisTambahan.first, barisTambahan.second, entriBaru)
         }
         dataTersimpan = data
@@ -1097,7 +1112,9 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         }
         baris(tTren, dataBeranda.tren, peringkat = true)
         baris(tRilisan, dataBeranda.rilisan,
-            lencanaPer = { j -> lencanaDiff(j) ?: tLencanaBaru })
+            lencanaPer = { j -> lencanaDiff(j) ?: tLencanaBaru.takeIf {
+                j.tahun == java.util.Calendar.getInstance()
+                    .get(java.util.Calendar.YEAR) } })
         baris(tEpisodeTerbaru, dataBeranda.episodeTerbaru,
             lencanaPer = { j -> dataBeranda.nomorEpisodeTerbaru[j.id]
                 ?.let { ctx.getString(R.string.ep_nomor, it) }

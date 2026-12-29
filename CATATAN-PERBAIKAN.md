@@ -6,6 +6,14 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Perbaikan bug Beranda (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: periksa bug beranda, perbaiki semua
+- Perubahan: judul tamat tidak lagi hilang dari Beranda; simpanan Episode Terbaru dan Donghua punya waktu sendiri; Episode Terbaru mengikuti urutan sumber (entri diff tetap di depan); Rilisan dilengkapi tahun lalu bila kurang, judul barisnya jadi "Rilisan Terbaru", lencana BARU hanya tahun berjalan
+- File: ui/Aplikasi.kt, res/values*/strings.xml
+
 ## Pilih musim di Detail (nomor disesuaikan saat digabung)
 - Tanggal: 2026-12-30
 - Oleh: Claude
