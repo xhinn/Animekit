@@ -1818,7 +1818,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         player.setMediaSource(
             DefaultMediaSourceFactory(Sumber.pabrikCache(
                 Sumber.pabrikPlaylist(
-                    pabrikTransport, c.kunciPlaylist)))
+                    pabrikTransport, c.kunciPlaylist, c.url)))
                 .createMediaSource(item), mulaiKlip)
         player.prepare()
         player.playWhenReady = aktif && !jedaManual && diDepan

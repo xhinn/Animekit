@@ -1,5 +1,7 @@
 package com.animekit.app.data
 
+import com.animekit.app.pemutar.lengkapiResolusi
+
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,6 +41,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1121,16 +1124,19 @@ object Sumber {
      */
     @OptIn(UnstableApi::class)
     fun pabrikPlaylist(upstream: DataSource.Factory,
-                       kunciB64: String): DataSource.Factory =
+                       kunciB64: String,
+                       urlPlaylist: String = ""): DataSource.Factory =
         if (kunciB64.isBlank()) upstream
         else DataSource.Factory {
-            PlaylistXorDataSource(upstream.createDataSource(), kunciB64)
+            PlaylistXorDataSource(upstream.createDataSource(), kunciB64,
+                urlPlaylist)
         }
 
     @OptIn(UnstableApi::class)
     private class PlaylistXorDataSource(
         private val hulu: DataSource,
         private val kunciB64: String,
+        private val urlPlaylist: String,
     ) : DataSource {
         private var isi: ByteArray? = null
         private var posisi = 0
@@ -1144,7 +1150,9 @@ object Sumber {
         override fun open(dataSpec: DataSpec): Long {
             uriTerakhir = dataSpec.uri
             val jalur = dataSpec.uri.path ?: ""
-            if (!jalur.endsWith(".m3u8")) {
+            // Master tanpa akhiran .m3u8 (proxy) tetap playlist.
+            if (!jalur.endsWith(".m3u8", ignoreCase = true) &&
+                dataSpec.uri.toString() != urlPlaylist) {
                 isi = null
                 return hulu.open(dataSpec)
             }
@@ -1160,6 +1168,9 @@ object Sumber {
                 if (n == -1) break
                 mentah.write(buf, 0, n)
             }
+            // URL sesudah alihan: basis URI relatif yang benar.
+            val akhir = hulu.uri ?: dataSpec.uri
+            uriTerakhir = akhir
             hulu.close()
             val teks = bukaPlaylist(String(mentah.toByteArray(),
                 Charsets.UTF_8), kunciB64)
@@ -1172,12 +1183,12 @@ object Sumber {
                             val rel = m.groupValues[1]
                             if (rel.startsWith("http")) m.value
                             else "URI=\"" + gabung(
-                                dataSpec.uri.toString(), rel) + "\""
+                                akhir.toString(), rel) + "\""
                         }
-                    else -> gabung(dataSpec.uri.toString(), t)
+                    else -> gabung(akhir.toString(), t)
                 }
             }
-            isi = absolut.toByteArray(Charsets.UTF_8)
+            isi = lengkapiResolusi(absolut).toByteArray(Charsets.UTF_8)
             posisi = dataSpec.position.toInt().coerceIn(0, isi!!.size)
             val sisa = isi!!.size - posisi
             return if (dataSpec.length >= 0) minOf(sisa.toLong(),
@@ -1224,9 +1235,12 @@ object Sumber {
     private suspend fun validasi(c: Calon, batasDetik: Long = 8): Calon? = cobaBatal {
         val t0 = System.currentTimeMillis()
         val klien = Katalog.http.newBuilder().callTimeout(batasDetik, TimeUnit.SECONDS).build()
-        suspend fun teks(url: String): String? = klien.newCall(permintaan(c, url)).batalBisa { r ->
-            if (r.isSuccessful) r.body?.string()?.let {
-                bukaPlaylist(it, c.kunciPlaylist) } else null }
+        // Pasangan (teks, URL sesudah alihan).
+        suspend fun teks(url: String): Pair<String, String>? =
+            klien.newCall(permintaan(c, url)).batalBisa { r ->
+                if (r.isSuccessful) r.body?.string()?.let {
+                    bukaPlaylist(it, c.kunciPlaylist) to
+                        r.request.url.toString() } else null }
         // Calon berkas MP4 langsung (sub menempel): validasi Range awal,
         // bukan playlist. Tinggi/label dari metadata sumber dipertahankan.
         if (c.subMenempel || c.url.contains(".mp4") ||
@@ -1237,13 +1251,14 @@ object Sumber {
             if (!okMp4) return null
             return c.copy(cepatMs = System.currentTimeMillis() - t0)
         }
-        val master = teks(c.url)?.takeIf { it.contains("#EXTM3U") && !it.contains("copy-notice") } ?: return null
+        val (master, basisMaster) = teks(c.url)?.takeIf {
+            it.first.contains("#EXTM3U") && !it.first.contains("copy-notice") } ?: return null
         // Semua varian nyata master (maks 1080p) untuk panel kualitas;
         // varian di atas 1080p tidak ditampilkan dan tidak dipilih.
         val kualitas = kualitasDariMaster(master)
         val tinggi = kualitas.maxOrNull() ?: 0
         // Pilih varian <=720p supaya frame pertama cepat; tanpa varian = daftar segmen.
-        var daftar = master; var basisDaftar = c.url
+        var daftar = master; var basisDaftar = basisMaster
         val barisMaster = master.lines().map { it.trim() }
         val idxVarian = barisMaster.indices.filter {
             barisMaster[it].startsWith("#EXT-X-STREAM-INF") }
@@ -1255,8 +1270,9 @@ object Sumber {
                     ?.let { h to it }
             }.sortedBy { if (it.first in 1..720) -it.first else it.first }
                 .firstOrNull() ?: return null
-            basisDaftar = gabung(c.url, pilihan.second)
-            daftar = teks(basisDaftar)?.takeIf { it.contains("#EXTM3U") } ?: return null
+            val varian = teks(gabung(basisMaster, pilihan.second))
+                ?.takeIf { it.first.contains("#EXTM3U") } ?: return null
+            daftar = varian.first; basisDaftar = varian.second
         }
         val segmen = daftar.lines().map { it.trim() }
             .firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return null
@@ -1495,14 +1511,20 @@ object Sumber {
             withContext(Dispatchers.IO) {
             cobaBatal {
                 val klien = Katalog.http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
-                suspend fun teks(url: String): String =
+                suspend fun teks(url: String): Pair<String, String> =
                     klien.newCall(permintaan(teratas, url))
-                        .batalBisa { bukaPlaylist(
-                        it.body?.string() ?: "", teratas.kunciPlaylist) }
+                        .batalBisa { r -> bukaPlaylist(
+                        r.body?.string() ?: "", teratas.kunciPlaylist) to
+                            r.request.url.toString() }
                         // Playlist (sudah dibuka XOR-nya) disimpan singkat
                         // di memori: pemutar memakainya sekali, tanpa
                         // unduh ulang. Segmen tidak pernah disimpan.
-                        .also { CachePlaylist.simpan(url, it) }
+                        // Yang dialihkan TIDAK disimpan: jawaban cache
+                        // memakai URL asal sebagai basis, URI relatifnya
+                        // akan menunjuk alamat salah.
+                        .also { (isi, akhir) ->
+                            if (akhir == url.toHttpUrlOrNull()?.toString())
+                                CachePlaylist.simpan(url, isi) }
                 if (teratas.subMenempel) {
                     // Berkas MP4: hangatkan Range awal saja, bukan playlist.
                     if (bolehSegmen)
@@ -1510,7 +1532,7 @@ object Sumber {
                             .batalBisa { it.body?.bytes() }
                     return@cobaBatal
                 }
-                val master = teks(teratas.url)
+                val (master, basisMaster) = teks(teratas.url)
                 // Varian <=720p tertinggi dihangatkan: titik mulai aman
                 // Otomatis; ABR naik ke 1080p sendiri bila jaringan
                 // kuat, segmen 720p dari cache tetap terpakai awal.
@@ -1527,8 +1549,9 @@ object Sumber {
                     .firstOrNull()
                 val varian = pilihanVarian?.second
                 val tinggiVarian = pilihanVarian?.first ?: 0
-                val urlVarian = if (varian == null) teratas.url else gabung(teratas.url, varian)
-                val daftar = if (urlVarian == teratas.url) master else teks(urlVarian)
+                val (daftar, urlVarian) = if (varian == null)
+                    master to basisMaster
+                else teks(gabung(basisMaster, varian))
                 // Segmen pertama ke cache segmen HP, HANYA episode
                 // aktif di Detail (segmenPertama=true dari
                 // LayarDetail; antre Beranda/episode berikut tidak,

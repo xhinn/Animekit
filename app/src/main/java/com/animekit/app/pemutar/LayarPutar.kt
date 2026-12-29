@@ -777,7 +777,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Playlist ter-XOR sumber keenam dibuka lapisan DataSource;
         // calon lain kunci kosong = pabrik apa adanya.
         val pabrikPlaylist = Sumber.pabrikPlaylist(
-            pabrikTransport, c.kunciPlaylist)
+            pabrikTransport, c.kunciPlaylist, c.url)
         // Berkas lokal wajib lewat DefaultDataSource (file://),
         // transport jaringan hanya bisa http.
         val pabrikSumber: androidx.media3.datasource.DataSource.Factory =

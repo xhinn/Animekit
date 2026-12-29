@@ -80,6 +80,12 @@ data class DaftarPutarHls(
     val durasiTotal: Double = 0.0,
     val enkripsiTakDidukung: Boolean = false,
     val rendisiAudio: List<RendisiAudio> = emptyList(),
+    // Init terenkripsi AES-128 (EXT-X-KEY sebelum EXT-X-MAP).
+    val kunciInit: String? = null,
+    val ivInit: ByteArray? = null,
+    // Lebih dari satu init berbeda: tidak bisa digabung jadi
+    // satu berkas fMP4.
+    val initGanda: Boolean = false,
 )
 
 object UraiHls {
@@ -119,6 +125,9 @@ object UraiHls {
         val rendisiAudio = mutableListOf<RendisiAudio>()
         var petaInit: String? = null
         var rentangInit: Pair<Long, Long>? = null
+        var kunciInit: String? = null
+        var ivInit: ByteArray? = null
+        var initGanda = false
         var urutanMedia = 0L
         var durasiBerikut = 0.0
         var rentangBerikut: String? = null
@@ -169,8 +178,19 @@ object UraiHls {
                     urutanMedia = baris.substringAfter(":").trim()
                         .toLongOrNull() ?: 0L
                 baris.startsWith("#EXT-X-MAP:") -> {
-                    atribut(baris, "URI")?.let { petaInit = gabung(basisUrl, it) }
-                    rentangInit = rentangByte(atribut(baris, "BYTERANGE"), 0L)
+                    val urlInit = atribut(baris, "URI")
+                        ?.let { gabung(basisUrl, it) } ?: continue
+                    val rentang = rentangByte(atribut(baris, "BYTERANGE"), 0L)
+                    if (segmen.isNotEmpty() &&
+                        (urlInit != petaInit || rentang != rentangInit))
+                        initGanda = true
+                    if (petaInit == null || segmen.isEmpty()) {
+                        petaInit = urlInit
+                        rentangInit = rentang
+                        kunciInit = kunciUrl
+                        ivInit = iv ?: kunciUrl?.let {
+                            MesinUnduh.ivDariUrutan(urutanMedia) }
+                    }
                 }
                 baris.startsWith("#EXT-X-KEY:") -> {
                     when (atribut(baris, "METHOD")?.uppercase()) {
@@ -225,7 +245,8 @@ object UraiHls {
         }
         return DaftarPutarHls(varianLengkap, segmen, petaInit,
             rentangInit, segmen.sumOf { it.durasi },
-            enkripsiTakDidukung, rendisiAudio)
+            enkripsiTakDidukung, rendisiAudio,
+            kunciInit, ivInit, initGanda)
     }
 
     fun heksKeByte(heks: String): ByteArray? {
@@ -393,7 +414,8 @@ object MesinUnduh {
     private fun ambilByte(http: OkHttpClient, calon: Calon, url: String,
                           rentang: Pair<Long, Long>? = null,
                           onGalatHttp: ((Int?) -> Unit)? = null,
-                          kontrol: (() -> KontrolUnduh)? = null): ByteArray {
+                          kontrol: (() -> KontrolUnduh)? = null,
+                          onUrlAkhir: ((String) -> Unit)? = null): ByteArray {
         var galatTerakhir: Exception? = null
         for (percobaan in 0 until KebijakanCobaLagi.MAKS_PERCOBAAN) {
             var kode: Int? = null
@@ -420,6 +442,7 @@ object MesinUnduh {
                                     "panjang-rentang-tidak-sah")
                         }
                         if (isi.isEmpty()) throw IOException("empty")
+                        onUrlAkhir?.invoke(r.request.url.toString())
                         return isi
                     }
             } catch (e: GalatUnduh) {
@@ -452,9 +475,16 @@ object MesinUnduh {
             galatTerakhir?.message ?: "network")
     }
 
-    private fun ambilTeks(http: OkHttpClient, calon: Calon,
-                          url: String): String =
-        String(ambilByte(http, calon, url), Charsets.UTF_8)
+    /** Ambil lalu urai playlist. Basis URI relatif adalah URL
+     *  SESUDAH alihan, bukan URL yang diminta. */
+    private fun ambilDaftar(http: OkHttpClient, calon: Calon,
+                            url: String): DaftarPutarHls {
+        var basis = url
+        val isi = ambilByte(http, calon, url,
+            onUrlAkhir = { basis = it })
+        return UraiHls.urai(String(isi, Charsets.UTF_8), basis,
+            calon.kunciPlaylist)
+    }
 
     /** Daftar varian + perkiraan ukuran calon ini, untuk dialog. */
     fun probeKualitas(http: OkHttpClient, calon: Calon,
@@ -470,8 +500,7 @@ object MesinUnduh {
             return mapOf(t to UraiHls.perkiraanByte(0,
                 durasiDetik.toDouble(), t))
         }
-        val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
-            calon.url, calon.kunciPlaylist)
+        val master = ambilDaftar(http, calon, calon.url)
         if (master.varian.isEmpty()) {
             // Playlist media langsung tanpa varian: hanya kelas
             // yang dinyatakan calon DAN ada di daftar kualitas
@@ -538,8 +567,7 @@ object MesinUnduh {
                 berkasSebagian, kontrol, onProgres,
                 identitasMp4Tersimpan)
         }
-        val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
-            calon.url, calon.kunciPlaylist)
+        val master = ambilDaftar(http, calon, calon.url)
         val daftar: DaftarPutarHls
         var bandwidth = 0L
         var varianLebar = 0
@@ -575,8 +603,7 @@ object MesinUnduh {
                 if (berkasAudioSebagian == null) throw GalatUnduh(
                     "galat_audio_terpisah")
             }
-            daftar = UraiHls.urai(ambilTeks(http, calon, varian.url),
-                varian.url, calon.kunciPlaylist)
+            daftar = ambilDaftar(http, calon, varian.url)
         } else {
             // Playlist media langsung: kelas harus dinyatakan
             // calon dan tervalidasi. Tinggi 0/kualitas kosong
@@ -594,25 +621,23 @@ object MesinUnduh {
             "galat_enkripsi_video")
         if (daftar.segmen.isEmpty()) throw GalatUnduh(
             "galat_segmen_video_kosong")
+        if (daftar.initGanda) throw GalatUnduh("galat_daftar_putar")
         // Daftar putar audio rendisi terpilih; master audio
         // dipilih varian bandwidth terbesarnya.
         var daftarAudio: DaftarPutarHls? = null
         if (rendisi != null) {
-            var audio = UraiHls.urai(
-                ambilTeks(http, calon, rendisi.url), rendisi.url,
-                calon.kunciPlaylist)
+            var audio = ambilDaftar(http, calon, rendisi.url)
             if (audio.varian.isNotEmpty()) {
                 val vAudio = audio.varian.maxByOrNull { it.bandwidth }
                     ?: audio.varian.first()
                 audioBandwidth = vAudio.bandwidth
-                audio = UraiHls.urai(
-                    ambilTeks(http, calon, vAudio.url), vAudio.url,
-                    calon.kunciPlaylist)
+                audio = ambilDaftar(http, calon, vAudio.url)
             }
             if (audio.enkripsiTakDidukung) throw GalatUnduh(
                 "galat_enkripsi_audio")
             if (audio.segmen.isEmpty()) throw GalatUnduh(
                 "galat_segmen_audio_kosong")
+            if (audio.initGanda) throw GalatUnduh("galat_daftar_putar")
             daftarAudio = audio
         }
         val totalVideo = daftar.segmen.size
@@ -790,9 +815,15 @@ object MesinUnduh {
         }
         FileOutputStream(berkasSebagian, indeks > 0).use { keluar ->
             if (indeks == 0 && daftar.petaInit != null) {
-                val init = ambilByte(http, calon, daftar.petaInit,
+                var init = ambilByte(http, calon, daftar.petaInit,
                     daftar.rentangInit,
                     onGalatHttp = pengendali::catatGalat, kontrol = kontrol)
+                if (daftar.kunciInit != null && daftar.ivInit != null) {
+                    val kunciByte = kunci(daftar.kunciInit)
+                    if (kunciByte.size != 16) throw GalatUnduh(
+                        "galat_enkripsi_video")
+                    init = dekripsiAes128(init, kunciByte, daftar.ivInit)
+                }
                 keluar.write(init)
                 byteSelesai += init.size
                 onSegmen(indeks, total, byteSelesai, init.size.toLong())
