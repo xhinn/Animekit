@@ -297,6 +297,34 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             putar = j to episodeAwal
         }
     }
+    // Siapkan Cuplikan sejak aplikasi dibuka: daftar, gambar, dan
+    // sumber 3 video pertama (gambar saja di jaringan hemat).
+    LaunchedEffect(daftarTampil.isNotEmpty()) {
+        if (daftarTampil.isEmpty()) return@LaunchedEffect
+        val awal = withContext(Dispatchers.Default) { susunCuplikan(daftarTampil) }
+        if (intipTersimpan.isEmpty()) intipTersimpan = awal
+        awal.take(3).forEach { j ->
+            val url = gambarUnggulan(j.banner.ifBlank { j.poster })
+            if (url.isNotBlank()) {
+                val kunci = com.animekit.app.data.GambarHD
+                    .kunciCache(url, j.gambarVersi, 0, 0)
+                ctx.imageLoader.enqueue(ImageRequest.Builder(ctx).data(url)
+                    .diskCacheKey(kunci).memoryCacheKey(kunci).size(720, 720).build())
+            }
+        }
+        if (com.animekit.app.data.HematData.kebijakan(ctx).hemat) return@LaunchedEffect
+        awal.take(3).forEach { j ->
+            com.animekit.app.data.cobaBatal {
+                Sumber.calon(j.id, episodeLanjut(ctx, j),
+                    cadanganId = j.cadanganId, cadanganRute = j.cadanganRute,
+                    bersihTambahan = j.bersihTambahan,
+                    tolakPenyedia = j.tolakPenyedia,
+                    cadanganEpisode = j.cadanganEpisode,
+                    judulTeks = j.judul, donghua = "donghua" in j.baris,
+                    dariPraAmbil = true)
+            }
+        }
+    }
     // Sinkron katalog sampai terbukti berhasil: cache lama
     // tampil seketika sebagai penahan, hasil segar mengganti
     // state Beranda/Cari otomatis begitu tiba (tanpa pindah
@@ -866,6 +894,14 @@ private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
 private var dataTersimpan: DataBeranda? = null
 private var intipTersimpan: List<Judul> = emptyList()
 
+private fun susunCuplikan(daftarMentah: List<Judul>): List<Judul> {
+    val daftar = daftarMentah.filter { !it.sembunyi && it.bisaDitonton }
+    return (daftar.filter { "tren" in it.baris } +
+        daftar.filter { "donghua" in it.baris } +
+        daftar.filter { "populer" in it.baris } + daftar)
+        .tanpaKartuSama().distinctBy { it.id }.take(24)
+}
+
 @Composable
 private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                          onDetail: (Judul) -> Unit,
@@ -1330,8 +1366,6 @@ private fun episodeLanjut(ctx: Context, j: Judul): Int =
 @Composable
 private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
-    val daftar = daftarMentah.filter {
-        !it.sembunyi && it.bisaDitonton }
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
     // utama (kelas ANR yang sama AK-1227-035202).
@@ -1340,10 +1374,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     var isi by remember { mutableStateOf(intipTersimpan) }
     LaunchedEffect(daftarMentah) {
         isi = withContext(Dispatchers.Default) {
-            (daftar.filter { "tren" in it.baris } +
-                daftar.filter { "donghua" in it.baris } +
-                daftar.filter { "populer" in it.baris } + daftar)
-                .tanpaKartuSama().take(24)
+            susunCuplikan(daftarMentah)
         }
         intipTersimpan = isi
     }
@@ -1403,6 +1434,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     // dinyatakan rasio: 30 / (2 x akar(250 x 1)) = 0,949.
     VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
         beyondViewportPageCount = 1,
+        key = { isiTampil.getOrNull(it)?.id ?: (-it - 1) },
         flingBehavior = PagerDefaults.flingBehavior(
             state = status,
             pagerSnapDistance = PagerSnapDistance.atMost(1),
@@ -1580,6 +1612,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     var tampilTombol by remember(j.id) { mutableStateOf(0) }
     var gagal by remember(j.id) { mutableStateOf(false) }
     var ditolak by remember(j.id) { mutableStateOf(setOf<String>()) }
+    // Daftar sumber penuh sudah diterima; ulang = ketuk saat gagal.
+    var lengkap by remember(j.id) { mutableStateOf(false) }
+    var ulang by remember(j.id) { mutableStateOf(0) }
 
     // Calon bersih+selaras pertama yang belum terbukti gagal.
     fun pilih(daftar: List<Calon>): Calon? {
@@ -1649,11 +1684,11 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     // yang sub servernya 502, calon lain punya .vtt sehat).
     // Judul hanya dub bersih tetap diputar + sub Indonesia,
     // bukan kosong (sub belum merata 2026-12-23).
-    LaunchedEffect(j.id, aktif, siap) {
-        if (!siap || calon != null) return@LaunchedEffect
+    LaunchedEffect(j.id, aktif, siap, ulang) {
+        if (!siap || (calon != null && lengkap)) return@LaunchedEffect
         if (!aktif) delay(1_500)
         val ep = episodeLanjut(ctx, j)
-        gagal = false
+        if (calon == null) gagal = false
         // cobaBatal: pencarian yang dibatalkan (geser halaman) tidak
         // boleh lanjut ke bawah lalu dianggap gagal.
         com.animekit.app.data.cobaBatal {
@@ -1663,11 +1698,13 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 tolakPenyedia = j.tolakPenyedia,
                 cadanganEpisode = j.cadanganEpisode,
                 judulTeks = j.judul, donghua = "donghua" in j.baris,
+                paksaSegar = ulang > 0,
                 onPertama = { pertama ->
                     if (semuaCalon.isEmpty()) semuaCalon = pertama
                     if (calon == null) calon = pilih(pertama)
                 })
         }.getOrNull()?.let { semua ->
+            lengkap = true
             semuaCalon = semua
             if (calon == null) calon = pilih(semua)
         }
@@ -1920,7 +1957,17 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         .pointerInput(j.id, aktif) {
             detectTapGestures(
                 onTap = {
-                    if (aktif) {
+                    if (aktif && gagal) {
+                        player.clearMediaItems()
+                        ditolak = emptySet()
+                        semuaCalon = emptyList()
+                        calon = null
+                        lengkap = false
+                        bingkai = false
+                        jedaManual = false
+                        gagal = false
+                        ulang++
+                    } else if (aktif) {
                         jedaManual = !jedaManual
                         if (jedaManual) player.pause() else player.play()
                         tampilTombol++
