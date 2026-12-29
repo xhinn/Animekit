@@ -446,12 +446,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             LayarPutar(putar!!.first, putar!!.second,
                 onKembali = { putar = null; putarLokal = null },
                 onEpisode = { ep ->
-                    // Episode berikut yang sudah diunduh tetap
-                    // offline; yang belum kembali streaming.
-                    putarLokal = com.animekit.app.data.PengelolaUnduhan
-                        .selesaiEpisode(putar!!.first.id, ep,
-                            Simpanan.bahasaAudio(ctx))
-                    putar = putar!!.first to ep
+                    // Panggilan yang telat sesudah pemutar ditutup
+                    // diabaikan, bukan crash.
+                    putar?.let { kini ->
+                        // Episode berikut yang sudah diunduh tetap
+                        // offline; yang belum kembali streaming.
+                        putarLokal = com.animekit.app.data.PengelolaUnduhan
+                            .selesaiEpisode(kini.first.id, ep,
+                                Simpanan.bahasaAudio(ctx))
+                        putar = kini.first to ep
+                    }
                 },
                 unduhanLokal = putarLokal)
         }
@@ -462,7 +466,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 key(detail!!.id) {
                     LayarDetail(detail!!,
                         onKembali = { tutupDetail() },
-                        onPutar = { ep -> putarLokal = null; putar = detail!! to ep },
+                        onPutar = { ep ->
+                            detail?.let { putarLokal = null; putar = it to ep }
+                        },
                         semua = daftarTampil,
                         onPindah = { detail = it })
                 }
