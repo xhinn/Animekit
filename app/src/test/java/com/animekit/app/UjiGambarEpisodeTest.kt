@@ -2,6 +2,8 @@ package com.animekit.app
 
 import com.animekit.app.data.Judul
 import com.animekit.app.data.uraiGambarEpisode
+import com.animekit.app.data.uraiThumbnailStreaming
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -26,6 +28,16 @@ class UjiGambarEpisodeTest {
             mapOf(1 to "https://x/ep1.jpg",
                 5 to "https://x/ep5.jpg"),
             uraiGambarEpisode(o))
+    }
+
+    @Test
+    fun cuplikanAsliStreamingEpisodes() {
+        val a = JSONArray(
+            """[{"title":"Episode 1 - A","thumbnail":"https://x/1.jpg"},
+            {"title":"Episode 2 - B","thumbnail":"https://x/2.jpg"},
+            {"title":"Episode 3 - C","thumbnail":"https://x/2.jpg"}]""")
+        assertEquals(mapOf(1 to "https://x/1.jpg"),
+            uraiThumbnailStreaming(a))
     }
 
     @Test

@@ -85,6 +85,29 @@ object AniList {
             }.getOrElse { null to null }
         }
 
+    private val cacheThumbnail =
+        java.util.concurrent.ConcurrentHashMap<Int, Map<Int, String>>()
+
+    /** Thumbnail cuplikan asli per episode dari metadata
+     *  streamingEpisodes AniList, diambil malas per judul
+     *  saat Detail dibuka (bukan bulk, bukan frame video).
+     *  Gagal/kosong = peta kosong, UI memakai ubin nomor. */
+    suspend fun thumbnailEpisode(id: Int): Map<Int, String> {
+        cacheThumbnail[id]?.let { return it }
+        val hasil = withContext(Dispatchers.IO) {
+            cobaBatal {
+                val media = tanya(
+                    "query(\$i:Int){Media(id:\$i){" +
+                        "streamingEpisodes{title thumbnail}}}",
+                    JSONObject().put("i", id)).getJSONObject("Media")
+                uraiThumbnailStreaming(
+                    media.optJSONArray("streamingEpisodes"))
+            }.getOrNull()
+        } ?: return emptyMap()
+        if (hasil.isNotEmpty()) cacheThumbnail[id] = hasil
+        return hasil
+    }
+
     /** Rentang pembuka saja (kompatibilitas pemanggil lama). */
     suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
         lewati(id, episode, durasiMs).first
@@ -92,3 +115,25 @@ object AniList {
 
 
 
+
+/** Urai streamingEpisodes: nomor dari awal judul
+ *  "Episode 12 - ..." / "12 - ...", thumbnail unik saja.
+ *  URL berulang dibuang supaya tidak seragam palsu. */
+internal fun uraiThumbnailStreaming(a: JSONArray?):
+    Map<Int, String> {
+    if (a == null) return emptyMap()
+    val mentah = LinkedHashMap<Int, String>()
+    for (n in 0 until a.length()) {
+        val o = a.optJSONObject(n) ?: continue
+        val judul = o.optString("title").trim()
+        val url = o.optString("thumbnail").trim()
+        if (url.isBlank()) continue
+        val angka = judul.removePrefix("Episode").trim()
+            .takeWhile { it.isDigit() }.toIntOrNull() ?: continue
+        if (angka > 0 && angka !in mentah) mentah[angka] = url
+    }
+    val hitung = mentah.values.groupingBy {
+        it.substringBefore('?').lowercase() }.eachCount()
+    return mentah.filterValues {
+        (hitung[it.substringBefore('?').lowercase()] ?: 0) == 1 }
+}

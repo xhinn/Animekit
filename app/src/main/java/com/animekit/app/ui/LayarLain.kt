@@ -610,9 +610,7 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(12.dp)).background(KremGelap)
             .clickable { onPutar() }) {
-            Gambar(j.banner.ifBlank { j.poster }, j.judul,
-                Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                cadangan = j.poster)
+            UbinEpisode(j, episode, Modifier.matchParentSize(), 28)
             Box(Modifier.align(Alignment.Center).size(40.dp).clip(CircleShape)
                 .background(Color(0x99000000)), Alignment.Center) {
                 Icon(Icons.Filled.PlayArrow, stringResource(R.string.putar), tint = Putih,

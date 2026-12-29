@@ -208,6 +208,7 @@ import com.animekit.app.data.Sumber
 import com.animekit.app.data.namaBahasaSub
 import com.animekit.app.ui.ChipApp
 import com.animekit.app.ui.Gambar
+import com.animekit.app.ui.UbinEpisode
 import com.animekit.app.ui.Kartu
 import com.animekit.app.ui.KremGelap
 import com.animekit.app.ui.Kuning
@@ -2613,10 +2614,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             if (layarPenuh) 72.dp else 54.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFF121212)), Alignment.Center) {
-                            Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
-                                Modifier.matchParentSize(),
-                                contentScale = ContentScale.Crop,
-                                cadangan = judul.poster)
+                            UbinEpisode(judul, berikut,
+                                Modifier.matchParentSize(), 20)
                             Icon(Icons.Filled.PlayArrow, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.putar_episode_berikut),
                                 tint = Putih,
                                 modifier = Modifier.size(if (layarPenuh) 32.dp else 24.dp))
@@ -3799,9 +3798,8 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                             .clip(bentuk).background(Color(0xFF1C1C1F))
                             .border(if (sedang) 2.dp else 0.dp,
                                 if (sedang) AksenPutar else Color.Transparent, bentuk)) {
-                            Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
-                                Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                                cadangan = judul.poster)
+                            UbinEpisode(judul, ep,
+                                Modifier.matchParentSize(), 24)
                             if (sedang) Box(Modifier.matchParentSize()
                                 .background(Color(0x80000000)), Alignment.Center) {
                                 Icon(Icons.Filled.PlayArrow, null, tint = Putih,

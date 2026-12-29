@@ -224,6 +224,29 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     }
 }
 
+/** Ubin episode seragam di seluruh aplikasi, semua judul
+ *  dan semua daftar episode: thumbnail cuplikan asli bila
+ *  ada, selain itu nomor episode besar di latar sama.
+ *  Banner/poster seri tidak pernah dipakai di sini, jadi
+ *  gagal muat tidak mencampur banner dan poster. */
+@Composable
+fun UbinEpisode(judul: Judul, episode: Int,
+                modifier: Modifier = Modifier,
+                ukuranNomor: Int = 22) {
+    Box(modifier.background(KremGelap),
+        contentAlignment = Alignment.Center) {
+        val gambar = judul.gambarEpisodeAsli(episode)
+        if (gambar.isNotBlank()) {
+            Gambar(gambar, judul.judul, Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop)
+        } else {
+            Text(episode.toString(), color = Putih,
+                fontWeight = FontWeight.Bold,
+                fontSize = ukuranNomor.sp)
+        }
+    }
+}
+
 /** Teks di bawah poster, sama di seluruh aplikasi: judul saja maks 1 baris (tahun/format hanya di halaman Detail). */
 @Composable
 fun TeksKartu(j: Judul) {

@@ -1073,9 +1073,8 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                 .clip(RoundedCornerShape(12.dp)).background(KremGelap)
                                 .clickable { onPutar(j, target.episode) }) {
-                                Gambar(j.banner.ifBlank { j.poster }, j.judul,
-                                    Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                                    cadangan = j.poster)
+                                UbinEpisode(j, target.episode,
+                                    Modifier.matchParentSize(), 28)
                                 Box(Modifier.align(Alignment.Center).size(40.dp)
                                     .clip(CircleShape).background(Color(0x99000000)),
                                     Alignment.Center) {
