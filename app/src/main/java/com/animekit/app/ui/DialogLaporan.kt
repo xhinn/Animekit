@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,12 +54,12 @@ fun DialogLaporan() {
     val daftar = remember(naik, tampil) { LaporanGalat.daftar(ctx) }
     if (!tampil || daftar.isEmpty()) return
     val teksPenuh = LaporanGalat.baca(ctx).orEmpty()
-    AlertDialog(onDismissRequest = {},
-        containerColor = Color(0xFF1C1C1F), titleContentColor = Putih, textContentColor = Putih,
+    LembarDialog(onDismissRequest = {},
         title = {
             Column {
-                Text(stringResource(R.string.laporan_masalah), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.masalah_jumlah, daftar.size), fontSize = 12.sp, color = TintaLembut)
+                Text(stringResource(R.string.laporan_masalah))
+                Text(stringResource(R.string.masalah_jumlah, daftar.size), fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal, color = TintaLembut)
             }
         },
         text = {
@@ -71,19 +70,17 @@ fun DialogLaporan() {
                 daftar.take(5).forEach { KartuLaporan(it); Spacer(Modifier.height(8.dp)) }
                 if (daftar.size > 5) Text(stringResource(R.string.laporan_lainnya, daftar.size - 5),
                     fontSize = 11.sp, color = TintaLembut)
+                TextButton(onClick = { salin(ctx, teksPenuh) }) {
+                    Text(stringResource(R.string.salin), color = Putih, fontWeight = FontWeight.Bold) }
             }
         },
         confirmButton = {
-            Row {
-                TextButton(onClick = { salin(ctx, teksPenuh) }) {
-                    Text(stringResource(R.string.salin), color = Kuning, fontWeight = FontWeight.SemiBold) }
-                TextButton(onClick = { bagikan(ctx, teksPenuh) }) {
-                    Text(stringResource(R.string.bagikan), color = Kuning, fontWeight = FontWeight.SemiBold) }
-            }
+            TextButton(onClick = { bagikan(ctx, teksPenuh) }) {
+                Text(stringResource(R.string.bagikan)) }
         },
         dismissButton = {
             TextButton(onClick = { LaporanGalat.hapus(ctx); tampil = false }) {
-                Text(stringResource(R.string.tutup), color = Putih) }
+                Text(stringResource(R.string.tutup)) }
         })
 }
 

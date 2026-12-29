@@ -2120,7 +2120,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onTutup = { panel = false },
                 modifier = m)
     }
-    val pipAktif = remember { Simpanan.pengaturan(ctx, "pip") }
+    val pipAktif = remember { Simpanan.pengaturan(ctx, "pip", false) }
     val pip = modePip(pipAktif && ingin && !gagal)
     // Menu dan dialog tidak boleh ikut masuk jendela kecil.
     LaunchedEffect(pip) {
@@ -2667,7 +2667,7 @@ private fun DialogLaporPutar(onTutup: () -> Unit, onPilih: (String) -> Unit) {
         confirmButton = {
             androidx.compose.material3.TextButton(onTutup) {
                 Text(androidx.compose.ui.res.stringResource(
-                    com.animekit.app.R.string.batal), color = TintaLembut)
+                    com.animekit.app.R.string.batal))
             }
         })
 }

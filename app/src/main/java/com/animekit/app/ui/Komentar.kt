@@ -431,10 +431,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     }
     if (mintaMasuk && profil == null) LembarDialog(
         onDismissRequest = { mintaMasuk = false },
-        title = { Text(stringResource(R.string.komentar_dialog_judul),
-            fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-        text = { Text(stringResource(R.string.komentar_dialog_masuk),
-            fontSize = 14.sp, lineHeight = 21.sp) },
+        title = { Text(stringResource(R.string.komentar_dialog_judul)) },
+        text = { Text(stringResource(R.string.komentar_dialog_masuk)) },
         confirmButton = {
             TextButton(onClick = {
                 mintaMasuk = false

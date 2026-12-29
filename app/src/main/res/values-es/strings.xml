@@ -428,4 +428,5 @@
     <string name="notif_selesai">Descarga completa</string>
     <string name="notif_selesai_isi">Episodio %1$d descargado</string>
     <string name="inggris_diganti">El inglés no está disponible, descargado con audio en japonés</string>
+    <string name="pilih">Elegir</string>
 </resources>

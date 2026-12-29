@@ -1,31 +1,31 @@
 package com.animekit.app.ui
 
-import android.view.Gravity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 
-private val KartuLembar = Color(0xFF1C1C1E)
+private val KartuLembar = Color(0xFF121212)
+private val TepiLembar = Color(0xFF262626)
+private val TombolKedua = Color(0xFF262626)
+private val TombolBahaya = Color(0xFFD93A3F)
 
-/** Pengganti AlertDialog, gaya sama dengan lembar keluar akun:
- *  kartu melayang di bawah, tombol batal di kartu terpisah. */
+/** Pengganti AlertDialog: satu kartu di tengah, teks rata kiri,
+ *  tombol sejajar. Aksi utama putih, aksi menghapus merah. */
 @Composable
 fun LembarDialog(
     onDismissRequest: () -> Unit,
@@ -33,41 +33,52 @@ fun LembarDialog(
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
+    bahaya: Boolean = false,
 ) {
     Dialog(onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val jendela = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { jendela?.setGravity(Gravity.BOTTOM) }
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp)).background(KartuLembar),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    val dasar = LocalTextStyle.current.copy(textAlign = TextAlign.Center)
-                    CompositionLocalProvider(LocalTextStyle provides
-                        dasar.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold)) {
-                        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp),
-                            contentAlignment = Alignment.Center) { title() }
-                    }
-                    CompositionLocalProvider(LocalTextStyle provides
-                        dasar.copy(fontSize = 13.sp)) {
-                        Box(Modifier.weight(1f, fill = false).fillMaxWidth().padding(16.dp),
-                            contentAlignment = Alignment.Center) { text() }
-                    }
-                }
-                // Dengan tombol batal, aksi utama menyatu di kartu isi.
-                if (dismissButton != null) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF333333)))
-                    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        propagateMinConstraints = true) { confirmButton() }
-                }
+        Column(Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
+            .widthIn(max = 360.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp)).background(KartuLembar)
+            .border(1.dp, TepiLembar, RoundedCornerShape(16.dp))
+            .padding(16.dp)) {
+            val dasar = LocalTextStyle.current
+            CompositionLocalProvider(
+                LocalContentColor provides Color.White,
+                LocalTextStyle provides dasar.copy(fontSize = 16.sp,
+                    lineHeight = 24.sp, fontWeight = FontWeight.Bold)) {
+                title()
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(20.dp)).background(KartuLembar),
-                propagateMinConstraints = true) {
-                (dismissButton ?: confirmButton)()
+            CompositionLocalProvider(
+                LocalContentColor provides Color(0xFFABABAB),
+                LocalTextStyle provides dasar.copy(fontSize = 14.sp,
+                    lineHeight = 21.sp)) {
+                Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { text() }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (dismissButton != null) TombolLembar(
+                    TombolKedua, Color.White, Modifier.weight(1f), dismissButton)
+                TombolLembar(if (bahaya) TombolBahaya else Color.White,
+                    if (bahaya) Color.White else Color.Black,
+                    Modifier.weight(1f), confirmButton)
             }
         }
+    }
+}
+
+/** Latar tombol; warna teks TextButton mengikuti [isi]. */
+@Composable
+private fun TombolLembar(latar: Color, isi: Color, modifier: Modifier,
+                         tombol: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = isi),
+        typography = MaterialTheme.typography.copy(
+            labelLarge = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 12.sp, fontWeight = FontWeight.Bold))) {
+        Box(modifier.height(36.dp)
+            .clip(CircleShape).background(latar),
+            propagateMinConstraints = true) { tombol() }
     }
 }

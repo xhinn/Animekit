@@ -1,5 +1,8 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.offset
@@ -352,48 +355,36 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 }
 
 
-/**
- * Lembar pilihan dari bawah (Urutan): sudut besar, gagang geser,
- * pilihan aktif diberi latar + centang.
- */
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
+/** Dialog pilihan (Urutan): pilihan aktif diberi latar + centang. */
 @Composable
 fun LembarPilihan(judul: String, pilihan: List<String>, terpilih: String,
                   onPilih: (String) -> Unit, onTutup: () -> Unit) {
-    val keadaan = androidx.compose.material3.rememberModalBottomSheetState(
-        skipPartiallyExpanded = true)
-    val lingkup = androidx.compose.runtime.rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onTutup, sheetState = keadaan,
-        containerColor = Color(0xFF000000), contentColor = Putih,
-        scrimColor = Color.Transparent,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text(judul, color = Putih, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 12.dp, bottom = 12.dp))
-            pilihan.forEach { p ->
-                val on = p == terpilih
-                Row(Modifier.fillMaxWidth().height(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) Color(0xFF1F1F1F) else Color.Transparent)
-                    .clickable {
-                        // Turun dulu dengan animasi, baru terapkan pilihan.
-                        lingkup.launch { keadaan.hide() }.invokeOnCompletion {
-                            onPilih(p); onTutup()
-                        }
+    LembarDialog(
+        onDismissRequest = onTutup,
+        title = { Text(judul) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                pilihan.forEach { p ->
+                    val on = p == terpilih
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Color(0xFF262626) else Color.Transparent)
+                        .clickable { onPilih(p); onTutup() }
+                        .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(p, Modifier.weight(1f), color = Putih, fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold)
+                        if (on) Icon(Icons.Filled.Check, null, tint = Putih,
+                            modifier = Modifier.size(16.dp))
                     }
-                    .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(p, Modifier.weight(1f), color = if (on) Putih else Color(0xFFBDBDBD),
-                        fontSize = 15.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                    if (on) Icon(Icons.Filled.Check, null, tint = Kuning,
-                        modifier = Modifier.size(20.dp))
                 }
-                Spacer(Modifier.height(4.dp))
             }
-        }
-    }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onTutup) {
+                Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.batal))
+            }
+        })
 }
 
 

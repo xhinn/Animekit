@@ -662,51 +662,39 @@ private fun aksiMasukGoogle(
     return sibuk to aksi
 }
 
-/** Lembar aksi melayang untuk konfirmasi keluar akun. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/** Konfirmasi keluar akun. */
 @Composable
 private fun LembarKeluar(nama: String, email: String, foto: String,
                          onTutup: () -> Unit, onKeluar: () -> Unit) {
-    val kartu = Color(0xFF1C1C1E)
-    androidx.compose.material3.ModalBottomSheet(
+    val judul = stringResource(R.string.keluar_akun_judul)
+    LembarDialog(
         onDismissRequest = onTutup,
-        containerColor = Color.Transparent,
-        dragHandle = null,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(kartu)) {
-                Row(Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
-                        contentAlignment = Alignment.Center) {
-                        Text(nama.take(1).uppercase(), color = Putih, fontWeight = FontWeight.Bold)
-                        if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
-                            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(nama.ifBlank { stringResource(R.string.akun_google) }, color = Putih,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        title = { Text(judul) },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
+                    contentAlignment = Alignment.Center) {
+                    Text(nama.take(1).uppercase(), color = Putih, fontWeight = FontWeight.Bold)
+                    if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF333333)))
-                Text(stringResource(R.string.keluar_akun_judul).trimEnd('?', '？', '؟'),
-                    color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onKeluar).padding(16.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(nama.ifBlank { stringResource(R.string.akun_google) }, color = Putih,
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.batal), color = Putih, fontWeight = FontWeight.Bold,
-                fontSize = 14.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(kartu).clickable(role = Role.Button, onClick = onTutup)
-                    .padding(16.dp))
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onKeluar) { Text(judul.trimEnd('?', '？', '؟')) }
+        },
+        dismissButton = {
+            TextButton(onTutup) { Text(stringResource(R.string.batal)) }
+        },
+        bahaya = true)
 }
 
 @Composable
@@ -853,7 +841,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
 @Composable
 private fun LayarPutarAkun(onKembali: () -> Unit) {
     val ctx = LocalContext.current
-    var pip by remember { mutableStateOf(Simpanan.pengaturan(ctx, "pip")) }
+    var pip by remember { mutableStateOf(Simpanan.pengaturan(ctx, "pip", false)) }
     var otomatis by remember { mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
     var lewati by remember { mutableStateOf(Simpanan.pengaturan(ctx, "lewati", false)) }
     var batasWifi by remember {

@@ -104,8 +104,9 @@ fun LayarUnduhan(daftar: List<Judul>,
                 TextButton({
                     PengelolaUnduhan.hapus(ctx, item.kunci)
                     hapusItem = null
-                }) { Text(androidx.compose.ui.res.stringResource(R.string.hapus), color = Color(0xFFFF6B6B)) }
+                }) { Text(androidx.compose.ui.res.stringResource(R.string.hapus)) }
             },
+            bahaya = true,
             dismissButton = {
                 TextButton({ hapusItem = null }) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
             })
@@ -387,10 +388,9 @@ fun BarisFolderUnduhan() {
                 Text(nama, color = TintaLembut, fontSize = 12.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        androidx.compose.material3.Icon(
-            androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            null, tint = Color(0xFFABABAB),
-            modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        Text(androidx.compose.ui.res.stringResource(R.string.pilih),
+            color = Putih, fontSize = 14.sp,
+            modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -431,6 +431,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     if (!folderDipilih) return
     var memuat by remember { mutableStateOf(true) }
     var galat by remember { mutableStateOf("") }
+    var ulang by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // kualitas tersedia per audio: "ja"/"en" -> kualitas -> byte.
     var tersedia by remember {
         mutableStateOf<Map<String, Map<Int, Long>>>(emptyMap()) }
@@ -449,7 +450,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val izinNotif = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { }
 
-    LaunchedEffect(judul.id, episodeList) {
+    LaunchedEffect(judul.id, episodeList, ulang) {
         memuat = true; galat = ""
         val ep = episodeList.firstOrNull() ?: judul.episodePertama
         val calon = withTimeoutOrNull(60_000) {
@@ -578,8 +579,15 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
             } else Text(masalah, color = Putih, fontSize = 13.sp)
         },
         confirmButton = {
+            // Gagal: aksi utama mengulang pemeriksaan, Batal di sebelahnya.
+            if (memuat) TextButton(onTutup) {
+                Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
+            else TextButton({ memuat = true; ulang++ }) {
+                Text(androidx.compose.ui.res.stringResource(R.string.coba_lagi)) }
+        },
+        dismissButton = if (memuat) null else { {
             TextButton(onTutup) { Text(androidx.compose.ui.res.stringResource(R.string.batal)) }
-        })
+        } })
 }
 
 @Composable
