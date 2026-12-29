@@ -138,22 +138,22 @@ class LayananUnduhan : Service() {
                            daftar: List<ItemUnduhan>): Notification {
         val antre = daftar.count { it.status == StatusUnduhan.ANTRE }
         val persen = (item.progres * 100).toInt()
+        // Satu baris pendek; jumlah antrean di teks kecil kepala.
         val rincian = buildString {
             append(getString(R.string.notif_episode_kualitas, item.episode, item.kualitas))
-            if (item.status == StatusUnduhan.TUNGGU_WIFI)
-                append(" · " + getString(R.string.notif_menunggu_wifi))
-            else if (item.status == StatusUnduhan.ANTRE)
-                append(" · " + getString(R.string.notif_antre))
-            else if (item.status == StatusUnduhan.JEDA)
-                append(" · " + getString(R.string.notif_jeda) + " · $persen%")
-            else {
-                append(" · $persen%")
-                if (item.kecepatanBps > 0)
-                    append(" · ${formatUkuran(item.kecepatanBps)}/s")
-                val sisa = formatSisaWaktu(this@LayananUnduhan, item.sisaDetik)
-                if (sisa.isNotEmpty()) append(" · $sisa")
+            when (item.status) {
+                StatusUnduhan.TUNGGU_WIFI ->
+                    append(" · " + getString(R.string.notif_menunggu_wifi))
+                StatusUnduhan.ANTRE ->
+                    append(" · " + getString(R.string.notif_antre))
+                StatusUnduhan.JEDA ->
+                    append(" · " + getString(R.string.dijeda) + " $persen%")
+                else -> {
+                    append(" · $persen%")
+                    val sisa = formatSisaWaktu(this@LayananUnduhan, item.sisaDetik)
+                    if (sisa.isNotEmpty()) append(" · $sisa")
+                }
             }
-            if (antre > 0) append(" · " + getString(R.string.notif_antre_jumlah, antre))
         }
         val buka = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java)
@@ -164,11 +164,15 @@ class LayananUnduhan : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(item.judul)
             .setContentText(rincian)
+            .setSubText(if (antre > 0)
+                getString(R.string.notif_antre_jumlah, antre) else null)
             .setContentIntent(buka)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // Saat dijeda bar tetap di posisinya, tidak berputar.
             .setProgress(100, persen,
-                item.status != StatusUnduhan.JALAN)
+                item.status == StatusUnduhan.ANTRE ||
+                    item.status == StatusUnduhan.TUNGGU_WIFI)
         if (item.status == StatusUnduhan.JEDA) {
             pembangun.addAction(0, getString(R.string.lanjut),
                 maksudAksi("lanjut", item.kunci))

@@ -22,7 +22,6 @@
     <string name="unduh_episode">Descargar episodio %1$d</string>
     <string name="unduh_banyak_episode">Descargar %1$d episodios</string>
     <string name="memeriksa_kualitas">Comprobando calidad…</string>
-    <string name="menyiapkan_unduhan">Preparando la descarga…</string>
     <string name="kualitas">Calidad</string>
     <string name="perkiraan">aprox. %1$s</string>
     <string name="per_episode">por episodio</string>
@@ -275,8 +274,8 @@
     <string name="kanal_unduhan_ket">Progreso de descarga de episodios</string>
     <string name="menyiapkan_unduhan">Preparando la descarga…</string>
     <string name="notif_episode_kualitas">Episodio %1$d · %2$dp</string>
-    <string name="notif_menunggu_wifi">esperando Wi-Fi</string>
-    <string name="notif_antre">en cola</string>
+    <string name="notif_menunggu_wifi">Esperando Wi-Fi</string>
+    <string name="notif_antre">En cola</string>
     <string name="notif_jeda">pausado · %1$d%%</string>
     <string name="notif_antre_jumlah">%1$d en cola</string>
     <string name="kanal_episode_baru">Episodios nuevos</string>

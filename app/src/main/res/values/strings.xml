@@ -23,7 +23,6 @@
     <string name="unduh_episode">Unduh Episode %1$d</string>
     <string name="unduh_banyak_episode">Unduh %1$d Episode</string>
     <string name="memeriksa_kualitas">Memeriksa kualitas…</string>
-    <string name="menyiapkan_unduhan">Menyiapkan unduhan…</string>
     <string name="kualitas">Kualitas</string>
     <string name="perkiraan">perkiraan %1$s</string>
     <string name="per_episode">per episode</string>
@@ -276,8 +275,8 @@
     <string name="kanal_unduhan_ket">Kemajuan unduhan episode</string>
     <string name="menyiapkan_unduhan">Menyiapkan unduhan</string>
     <string name="notif_episode_kualitas">Episode %1$d · %2$dp</string>
-    <string name="notif_menunggu_wifi">menunggu Wi-Fi</string>
-    <string name="notif_antre">antre</string>
+    <string name="notif_menunggu_wifi">Menunggu Wi-Fi</string>
+    <string name="notif_antre">Antre</string>
     <string name="notif_jeda">jeda · %1$d%%</string>
     <string name="notif_antre_jumlah">%1$d antre</string>
     <string name="kanal_episode_baru">Episode baru</string>

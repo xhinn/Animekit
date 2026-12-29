@@ -22,7 +22,6 @@
     <string name="unduh_episode">تنزيل الحلقة %1$d</string>
     <string name="unduh_banyak_episode">تنزيل %1$d حلقات</string>
     <string name="memeriksa_kualitas">جارٍ فحص الجودة…</string>
-    <string name="menyiapkan_unduhan">جارٍ تجهيز التنزيل…</string>
     <string name="kualitas">الجودة</string>
     <string name="perkiraan">نحو %1$s</string>
     <string name="per_episode">لكل حلقة</string>

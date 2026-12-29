@@ -1432,7 +1432,12 @@ object PengelolaUnduhan {
                 kontrol = { kontrol(ctx, kunci) },
                 onProgres = { p ->
                     ubah(ctx, kunci, paksaSimpan = false) {
-                        it.copy(indeksSegmen = p.indeksVideo,
+                        it.copy(
+                            // Jeda lalu cepat Lanjut saat persiapan:
+                            // status kembali Mengunduh.
+                            status = if (it.status == StatusUnduhan.ANTRE)
+                                StatusUnduhan.JALAN else it.status,
+                            indeksSegmen = p.indeksVideo,
                             totalSegmen = p.totalVideo,
                             indeksAudio = p.indeksAudio,
                             totalAudio = p.totalAudio,

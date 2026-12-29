@@ -22,7 +22,6 @@
     <string name="unduh_episode">第%1$d話をダウンロード</string>
     <string name="unduh_banyak_episode">%1$d話をダウンロード</string>
     <string name="memeriksa_kualitas">画質を確認中…</string>
-    <string name="menyiapkan_unduhan">ダウンロードを準備中…</string>
     <string name="kualitas">画質</string>
     <string name="perkiraan">約 %1$s</string>
     <string name="per_episode">1話あたり</string>

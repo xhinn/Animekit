@@ -22,7 +22,6 @@
     <string name="unduh_episode">下载第 %1$d 集</string>
     <string name="unduh_banyak_episode">下载 %1$d 集</string>
     <string name="memeriksa_kualitas">正在检查画质…</string>
-    <string name="menyiapkan_unduhan">正在准备下载…</string>
     <string name="kualitas">画质</string>
     <string name="perkiraan">约 %1$s</string>
     <string name="per_episode">每集</string>
