@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -1002,7 +1004,20 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             item(key = "judul:$judul") { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
                 Spacer(Modifier.height(12.dp)) }
             item(key = "baris:$judul") {
-                LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
+                // Katalog segar mengubah urutan: tahan posisi baris,
+                // jangan ikut kartu lama yang pindah (poster mental).
+                val keadaan = rememberLazyListState()
+                remember(isi) {
+                    Snapshot.withoutReadObservation {
+                        if (!keadaan.isScrollInProgress)
+                            keadaan.requestScrollToItem(
+                                keadaan.firstVisibleItemIndex,
+                                keadaan.firstVisibleItemScrollOffset)
+                    }
+                    isi
+                }
+                LazyRow(state = keadaan,
+                    contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(
                         if (peringkat) 16.dp else 8.dp)) {
                     itemsIndexed(isi, key = { _, j -> j.id }) { i, j ->
