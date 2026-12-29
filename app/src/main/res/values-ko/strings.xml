@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">%1$d화 다운로드 완료</string>
     <string name="inggris_diganti">영어를 사용할 수 없어 일본어 오디오로 다운로드했습니다</string>
     <string name="pilih">선택</string>
+    <string name="layar_pas">맞춤</string>
+    <string name="layar_penuhi">채우기</string>
+    <string name="layar_regang">늘리기</string>
+    <string name="galat_sub_tidak_tersedia">자막 %1$s은(는) 이 에피소드에서 사용할 수 없습니다</string>
+    <string name="galat_durasi_hasil">결과 길이 %1$s초가 에피소드 %2$s초와 일치하지 않습니다</string>
 </resources>

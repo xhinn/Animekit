@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">エピソード%1$dをダウンロードしました</string>
     <string name="inggris_diganti">英語を利用できないため、日本語音声でダウンロードしました</string>
     <string name="pilih">選択</string>
+    <string name="layar_pas">フィット</string>
+    <string name="layar_penuhi">フィル</string>
+    <string name="layar_regang">ストレッチ</string>
+    <string name="galat_sub_tidak_tersedia">字幕 %1$s はこのエピソードでは利用できません</string>
+    <string name="galat_durasi_hasil">結果の長さ %1$s 秒がエピソードの %2$s 秒と一致しません</string>
 </resources>

@@ -914,10 +914,11 @@ class UjiUnduhanTest {
         val item = ItemUnduhan(id = 1, episode = 1,
             judul = "Black Clover Season 2", kualitas = 480,
             audio = "ja", subPilihan = "id+en",
+            subBahasa = listOf("id", "en"),
             kualitasAktual = 480, lebarAktual = 854,
             tinggiAktual = 480, audioAktual = "AAC 2ch")
         assertEquals(
-            "Black Clover Season 2 Episode 1 480p Jepang Sub ID+EN.mp4",
+            "Black Clover Season 2 Episode 1 480p Audio JA Sub ID+EN.mp4",
             com.animekit.app.data.PengelolaUnduhan
                 .namaHasilUnduhan(item))
         val pulih = ItemUnduhan.dariJson(item.keJson())

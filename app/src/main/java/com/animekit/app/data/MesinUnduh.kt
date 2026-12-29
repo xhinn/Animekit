@@ -340,6 +340,9 @@ data class ProgresMesin(
     val byteAudio: Long = 0,
     val sidikVideo: String = "",
     val sidikAudio: String = "",
+    // Identitas MP4 langsung; progres tidak boleh
+    // mengosongkannya (resume beridentitas).
+    val identitasMp4: IdentitasMp4 = IdentitasMp4(),
 )
 
 data class HasilMesin(
@@ -353,6 +356,7 @@ data class HasilMesin(
     val adaAudioTerpisah: Boolean = false,
     val sidikVideo: String = "",
     val sidikAudio: String = "",
+    val identitasMp4: IdentitasMp4 = IdentitasMp4(),
 )
 
 object MesinUnduh {
@@ -478,6 +482,9 @@ object MesinUnduh {
                 master.durasiTotal.ifZero(durasiDetik.toDouble()), t))
         }
         return master.varian
+            // Codec terbukti tidak bisa dimux MP4 ditolak di
+            // probe awal, bukan sesudah unduh penuh.
+            .filter { !codecVideoTakBisaMux(it.codecs) }
             .filter { it.kelasKualitas in listOf(480, 720, 1080) }
             .groupBy { it.kelasKualitas }
             .mapValues { (kelas, daftar) ->
@@ -518,24 +525,36 @@ object MesinUnduh {
                       byteVideoTersimpan: Long = 0,
                       byteAudioTersimpan: Long = 0,
                       sidikVideoTersimpan: String = "",
-                      sidikAudioTersimpan: String = ""): HasilMesin {
+                      sidikAudioTersimpan: String = "",
+                      identitasMp4Tersimpan: IdentitasMp4 =
+                          IdentitasMp4()): HasilMesin {
         if (calon.url.contains(".mp4")) {
             if (calon.tinggi != kualitas ||
                     calon.kualitas != listOf(kualitas))
                 throw GalatUnduh("galat_kualitas_tidak_tersedia", kualitas)
-            return unduhBerkasLangsung(http, calon, berkasSebagian,
-                kontrol, onProgres)
+            return unduhBerkasLangsung(http, calon, kualitas,
+                berkasSebagian, kontrol, onProgres,
+                identitasMp4Tersimpan)
         }
         val master = UraiHls.urai(ambilTeks(http, calon, calon.url),
             calon.url, calon.kunciPlaylist)
         val daftar: DaftarPutarHls
         var bandwidth = 0L
+        var varianLebar = 0
+        var varianTinggi = 0
+        var varianCodecs = ""
+        var audioBandwidth = 0L
         var rendisi: RendisiAudio? = null
         if (master.varian.isNotEmpty()) {
             val varian = UraiHls.pilihVarian(master.varian, kualitas,
                 calon.tinggi)
                 ?: throw GalatUnduh("galat_kualitas_tidak_tersedia", kualitas)
             bandwidth = varian.bandwidth
+            varianLebar = varian.lebar
+            varianTinggi = varian.tinggi
+            varianCodecs = varian.codecs
+            if (codecVideoTakBisaMux(varian.codecs))
+                throw GalatUnduh("galat_codec_video", varian.codecs)
             if (varian.audioGrup != null && !varian.audioTerpisah) {
                 // Grup audio dinyatakan tetapi rendisinya tidak
                 // ada URI-nya. Hanya boleh lanjut bila CODECS
@@ -583,6 +602,7 @@ object MesinUnduh {
             if (audio.varian.isNotEmpty()) {
                 val vAudio = audio.varian.maxByOrNull { it.bandwidth }
                     ?: audio.varian.first()
+                audioBandwidth = vAudio.bandwidth
                 audio = UraiHls.urai(
                     ambilTeks(http, calon, vAudio.url), vAudio.url,
                     calon.kunciPlaylist)
@@ -597,9 +617,15 @@ object MesinUnduh {
         val totalAudio = daftarAudio?.segmen?.size ?: 0
         // Sidik susunan segmen calon segar ini: bukti resume
         // hanya sah untuk susunan yang sama persis.
-        val sidikVideo = sidikDaftarPutar(daftar, bandwidth)
+        val sidikVideo = sidikDaftarPutar(daftar, bandwidth,
+            lebar = varianLebar, tinggi = varianTinggi,
+            codecs = varianCodecs,
+            audioBahasa = rendisi?.bahasa ?: bahasaAudio,
+            audioBandwidth = audioBandwidth)
         val sidikAudio = daftarAudio?.let {
-            sidikDaftarPutar(it, 0L) } ?: ""
+            sidikDaftarPutar(it, audioBandwidth,
+                audioBahasa = rendisi?.bahasa ?: bahasaAudio,
+                audioBandwidth = audioBandwidth) } ?: ""
         var indeksVideo = mulaiIndeks
         var indeksAudio = mulaiIndeksAudio
         // Byte awal dari catatan resume, bukan nol: laporan
@@ -845,85 +871,209 @@ object MesinUnduh {
         return cipher.doFinal(isi)
     }
 
-    /** Berkas MP4 langsung: lanjut memakai Range dari byte terakhir. */
+    /**
+     * Berkas MP4 langsung: resume beridentitas (total +
+     * ETag/Last-Modified + sidik calon + kualitas), 206 wajib
+     * Content-Range cocok, galat sementara 429/5xx/putus
+     * dicoba lagi KebijakanCobaLagi dari byte terakhir.
+     * Identitas berubah = buang sebagian, mulai nol sekali.
+     */
     private suspend fun unduhBerkasLangsung(
-        http: OkHttpClient, calon: Calon, berkasSebagian: File,
+        http: OkHttpClient, calon: Calon, kualitas: Int,
+        berkasSebagian: File,
         kontrol: () -> KontrolUnduh,
         onProgres: (ProgresMesin) -> Unit,
+        identitasTersimpan: IdentitasMp4,
     ): HasilMesin {
         berkasSebagian.parentFile?.mkdirs()
-        var sudah = if (berkasSebagian.exists())
-            berkasSebagian.length() else 0L
-        val req = permintaan(calon, calon.url, mulaiDari = sudah)
-        val mulaiWaktu = System.currentTimeMillis()
-        var byteSesi = 0L
-        http.newCall(req).execute().use { r ->
-            if (r.code == 403 || r.code == 404 || r.code == 410)
-                throw GalatUnduh("galat_tautan_kedaluwarsa", r.code)
-            if (r.code == 416 && sudah > 0) {
-                // Range di luar berkas: hanya sah bila berkas
-                // sebagian memang sudah utuh persis totalnya.
-                val total416 = (r.header("Content-Range") ?: "")
-                    .substringAfter("/").toLongOrNull()
-                if (total416 != null && total416 == sudah)
-                    return HasilMesin("mp4", 100, sudah, 0.0)
-                throw GalatUnduh("galat_lanjut_tidak_didukung")
-            }
-            if (!r.isSuccessful) throw GalatUnduh(
-                "galat_video_gagal_http", r.code)
-            if (sudah > 0 && r.code == 206) {
-                // Sambungan hanya sah bila gudang benar mulai
-                // dari byte terakhir kita, bukan dari tempat lain.
-                val mulai206 = Regex("""bytes\s+(\d+)-""")
-                    .find(r.header("Content-Range") ?: "")
-                    ?.groupValues?.get(1)?.toLongOrNull()
-                if (mulai206 != null && mulai206 != sudah)
-                    throw GalatUnduh("galat_lanjut_tidak_didukung")
-            }
-            if (sudah > 0 && r.code == 200) {
-                // Gudang mengabaikan Range: mulai dari nol jujur.
+        val sidikCalon = listOf(calon.penyedia, calon.server,
+            kualitas.toString(), calon.dub.toString())
+            .joinToString("|")
+        var identitas = identitasTersimpan.copy(
+            sidikCalon = identitasTersimpan.sidikCalon
+                .ifBlank { sidikCalon },
+            kualitas = if (identitasTersimpan.kualitas > 0)
+                identitasTersimpan.kualitas else kualitas)
+        var sudahMulaiNol = false
+        var galatTerakhir: Exception? = null
+        for (percobaan in 0 until KebijakanCobaLagi.MAKS_PERCOBAAN) {
+            var sudah = if (berkasSebagian.exists())
+                berkasSebagian.length() else 0L
+            // Identitas tersimpan beda calon/kualitas: sebagian
+            // lama bukan berkas ini, buang sebelum meminta.
+            if (sudah > 0 && !sudahMulaiNol &&
+                keputusanRangeMp4(sudah, 206,
+                    "bytes $sudah-${sudah + 1}/" +
+                        maxOf(identitas.total, sudah + 2),
+                    identitas,
+                    IdentitasMp4(sidikCalon = sidikCalon,
+                        kualitas = kualitas)) ==
+                    KeputusanRangeMp4.MULAI_NOL &&
+                (identitas.sidikCalon != sidikCalon ||
+                    identitas.kualitas != kualitas)) {
+                berkasSebagian.delete()
                 sudah = 0
+                sudahMulaiNol = true
+                identitas = IdentitasMp4(sidikCalon = sidikCalon,
+                    kualitas = kualitas)
             }
-            val totalByte = when {
-                r.code == 206 -> {
-                    val rentang = r.header("Content-Range") ?: ""
-                    rentang.substringAfter("/").toLongOrNull()
-                        ?: (sudah + (r.body?.contentLength() ?: 0L))
-                }
-                else -> r.body?.contentLength()?.takeIf { it > 0 } ?: 0L
-            }
-            val sumber = r.body?.byteStream()
-                ?: throw GalatUnduh("galat_isi_video_kosong")
-            FileOutputStream(berkasSebagian, sudah > 0).use { keluar ->
-                val buf = ByteArray(128 * 1024)
-                while (true) {
-                    coroutineContext.ensureActive()
-                    when (kontrol()) {
-                        KontrolUnduh.JEDA -> throw JedaUnduh()
-                        KontrolUnduh.JEDA_WIFI -> throw JedaUnduh(true)
-                        KontrolUnduh.BATAL -> throw BatalUnduh()
-                        KontrolUnduh.LANJUT -> Unit
+            var kode: Int? = null
+            var retryAfter: Long? = null
+            try {
+                val req = permintaan(calon, calon.url,
+                    mulaiDari = sudah)
+                val mulaiWaktu = System.currentTimeMillis()
+                var byteSesi = 0L
+                http.newCall(req).execute().use { r ->
+                    kode = r.code
+                    if (r.code == 403 || r.code == 404 ||
+                        r.code == 410)
+                        throw GalatUnduh(
+                            "galat_tautan_kedaluwarsa", r.code)
+                    val totalHeader = when (r.code) {
+                        206, 416 -> (r.header("Content-Range")
+                            ?: "").substringAfter("/")
+                            .trim().toLongOrNull() ?: 0L
+                        else -> r.body?.contentLength()
+                            ?.takeIf { it > 0 } ?: 0L
                     }
-                    val n = sumber.read(buf)
-                    if (n == -1) break
-                    keluar.write(buf, 0, n)
-                    sudah += n
-                    byteSesi += n
-                    val detik = (System.currentTimeMillis() -
-                        mulaiWaktu).coerceAtLeast(1) / 1000.0
-                    val kecepatan = (byteSesi / detik).toLong()
-                    onProgres(ProgresMesin(
-                        if (totalByte > 0)
-                            (sudah * 100 / totalByte).toInt() else 0,
-                        100, sudah, totalByte, kecepatan,
-                        if (kecepatan > 0 && totalByte > sudah)
-                            (totalByte - sudah) / kecepatan else 0L))
+                    val identitasBaru = IdentitasMp4(
+                        total = totalHeader,
+                        etag = r.header("ETag") ?: "",
+                        lastModified = r.header("Last-Modified")
+                            ?: "",
+                        sidikCalon = sidikCalon,
+                        kualitas = kualitas)
+                    if (sudah > 0) {
+                        when (keputusanRangeMp4(sudah, r.code,
+                            r.header("Content-Range"),
+                            identitas, identitasBaru)) {
+                            KeputusanRangeMp4.SELESAI ->
+                                return HasilMesin("mp4", 100,
+                                    sudah, 0.0,
+                                    identitasMp4 = identitas
+                                        .copy(total = sudah))
+                            KeputusanRangeMp4.MULAI_NOL -> {
+                                if (sudahMulaiNol)
+                                    throw GalatUnduh(
+                                        "galat_lanjut_tidak_didukung")
+                                // Buang sebagian dan ulangi dari
+                                // nol dalam percobaan yang sama
+                                // lewat galat sementara khusus.
+                                berkasSebagian.delete()
+                                sudahMulaiNol = true
+                                identitas = identitasBaru
+                                throw IOException("mulai-nol")
+                            }
+                            KeputusanRangeMp4.LANJUT -> Unit
+                        }
+                    }
+                    if (!r.isSuccessful) {
+                        retryAfter = KebijakanCobaLagi
+                            .retryAfterDetik(
+                                r.header("Retry-After"))
+                        throw IOException("HTTP ${r.code}")
+                    }
+                    // Identitas segar dicatat; field kosong dari
+                    // gudang tidak mengosongkan yang tersimpan.
+                    identitas = IdentitasMp4(
+                        total = totalHeader.takeIf { it > 0 }
+                            ?: identitas.total,
+                        etag = identitasBaru.etag
+                            .ifBlank { identitas.etag },
+                        lastModified = identitasBaru.lastModified
+                            .ifBlank { identitas.lastModified },
+                        sidikCalon = sidikCalon,
+                        kualitas = kualitas)
+                    val totalByte = identitas.total
+                    val sumber = r.body?.byteStream()
+                        ?: throw GalatUnduh("galat_isi_video_kosong")
+                    FileOutputStream(berkasSebagian,
+                        sudah > 0).use { keluar ->
+                        val buf = ByteArray(128 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            when (kontrol()) {
+                                KontrolUnduh.JEDA ->
+                                    throw JedaUnduh()
+                                KontrolUnduh.JEDA_WIFI ->
+                                    throw JedaUnduh(true)
+                                KontrolUnduh.BATAL ->
+                                    throw BatalUnduh()
+                                KontrolUnduh.LANJUT -> Unit
+                            }
+                            val n = sumber.read(buf)
+                            if (n == -1) break
+                            keluar.write(buf, 0, n)
+                            sudah += n
+                            byteSesi += n
+                            val detik = (System
+                                .currentTimeMillis() -
+                                mulaiWaktu).coerceAtLeast(1) /
+                                1000.0
+                            val kecepatan =
+                                (byteSesi / detik).toLong()
+                            onProgres(ProgresMesin(
+                                if (totalByte > 0)
+                                    (sudah * 100 / totalByte)
+                                        .toInt() else 0,
+                                100, sudah, totalByte, kecepatan,
+                                if (kecepatan > 0 &&
+                                    totalByte > sudah)
+                                    (totalByte - sudah) /
+                                        kecepatan else 0L,
+                                indeksVideo =
+                                    if (totalByte > 0)
+                                        (sudah * 100 / totalByte)
+                                            .toInt() else 0,
+                                totalVideo = 100,
+                                byteVideo = sudah,
+                                identitasMp4 = identitas))
+                        }
+                    }
+                    if (totalByte > 0 && sudah < totalByte)
+                        throw IOException("terputus")
+                    return HasilMesin("mp4", 100, sudah, 0.0,
+                        identitasMp4 = identitas.copy(
+                            total = if (totalByte > 0) totalByte
+                                else sudah))
+                }
+            } catch (e: GalatUnduh) {
+                throw e
+            } catch (e: JedaUnduh) {
+                throw e
+            } catch (e: BatalUnduh) {
+                throw e
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                galatTerakhir = e
+                val mulaiNol = e.message == "mulai-nol"
+                val terakhir = percobaan ==
+                    KebijakanCobaLagi.MAKS_PERCOBAAN - 1
+                if (!mulaiNol && (terakhir ||
+                        !KebijakanCobaLagi.sementara(kode)))
+                    break
+                if (!mulaiNol) {
+                    var sisaTidur = KebijakanCobaLagi.jedaMs(
+                        kode, percobaan, retryAfter)
+                    while (sisaTidur > 0) {
+                        when (kontrol()) {
+                            KontrolUnduh.JEDA -> throw JedaUnduh()
+                            KontrolUnduh.JEDA_WIFI ->
+                                throw JedaUnduh(true)
+                            KontrolUnduh.BATAL ->
+                                throw BatalUnduh()
+                            else -> Unit
+                        }
+                        val potong = minOf(sisaTidur, 250L)
+                        Thread.sleep(potong)
+                        sisaTidur -= potong
+                    }
                 }
             }
-            if (totalByte > 0 && sudah < totalByte) throw GalatUnduh(
-                "galat_unduhan_terputus")
-            return HasilMesin("mp4", 100, sudah, 0.0)
         }
+        throw GalatUnduh("galat_segmen",
+            galatTerakhir?.message ?: "network")
     }
 
     /**

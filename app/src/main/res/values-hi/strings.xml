@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">एपिसोड %1$d डाउनलोड हो गया</string>
     <string name="inggris_diganti">अंग्रेज़ी उपलब्ध नहीं है, जापानी ऑडियो के साथ डाउनलोड किया गया</string>
     <string name="pilih">चुनें</string>
+    <string name="layar_pas">फ़िट</string>
+    <string name="layar_penuhi">भरें</string>
+    <string name="layar_regang">खींचें</string>
+    <string name="galat_sub_tidak_tersedia">इस एपिसोड के लिए उपशीर्षक %1$s उपलब्ध नहीं है</string>
+    <string name="galat_durasi_hasil">परिणाम अवधि %1$s सेकंड एपिसोड के %2$s सेकंड से मेल नहीं खाती</string>
 </resources>

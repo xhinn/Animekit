@@ -430,4 +430,9 @@
     <string name="notif_selesai_isi">Episode %1$d selesai diunduh</string>
     <string name="inggris_diganti">Inggris tidak tersedia, diunduh dengan audio Jepang</string>
     <string name="pilih">Pilih</string>
+    <string name="layar_pas">Pas</string>
+    <string name="layar_penuhi">Penuhi</string>
+    <string name="layar_regang">Regang</string>
+    <string name="galat_sub_tidak_tersedia">Subtitel %1$s tidak tersedia untuk episode ini</string>
+    <string name="galat_durasi_hasil">Durasi hasil %1$s detik tidak sesuai episode %2$s detik</string>
 </resources>

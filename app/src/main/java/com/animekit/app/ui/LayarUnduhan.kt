@@ -406,7 +406,8 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
                        onTutup: () -> Unit,
                        onSelesai: (String) -> Unit,
                        audioTonton: String? = null,
-                       subTonton: String? = null) {
+                       subTonton: String? = null,
+                       kualitasTonton: Int? = null) {
     val ctx = LocalContext.current
     // Tombol Unduh langsung membuka pemilih lokasi; batal = tidak jadi unduh.
     var folderDipilih by rememberSaveable { mutableStateOf(false) }
@@ -421,11 +422,20 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (!pemilihDibuka) {
             pemilihDibuka = true
-            val awal = Simpanan.folderUnduhanUri(ctx)
-            // HP tanpa pemilih folder: lanjut ke dialog dengan folder bawaan.
-            runCatching {
-                pemilihAwal.launch(if (awal.isBlank()) null else Uri.parse(awal))
-            }.onFailure { folderDipilih = true }
+            // Folder sudah dipilih dan izin hidup: dialog
+            // tidak membuka pemilih lagi. Izin hilang:
+            // pilihan kembali folder aplikasi, tanpa pemilih.
+            PengelolaUnduhan.bersihkanFolderHilang(ctx)
+            if (PengelolaUnduhan.folderPilihan(ctx) != null ||
+                Simpanan.folderUnduhanUri(ctx).isNotBlank()) {
+                folderDipilih = true
+            } else {
+                // Belum pernah memilih: pemilih sekali.
+                // HP tanpa pemilih: folder bawaan aplikasi.
+                runCatching {
+                    pemilihAwal.launch(null)
+                }.onFailure { folderDipilih = true }
+            }
         }
     }
     if (!folderDipilih) return
@@ -437,8 +447,13 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
         mutableStateOf<Map<String, Map<Int, Long>>>(emptyMap()) }
     var subTersedia by remember { mutableStateOf<List<String>>(emptyList()) }
     // 0 = Otomatis (bawaan).
+    // Pilihan awal ikut kualitas/mode yang sedang ditonton
+    // dari pemutar; simpanan global tidak ditimpa.
+    val kualitasAwal = remember {
+        kualitasTonton?.takeIf { it in listOf(480, 720, 1080) }
+            ?: Simpanan.kualitasUnduhan(ctx) }
     var pilihanKualitas by remember {
-        mutableIntStateOf(Simpanan.kualitasUnduhan(ctx)) }
+        mutableIntStateOf(kualitasAwal) }
     var kualitasDiketuk by remember { mutableStateOf(false) }
     val audioDiminta = remember { audioTonton ?: Simpanan.bahasaAudio(ctx) }
     var audio by remember { mutableStateOf(audioDiminta) }
@@ -512,8 +527,11 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val ruangCukup = perkiraanTotal <= 0 ||
         ruang > perkiraanTotal + 50L * 1024 * 1024
     val bisaUnduh = !memuat && galat.isEmpty() &&
-        kualitas in kualitasAudio && ruangCukup
+        kualitas in kualitasAudio && ruangCukup &&
+        subHilang.isEmpty()
     val subIkut = MesinUnduh.bahasaSubUnduhanPilihan(
+        pilihanSub, subTersedia)
+    val subHilang = com.animekit.app.data.subWajibHilang(
         pilihanSub, subTersedia)
     val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
     val subEnAda = "en" in subTersedia
@@ -522,6 +540,9 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val masalah = when {
         memuat -> ""
         galat.isNotEmpty() -> galat
+        subHilang.isNotEmpty() -> ctx.getString(
+            R.string.galat_sub_tidak_tersedia,
+            subHilang.joinToString("+").uppercase())
         kualitas !in kualitasAudio -> ctx.getString(R.string.sumber_belum_ditemukan)
         !ruangCukup -> ctx.getString(R.string.ruang_tidak_cukup)
         else -> ""
@@ -532,7 +553,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
             izinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         // Kualitas bawaan tidak ada di judul ini: beri tahu penggantinya.
-        val bawaan = Simpanan.kualitasUnduhan(ctx)
+        val bawaan = kualitasAwal
         val catatan = if (bawaan != 0 && bawaan != kualitas)
             "${bawaan}p → ${kualitas}p. " else ""
         val catatanAudio = if (audio != audioDiminta)

@@ -461,10 +461,17 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(riwayat, key = { it.first.id }) { (p, j) ->
-                        KartuMendatar(j, j.episodeLayak(p.episode),
+                        // Riwayat tetap memuat tamat terakhir;
+                        // klik lanjut ke target, atau putar
+                        // ulang episode terakhir bila tamat.
+                        val epRiwayat = com.animekit.app.data
+                            .targetLanjut(j, p)?.episode
+                            ?: j.episodeLayakAtauNull(p.episode)
+                            ?: p.episode
+                        KartuMendatar(j, epRiwayat,
                             if (p.durasi > 0) (p.posisi.toFloat() / p.durasi)
                                 .coerceIn(0f, 1f) else 0f,
-                            onPutar = { onPutar(j, j.episodeLayak(p.episode)) },
+                            onPutar = { onPutar(j, epRiwayat) },
                             onDetail = { onDetail(j) })
                     }
                 }

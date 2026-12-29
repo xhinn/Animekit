@@ -416,7 +416,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     // Episode berikut yang sudah diunduh tetap
                     // offline; yang belum kembali streaming.
                     putarLokal = com.animekit.app.data.PengelolaUnduhan
-                        .selesaiEpisode(putar!!.first.id, ep)
+                        .selesaiEpisode(putar!!.first.id, ep,
+                            Simpanan.bahasaAudio(ctx))
                     putar = putar!!.first to ep
                 },
                 unduhanLokal = putarLokal)
@@ -686,7 +687,10 @@ internal fun susunBeranda(
     }
     // Unggulan hanya banner resolusi tinggi; poster kecil tidak dipaksa
     // jadi hero buram. Cadangan poster hanya bila tak ada banner sama sekali.
-    val calonUnggulan = tren.ifEmpty { populer }.ifEmpty { daftar }
+    // Hero hanya judul terbukti bisa ditonton.
+    val calonUnggulan = tren.filter { it.bisaDitonton }
+        .ifEmpty { populer.filter { it.bisaDitonton } }
+        .ifEmpty { daftar.filter { it.bisaDitonton } }
     // Banner katalog yang isinya poster cadangan ("/img/poster/")
     // tidak boleh jadi hero: poster 372px dipaksa selebar layar
     // pasti buram. Hanya banner asli; poster hanya bila tak ada.
@@ -911,10 +915,18 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         val maksPra = com.animekit.app.data.HematData
             .kebijakan(ctx).maksPraVideo
         lanjut.take(2).forEach { p ->
-            daftar.firstOrNull { it.id == p.id }?.let { tambah(it, it.episodeLayak(p.episode)) }
+            daftar.firstOrNull { it.id == p.id }?.let { j ->
+                com.animekit.app.data.targetLanjut(j, p)
+                    ?.let { tambah(j, it.episode) }
+            }
         }
         if (maksPra > 2) unggulan.take(3)
-            .forEach { tambah(it, it.episodePertama) }
+            .filter { it.bisaDitonton }
+            .forEach { j ->
+                val p = lanjut.firstOrNull { it.id == j.id }
+                com.animekit.app.data.targetLanjut(j, p)
+                    ?.let { tambah(j, it.episode) }
+            }
         Sumber.praAmbilAntre(ctx, sasaran.take(maksPra))
     }
     // Susunan pertama belum jadi: kerangka, bukan "Lanjut
@@ -923,18 +935,26 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     LazyColumn(Modifier.fillMaxSize().background(Hitam),
         contentPadding = PaddingValues(bottom = ruangBawah())) {
         item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar, onNotifikasi) }
-        if (lanjut.isNotEmpty()) {
+        // Rail hanya target lanjut sah: tamat terakhir dan
+        // daftar episode kosong keluar rail (tetap Riwayat).
+        val lanjutTampil = lanjut.mapNotNull { p ->
+            val j = daftar.firstOrNull { it.id == p.id }
+                ?: return@mapNotNull null
+            val target = com.animekit.app.data
+                .targetLanjut(j, p) ?: return@mapNotNull null
+            Triple(p, j, target)
+        }
+        if (lanjutTampil.isNotEmpty()) {
             item(key = "lanjut-judul") { Spacer(Modifier.height(12.dp)); JudulBagian(tLanjut)
                 Spacer(Modifier.height(12.dp)) }
             item(key = "lanjut") {
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(lanjut, key = { it.id }) { p ->
-                        val j = daftar.firstOrNull { it.id == p.id }
-                        if (j != null) Column(Modifier.width(196.dp)) {
+                    items(lanjutTampil, key = { it.first.id }) { (p, j, target) ->
+                        Column(Modifier.width(196.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                 .clip(RoundedCornerShape(12.dp)).background(KremGelap)
-                                .clickable { onPutar(j, j.episodeLayak(p.episode)) }) {
+                                .clickable { onPutar(j, target.episode) }) {
                                 Gambar(j.banner.ifBlank { j.poster }, j.judul,
                                     Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                                     cadangan = j.poster)
@@ -944,8 +964,9 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                                     Icon(Icons.Filled.PlayArrow, tPutar, tint = Putih,
                                         modifier = Modifier.size(24.dp))
                                 }
-                                val fraksi = if (p.durasi > 0)
-                                    (p.posisi.toFloat() / p.durasi).coerceIn(0f, 1f) else 0f
+                                val fraksi = if (target.episode == p.episode &&
+                                    p.durasi > 0)
+                                    (target.posisi.toFloat() / p.durasi).coerceIn(0f, 1f) else 0f
                                 Box(Modifier.align(Alignment.BottomStart)
                                     .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
                                     .fillMaxWidth().height(4.dp)
@@ -959,10 +980,10 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)
-                                    .clickable { onPutar(j, j.episodeLayak(p.episode)) }) {
+                                    .clickable { onPutar(j, target.episode) }) {
                                     Text(j.judul, color = Putih, fontSize = 13.sp,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(labelEpisode(ctx, j.judul, j.episodeLayak(p.episode)), color = Putih,
+                                    Text(labelEpisode(ctx, j.judul, target.episode), color = Putih,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Icon(Icons.Filled.Info, tDetail, tint = Putih,
@@ -1149,10 +1170,13 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             }
             Spacer(Modifier.height(16.dp))
             val prog = lanjut.firstOrNull { it.id == sekarang.id }
+            val targetHero = com.animekit.app.data
+                .targetLanjut(sekarang, prog)
             Row(Modifier.width(116.dp).height(36.dp).clip(CircleShape) // tombol hero REA 116x40
                 .background(Putih).clickable {
-                    onPutar(sekarang, sekarang.episodeLayak(
-                        prog?.episode ?: sekarang.episodePertama)) },
+                    if (targetHero != null)
+                        onPutar(sekarang, targetHero.episode)
+                    else onDetail(sekarang) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
@@ -1199,7 +1223,11 @@ private fun LayarGagalMuat(onUlang: () -> Unit) {
 }
 
 private fun episodeLanjut(ctx: Context, j: Judul): Int =
-    j.episodeLayak(Simpanan.progresJudul(ctx, j.id)?.episode ?: j.episodePertama)
+    com.animekit.app.data.targetLanjut(
+        j, Simpanan.progresJudul(ctx, j.id))?.episode
+        ?: j.episodeLayak(
+            Simpanan.progresJudul(ctx, j.id)?.episode
+                ?: j.episodePertama)
 
 // Cuplikan ukuran REA Laftel 1.30.0 (bedah-laftel/cuplikan-CATATAN.md):
 // latar poster buram 10, judul 20 di atas video kotak 1:1 di tengah,
@@ -1210,7 +1238,8 @@ private fun episodeLanjut(ctx: Context, j: Judul): Int =
 @Composable
 private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
-    val daftar = daftarMentah.filter { !it.sembunyi }
+    val daftar = daftarMentah.filter {
+        !it.sembunyi && it.bisaDitonton }
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
     // utama (kelas ANR yang sama AK-1227-035202).
@@ -1245,7 +1274,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
             for (n in (i + 2)..(i + 5)) {
                 val j = isi.getOrNull(n) ?: continue
                 runCatching {
-                    Sumber.calon(j.id, j.episodePertama,
+                    Sumber.calon(j.id, episodeLanjut(ctx, j),
                         cadanganId = j.cadanganId,
                         cadanganRute = j.cadanganRute,
                         bersihTambahan = j.bersihTambahan,
@@ -1340,7 +1369,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                             j.genre.take(2).forEach { g ->
                                 LencanaCuplikan(labelGenre(ctx, g))
                             }
-                            Text(stringResource(R.string.ep_nomor, j.episodePertama), color = Putih,
+                            Text(stringResource(R.string.ep_nomor, episodeLanjut(ctx, j)), color = Putih,
                                 fontSize = 10.sp, lineHeight = 15.sp)
                         }
                         LaunchedEffect(j.id) {
@@ -1524,7 +1553,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
     LaunchedEffect(j.id, aktif, siap) {
         if (!siap || calon != null) return@LaunchedEffect
         if (!aktif) delay(1_500)
-        val ep = j.episodePertama
+        val ep = episodeLanjut(ctx, j)
         gagal = false
         // cobaBatal: pencarian yang dibatalkan (geser halaman) tidak
         // boleh lanjut ke bawah lalu dianggap gagal.

@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">第 %1$d 集已下载</string>
     <string name="inggris_diganti">英语不可用，已使用日语音频下载</string>
     <string name="pilih">选择</string>
+    <string name="layar_pas">适应</string>
+    <string name="layar_penuhi">填充</string>
+    <string name="layar_regang">拉伸</string>
+    <string name="galat_sub_tidak_tersedia">本集没有 %1$s 字幕</string>
+    <string name="galat_durasi_hasil">结果时长 %1$s 秒与本集 %2$s 秒不一致</string>
 </resources>

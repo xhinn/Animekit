@@ -148,6 +148,11 @@ data class Judul(
     fun episodeLayak(ep: Int): Int =
         if (ep in episodeTampil) ep
         else episodeTampil.firstOrNull { it > ep } ?: episodePertama
+
+    /** Seperti [episodeLayak], tetapi daftar kosong = null:
+     *  tidak mengarang episode 1 untuk judul belum tayang. */
+    fun episodeLayakAtauNull(ep: Int): Int? =
+        if (episodeTampil.isEmpty()) null else episodeLayak(ep)
 }
 
 data class SubBerkas(val lang: String, val url: String)

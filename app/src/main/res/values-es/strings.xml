@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">Episodio %1$d descargado</string>
     <string name="inggris_diganti">El inglés no está disponible, descargado con audio en japonés</string>
     <string name="pilih">Elegir</string>
+    <string name="layar_pas">Ajustar</string>
+    <string name="layar_penuhi">Rellenar</string>
+    <string name="layar_regang">Estirar</string>
+    <string name="galat_sub_tidak_tersedia">El subtítulo %1$s no está disponible para este episodio</string>
+    <string name="galat_durasi_hasil">La duración del resultado de %1$s segundos no coincide con el episodio de %2$s segundos</string>
 </resources>

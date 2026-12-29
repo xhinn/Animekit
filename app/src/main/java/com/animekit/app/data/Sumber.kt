@@ -52,6 +52,46 @@ import javax.crypto.SecretKey
  * Nama sumber dan host tidak pernah tampil ke penonton.
  */
 object Sumber {
+    // Kontrak server: kode sumber generik s1-s4 menggantikan
+    // nama lama di field provider/source yang sama. APK
+    // menerima kode s1-s4 DAN nama lama; pemetaan di bawah
+    // hanya internal (keluarga gudang, urutan pintu, pintu
+    // cepat, daftar putih persisten). Nilai yang diterima
+    // disimpan apa adanya di Calon.penyedia supaya skor
+    // laporan putar/unduhan mengirim kode itu kembali persis.
+    // Nama sumber tidak pernah tampil ke penonton.
+    internal fun kodeInternal(penyedia: String): String =
+        when (penyedia.trim().lowercase()) {
+            "s1" -> "megaplay"
+            "s2" -> "vidtube"
+            "s3" -> "zokoanime"
+            "s4" -> "strmcx"
+            else -> penyedia.trim().lowercase()
+        }
+
+    /** Kode generik untuk tampilan debug; nama lama tidak
+     *  pernah tampil, kode s1-s4 tampil apa adanya. */
+    internal fun kodeTampil(penyedia: String): String =
+        when (penyedia.trim().lowercase()) {
+            "s1", "s2", "s3", "s4" -> penyedia.trim().lowercase()
+            "megaplay" -> "s1"
+            "vidtube" -> "s2"
+            "zokoanime" -> "s3"
+            "strmcx" -> "s4"
+            else -> "s?"
+        }
+
+    /** Penyedia ditolak per judul: cocok kode generik maupun
+     *  nama lama, dua arah. */
+    internal fun penyediaDitolak(penyedia: String,
+                                 tolak: List<String>): Boolean {
+        val kode = kodeInternal(penyedia)
+        return tolak.any {
+            it.trim().lowercase() == penyedia.trim().lowercase() ||
+                kodeInternal(it) == kode
+        }
+    }
+
     // Dua pintu cepat gudang sama: vidtube terukur lebih cepat
     // (median hangat 174 ms) daripada megaplay (245 ms).
     private val PINTU_CEPAT = setOf("vidtube", "megaplay")
@@ -62,10 +102,11 @@ object Sumber {
     // Menghitungnya dua sumber membuat macet vidtube pindah ke
     // megaplay dengan masalah gudang yang sama (tangkapan layar
     // pengguna 2026-12-17 17:35, berlaku semua judul).
-    fun keluarga(penyedia: String): String = when (penyedia) {
-        in PINTU_CEPAT -> "pintu-cepat" // MegaPlay/VidTube gudang sama
-        else -> penyedia
-    }
+    fun keluarga(penyedia: String): String =
+        when (val kode = kodeInternal(penyedia)) {
+            in PINTU_CEPAT -> "pintu-cepat"
+            else -> kode
+        }
 
     /**
      * Indeks calon pertama dari keluarga gudang BERBEDA sesudah
@@ -76,11 +117,15 @@ object Sumber {
      */
     fun indeksBedaKeluarga(calon: List<Calon>, mulai: Int,
                            penyediaGagal: String?,
+                           dubKini: Boolean = false,
                            kualitasCocok: (Calon) -> Boolean): Int? {
         val keluargaGagal = penyediaGagal?.let { keluarga(it) }
         fun cocok(i: Int, wajibSelaras: Boolean): Boolean {
             val c = calon[i]
-            return !c.dub && keluarga(c.penyedia) != keluargaGagal &&
+            // Ganti calon tidak mengganti audio diam-diam:
+            // keluarga beda wajib keluarga audio yang sama.
+            return c.dub == dubKini &&
+                keluarga(c.penyedia) != keluargaGagal &&
                 (!wajibSelaras || c.selaras) && kualitasCocok(c)
         }
         return (mulai until calon.size).firstOrNull { cocok(it, true) }
@@ -99,13 +144,14 @@ object Sumber {
     private fun urutanPintu(penyedia: String): Int {
         val ms = latensiPenyedia(penyedia)
         if (ms > 0) return (ms / 100).toInt().coerceAtMost(500)
-        return when (penyedia) {
+        return when (kodeInternal(penyedia)) {
             "vidtube" -> 2
             "megaplay" -> 3
             "anixo" -> 4
-            "strmcx" -> 5
-            "kuroko" -> 6
-            "animepapa" -> 7
+            "zokoanime" -> 5
+            "strmcx" -> 6
+            "kuroko" -> 7
+            "animepapa" -> 8
             else -> 50
         }
     }
@@ -142,7 +188,7 @@ object Sumber {
      *  memakai daftar tetap. Keluarga gudang tetap vidtube+megaplay. */
     private fun pintuCepat(penyedia: String): Boolean {
         val ms = latensiPenyedia(penyedia)
-        return if (ms > 0) ms <= 1000 else penyedia in PINTU_CEPAT
+        return if (ms > 0) ms <= 1000 else kodeInternal(penyedia) in PINTU_CEPAT
     }
 
     private fun catatLatensiHasil(hasil: List<Calon>, ms: Long) {
@@ -240,7 +286,7 @@ object Sumber {
             audioJpn = o.optBoolean("audioJpn"),
             kunciPlaylist = o.optString("kunciPlaylist"))
             .takeIf { it.url.isNotBlank() && it.bersih && it.selaras && !it.dub &&
-                it.penyedia in setOf("megaplay", "vidtube", "strmcx") }
+                kodeInternal(it.penyedia) in setOf("megaplay", "vidtube", "strmcx", "zokoanime") }
     }.getOrNull()
 
     private fun simpanPersisten(kunci: String, daftar: List<Calon>) {
@@ -923,8 +969,13 @@ object Sumber {
         val mentah = mutableListOf<Calon>()
         for (i in 0 until arr.length()) {
             val c = arr.optJSONObject(i) ?: continue
-            val penyedia = c.optString("provider").trim().lowercase()
-            if (penyedia.isBlank() || penyedia in tolakPenyedia)
+            // Field provider lama atau source generik s1-s4:
+            // terima dua-duanya, simpan apa adanya untuk skor.
+            val penyedia = c.optString("provider")
+                .ifBlank { c.optString("source") }
+                .trim().lowercase()
+            if (penyedia.isBlank() ||
+                penyediaDitolak(penyedia, tolakPenyedia))
                 continue
             // Calon hardsub/tersangka (bersih=false) hanya cadangan
             // terakhir bila tidak ada calon bersih Jepang ber-sub

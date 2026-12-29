@@ -101,6 +101,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.FitScreen
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
@@ -191,6 +194,14 @@ import com.animekit.app.data.batalBisa
 import com.animekit.app.data.cobaBatal
 import com.animekit.app.data.Progres
 import com.animekit.app.data.Simpanan
+import com.animekit.app.data.ModeLayarVideo
+import com.animekit.app.data.modeLayarBerikut
+import com.animekit.app.data.tamatProgres
+import com.animekit.app.data.posisiUntukCalon
+import com.animekit.app.data.perluSiapkanUlang
+import com.animekit.app.data.keputusanSimpanPosisi
+import com.animekit.app.data.KeputusanSimpanPosisi
+import com.animekit.app.data.batalBerikutSesudahSeek
 import com.animekit.app.data.HematData
 import com.animekit.app.data.LaporPutar
 import com.animekit.app.data.Sumber
@@ -277,9 +288,9 @@ internal fun kebijakanGalatPutar(): LoadErrorHandlingPolicy =
         }
     }
 
-/** Sisa di bawah 30 detik dianggap selesai: putar lagi dari awal. */
+/** Tamat: sisa <30 detik DAN >=90% durasi. */
 internal fun tamat(posisi: Long, durasi: Long): Boolean =
-    durasi > 0 && durasi - posisi < 30_000
+    tamatProgres(posisi, durasi)
 
 private fun tanpaJaringan(ctx: Context): Boolean =
     ctx.getSystemService(android.net.ConnectivityManager::class.java)
@@ -411,7 +422,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         if (sensor.canDetectOrientation()) sensor.enable()
         onDispose { sensor.disable() }
     }
-    var kecepatan by remember { mutableStateOf(1f) }
+    var kecepatan by remember { mutableStateOf(Simpanan.kecepatanPutar(ctx)) }
     var otomatisBerikut by remember {
         mutableStateOf(Simpanan.pengaturan(ctx, "otomatis")) }
     val detikGanda = remember { Simpanan.detikKetukGanda(ctx) }
@@ -439,9 +450,19 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
         }
     }
-    // Cubit pola REA: membesar = cover (penuh), mengecil = contain (pas).
-    // Bukan zoom bebas. Reset tiap episode (key episode di LayarPutar).
-    var videoPenuh by remember { mutableStateOf(false) }
+    // Pelebaran layar: Pas -> Penuhi -> Regang, pilihan
+    // diingat persisten. Cubit membesar = Penuhi, mengecil
+    // = Pas. Nama mode tampil sebentar di tengah tiap ganti.
+    var modeLayar by remember {
+        mutableStateOf(Simpanan.modeLayarVideo(ctx)) }
+    var labelModeKunci by remember { mutableStateOf(0) }
+    var labelModeTampil by remember { mutableStateOf(false) }
+    fun gantiModeLayar(mode: ModeLayarVideo) {
+        modeLayar = mode
+        Simpanan.ubahModeLayarVideo(ctx, mode)
+        labelModeKunci++
+        labelModeTampil = true
+    }
     // Animasi seek ketuk ganda pola REA: arah + akumulasi detik.
     var seekArah by remember { mutableStateOf(0) }
     var seekTotal by remember { mutableStateOf(0) }
@@ -644,6 +665,42 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
     val siklus = (ctx.cariActivity() as? ComponentActivity)?.lifecycle
 
+    /**
+     * Simpan posisi PERSIS kini dari player (bukan state
+     * loop 500ms yang bisa basi): dipanggil saat jeda,
+     * seek selesai, ON_STOP, dan dispose. Posisi 0 =
+     * reset progres episode ini.
+     */
+    fun simpanPosisiKini(posisiOverride: Long? = null) {
+        val adaMedia = player.mediaItemCount > 0
+        val posKini = (posisiOverride
+            ?: if (adaMedia) player.currentPosition else posisi)
+            .coerceAtLeast(0)
+        val durKini = if (player.duration > 0) player.duration
+            else durasi
+        when (keputusanSimpanPosisi(adaMedia, posKini)) {
+            KeputusanSimpanPosisi.SIMPAN -> {
+                posisi = posKini
+                if (durKini > 0) durasi = durKini
+                Simpanan.simpanProgres(ctx, Progres(
+                    judul.id, episode, posKini, durKini,
+                    judul.judul, judul.poster))
+                unduhanLokal?.let {
+                    PengelolaUnduhan.catatPosisi(
+                        ctx, it.kunci, posKini) }
+            }
+            KeputusanSimpanPosisi.RESET -> {
+                posisi = 0
+                Simpanan.resetProgresEpisode(
+                    ctx, judul.id, episode)
+                unduhanLokal?.let {
+                    PengelolaUnduhan.catatPosisi(
+                        ctx, it.kunci, 0) }
+            }
+            KeputusanSimpanPosisi.LEWATI -> Unit
+        }
+    }
+
     fun siapkan(c: Calon, posisiAwal: Long) {
       try {
         com.animekit.app.data.LaporanGalat.jejak("siapkan penyedia=${c.penyedia} selaras=${c.selaras} " +
@@ -722,7 +779,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Pilihan kualitas tampil sejak awal dari varian master calon
         // (validasi), digabung trek pemutar begitu terbaca. Pilihan
         // manual penonton dipertahankan saat ganti calon/sub.
-        kualitasAda = Kualitas.lebur(calon.ifEmpty { listOf(c) })
+        kualitasAda = Kualitas.lebur(calon.ifEmpty { listOf(c) }, c.dub)
         // Label kualitas sejak prepare: manual = ember terpilih
         // atau terdekat nyata calon ini; Otomatis = perkiraan
         // mulai aman 720p/terdekat sampai trek ABR terbaca.
@@ -794,6 +851,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
         player.playWhenReady = mauMain
         ingin = mauMain
+        player.setPlaybackSpeed(kecepatan)
         player.setMediaSource(sumberPutar, posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
         player.prepare()
@@ -834,7 +892,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     var galatJaringanLokal = false
     fun gantiCalon(berikutnya: Int, blacklist: Boolean = true,
-                   lompatKeluarga: Boolean = blacklist) {
+                   lompatKeluarga: Boolean = blacklist,
+                   gantiAudio: Boolean = false) {
         if (blacklist && !galatJaringanLokal) calon.getOrNull(indeks)?.let { c ->
             runCatching { java.net.URI(c.url).host }.getOrNull()
                 ?.let { hostMati = hostMati + it
@@ -854,14 +913,29 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // vidtube macet tidak boleh pindah ke megaplay (gudang
         // sama) selama ada keluarga lain bersub selaras; megaplay
         // hanya jalan terakhir bila keluarga lain tidak ada.
+        // Audio kini dipertahankan kecuali penonton sendiri
+        // mengganti audio (gantiAudio).
+        val dubKini = if (gantiAudio)
+            calon.getOrNull(berikutnya)?.dub ?: pilihanDub
+        else calon.getOrNull(indeks)?.dub ?: pilihanDub
         val bedaPenyedia = if (lompatKeluarga && berikutnya < calon.size)
-            Sumber.indeksBedaKeluarga(calon, berikutnya, penyediaGagal) {
+            Sumber.indeksBedaKeluarga(calon, berikutnya,
+                penyediaGagal, dubKini) {
                 kualitasPilih == 0 || Kualitas.punya(it, kualitasPilih) }
             else null
-        val tujuan = bedaPenyedia ?: if (kualitasPilih > 0 && berikutnya < calon.size &&
+        val tujuan = bedaPenyedia ?: if (berikutnya < calon.size &&
+            calon[berikutnya].dub != dubKini)
+            // Tujuan berikutnya beda audio: cari se-audio
+            // sesudahnya, tidak diam-diam ganti dub/sub.
+            (berikutnya until calon.size).firstOrNull {
+                calon[it].dub == dubKini &&
+                    (kualitasPilih == 0 ||
+                        Kualitas.punya(calon[it], kualitasPilih)) }
+                ?: berikutnya
+        else if (kualitasPilih > 0 && berikutnya < calon.size &&
             !Kualitas.punya(calon[berikutnya], kualitasPilih))
             (berikutnya until calon.size).firstOrNull {
-                calon[it].dub == calon[berikutnya].dub &&
+                calon[it].dub == dubKini &&
                     Kualitas.punya(calon[it], kualitasPilih) }
                 ?: berikutnya
         else berikutnya
@@ -869,10 +943,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             val berikutnya = tujuan
             // Koreksi posisi sebesar selisih geser timeline antarcalon,
             // supaya adegan dan sub tidak melompat saat ganti calon.
-            val koreksi = calon[berikutnya].geserSubMs -
-                (calon.getOrNull(indeks)?.geserSubMs ?: 0L)
+            val posisiTujuan = posisiUntukCalon(
+                if (player.mediaItemCount > 0)
+                    player.currentPosition else posisi,
+                calon.getOrNull(indeks)?.geserSubMs ?: 0L,
+                calon[berikutnya].geserSubMs,
+                if (player.duration > 0) player.duration
+                else durasi)
             indeks = berikutnya
-            siapkan(calon[berikutnya], (posisi + koreksi).coerceAtLeast(0))
+            siapkan(calon[berikutnya], posisiTujuan)
             return
         }
         // Calon habis: cari ulang segar tanpa host yang terbukti mati,
@@ -901,7 +980,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                     pertama.none { it.url == c.url } }
                                 indeks = indeksMulai(calon)
                                 memuat = false; gagal = false
-                                siapkan(calon[indeks], posisi)
+                                siapkan(calon[indeks], posisiUntukCalon(posisi, 0L, calon[indeks].geserSubMs, durasi))
                             }
                     }) } ?: emptyList()
                 if (mulaiLangsung.get()) {
@@ -916,7 +995,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         com.animekit.app.data.LaporanGalat.kejadian("Semua sumber video habis", "id=${judul.id} ep=$episode")
                     }
                     else { calon = Simpanan.urutSehat(ctx, baru)
-                        indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
+                        indeks = indeksMulai(calon); siapkan(calon[indeks], posisiUntukCalon(posisi, 0L, calon[indeks].geserSubMs, durasi)) }
                 }
             }
         } else {
@@ -952,7 +1031,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                     pertama.none { it.url == c.url } }
                                 indeks = indeksMulai(calon)
                                 memuat = false; gagal = false
-                                siapkan(calon[indeks], posisi)
+                                siapkan(calon[indeks], posisiUntukCalon(posisi, 0L, calon[indeks].geserSubMs, durasi))
                             }
                     }) } ?: emptyList()
             // Semua host sudah dikecualikan tapi tetap kosong: coba sekali
@@ -975,7 +1054,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         calon.getOrNull(indeks)?.dub != true)
                         indeksAudioTerbaik(calon, true)
                             .takeIf { it >= 0 }
-                            ?.let { gantiCalon(it, blacklist = false) }
+                            ?.let { gantiCalon(it, blacklist = false, gantiAudio = true) }
                 }
             } else {
                 memuat = false
@@ -983,7 +1062,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     sebabGagalRes = sebabDariPencarian(); gagal = true
                 }
                 else { calon = Simpanan.urutSehat(ctx, akhir)
-                    indeks = indeksMulai(calon); siapkan(calon[indeks], posisi) }
+                    indeks = indeksMulai(calon); siapkan(calon[indeks], posisiUntukCalon(posisi, 0L, calon[indeks].geserSubMs, durasi)) }
             }
         }
     }
@@ -994,8 +1073,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         com.animekit.app.data.LaporanGalat.jejak("pemutar mulai id=${judul.id} ep=$episode")
         memuat = true; gagal = false; indeks = 0
         // Posisi tersimpan + durasi katalog tampil seketika, bukan 0:00/0:00.
-        posisi = Simpanan.progresJudul(ctx, judul.id)
-            ?.takeIf { it.episode == episode && !tamat(it.posisi, it.durasi) }?.posisi ?: 0L
+        posisi = Simpanan.progresEpisode(ctx, judul.id, episode)
+            ?.takeIf { !tamat(it.posisi, it.durasi) }?.posisi ?: 0L
         durasi = judul.durasiDetik * 1000L
         hostMati = emptySet(); sudahCariUlang = 0; bingkai = false
         // Mode kualitas dari simpanan (bawaan Otomatis; manual
@@ -1084,10 +1163,16 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             kualitasJalan = item.kualitas
             if (durasi <= 0 && item.durasiDetik > 0)
                 durasi = item.durasiDetik * 1000L
-            val awalLokal = Simpanan.progresJudul(ctx, judul.id)
-                ?.takeIf { it.episode == episode &&
-                    !tamat(it.posisi, it.durasi) }?.posisi
-                ?: item.posisiTontonan
+            // Progres episode ini menang; tamat = mulai 0,
+            // tidak jatuh ke posisi unduhan lama. Posisi
+            // unduhan hanya bila belum ada progres episode.
+            val progEp = Simpanan.progresEpisode(
+                ctx, judul.id, episode)
+            val awalLokal = when {
+                progEp == null -> item.posisiTontonan
+                tamat(progEp.posisi, progEp.durasi) -> 0L
+                else -> progEp.posisi
+            }
             posisi = awalLokal
             memuat = false
             siapkan(calonLokal, awalLokal)
@@ -1116,8 +1201,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // di belakang layar dan digabung ke antrean, sub diambil
         // paralel di atas dan tidak menahan video, macet ganti
         // jalur otomatis. Berlaku semua judul/episode.
-        val awal = Simpanan.progresJudul(ctx, judul.id)
-            ?.takeIf { it.episode == episode && !tamat(it.posisi, it.durasi) }?.posisi ?: 0L
+        val awal = Simpanan.progresEpisode(ctx, judul.id, episode)
+            ?.takeIf { !tamat(it.posisi, it.durasi) }?.posisi ?: 0L
         posisi = awal
         val mulaiLangsung = java.util.concurrent.atomic.AtomicBoolean(false)
         val daftarPenuh = Simpanan.urutSehat(ctx, withTimeoutOrNull(24000) {
@@ -1134,7 +1219,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 calon = pertama + calon.filter { c ->
                                     pertama.none { it.url == c.url } }
                                 indeks = indeksMulai(calon); memuat = false
-                                DebugWaktu.calonTiba(calon[indeks].penyedia, calon[indeks].selaras) // DEBUG-WAKTU
+                                DebugWaktu.calonTiba(Sumber.kodeTampil(calon[indeks].penyedia), calon[indeks].selaras) // DEBUG-WAKTU
                                 android.util.Log.i("AnimekitPutar",
                                     "calonPertama langsung penyedia=${calon[indeks].penyedia} " +
                                     "bersih=${calon[indeks].bersih} selaras=${calon[indeks].selaras}")
@@ -1152,7 +1237,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     calon.getOrNull(indeks)?.dub != true)
                     indeksAudioTerbaik(calon, true)
                         .takeIf { it >= 0 }
-                        ?.let { gantiCalon(it, blacklist = false) }
+                        ?.let { gantiCalon(it, blacklist = false, gantiAudio = true) }
             }
         } else if (daftarPenuh.isEmpty()) {
             sebabGagalRes = sebabDariPencarian()
@@ -1162,7 +1247,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         else {
             calon = daftarPenuh
             indeks = indeksMulai(calon)
-            DebugWaktu.calonTiba(calon[indeks].penyedia, calon[indeks].selaras) // DEBUG-WAKTU
+            DebugWaktu.calonTiba(Sumber.kodeTampil(calon[indeks].penyedia), calon[indeks].selaras) // DEBUG-WAKTU
             siapkan(calon[indeks], awal)
             memuat = false
         }
@@ -1202,7 +1287,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // hilang seumur layar (Steins;Gate ep1 2026-12-17).
     var percobaanProbe by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     LaunchedEffect(calon, indeks, kualitasPilih, kualitasManual) {
-        kualitasAda = Kualitas.lebur(calon)
+        kualitasAda = Kualitas.lebur(calon, calon.getOrNull(indeks)?.dub ?: pilihanDub)
         val perlu = calon.filter { it.kualitas.isEmpty() && !it.subMenempel &&
             (percobaanProbe[it.url] ?: 0) < 2 }
         if (perlu.isNotEmpty()) {
@@ -1227,7 +1312,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 perlu.associate { it.url to ((percobaanProbe[it.url] ?: 0) + 1) }
             val lengkap = Sumber.lengkapiKualitas(calon)
             if (lengkap != calon) calon = lengkap
-            kualitasAda = Kualitas.lebur(lengkap)
+            kualitasAda = Kualitas.lebur(lengkap, calon.getOrNull(indeks)?.dub ?: pilihanDub)
         }
     }
 
@@ -1288,7 +1373,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 else lama
             } + lengkap.filter { c -> calon.none { it.url == c.url } }
             if (gabung != calon) calon = gabung
-            kualitasAda = Kualitas.lebur(gabung)
+            kualitasAda = Kualitas.lebur(gabung, calon.getOrNull(indeks)?.dub ?: pilihanDub)
         }
     }
 
@@ -1523,13 +1608,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     DisposableEffect(player, siklus) {
         val pengamat = LifecycleEventObserver { _, kejadian ->
             if (kejadian == Lifecycle.Event.ON_STOP) {
+                simpanPosisiKini()
                 player.pause()
-                // Kecepatan terukur jadi tebakan awal sesi berikut.
                 if (posisi > 0) Sumber.simpanBandwidth(ctx)
-                if (player.mediaItemCount > 0 && posisi > 0) Simpanan.simpanProgres(ctx,
-                    Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
-                unduhanLokal?.let {
-                    PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) }
             }
         }
         siklus?.addObserver(pengamat)
@@ -1562,7 +1643,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 // Gabung varian master calon + trek pemutar: salah satu
                 // kosong tidak membuat pilihan kualitas hilang.
-                kualitasAda = (Kualitas.lebur(calon) + Kualitas.tersedia(player))
+                kualitasAda = (Kualitas.lebur(calon, calon.getOrNull(indeks)?.dub ?: pilihanDub) + Kualitas.tersedia(player))
                     .distinct().sortedDescending()
                 kualitasJalan = Kualitas.terpilih(player)
                 DebugWaktu.kualitasJalan(kualitasJalan) // DEBUG-WAKTU
@@ -1602,7 +1683,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                 emberMaksOtomatis.value)
                         }
                     } else if (kualitasPilih !in ada && !sudahPindahKualitas) {
-                        val tujuan = Kualitas.calonUntuk(calon, kualitasPilih, indeks)
+                        val tujuan = Kualitas.calonUntuk(calon, kualitasPilih, indeks, calon.getOrNull(indeks)?.dub ?: pilihanDub)
                         if (tujuan != null && tujuan != indeks) {
                             // Hanya konsumsi jatah pindah bila benar
                             // pindah: calon ber-720p bisa tiba
@@ -1676,18 +1757,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // Tamat: layar hitung mundur 10 detik pola REA dulu,
                 // bukan langsung pindah. Pindah otomatis hanya bila
                 // pengaturan Putar Otomatis nyala (di efek hitung mundur).
-                if (state == Player.STATE_ENDED && !batalBerikut &&
-                    judul.episodeSesudah(episode) != null) layarBerikut = true
+                if (state == Player.STATE_ENDED) {
+                    // Tamat tercatat: rail lanjut ke episode
+                    // sesudah, atau keluar rail bila terakhir.
+                    simpanPosisiKini(
+                        if (player.duration > 0)
+                            player.duration else posisi)
+                    if (!batalBerikut &&
+                        judul.episodeSesudah(episode) != null)
+                        layarBerikut = true
+                }
             }
         }
         player.addListener(pendengar)
         onDispose {
-            if (player.mediaItemCount > 0 && posisi > 0) {
-                Simpanan.simpanProgres(ctx,
-                    Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
-                unduhanLokal?.let {
-                    PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) }
-            }
+            simpanPosisiKini()
             if (posisi > 0) Sumber.simpanBandwidth(ctx)
             player.removeListener(pendengar); player.release()
         }
@@ -1716,10 +1800,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
 
     // Hitung mundur episode berikut pola REA: 10 detik, lalu pindah
     // bila Putar Otomatis nyala. Tutup = batal, kembali ke kontrol.
-    LaunchedEffect(layarBerikut, otomatisBerikut) {
+    val otomatisTerbaru by rememberUpdatedState(otomatisBerikut)
+    LaunchedEffect(layarBerikut) {
         if (layarBerikut) {
             // Hitungan berhenti selama aplikasi di latar: kembali
             // dari Home tidak langsung terlempar episode berikut.
+            // Mengubah pengaturan di tengah tidak merestart
+            // hitungan (kunci efek hanya layarBerikut).
             var detik = 10
             while (detik >= 0) {
                 hitungBerikut = detik
@@ -1728,8 +1815,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         ?.isAtLeast(Lifecycle.State.STARTED) != false)
                     detik--
             }
-            if (otomatisBerikut) judul.episodeSesudah(episode)
+            if (otomatisTerbaru) judul.episodeSesudah(episode)
                 ?.let(onEpisode)
+            else {
+                // Otomatis mati: layar tidak menggantung,
+                // kembali ke kontrol episode ini.
+                layarBerikut = false; batalBerikut = true
+            }
         }
     }
     LaunchedEffect(Unit) {
@@ -1740,6 +1832,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             delay(500)
             // Sebelum ada media, currentPosition = 0: jangan timpa posisi simpanan.
             if (player.mediaItemCount > 0) posisi = player.currentPosition.coerceAtLeast(0)
+            // Seek mundur meninggalkan akhir: batal episode
+            // berikut reset, tamat lagi menawarkan lagi.
+            if (batalBerikut) {
+                val baru = batalBerikutSesudahSeek(
+                    batalBerikut, posisi, durasi)
+                if (!baru) { batalBerikut = false; layarBerikut = false }
+            }
             terbuffer = player.bufferedPosition.coerceAtLeast(0)
             // Siap tapi frame tidak render 3 dtk (panel HP siap
             // 936ms frame '-'): sentak sekali setara ganti
@@ -1955,7 +2054,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
             val dariTrek = Kualitas.tersedia(player)
             if (dariTrek.isNotEmpty()) kualitasAda =
-                (Kualitas.lebur(calon) + dariTrek)
+                (Kualitas.lebur(calon, calonKini?.dub ?: pilihanDub) + dariTrek)
                     .distinct().sortedDescending()
             // Sinkron kualitas MANUAL saja: trek jalan menyimpang
             // dari ember pilihan padahal ember itu nyata ada di
@@ -2094,7 +2193,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     sudahPindahKualitas = false; sudahKunciAwal = false
                     sudahBatasTanpaEmber = false
                     val tujuan = if (h == Kualitas.OTOMATIS) null
-                        else Kualitas.calonUntuk(calon, h, indeks)
+                        else Kualitas.calonUntuk(calon, h, indeks, calon.getOrNull(indeks)?.dub ?: pilihanDub)
                     if (h == Kualitas.OTOMATIS) {
                         if (emberMaksOtomatis.value == 0)
                             emberMaksOtomatis.value = capAwalOtomatis(
@@ -2106,7 +2205,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     else gantiCalon(tujuan, blacklist = false)
                 },
                 kecepatan = kecepatan,
-                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k) },
+                onKecepatan = { k -> kecepatan = k; player.setPlaybackSpeed(k); Simpanan.ubahKecepatanPutar(ctx, k) },
                 otomatis = otomatisBerikut,
                 onOtomatis = { v -> otomatisBerikut = v
                     Simpanan.ubahPengaturan(ctx, "otomatis", v) },
@@ -2155,9 +2254,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 // Cubit: cover = ZOOM (penuh), contain = FIT (pas) pola REA.
                 update = {
                     it.keepScreenOn = ingin && !gagal
-                    it.resizeMode = if (videoPenuh)
-                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    it.resizeMode = when (modeLayar) {
+                        ModeLayarVideo.PAS ->
+                            AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        ModeLayarVideo.PENUHI ->
+                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        ModeLayarVideo.REGANG ->
+                            AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    }
                 })
             // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
             // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
@@ -2169,8 +2273,12 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             Box(Modifier.fillMaxSize()
                 .pointerInput(gesturHidup) {
                     if (gesturHidup) detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom > 1.05f) videoPenuh = true
-                        else if (zoom < 0.95f) videoPenuh = false
+                        if (zoom > 1.05f &&
+                            modeLayar != ModeLayarVideo.PENUHI)
+                            gantiModeLayar(ModeLayarVideo.PENUHI)
+                        else if (zoom < 0.95f &&
+                            modeLayar != ModeLayarVideo.PAS)
+                            gantiModeLayar(ModeLayarVideo.PAS)
                     }
                 }
                 .pointerInput(gesturHidup, durasi) {
@@ -2190,6 +2298,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             val tujuan = (kini + arah * detikGanda * 1000L)
                                 .coerceIn(0L, if (d > 0) d else Long.MAX_VALUE)
                             player.seekTo(tujuan)
+                            simpanPosisiKini(tujuan)
                             if (tujuan != kini) {
                                 seekTotal = if (seekArah == arah) seekTotal + detikGanda else detikGanda
                                 seekArah = arah; seekKunci++
@@ -2247,7 +2356,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     panel = false
                     val kini = player.currentPosition
                     val t = (kini - 10000).coerceAtLeast(0)
-                    player.seekTo(t); ketukan++
+                    player.seekTo(t); simpanPosisiKini(t); ketukan++
                     if (t != kini) {
                         seekTotal = if (seekArah == -1) seekTotal + 10 else 10
                         seekArah = -1; seekKunci++
@@ -2257,7 +2366,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     val d = player.duration
                     val kini = player.currentPosition
                     val t = if (d > 0) minOf(kini + 10000, d) else kini + 10000
-                    player.seekTo(t); ketukan++
+                    player.seekTo(t); simpanPosisiKini(t); ketukan++
                     if (t != kini) {
                         seekTotal = if (seekArah == 1) seekTotal + 10 else 10
                         seekArah = 1; seekKunci++
@@ -2265,18 +2374,30 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onJeda = {
                     panel = false
                     if (player.playbackState == Player.STATE_ENDED) {
-                        player.seekTo(0); player.play()
-                    } else if (ingin) player.pause() else player.play()
+                        player.seekTo(0); simpanPosisiKini(0)
+                        batalBerikut = false; layarBerikut = false
+                        player.play()
+                    } else if (ingin) {
+                        player.pause(); simpanPosisiKini()
+                    } else player.play()
                     ketukan++ },
                 onSeek = { pecah ->
                     val d = if (player.duration > 0) player.duration else 0L
-                    if (d > 0) player.seekTo((pecah * d).toLong()) },
+                    if (d > 0) {
+                        val t = (pecah * d).toLong()
+                        player.seekTo(t); simpanPosisiKini(t)
+                    } },
                 onSentuh = { panel = false; ketukan++ },
                 onLayarPenuh = { panel = false; layarPenuh = !layarPenuh; ketukan++ },
                 onAudio = { panelBawah = "audio"; ketukan++ },
                 onDaftarEpisode = { panelBawah = "episode"; ketukan++ },
                 onBerikut = { judul.episodeSesudah(episode)?.let { onEpisode(it) } },
                 onKunci = { terkunci = true; tampil = false },
+                modeLayar = modeLayar,
+                onModeLayar = {
+                    gantiModeLayar(modeLayarBerikut(modeLayar))
+                    ketukan++
+                },
                 modifier = Modifier.fillMaxSize()
                     .alpha(aKontrol))
             }
@@ -2300,6 +2421,28 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     layarPenuh = layarPenuh, kontrol = kontrolTampil,
                     latarPekat = calon.getOrNull(indeks)?.bersih == false,
                     modifier = Modifier.align(Alignment.BottomCenter))
+            }
+            // Nama mode pelebaran tampil sebentar di tengah,
+            // tidak menutupi sub di tepi bawah.
+            if (labelModeTampil) {
+                LaunchedEffect(labelModeKunci) {
+                    delay(1200); labelModeTampil = false
+                }
+                Box(Modifier.align(Alignment.Center)
+                    .clip(CircleShape)
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(androidx.compose.ui.res.stringResource(
+                        when (modeLayar) {
+                            ModeLayarVideo.PAS ->
+                                com.animekit.app.R.string.layar_pas
+                            ModeLayarVideo.PENUHI ->
+                                com.animekit.app.R.string.layar_penuhi
+                            ModeLayarVideo.REGANG ->
+                                com.animekit.app.R.string.layar_regang
+                        }), color = Putih, fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold)
+                }
             }
             val rentangLewati = when {
                 pembuka != null && posisi in pembuka!!.first until pembuka!!.last ->
@@ -2441,10 +2584,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     val dubAktif = calon.getOrNull(indeks)?.dub == true
                     val i = indeksAudioTerbaik(calon, dub)
                     if (dub != dubAktif && i >= 0) {
-                        pilihanSub = sub; gantiCalon(i, blacklist = false)
+                        pilihanSub = sub; gantiCalon(i, blacklist = false, gantiAudio = true)
                     } else if (sub != pilihanSub) {
+                        // Ganti sub saja: overlay cue dimuat
+                        // ulang, video tidak disiapkan ulang.
+                        if (perluSiapkanUlang(dubAktif, dub, true))
+                            calon.getOrNull(indeks)?.let {
+                                siapkan(it, posisiUntukCalon(
+                                    player.currentPosition,
+                                    it.geserSubMs, it.geserSubMs,
+                                    durasi)) }
                         pilihanSub = sub
-                        calon.getOrNull(indeks)?.let { siapkan(it, posisi) }
                     }
                 },
                 onBatal = { panelBawah = "" },
@@ -2469,7 +2619,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     Simpanan.ubahBahasaAudio(ctx, if (dub) "en" else "ja")
                     val i = indeksAudioTerbaik(calon, dub)
                     if (calon.getOrNull(indeks)?.dub != dub && i >= 0)
-                        gantiCalon(i, blacklist = false)
+                        gantiCalon(i, blacklist = false,
+                            gantiAudio = true)
                 })
             Spacer(Modifier.weight(1f))
             AksiPutar(Icons.Outlined.Share, com.animekit.app.R.string.bagikan) {
@@ -2551,6 +2702,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Unduhan ikut audio dan subtitel yang sedang ditonton.
         audioTonton = if (calon.getOrNull(indeks)?.dub ?: pilihanDub) "en" else "ja",
         subTonton = pilihanSub,
+        kualitasTonton = if (kualitasPilih != Kualitas.OTOMATIS)
+            kualitasPilih else kualitasJalan,
         onTutup = { dialogUnduh = false },
         onSelesai = { pesan ->
             dialogUnduh = false
@@ -2980,6 +3133,8 @@ private fun KontrolPutar(
     onSeek: (Float) -> Unit, onSentuh: () -> Unit, onLayarPenuh: () -> Unit,
     onAudio: () -> Unit, onDaftarEpisode: () -> Unit, onBerikut: () -> Unit,
     onKunci: () -> Unit, modifier: Modifier = Modifier,
+    modeLayar: ModeLayarVideo = ModeLayarVideo.PAS,
+    onModeLayar: () -> Unit = {},
     lompatArah: Int = 0, lompatTotal: Int = 0,
 ) {
     // Selama digeser, thumb mengikuti jari; seek sekali saat dilepas.
@@ -3068,6 +3223,14 @@ private fun KontrolPutar(
                     Text(if (durasi > 0) waktu(durasi - (pecah * durasi).toLong()) else "--:--",
                         Modifier.padding(start = 12.dp, end = 4.dp), color = Putih,
                         fontSize = uk.teks, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    // Pelebaran layar di pojok kanan bawah,
+                    // sebelah layar penuh; ikon berubah tiap
+                    // ketuk Pas -> Penuhi -> Regang.
+                    IkonDatar(when (modeLayar) {
+                        ModeLayarVideo.PAS -> Icons.Filled.FitScreen
+                        ModeLayarVideo.PENUHI -> Icons.Filled.Crop
+                        ModeLayarVideo.REGANG -> Icons.Filled.OpenInFull
+                    }, uk.kotakIkon, uk.ikonAtas) { onModeLayar() }
                     IkonDatar(if (layarPenuh) Icons.Rounded.IkonKecil else Icons.Rounded.IkonPenuh,
                         uk.kotakIkon, uk.ikonAtas) { onLayarPenuh() }
                 }

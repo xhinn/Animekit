@@ -55,6 +55,8 @@ object MuxMp4 {
         val sampleRateAudio: Int = 0,
         val subBahasa: List<String> = emptyList(),
         val durasiMs: Long = 0,
+        // Jumlah cue terbaca per bahasa sub tertanam.
+        val cuePerBahasa: Map<String, Int> = emptyMap(),
     ) {
         val kelasKualitas: Int get() =
             UraiHls.kelasKualitas(lebar, tinggi)
@@ -104,6 +106,7 @@ object MuxMp4 {
         var mimeAudio = ""; var bahasaAudio = ""
         var kanal = 0; var sampleRate = 0; var durasiMs = 0L
         val subs = mutableListOf<String>()
+        val cuePerBahasa = mutableMapOf<String, Int>()
         for (i in 0 until ex.trackCount) {
             val f = ex.getTrackFormat(i)
             val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
@@ -143,12 +146,29 @@ object MuxMp4 {
                     val lang = runCatching {
                         f.getString(MediaFormat.KEY_LANGUAGE)
                     }.getOrNull() ?: ""
-                    if (lang.isNotBlank()) subs += lang
+                    if (lang.isNotBlank()) {
+                        subs += lang
+                        // Hitung cue nyata trek ini (sampel
+                        // pertama saja cukup membuktikan >0,
+                        // dibatasi 5 supaya probe tetap cepat).
+                        val cue = runCatching {
+                            ex.selectTrack(i)
+                            var n = 0
+                            while (n < 5 && ex.sampleTime >= 0) {
+                                if (ex.sampleSize > 2) n++
+                                if (!ex.advance()) break
+                            }
+                            ex.unselectTrack(i)
+                            n
+                        }.getOrDefault(0)
+                        cuePerBahasa[lang] = cue
+                    }
                 }
             }
         }
         return HasilProbe(lebar, tinggi, mimeVideo, mimeAudio,
-            bahasaAudio, kanal, sampleRate, subs, durasiMs)
+            bahasaAudio, kanal, sampleRate, subs, durasiMs,
+            cuePerBahasa)
     }
 
     /**
@@ -159,7 +179,9 @@ object MuxMp4 {
      * bukan berkas bisu/salah kualitas berstatus sukses.
      */
     fun verifikasi(berkas: File, kualitasMau: Int,
-                   subMau: List<String>? = null): HasilProbe {
+                   subMau: List<String>? = null,
+                   durasiMauDetik: Int = 0,
+                   audioBahasaMau: String = ""): HasilProbe {
         val hasil = probe(berkas) ?: throw GalatUnduh(
             "galat_hasil_tidak_terbaca")
         if (hasil.mimeVideo.isEmpty()) throw GalatUnduh(
@@ -176,6 +198,33 @@ object MuxMp4 {
             if (hasil.subBahasa.toSet() != mauIso) throw GalatUnduh(
                 "galat_sub_hasil", hasil.subBahasa.toString(),
                 subMau.toString())
+            // Trek sub ada tetapi cue-nya kosong = sub bohong.
+            for (iso in mauIso) {
+                if ((hasil.cuePerBahasa[iso] ?: 0) <= 0)
+                    throw GalatUnduh("galat_sub_kosong", iso)
+            }
+        }
+        // Durasi hasil wajib dekat durasi episode katalog
+        // (toleransi 2 menit atau 15%, yang lebih besar):
+        // berkas terpotong tidak dinyatakan selesai.
+        if (durasiMauDetik > 0 && hasil.durasiMs > 0) {
+            val mauMs = durasiMauDetik * 1000L
+            val toleransi = maxOf(120_000L, mauMs * 15 / 100)
+            if (kotlin.math.abs(hasil.durasiMs - mauMs) >
+                toleransi)
+                throw GalatUnduh("galat_durasi_hasil",
+                    hasil.durasiMs / 1000, durasiMauDetik)
+        }
+        // Bahasa audio metadata, bila ada, wajib cocok pilihan.
+        if (audioBahasaMau.isNotBlank() &&
+            hasil.bahasaAudio.isNotBlank()) {
+            val aktual = UraiHls.normalisasiBahasaAudio(
+                hasil.bahasaAudio)
+            val mau = UraiHls.normalisasiBahasaAudio(
+                audioBahasaMau)
+            // Kode tak dikenal (und/zxx) tidak divonis.
+            if (aktual in setOf("ja", "en") && aktual != mau)
+                throw GalatUnduh("galat_audio_bahasa")
         }
         return hasil
     }
@@ -189,7 +238,9 @@ object MuxMp4 {
     fun gabung(berkasVideo: File, berkasAudio: File?,
                subs: List<SubTanam>, tujuan: File,
                kualitasMau: Int = 0,
-               subMau: List<String>? = null): GalatUnduh? {
+               subMau: List<String>? = null,
+               durasiMauDetik: Int = 0,
+               audioBahasaMau: String = ""): GalatUnduh? {
         val sementara = File(tujuan.parentFile, tujuan.name + ".mux")
         val audioAac = File(tujuan.parentFile,
             tujuan.name + ".audio-aac.m4a")
@@ -224,7 +275,9 @@ object MuxMp4 {
             if (subs.isNotEmpty()) tanamSub(sementara, subs)
             // Probe hasil akhir sebelum menggantikan tujuan.
             verifikasi(sementara, kualitasMau,
-                subMau ?: subs.map { it.bahasa })
+                subMau ?: subs.map { it.bahasa },
+                durasiMauDetik = durasiMauDetik,
+                audioBahasaMau = audioBahasaMau)
             if (tujuan.exists()) tujuan.delete()
             if (!sementara.renameTo(tujuan)) {
                 sementara.copyTo(tujuan, overwrite = true)

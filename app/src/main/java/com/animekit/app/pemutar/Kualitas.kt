@@ -99,7 +99,15 @@ object Kualitas {
      * bersih atau sub Indonesia menempel terbukti. Calon dub
      * hanya ikut bila tidak ada calon sub sama sekali.
      */
-    fun lebur(calon: List<Calon>): List<Int> {
+    fun lebur(calon: List<Calon>, dub: Boolean? = null): List<Int> {
+        // Audio kini diketahui: ember hanya dari keluarga audio
+        // yang sama, memilih kualitas tidak mengganti dub/sub.
+        if (dub != null) {
+            val sama = calon.filter {
+                it.dub == dub && (it.bersih || it.subMenempel) }
+            val adaSama = sama.flatMap { emberCalon(it) }.toSet()
+            return EMBER.filter { it in adaSama }
+        }
         val sub = calon.filter { !it.dub && (it.bersih || it.subMenempel) }
         val pakai = sub.ifEmpty { calon.filter { it.bersih || it.subMenempel } }
         val ada = pakai.flatMap { emberCalon(it) }.toSet()
@@ -112,11 +120,14 @@ object Kualitas {
      * terbukti, bersih, sub menempel, tercepat. Dub tidak
      * dipilih untuk kualitas. Null bila tidak ada yang punya.
      */
-    fun calonUntuk(calon: List<Calon>, ember: Int, indeksKini: Int): Int? {
-        calon.getOrNull(indeksKini)?.takeIf { punya(it, ember) }
+    fun calonUntuk(calon: List<Calon>, ember: Int, indeksKini: Int,
+                   dubKini: Boolean = false): Int? {
+        calon.getOrNull(indeksKini)
+            ?.takeIf { it.dub == dubKini && punya(it, ember) }
             ?.let { return indeksKini }
         return calon.withIndex()
-            .filter { !it.value.dub && (it.value.bersih || it.value.subMenempel) &&
+            .filter { it.value.dub == dubKini &&
+                (it.value.bersih || it.value.subMenempel) &&
                 punya(it.value, ember) }
             .sortedWith(compareBy<IndexedValue<Calon>> {
                     !(it.value.bersih && it.value.selaras) }
@@ -149,13 +160,13 @@ object Kualitas {
         if (pilih !in EMBER || manual || sudahPindah ||
             sejakMasukMs > 120_000) return null
         val kini = calon.getOrNull(indeks) ?: return null
-        if (kini.dub || !kini.bersih || !kini.selaras) return null
+        if (!kini.bersih || !kini.selaras) return null
         val emberKini = emberCalon(kini)
         if (emberKini.isEmpty() || pilih in emberKini) return null
-        val tujuan = calonUntuk(calon, pilih, indeks) ?: return null
+        val tujuan = calonUntuk(calon, pilih, indeks, kini.dub) ?: return null
         if (tujuan == indeks) return null
         val c = calon[tujuan]
-        return tujuan.takeIf { !c.dub && c.bersih && c.selaras &&
+        return tujuan.takeIf { c.dub == kini.dub && c.bersih && c.selaras &&
             !c.subMenempel && punya(c, pilih) }
     }
 

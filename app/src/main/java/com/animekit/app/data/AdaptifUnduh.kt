@@ -135,10 +135,25 @@ fun contentRangeCocok(header: String?,
  * menghasilkan sidik beda sehingga berkas sebagian lama tidak
  * disambung campuran dua susunan.
  */
-fun sidikDaftarPutar(daftar: DaftarPutarHls, bandwidth: Long): String {
+fun sidikDaftarPutar(daftar: DaftarPutarHls, bandwidth: Long,
+                     lebar: Int = 0, tinggi: Int = 0,
+                     codecs: String = "",
+                     audioBahasa: String = "",
+                     audioBandwidth: Long = 0,
+                     panjangInit: Long = -1L): String {
+    // Versi 2: lebar/tinggi/codec varian + bahasa/bandwidth
+    // audio + panjang init ikut. Sidik lama (v1) tidak akan
+    // cocok, item lama mulai bersih sekali, bukan campuran.
     val sb = StringBuilder()
-    sb.append("bw=").append(bandwidth)
+    sb.append("v2;bw=").append(bandwidth)
+        .append(";res=").append(lebar).append('x').append(tinggi)
+        .append(";codecs=").append(codecs.lowercase())
+        .append(";audio=").append(audioBahasa.lowercase())
+        .append(':').append(audioBandwidth)
         .append(";init=").append(if (daftar.petaInit != null) 1 else 0)
+        .append(";initPanjang=").append(
+            if (panjangInit >= 0) panjangInit
+            else daftar.rentangInit?.second ?: -1L)
         .append(";initRentang=")
         .append(daftar.rentangInit?.second ?: -1L)
     for (seg in daftar.segmen) {
@@ -177,4 +192,149 @@ fun keputusanLanjut(indeksTersimpan: Int, totalTersimpan: Int,
     if (byteTersimpan <= 0 || panjangBerkas < byteTersimpan)
         return KeputusanLanjut.MULAI_NOL
     return KeputusanLanjut.LANJUT
+}
+
+/** Identitas berkas MP4 langsung untuk resume beridentitas. */
+data class IdentitasMp4(
+    val total: Long = 0,
+    val etag: String = "",
+    val lastModified: String = "",
+    val sidikCalon: String = "",
+    val kualitas: Int = 0,
+)
+
+enum class KeputusanRangeMp4 {
+    /** 206 sah, sambung dari byte tersimpan. */
+    LANJUT,
+    /** Jawaban/identitas tidak cocok: buang sebagian, nol. */
+    MULAI_NOL,
+    /** 416 dan berkas sebagian sudah utuh persis total. */
+    SELESAI,
+}
+
+/**
+ * Keputusan resume MP4 langsung. 206 wajib Content-Range
+ * mulai persis di byte tersimpan dan totalnya cocok dengan
+ * identitas tersimpan (bila ada); ETag/Last-Modified yang
+ * dua-duanya ada wajib sama; sidik calon+kualitas wajib
+ * sama. 200 saat meminta Range = gudang mengabaikan Range,
+ * mulai nol jujur. 416 hanya selesai bila total persis.
+ */
+fun keputusanRangeMp4(sudah: Long, kodeHttp: Int,
+                      contentRange: String?,
+                      tersimpan: IdentitasMp4,
+                      baru: IdentitasMp4): KeputusanRangeMp4 {
+    if (tersimpan.sidikCalon.isNotBlank() &&
+        baru.sidikCalon.isNotBlank() &&
+        tersimpan.sidikCalon != baru.sidikCalon)
+        return KeputusanRangeMp4.MULAI_NOL
+    if (tersimpan.kualitas > 0 && baru.kualitas > 0 &&
+        tersimpan.kualitas != baru.kualitas)
+        return KeputusanRangeMp4.MULAI_NOL
+    if (tersimpan.etag.isNotBlank() && baru.etag.isNotBlank() &&
+        tersimpan.etag != baru.etag)
+        return KeputusanRangeMp4.MULAI_NOL
+    if (tersimpan.lastModified.isNotBlank() &&
+        baru.lastModified.isNotBlank() &&
+        tersimpan.lastModified != baru.lastModified)
+        return KeputusanRangeMp4.MULAI_NOL
+    if (tersimpan.total > 0 && baru.total > 0 &&
+        tersimpan.total != baru.total)
+        return KeputusanRangeMp4.MULAI_NOL
+    if (sudah <= 0) return KeputusanRangeMp4.MULAI_NOL
+    return when (kodeHttp) {
+        206 -> {
+            val cocok = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""")
+                .find(contentRange?.trim() ?: "")
+                ?: return KeputusanRangeMp4.MULAI_NOL
+            val mulai = cocok.groupValues[1].toLongOrNull()
+                ?: return KeputusanRangeMp4.MULAI_NOL
+            val akhir = cocok.groupValues[2].toLongOrNull()
+                ?: return KeputusanRangeMp4.MULAI_NOL
+            val total = cocok.groupValues[3].toLongOrNull()
+            when {
+                mulai != sudah -> KeputusanRangeMp4.MULAI_NOL
+                akhir < mulai -> KeputusanRangeMp4.MULAI_NOL
+                total != null && total <= akhir ->
+                    KeputusanRangeMp4.MULAI_NOL
+                total != null && tersimpan.total > 0 &&
+                    total != tersimpan.total ->
+                    KeputusanRangeMp4.MULAI_NOL
+                else -> KeputusanRangeMp4.LANJUT
+            }
+        }
+        416 -> {
+            val total = (contentRange ?: "")
+                .substringAfter("/").trim().toLongOrNull()
+            if (total != null && total == sudah &&
+                (tersimpan.total <= 0 || tersimpan.total == total))
+                KeputusanRangeMp4.SELESAI
+            else KeputusanRangeMp4.MULAI_NOL
+        }
+        else -> KeputusanRangeMp4.MULAI_NOL
+    }
+}
+
+/**
+ * Antre ulang otomatis item gagal sementara: jeda
+ * 30 detik / 2 menit / 10 menit, maks 3 kali. Kegagalan
+ * permanen (kualitas, resolusi, codec, ruang, folder)
+ * tidak diantre ulang diam-diam.
+ */
+object KebijakanAntreUlang {
+    const val MAKS_PERCOBAAN = 3
+
+    fun jedaMs(percobaan: Int): Long = when (percobaan) {
+        0 -> 30_000L
+        1 -> 120_000L
+        else -> 600_000L
+    }
+
+    fun sementara(kunciGalat: String?): Boolean =
+        kunciGalat in setOf(
+            "galat_segmen", "galat_tautan_kedaluwarsa",
+            "galat_unduh_umum", "galat_sub_belum_lengkap",
+            "galat_daftar_putar", "galat_isi_video_kosong",
+            "galat_lanjut_tidak_didukung",
+            "galat_sumber_tidak_ditemukan",
+            "galat_video_gagal_http", "galat_unduhan_terputus")
+
+    fun bolehAntreUlang(kunciGalat: String?,
+                        percobaan: Int): Boolean =
+        sementara(kunciGalat) && percobaan < MAKS_PERCOBAAN
+}
+
+/**
+ * Sub wajib pilihan yang tidak tersedia di calon: hasil
+ * tidak boleh berlabel sub yang tidak ikut. Indonesia
+ * tersedia bila ada trek apa pun untuk diterjemahkan;
+ * bahasa lain wajib trek persisnya.
+ */
+fun subWajibHilang(pilihan: String,
+                   tersedia: List<String>): List<String> {
+    val mau = when (pilihan) {
+        "id" -> listOf("id")
+        "en" -> listOf("en")
+        "off" -> emptyList()
+        "id+en" -> listOf("id", "en")
+        else -> if (pilihan.length in 2..3) listOf(pilihan)
+            else listOf("id", "en")
+    }
+    return mau.filter { bahasa ->
+        bahasa !in tersedia &&
+            !(bahasa == "id" && tersedia.isNotEmpty())
+    }
+}
+
+/** Codec varian yang tidak bisa dimux ke MP4 (data CODECS
+ *  master tersedia): tolak di probe awal, jangan unduh
+ *  ratusan MB lalu gagal di mux. Kosong = tidak terbukti,
+ *  tidak ditolak. */
+fun codecVideoTakBisaMux(codecs: String): Boolean {
+    val c = codecs.lowercase()
+    if (c.isBlank()) return false
+    val video = listOf("avc1", "hvc1", "hev1", "av01")
+    if (video.any { it in c }) return false
+    return listOf("vp09", "vp9", "vp08", "vp8", "theora")
+        .any { it in c }
 }

@@ -122,8 +122,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     // detail, hanya bila ada episode terbukti bisa ditonton.
     LaunchedEffect(judul.id, judul.bisaDitonton) {
         if (!judul.bisaDitonton) return@LaunchedEffect
-        val ep = judul.episodeLayak(
-            Simpanan.progresJudul(ctx, judul.id)?.episode ?: judul.episodePertama)
+        val ep = com.animekit.app.data.targetLanjut(
+            judul, Simpanan.progresJudul(ctx, judul.id))
+            ?.episode ?: judul.episodeLayak(
+                Simpanan.progresJudul(ctx, judul.id)?.episode
+                    ?: judul.episodePertama)
         Sumber.praAmbil(judul.id, ep, judul.cadanganId, judul.cadanganRute,
             bersihTambahan = judul.bersihTambahan,
             tolakPenyedia = judul.tolakPenyedia,
@@ -188,7 +191,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
     var lembarNilai by remember { mutableStateOf(false) }
     val progres = remember(Simpanan.versiProgres) {
         Simpanan.progresJudul(ctx, judul.id) }
-    val epAktif = judul.episodeLayak(progres?.episode ?: judul.episodePertama)
+    val targetDetail = com.animekit.app.data
+        .targetLanjut(judul, progres)
+    val epAktif = targetDetail?.episode
+        ?: judul.episodeLayak(progres?.episode
+            ?: judul.episodePertama)
     unduhEpisode?.let { daftarEp ->
         DialogUnduhEpisode(judul, daftarEp,
             onTutup = { unduhEpisode = null },
@@ -296,7 +303,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.PlayArrow, null, tint = Hitam,
                         modifier = Modifier.size(18.dp))
-                    Text(if (progres != null)
+                    Text(if (targetDetail != null && progres != null)
                         androidx.compose.ui.res.stringResource(R.string.lanjut_episode, epAktif)
                     else androidx.compose.ui.res.stringResource(R.string.tonton_sekarang),
                         color = Hitam, fontWeight = FontWeight.Bold, fontSize = 12.sp)

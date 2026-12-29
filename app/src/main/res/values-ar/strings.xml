@@ -429,4 +429,9 @@
     <string name="notif_selesai_isi">تم تنزيل الحلقة %1$d</string>
     <string name="inggris_diganti">الإنجليزية غير متاحة، تم التنزيل بالصوت الياباني</string>
     <string name="pilih">اختيار</string>
+    <string name="layar_pas">ملاءمة</string>
+    <string name="layar_penuhi">ملء</string>
+    <string name="layar_regang">تمديد</string>
+    <string name="galat_sub_tidak_tersedia">الترجمة %1$s غير متوفرة لهذه الحلقة</string>
+    <string name="galat_durasi_hasil">مدة النتيجة %1$s ثانية لا تطابق مدة الحلقة %2$s ثانية</string>
 </resources>

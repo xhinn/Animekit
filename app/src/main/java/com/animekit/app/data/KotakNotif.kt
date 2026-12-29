@@ -43,7 +43,11 @@ object KotakNotif {
         var isi = daftar(ctx)
         katalog.filter { !it.sembunyi && (it.id in favorit || it.id in pengingat) }
             .forEach { j ->
-                val kini = j.episodeTampil.maxOrNull() ?: return@forEach
+                // Gerbang: hanya episode layak terbukti, daftar
+            // kosong tidak mengarang episode 1.
+            val kini = j.episodeTampil.maxOrNull()
+                ?.let { j.episodeLayakAtauNull(it) }
+                ?: return@forEach
                 val kunci = "ep_${j.id}"
                 val lama = p.getInt(kunci, 0)
                 if (kini <= lama) return@forEach

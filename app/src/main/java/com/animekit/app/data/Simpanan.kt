@@ -9,7 +9,7 @@ import android.os.LocaleList
 import org.json.JSONObject
 import java.util.Locale
 
-data class Progres(val id: Int, val episode: Int, val posisi: Long, val durasi: Long, val judul: String, val poster: String)
+data class Progres(val id: Int, val episode: Int, val posisi: Long, val durasi: Long, val judul: String, val poster: String, val waktu: Long = 0L)
 
 object Simpanan {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("animekit", Context.MODE_PRIVATE)
@@ -54,30 +54,138 @@ object Simpanan {
     var versiProgres by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
+    /** Kunci progres per episode: "$id:$episode". */
+    fun kunciProgres(id: Int, episode: Int): String = "$id:$episode"
+
+    /**
+     * Baca semua progres per episode, memigrasi kunci lama
+     * "$id" (satu progres per judul) ke "$id:$episode" sekali
+     * jalan. Entri rusak dilewati, bukan mematikan rail.
+     */
+    private fun semuaProgres(ctx: Context): List<Progres> {
+        val mentah = JSONObject(
+            prefs(ctx).getString("progres", "{}") ?: "{}")
+        var berubah = false
+        val hasil = mutableListOf<Progres>()
+        val kunciLama = mutableListOf<String>()
+        mentah.keys().forEach { kunci ->
+            val o = mentah.optJSONObject(kunci) ?: return@forEach
+            val id = o.optInt("id")
+            val ep = o.optInt("ep", 1)
+            if (id <= 0 || ep <= 0) return@forEach
+            if (kunci != kunciProgres(id, ep)) {
+                berubah = true
+                kunciLama += kunci
+            }
+            hasil += Progres(id, ep, o.optLong("pos"),
+                o.optLong("dur"), o.optString("judul"),
+                o.optString("poster"), o.optLong("waktu"))
+        }
+        if (berubah) {
+            val bersih = JSONObject()
+            hasil.forEach { pr ->
+                bersih.put(kunciProgres(pr.id, pr.episode),
+                    progresKeJson(pr))
+            }
+            prefs(ctx).edit()
+                .putString("progres", bersih.toString()).apply()
+        }
+        return hasil
+    }
+
+    private fun progresKeJson(p: Progres): JSONObject =
+        JSONObject().put("id", p.id).put("ep", p.episode)
+            .put("pos", p.posisi).put("dur", p.durasi)
+            .put("judul", p.judul).put("poster", p.poster)
+            .put("waktu", p.waktu)
+
+    /** Simpan progres satu episode; pangkas 100 terbaru. */
     fun simpanProgres(ctx: Context, p: Progres) {
-        val o = JSONObject().put("id", p.id).put("ep", p.episode).put("pos", p.posisi)
-            .put("dur", p.durasi).put("judul", p.judul).put("poster", p.poster)
-            .put("waktu", System.currentTimeMillis())
-        val semua = JSONObject(prefs(ctx).getString("progres", "{}") ?: "{}")
-        semua.put(p.id.toString(), o)
-        prefs(ctx).edit().putString("progres", semua.toString())
+        val kini = p.copy(waktu = System.currentTimeMillis())
+        val semua = (semuaProgres(ctx).filter {
+            !(it.id == p.id && it.episode == p.episode)
+        } + kini).sortedByDescending { it.waktu }.take(100)
+        val o = JSONObject()
+        semua.forEach {
+            o.put(kunciProgres(it.id, it.episode),
+                progresKeJson(it))
+        }
+        prefs(ctx).edit().putString("progres", o.toString())
             .putInt("terakhir", p.id).apply()
         versiProgres++
     }
 
+    /**
+     * Rail/Riwayat: satu kartu per judul, progres TERBARU
+     * judul itu, urut terbaru dulu.
+     */
     fun progres(ctx: Context): List<Progres> {
-        val semua = JSONObject(prefs(ctx).getString("progres", "{}") ?: "{}")
         val terakhir = prefs(ctx).getInt("terakhir", 0)
-        return semua.keys().asSequence().map { semua.getJSONObject(it) }
-            .sortedWith(compareByDescending<JSONObject> { it.optLong("waktu") }
-                .thenByDescending { it.optInt("id") == terakhir })
-            .map { o ->
-            Progres(o.optInt("id"), o.optInt("ep", 1), o.optLong("pos"), o.optLong("dur"),
-                o.optString("judul"), o.optString("poster"))
-        }.toList()
+        return semuaProgres(ctx)
+            .groupBy { it.id }
+            .map { (_, daftar) ->
+                daftar.maxByOrNull { it.waktu }!! }
+            .sortedWith(compareByDescending<Progres> { it.waktu }
+                .thenByDescending { it.id == terakhir })
     }
 
-    fun progresJudul(ctx: Context, id: Int): Progres? = progres(ctx).firstOrNull { it.id == id }
+    /** Progres terbaru satu judul (Detail episode terakhir). */
+    fun progresJudul(ctx: Context, id: Int): Progres? =
+        semuaProgres(ctx).filter { it.id == id }
+            .maxByOrNull { it.waktu }
+
+    /** Progres persis satu episode, untuk resume. */
+    fun progresEpisode(ctx: Context, id: Int,
+                       episode: Int): Progres? =
+        semuaProgres(ctx).firstOrNull {
+            it.id == id && it.episode == episode }
+
+    /** Reset progres satu episode (posisi kembali 0). */
+    fun resetProgresEpisode(ctx: Context, id: Int, episode: Int) {
+        val sisa = semuaProgres(ctx).filter {
+            !(it.id == id && it.episode == episode) }
+        val o = JSONObject()
+        sisa.forEach {
+            o.put(kunciProgres(it.id, it.episode),
+                progresKeJson(it))
+        }
+        prefs(ctx).edit().putString("progres", o.toString())
+            .apply()
+        versiProgres++
+    }
+
+    /** Hapus semua progres satu judul. */
+    fun hapusProgres(ctx: Context, id: Int) {
+        val sisa = semuaProgres(ctx).filter { it.id != id }
+        val o = JSONObject()
+        sisa.forEach {
+            o.put(kunciProgres(it.id, it.episode),
+                progresKeJson(it))
+        }
+        prefs(ctx).edit().putString("progres", o.toString())
+            .apply()
+        versiProgres++
+    }
+
+    // Kecepatan putar persisten lintas episode/judul.
+    fun kecepatanPutar(ctx: Context): Float {
+        val v = prefs(ctx).getFloat("kecepatanPutar", 1f)
+        return if (v in listOf(0.5f, 1f, 1.2f, 1.5f, 2f)) v
+            else 1f
+    }
+
+    fun ubahKecepatanPutar(ctx: Context, kecepatan: Float) =
+        prefs(ctx).edit().putFloat("kecepatanPutar",
+            if (kecepatan in listOf(0.5f, 1f, 1.2f, 1.5f, 2f))
+                kecepatan else 1f).apply()
+
+    // Mode pelebaran layar video persisten; bawaan Pas.
+    fun modeLayarVideo(ctx: Context): ModeLayarVideo =
+        modeLayarDariKode(prefs(ctx).getInt("modeLayarVideo", 0))
+
+    fun ubahModeLayarVideo(ctx: Context, mode: ModeLayarVideo) =
+        prefs(ctx).edit()
+            .putInt("modeLayarVideo", kodeModeLayar(mode)).apply()
 
     // Nilai bintang penonton (1-5) per judul, lokal di HP.
     fun nilai(ctx: Context, id: Int): Int = prefs(ctx).getInt("nilai:$id", 0)

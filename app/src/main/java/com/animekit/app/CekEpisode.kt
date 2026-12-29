@@ -29,7 +29,11 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
             NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
         katalog.filter { it.id in favorit || it.id in pengingat }
             .forEach { j ->
-            val kini = j.episodeTampil.maxOrNull() ?: return@forEach
+            // Gerbang: hanya episode layak terbukti, daftar
+            // kosong tidak mengarang episode 1.
+            val kini = j.episodeTampil.maxOrNull()
+                ?.let { j.episodeLayakAtauNull(it) }
+                ?: return@forEach
             val lama = catatan.getInt(j.id.toString(), 0)
             // Pengingat judul belum tayang: episode pertama
             // terbukti (lama masih 0) wajib mengabari sekali.

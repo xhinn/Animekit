@@ -93,8 +93,23 @@ data class ItemUnduhan(
     val byteAudioSebagian: Long = 0,
     val sidikVideo: String = "",
     val sidikAudio: String = "",
+    // Identitas MP4 langsung untuk resume beridentitas.
+    val mp4Total: Long = 0,
+    val mp4Etag: String = "",
+    val mp4LastModified: String = "",
+    val mp4Sidik: String = "",
+    // Antre ulang otomatis kegagalan sementara.
+    val percobaanAntreUlang: Int = 0,
+    val antreUlangPada: Long = 0,
+    // Bahasa audio aktual hasil probe berkas akhir.
+    val audioBahasaAktual: String = "",
 ) {
-    val kunci: String get() = "$id-$episode-$kualitas-$audio"
+    // Kunci memperhitungkan pilihan sub: antre ulang sub beda
+    // sesudah selesai terverifikasi membuat item baru, bukan
+    // menimpa hasil lama. Bawaan id+en mempertahankan kunci
+    // lama supaya folder item lama tidak berpindah.
+    val kunci: String get() = "$id-$episode-$kualitas-$audio" +
+        if (subPilihan == "id+en") "" else "-$subPilihan"
     val namaFolder: String get() = kunci
     val progres: Float
         get() = when {
@@ -145,6 +160,13 @@ data class ItemUnduhan(
         .put("byteAudioSebagian", byteAudioSebagian)
         .put("sidikVideo", sidikVideo)
         .put("sidikAudio", sidikAudio)
+        .put("mp4Total", mp4Total)
+        .put("mp4Etag", mp4Etag)
+        .put("mp4LastModified", mp4LastModified)
+        .put("mp4Sidik", mp4Sidik)
+        .put("percobaanAntreUlang", percobaanAntreUlang)
+        .put("antreUlangPada", antreUlangPada)
+        .put("audioBahasaAktual", audioBahasaAktual)
 
     companion object {
         fun dariJson(o: JSONObject): ItemUnduhan {
@@ -201,6 +223,15 @@ data class ItemUnduhan(
                 byteAudioSebagian = o.optLong("byteAudioSebagian"),
                 sidikVideo = o.optString("sidikVideo"),
                 sidikAudio = o.optString("sidikAudio"),
+                mp4Total = o.optLong("mp4Total"),
+                mp4Etag = o.optString("mp4Etag"),
+                mp4LastModified = o.optString("mp4LastModified"),
+                mp4Sidik = o.optString("mp4Sidik"),
+                percobaanAntreUlang =
+                    o.optInt("percobaanAntreUlang"),
+                antreUlangPada = o.optLong("antreUlangPada"),
+                audioBahasaAktual =
+                    o.optString("audioBahasaAktual"),
             )
         }
     }
@@ -233,6 +264,8 @@ object PengelolaUnduhan {
     // Permintaan jeda/batal untuk item yang sedang jalan.
     @Volatile private var mintaJeda: String? = null
     @Volatile private var mintaBatal: String? = null
+    // FGS timeout: item jalan kembali ANTRE, bukan JEDA.
+    @Volatile private var mintaTimeout: String? = null
     @Volatile private var pantauJaringan = false
     private var simpanTerakhir = 0L
 
@@ -269,6 +302,17 @@ object PengelolaUnduhan {
         return if (hidup) uri else null
     }
 
+    /**
+     * Izin folder pilihan hilang: pilihan kembali ke folder
+     * aplikasi, simpanan URI dibersihkan supaya dialog tidak
+     * membuka pemilih lagi dan hasil tidak gagal folder.
+     */
+    fun bersihkanFolderHilang(ctx: Context) {
+        if (Simpanan.folderUnduhanUri(ctx).isNotBlank() &&
+            folderPilihan(ctx) == null)
+            Simpanan.ubahFolderUnduhan(ctx, "", "")
+    }
+
     /** Nama folder tujuan untuk ditampilkan di dialog/Akun. */
     fun namaFolderTujuan(ctx: Context): String {
         val uriTeks = Simpanan.folderUnduhanUri(ctx)
@@ -289,22 +333,35 @@ object PengelolaUnduhan {
         else -> "application/octet-stream"
     }
 
-    /** Nama berkas akhir di folder pilihan, dari kualitas aktual. */
+    /**
+     * Nama berkas akhir dari hasil aktual probe: kualitas
+     * aktual, bahasa audio aktual (jatuh ke pilihan bila
+     * metadata probe kosong), dan sub yang benar ikut
+     * (subBahasa), bukan label pilihan yang belum terbukti.
+     * Judul panjang dipotong judulnya saja; akhiran episode/
+     * kualitas/audio/sub/.mp4 selalu utuh.
+     */
     fun namaHasilUnduhan(item: ItemUnduhan): String {
         val kualitas = item.kualitasAktual.takeIf { it > 0 }
             ?: item.kualitas
-        val audio = "Audio " + if (item.audio == "en") "EN" else "JA"
-        val sub = when (item.subPilihan) {
-            "off" -> "Sub OFF"
-            "en" -> "Sub EN"
-            "id" -> "Sub ID"
-            "id+en" -> "Sub ID+EN"
+        val bahasaAudio = UraiHls.normalisasiBahasaAudio(
+            item.audioBahasaAktual.ifBlank { item.audio })
+        val audio = "Audio " + if (bahasaAudio == "en") "EN"
+            else "JA"
+        val sub = when {
+            item.subBahasa.isNotEmpty() -> "Sub " +
+                item.subBahasa.map { it.uppercase() }
+                    .joinToString("+")
+            item.subPilihan == "off" -> "Sub OFF"
             else -> "Sub " + item.subPilihan.uppercase()
         }
-        return (item.judul + " Episode " + item.episode + " " +
-            kualitas + "p " + audio + " " + sub + ".mp4")
+        val akhiran = " Episode " + item.episode + " " +
+            kualitas + "p " + audio + " " + sub + ".mp4"
+        val judulBersih = item.judul
             .replace(Regex("[\\/:*?\"<>|]"), " ")
-            .replace(Regex("\\s+"), " ").trim().take(110)
+            .replace(Regex("\\s+"), " ").trim()
+        val maksJudul = (110 - akhiran.length).coerceAtLeast(1)
+        return judulBersih.take(maksJudul).trimEnd() + akhiran
     }
 
     private fun hashBerkas(berkas: File): String {
@@ -533,12 +590,17 @@ object PengelolaUnduhan {
     fun siapkan(ctx: Context) {
         val app = ctx.applicationContext
         konteks = app
+        bersihkanFolderHilang(app)
         if (_daftar.value.isEmpty()) {
-            val terbaca = runCatching {
-                val teks = berkasIndeks(app).readText()
-                val arr = JSONArray(teks)
-                List(arr.length()) { ItemUnduhan.dariJson(arr.getJSONObject(it)) }
-            }.getOrDefault(emptyList())
+            // Indeks utama rusak: muat cadangan .bak rotasi
+            // terakhir, antrean tidak hilang total.
+            val terbaca = uraiIndeksAntrean(
+                runCatching { berkasIndeks(app).readText() }
+                    .getOrNull())
+                ?: uraiIndeksAntrean(runCatching {
+                    File(folder(app), "indeks.json.bak")
+                        .readText() }.getOrNull())
+                ?: emptyList()
             // Proses mati di tengah jalan: item JALAN kembali antre,
             // indeks segmennya tetap jadi titik lanjut.
             _daftar.value = terbaca.map {
@@ -552,7 +614,12 @@ object PengelolaUnduhan {
         if (_daftar.value.any {
                 it.status == StatusUnduhan.ANTRE ||
                     it.status == StatusUnduhan.TUNGGU_WIFI
-            }) jalankanPekerja(app)
+            }) {
+            jalankanPekerja(app)
+            // Bangun lagi sesudah proses mati/restart walau
+            // aplikasi tidak dibuka penonton.
+            PekerjaUnduhan.jadwalkan(app)
+        }
     }
 
     @Synchronized
@@ -565,6 +632,15 @@ object PengelolaUnduhan {
             val tujuan = berkasIndeks(ctx)
             val sementara = File(tujuan.parentFile, "indeks.json.tmp")
             sementara.writeText(arr.toString())
+            // Rotasi cadangan: indeks utama lama yang masih
+            // sah jadi .bak sebelum diganti yang baru.
+            if (tujuan.exists() &&
+                uraiIndeksAntrean(runCatching {
+                    tujuan.readText() }.getOrNull()) != null)
+                runCatching {
+                    tujuan.copyTo(File(tujuan.parentFile,
+                        "indeks.json.bak"), overwrite = true)
+                }
             if (!sementara.renameTo(tujuan)) {
                 tujuan.writeText(arr.toString())
                 sementara.delete()
@@ -591,9 +667,18 @@ object PengelolaUnduhan {
     fun itemEpisode(id: Int, episode: Int): List<ItemUnduhan> =
         _daftar.value.filter { it.id == id && it.episode == episode }
 
-    fun selesaiEpisode(id: Int, episode: Int): ItemUnduhan? =
+    /**
+     * Item selesai untuk putar offline: audio pilihan
+     * penonton didahulukan, lalu kualitas aktual tertinggi.
+     */
+    fun selesaiEpisode(id: Int, episode: Int,
+                       audioPilihan: String? = null): ItemUnduhan? =
         itemEpisode(id, episode)
-            .firstOrNull { it.status == StatusUnduhan.SELESAI }
+            .filter { it.status == StatusUnduhan.SELESAI }
+            .sortedWith(compareByDescending<ItemUnduhan> {
+                    audioPilihan == null || it.audio == audioPilihan }
+                .thenByDescending { it.kualitasAktual })
+            .firstOrNull()
 
     /**
      * Masukkan ke antrean. Anti-dobel per judul+episode+kualitas+
@@ -603,6 +688,36 @@ object PengelolaUnduhan {
     fun antrekan(ctx: Context, baru: ItemUnduhan): Pair<ItemUnduhan, Boolean> {
         siapkan(ctx)
         val app = ctx.applicationContext
+        // Sub beda pada item belum selesai (kunci lama sama
+        // untuk bawaan): perbarui pilihan sub item itu,
+        // jangan buat dobel dan jangan abaikan pilihan baru.
+        _daftar.value.firstOrNull {
+            it.id == baru.id && it.episode == baru.episode &&
+                it.kualitas == baru.kualitas &&
+                it.audio == baru.audio &&
+                it.subPilihan != baru.subPilihan &&
+                (it.status in setOf(StatusUnduhan.ANTRE,
+                    StatusUnduhan.TUNGGU_WIFI,
+                    StatusUnduhan.JEDA, StatusUnduhan.GAGAL) ||
+                    // Selesai belum terverifikasi: antre ulang
+                    // item yang sama; selesai terverifikasi
+                    // sub beda membuat item baru di bawah.
+                    (it.status == StatusUnduhan.SELESAI &&
+                        (!it.satuBerkas ||
+                            it.kualitasAktual == 0 ||
+                            it.audioAktual.isBlank())))
+        }?.let { lama ->
+            ubah(app, lama.kunci) {
+                it.copy(subPilihan = baru.subPilihan,
+                    subBahasa = baru.subBahasa,
+                    status = StatusUnduhan.ANTRE,
+                    percobaanAntreUlang = 0,
+                    antreUlangPada = 0, pesan = "")
+            }
+            jalankanPekerja(app)
+            PekerjaUnduhan.jadwalkan(app)
+            return item(lama.kunci)!! to false
+        }
         item(baru.kunci)?.let { lama ->
             // Item selesai lama sebelum gerbang probe (kualitas/
             // audio aktual kosong atau bukan satu berkas) tidak
@@ -632,9 +747,12 @@ object PengelolaUnduhan {
                         pesan = Pesan.encode("galat_hasil_lama"))
                     else it.copy(status = StatusUnduhan.ANTRE,
                         subPilihan = baru.subPilihan,
-                        subBahasa = baru.subBahasa, pesan = "")
+                        subBahasa = baru.subBahasa, pesan = "",
+                        percobaanAntreUlang = 0,
+                        antreUlangPada = 0)
                 }
                 jalankanPekerja(app)
+                PekerjaUnduhan.jadwalkan(app)
                 return item(lama.kunci)!! to false
             }
             return lama to false
@@ -642,6 +760,7 @@ object PengelolaUnduhan {
         _daftar.update { tambahKeAntrean(it, baru).first }
         simpan(app)
         jalankanPekerja(app)
+        PekerjaUnduhan.jadwalkan(app)
         return baru to true
     }
 
@@ -668,7 +787,9 @@ object PengelolaUnduhan {
                 it.status == StatusUnduhan.JEDA ||
                     it.status == StatusUnduhan.GAGAL ||
                     it.status == StatusUnduhan.TUNGGU_WIFI ->
-                    it.copy(status = StatusUnduhan.ANTRE, pesan = "")
+                    it.copy(status = StatusUnduhan.ANTRE, pesan = "",
+                        percobaanAntreUlang = 0,
+                        antreUlangPada = 0)
                 // Selesai lama belum terverifikasi: Ulang benar
                 // mengunduh ulang, bukan memutar berkas lama.
                 it.status == StatusUnduhan.SELESAI &&
@@ -722,7 +843,8 @@ object PengelolaUnduhan {
     }
 
     fun catatPosisi(ctx: Context, kunci: String, posisi: Long) {
-        if (posisi <= 0) return
+        // Posisi 0 = reset titik lanjut offline episode ini.
+        if (posisi < 0) return
         ubah(ctx.applicationContext, kunci, paksaSimpan = false) {
             it.copy(posisiTontonan = posisi)
         }
@@ -781,8 +903,39 @@ object PengelolaUnduhan {
                     .build(),
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
-                        // Wi-Fi kembali: yang menunggu jalan lagi
-                        // sendiri tanpa penonton menekan apa pun.
+                        // Jaringan kembali: item antre ulang
+                        // sementara yang menunggu jeda langsung
+                        // jalan, gagal sementara yang masih
+                        // punya jatah percobaan diantre lagi.
+                        var berubah = false
+                        _daftar.update { daftar ->
+                            daftar.map { item ->
+                                when {
+                                    item.status ==
+                                        StatusUnduhan.ANTRE &&
+                                        item.antreUlangPada >
+                                            System.currentTimeMillis() -> {
+                                        berubah = true
+                                        item.copy(antreUlangPada = 0)
+                                    }
+                                    item.status ==
+                                        StatusUnduhan.GAGAL &&
+                                        KebijakanAntreUlang
+                                            .bolehAntreUlang(
+                                                kunciGalatTersimpan(
+                                                    item.pesan),
+                                                item.percobaanAntreUlang) -> {
+                                        berubah = true
+                                        item.copy(
+                                            status =
+                                                StatusUnduhan.ANTRE,
+                                            antreUlangPada = 0)
+                                    }
+                                    else -> item
+                                }
+                            }
+                        }
+                        if (berubah) simpan(ctx)
                         if (_daftar.value.any {
                                 it.status == StatusUnduhan.TUNGGU_WIFI ||
                                     it.status == StatusUnduhan.ANTRE
@@ -807,15 +960,56 @@ object PengelolaUnduhan {
         LayananUnduhan.mulai(app)
         pekerja = lingkup.launch {
             while (true) {
+                val sekarang = System.currentTimeMillis()
                 val berikut = _daftar.value.firstOrNull {
-                    it.status == StatusUnduhan.ANTRE ||
+                    (it.status == StatusUnduhan.ANTRE &&
+                        it.antreUlangPada <= sekarang) ||
                         // Sisa dari proses sebelumnya ikut dikerjakan.
                         it.status == StatusUnduhan.TUNGGU_WIFI
-                } ?: break
+                }
+                if (berikut == null) {
+                    // Hanya item antre ulang berjeda yang sisa:
+                    // bangun lagi saat jedanya habis.
+                    val bangunPada = _daftar.value
+                        .filter {
+                            it.status == StatusUnduhan.ANTRE &&
+                                it.antreUlangPada > sekarang }
+                        .minOfOrNull { it.antreUlangPada }
+                    if (bangunPada != null) lingkup.launch {
+                        delay(bangunPada - sekarang + 100)
+                        jalankanPekerja(app)
+                    }
+                    break
+                }
                 kerjakan(app, berikut)
             }
             kunciJalan = null
         }
+    }
+
+    /**
+     * Kuota FGS habis: item yang sedang jalan kembali ANTRE
+     * (lanjut sendiri sesudahnya), item antre lain tidak
+     * dijeda semua.
+     */
+    fun antreUlangDariTimeout(ctx: Context) {
+        val app = ctx.applicationContext
+        val jalan = kunciJalan
+        if (jalan != null) {
+            mintaTimeout = jalan
+            mintaJeda = jalan
+        } else {
+            _daftar.update { daftar ->
+                daftar.map {
+                    if (it.status == StatusUnduhan.JALAN)
+                        it.copy(status = StatusUnduhan.ANTRE,
+                            kecepatanBps = 0)
+                    else it
+                }
+            }
+            simpan(app)
+        }
+        PekerjaUnduhan.jadwalkan(app)
     }
 
     private fun kontrol(ctx: Context, kunci: String): KontrolUnduh {
@@ -920,10 +1114,14 @@ object PengelolaUnduhan {
                 }
             }
         } catch (e: JedaUnduh) {
+            val karenaTimeout = mintaTimeout == kunci
             ubah(ctx, kunci) {
                 it.copy(
-                    status = if (e.karenaWifi)
-                        StatusUnduhan.TUNGGU_WIFI else StatusUnduhan.JEDA,
+                    status = when {
+                        karenaTimeout -> StatusUnduhan.ANTRE
+                        e.karenaWifi -> StatusUnduhan.TUNGGU_WIFI
+                        else -> StatusUnduhan.JEDA
+                    },
                     kecepatanBps = 0,
                     pesan = if (e.karenaWifi)
                         Pesan.encode("galat_menunggu_wifi") else "")
@@ -953,16 +1151,40 @@ object PengelolaUnduhan {
             simpan(ctx)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            ubah(ctx, kunci) {
-                it.copy(status = StatusUnduhan.GAGAL, kecepatanBps = 0,
-                    pesan = (e as? GalatUnduh)?.tersimpan()
-                        ?: Pesan.encode("galat_unduh_umum",
-                            e.message ?: e.javaClass.simpleName))
+            val kunciGalat = (e as? GalatUnduh)?.kunci
+                ?: "galat_unduh_umum"
+            val pesanGalat = (e as? GalatUnduh)?.tersimpan()
+                ?: Pesan.encode("galat_unduh_umum",
+                    e.message ?: e.javaClass.simpleName)
+            val percobaan = item(kunci)?.percobaanAntreUlang ?: 0
+            if (KebijakanAntreUlang.bolehAntreUlang(
+                    kunciGalat, percobaan)) {
+                // Gagal sementara: antre ulang otomatis
+                // 30 dtk/2 mnt/10 mnt, batas 3 percobaan.
+                val jeda = KebijakanAntreUlang.jedaMs(percobaan)
+                ubah(ctx, kunci) {
+                    it.copy(status = StatusUnduhan.ANTRE,
+                        kecepatanBps = 0, pesan = pesanGalat,
+                        percobaanAntreUlang = percobaan + 1,
+                        antreUlangPada =
+                            System.currentTimeMillis() + jeda)
+                }
+                PekerjaUnduhan.jadwalkan(ctx)
+                lingkup.launch {
+                    delay(jeda + 100)
+                    jalankanPekerja(ctx)
+                }
+            } else {
+                ubah(ctx, kunci) {
+                    it.copy(status = StatusUnduhan.GAGAL,
+                        kecepatanBps = 0, pesan = pesanGalat)
+                }
             }
         } finally {
             if (kunciJalan == kunci) kunciJalan = null
             if (mintaJeda == kunci) mintaJeda = null
             if (mintaBatal == kunci) mintaBatal = null
+            if (mintaTimeout == kunci) mintaTimeout = null
         }
     }
 
@@ -981,6 +1203,11 @@ object PengelolaUnduhan {
         val mauDub = item.audio == "en"
         return Simpanan.urutSehat(ctx, semua)
             .filter { it.bersih && it.selaras && it.dub == mauDub }
+            // Calon dengan sub wajib lengkap didahulukan.
+            .sortedBy {
+                subWajibHilang(item.subPilihan,
+                    it.subs.map { s -> s.lang }.distinct())
+                    .isNotEmpty() }
     }
 
     private fun pesanSelesai(item: ItemUnduhan): String {
@@ -1060,6 +1287,13 @@ object PengelolaUnduhan {
         val kunci = itemAwal.kunci
         // Sub yang wajib ada di hasil akhir menurut pilihan.
         val tersediaAwal = calon.subs.map { it.lang }.distinct()
+        // Sub wajib tidak ada = gagal jelas, bukan hasil
+        // berlabel sub yang tidak ikut.
+        val subHilang = subWajibHilang(
+            itemAwal.subPilihan, tersediaAwal)
+        if (subHilang.isNotEmpty()) throw GalatUnduh(
+            "galat_sub_tidak_tersedia",
+            subHilang.joinToString("+").uppercase())
         val bahasaWajib = MesinUnduh.bahasaSubUnduhanPilihan(
             itemAwal.subPilihan, tersediaAwal)
         // Hasil satu berkas yang sudah ada hanya dipercaya bila
@@ -1073,7 +1307,9 @@ object PengelolaUnduhan {
             val probeLokal = withContext(Dispatchers.IO) {
                 runCatching {
                     MuxMp4.verifikasi(lokalAwal, itemAwal.kualitas,
-                        bahasaWajib)
+                        bahasaWajib,
+                        durasiMauDetik = itemAwal.durasiDetik,
+                        audioBahasaMau = itemAwal.audio)
                 }.getOrNull()
             }
             if (probeLokal != null) {
@@ -1082,6 +1318,8 @@ object PengelolaUnduhan {
                         lebarAktual = probeLokal.lebar,
                         tinggiAktual = probeLokal.tinggi,
                         audioAktual = probeLokal.labelAudio,
+                        audioBahasaAktual =
+                            probeLokal.bahasaAudio,
                         subBahasa = bahasaWajib,
                         byteSelesai = lokalAwal.length(),
                         bytePerkiraan = lokalAwal.length())
@@ -1178,7 +1416,18 @@ object PengelolaUnduhan {
                             byteSelesai = p.byteSelesai,
                             bytePerkiraan = p.bytePerkiraan,
                             kecepatanBps = p.kecepatanBps,
-                            sisaDetik = p.sisaDetik)
+                            sisaDetik = p.sisaDetik,
+                            // Identitas MP4: progres tidak
+                            // mengosongkan yang tersimpan.
+                            mp4Total = p.identitasMp4.total
+                                .takeIf { it > 0 } ?: it.mp4Total,
+                            mp4Etag = p.identitasMp4.etag
+                                .ifBlank { it.mp4Etag },
+                            mp4LastModified =
+                                p.identitasMp4.lastModified
+                                    .ifBlank { it.mp4LastModified },
+                            mp4Sidik = p.identitasMp4.sidikCalon
+                                .ifBlank { it.mp4Sidik })
                     }
                     // Indeks segmen titik lanjut wajib tersimpan
                     // berkala, bukan hanya di memori.
@@ -1191,7 +1440,12 @@ object PengelolaUnduhan {
                 byteVideoTersimpan = item.byteVideoSebagian,
                 byteAudioTersimpan = item.byteAudioSebagian,
                 sidikVideoTersimpan = item.sidikVideo,
-                sidikAudioTersimpan = item.sidikAudio)
+                sidikAudioTersimpan = item.sidikAudio,
+                identitasMp4Tersimpan = IdentitasMp4(
+                    total = item.mp4Total, etag = item.mp4Etag,
+                    lastModified = item.mp4LastModified,
+                    sidikCalon = item.mp4Sidik,
+                    kualitas = item.kualitas))
             if (sebagian.exists()) {
                 val tujuan = File(folderItem(ctx, item),
                     "video.${hasil.ekstensi}")
@@ -1224,6 +1478,14 @@ object PengelolaUnduhan {
                 sidikAudio = hasil.sidikAudio,
                 byteSelesai = hasil.byteTotal + hasil.byteAudio,
                 bytePerkiraan = hasil.byteTotal + hasil.byteAudio,
+                mp4Total = hasil.identitasMp4.total
+                    .takeIf { it > 0 } ?: it.mp4Total,
+                mp4Etag = hasil.identitasMp4.etag
+                    .ifBlank { it.mp4Etag },
+                mp4LastModified = hasil.identitasMp4.lastModified
+                    .ifBlank { it.mp4LastModified },
+                mp4Sidik = hasil.identitasMp4.sidikCalon
+                    .ifBlank { it.mp4Sidik },
                 ekstensi = hasil.ekstensi,
                 durasiDetik = if (hasil.durasiDetik > 0)
                     hasil.durasiDetik.toInt() else it.durasiDetik,
@@ -1299,7 +1561,9 @@ object PengelolaUnduhan {
             val galat = withContext(Dispatchers.IO) {
                 MuxMp4.gabung(berkasV, berkasA, subTanam, hasilMux,
                     kualitasMau = itemMux.kualitas,
-                    subMau = subAkhir)
+                    subMau = subAkhir,
+                    durasiMauDetik = itemMux.durasiDetik,
+                    audioBahasaMau = itemMux.audio)
             }
             if (galat != null) {
                 hasilMux.delete()
@@ -1342,7 +1606,9 @@ object PengelolaUnduhan {
             }
             // Probe sekali lagi di nama akhir sebelum salin.
             val probeAkhir = withContext(Dispatchers.IO) {
-                MuxMp4.verifikasi(tujuan, itemMux.kualitas, subAkhir)
+                MuxMp4.verifikasi(tujuan, itemMux.kualitas, subAkhir,
+                    durasiMauDetik = itemMux.durasiDetik,
+                    audioBahasaMau = itemMux.audio)
             }
             ubah(ctx, kunci) {
                 it.copy(ekstensi = "mp4",
@@ -1352,9 +1618,15 @@ object PengelolaUnduhan {
                     lebarAktual = probeAkhir.lebar,
                     tinggiAktual = probeAkhir.tinggi,
                     audioAktual = probeAkhir.labelAudio,
+                    audioBahasaAktual = probeAkhir.bahasaAudio,
+                    subBahasa = subAkhir,
                     namaBerkasAkhir = namaHasilUnduhan(
                         it.copy(
-                            kualitasAktual = probeAkhir.kelasKualitas)),
+                            kualitasAktual =
+                                probeAkhir.kelasKualitas,
+                            audioBahasaAktual =
+                                probeAkhir.bahasaAudio,
+                            subBahasa = subAkhir)),
                     byteSelesai = tujuan.length(),
                     bytePerkiraan = tujuan.length())
             }
@@ -1372,3 +1644,23 @@ fun tambahKeAntrean(daftar: List<ItemUnduhan>,
                     baru: ItemUnduhan): Pair<List<ItemUnduhan>, Boolean> =
     if (daftar.any { it.kunci == baru.kunci }) daftar to false
     else (daftar + baru) to true
+
+/**
+ * Urai indeks antrean; null bila teks rusak/bukan larik
+ * item, supaya pemanggil jatuh ke cadangan .bak.
+ */
+fun uraiIndeksAntrean(teks: String?): List<ItemUnduhan>? {
+    if (teks.isNullOrBlank()) return null
+    return runCatching {
+        val arr = JSONArray(teks)
+        List(arr.length()) {
+            ItemUnduhan.dariJson(arr.getJSONObject(it)) }
+    }.getOrNull()
+}
+
+/** Kunci galat dari pesan tersimpan Pesan.encode. */
+fun kunciGalatTersimpan(pesan: String): String? {
+    if (!pesan.startsWith("res:")) return null
+    return pesan.removePrefix("res:")
+        .substringBefore("\u001f").ifBlank { null }
+}

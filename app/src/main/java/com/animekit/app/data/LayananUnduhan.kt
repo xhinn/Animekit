@@ -93,16 +93,11 @@ class LayananUnduhan : Service() {
 
     // Android 15+ (targetSdk 35+): FGS dataSync punya kuota waktu;
     // saat habis sistem memanggil ini dan layanan wajib berhenti.
-    // Unduhan dijeda (berkas parsial tetap, lanjut memakai tautan
-    // segar) supaya tidak dibunuh paksa di tengah jalan.
+    // Item jalan kembali antre (berkas parsial tetap, lanjut
+    // memakai tautan segar) supaya tidak dibunuh paksa.
     override fun onTimeout(startId: Int, fgsType: Int) {
-        PengelolaUnduhan.daftar.value
-            .filter {
-                it.status == StatusUnduhan.JALAN ||
-                    it.status == StatusUnduhan.ANTRE ||
-                    it.status == StatusUnduhan.TUNGGU_WIFI
-            }
-            .forEach { PengelolaUnduhan.jeda(this, it.kunci) }
+        // Item jalan kembali ANTRE, bukan semua dijeda.
+        PengelolaUnduhan.antreUlangDariTimeout(this)
         pantau?.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
