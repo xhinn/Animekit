@@ -477,7 +477,7 @@ private fun cueKeVtt(arr: JSONArray): String? {
 fun uraiBundleSubStatis(teks: String, episode: Int): String? =
     runCatching {
         val bersih = teks.trim()
-        if (bersih.startsWith("WEBVTT")) return bersih
+        if (bersih.startsWith("WEBVTT")) return teks
         if (!bersih.startsWith("{") && !bersih.startsWith("["))
             return null
         if (bersih.startsWith("[")) {
