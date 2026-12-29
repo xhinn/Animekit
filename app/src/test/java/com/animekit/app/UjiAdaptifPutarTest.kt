@@ -373,5 +373,18 @@ class UjiAdaptifPutarTest {
                 buffering = 500, rebuffer60 = 3)).keputusan)
         assertTrue(Kualitas.EMBER.contains(480))
     }
-}
 
+    @Test fun lantai480DanGantiAwalLambat() {
+        // 360p ditolak bila ember nyata ada, boleh bila
+        // jalur hanya punya 360p.
+        assertFalse(AdaptifPutar.bolehFormatOtomatis(null, true))
+        assertTrue(AdaptifPutar.bolehFormatOtomatis(null, false))
+        assertTrue(AdaptifPutar.bolehFormatOtomatis(480, true))
+        // Frame pertama: pindah pada 6 dtk sekali saja,
+        // hanya ke tujuan bersih.
+        assertFalse(AdaptifPutar.gantiAwalLambat(5_999, true, false))
+        assertTrue(AdaptifPutar.gantiAwalLambat(6_000, true, false))
+        assertFalse(AdaptifPutar.gantiAwalLambat(9_962, false, false))
+        assertFalse(AdaptifPutar.gantiAwalLambat(9_962, true, true))
+    }
+}

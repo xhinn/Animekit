@@ -71,6 +71,12 @@ private class PilihanMulus(
         val maks = BatasEmber.maks
         val ember = emberDari(format)
         if (maks > 0 && ember != null && ember > maks) return false
+        // Lantai 480p Otomatis/manual: 360p (ember null)
+        // tidak dipilih bila grup ini punya ember nyata.
+        val adaNyata = (0 until length()).any {
+            emberDari(getFormat(it)) != null }
+        if (!AdaptifPutar.bolehFormatOtomatis(ember, adaNyata))
+            return false
         return super.canSelectFormat(format, trackBitrate, effectiveBitrate)
     }
 

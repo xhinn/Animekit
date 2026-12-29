@@ -209,6 +209,27 @@ object AdaptifPutar {
         }
     }
 
+    /** Lantai Otomatis 480p: varian di luar ember (360p)
+     *  tidak dipilih bila jalur ini punya ember nyata
+     *  480..1080 (HP 2026-12-29: Otomatis jalan 360p padahal
+     *  throughput 4,4Mbps, karena cap hanya membatasi atas).
+     *  Jalur hanya-360p tetap boleh jalan apa adanya. */
+    fun bolehFormatOtomatis(ember: Int?,
+                            adaEmberNyata: Boolean): Boolean =
+        ember != null || !adaEmberNyata
+
+    /** Frame pertama belum tampil 6 detik dan ada tujuan
+     *  bersih audio sama: pindah calon sekali, jangan
+     *  menunggu segmen pertama selesai 11,5 detik atau
+     *  watchdog 15 detik (Black Clover ep2 HP 2026-12-29:
+     *  calon 863ms, playlist 889ms, segV 11.487ms,
+     *  frame1 9.962ms). Sekali per episode anti-churn. */
+    fun gantiAwalLambat(tanpaFrameMs: Long,
+                        adaTujuanBersih: Boolean,
+                        sudahGantiAwal: Boolean): Boolean =
+        tanpaFrameMs >= 6_000 && adaTujuanBersih &&
+            !sudahGantiAwal
+
     enum class Keputusan { TETAP, TURUN, GANTI_CALON }
 
     data class Keadaan(

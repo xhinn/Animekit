@@ -552,6 +552,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val turunTerakhirMs = remember { mutableStateOf(0L) }
     val naikTerakhirMs = remember { mutableStateOf(0L) }
     val keputusanAdaptif = remember { mutableStateOf("-") }
+    val sudahGantiAwal = remember { mutableStateOf(false) }
     val laporSuksesUrl = remember { mutableStateOf("") }
     fun batasJaringanKini(): Int = Simpanan.batasKualitasJaringan(
         ctx, HematData.kebijakan(ctx).wifi)
@@ -2158,6 +2159,23 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // penghitung macet tidak boleh jalan.
             val terlihat = siklus?.currentState
                 ?.isAtLeast(Lifecycle.State.STARTED) != false
+            // Frame pertama lambat: pindah calon bersih
+            // audio sama sekali pada 6 detik, sebelum
+            // segmen pertama yang lambat selesai.
+            if (terlihat && !offline && !bingkai &&
+                calon.isNotEmpty() && !gagal && !memuat) {
+                val tujuanAwal = AdaptifPutar.tujuanGanti(
+                    calon, indeks, kualitasPilih)
+                if (AdaptifPutar.gantiAwalLambat(
+                        totalTanpaBingkai, tujuanAwal != null,
+                        sudahGantiAwal.value) &&
+                    tujuanAwal != null) {
+                    sudahGantiAwal.value = true
+                    keputusanAdaptif.value = "gantiAwal"
+                    gantiCalon(tujuanAwal, blacklist = false,
+                        lompatKeluarga = false)
+                }
+            }
             if (terlihat && !offline && !bingkai && calon.isNotEmpty() &&
                 !gagal && !memuat) {
                 // Buffer masih maju = segmen 4G lambat sedang tiba,
