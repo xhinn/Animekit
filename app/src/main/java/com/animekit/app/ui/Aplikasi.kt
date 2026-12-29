@@ -486,7 +486,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 onPutar = { j, ep -> putarLokal = null; putar = j to ep })
         }
         else -> Scaffold(containerColor = Hitam,
-            bottomBar = { NavigasiBawah(tab) {
+            bottomBar = { if (layarMasukTerbuka == 0) NavigasiBawah(tab) {
                 if (it == 4 && tab == 4) halamanAkun.value = ""
                 tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {

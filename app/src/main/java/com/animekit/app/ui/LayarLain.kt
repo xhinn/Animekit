@@ -496,6 +496,8 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
             TextButton({ segeraPustaka = false }) {
                 Text(stringResource(R.string.tutup)) } })
     if (tampilMasuk && profil == null) {
+        // Tanpa bar bawah, tombol kembali harus menutup layar ini.
+        BackHandler { tampilMasuk = false }
         LayarMasuk(onTutup = { tampilMasuk = false },
             onSegera = { segeraPustaka = true },
             onGoogle = masukGoogle, sibukGoogle = sibukGoogle)
@@ -1300,6 +1302,11 @@ private fun VideoLatarMasuk() {
     }
 }
 
+/** Jumlah layar Masuk yang sedang terbuka; bar navigasi bawah
+ *  disembunyikan selama nilainya di atas nol. */
+internal var layarMasukTerbuka by mutableStateOf(0)
+    private set
+
 @Composable
 private fun LayarMasuk(
     onTutup: () -> Unit,
@@ -1312,6 +1319,12 @@ private fun LayarMasuk(
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
+    // Dipasang sebelum cabang di bawah, jadi layar email dan dokumen
+    // yang dibuka dari sini juga tanpa bar navigasi.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        layarMasukTerbuka++
+        onDispose { layarMasukTerbuka-- }
+    }
     if (dokumen.isNotEmpty()) {
         LayarDokumen(dokumen) { dokumen = "" }
         return

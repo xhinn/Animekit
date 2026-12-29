@@ -415,6 +415,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
     }
 }
 
+private val POLA_BAGIAN = Regex("""(?i)(?:part|cour)\s*(\d+)""")
+
 /** Tombol pindah musim: judul berjudul dasar sama, urut tahun.
  *  Hanya tampil bila ada lebih dari satu; film tidak ikut. */
 @Composable
@@ -437,6 +439,26 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
         }
     }
     if (musim.size < 2) return
+    // Label ringkas per judul. Nomor diambil dari judul; yang tanpa
+    // nomor melanjutkan urutan. "Part 2" ikut season sebelumnya.
+    val kata = musim.map { m ->
+        val tertulis = POLA_MUSIM.firstNotNullOfOrNull {
+            it.find(m.judul)?.groupValues?.get(1) }?.toIntOrNull()
+        val bagian = POLA_BAGIAN.find(m.judul)?.groupValues?.get(1)?.toIntOrNull()
+        tertulis to bagian
+    }
+    var nomor = 0
+    val label = LinkedHashMap<Int, String>()
+    musim.zip(kata).forEach { (m, k) ->
+        val (tertulis, bagian) = k
+        nomor = tertulis
+            ?: if (bagian != null && bagian > 1 && nomor > 0) nomor else nomor + 1
+        var teks = stringResource(R.string.musim_nomor, nomor)
+        if (bagian != null && bagian > 1) teks += " Part $bagian"
+        // Label harus unik karena dipakai memilih di lembar.
+        if (teks in label.values) teks += " (${m.tahun.takeIf { it > 0 } ?: m.id})"
+        label[m.id] = teks
+    }
     var buka by remember { mutableStateOf(false) }
     // Gaya tombol aplikasi: pil, tinggi 36, teks 12 tebal.
     Row(Modifier.clip(CircleShape)
@@ -445,12 +467,8 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
         .heightIn(min = 36.dp)
         .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        // Judul sudah ada di atas: tombol cukup "Musim N" bila terbaca.
-        val nomorMusim = POLA_MUSIM.firstNotNullOfOrNull {
-            it.find(judul.judul)?.groupValues?.get(1) }?.toIntOrNull()
-        Text(if (nomorMusim != null)
-                stringResource(R.string.musim_nomor, nomorMusim)
-            else judul.judul,
+        // Judul sudah ada di atas: tombol cukup "Season N".
+        Text(label[judul.id] ?: judul.judul,
             Modifier.weight(1f, fill = false), color = Putih,
             fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
@@ -459,9 +477,10 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
             modifier = Modifier.size(16.dp))
     }
     Spacer(Modifier.height(12.dp))
-    if (buka) LembarPilihan(musim.map { it.judul }, judul.judul,
+    if (buka) LembarPilihan(musim.map { label.getValue(it.id) },
+        label[judul.id].orEmpty(),
         onPilih = { nama ->
-            musim.firstOrNull { it.judul == nama && it.id != judul.id }
+            musim.firstOrNull { label[it.id] == nama && it.id != judul.id }
                 ?.let(onPindah)
         },
         onTutup = { buka = false })

@@ -3388,16 +3388,21 @@ private fun KontrolPutar(
     }
 }
 
-/** Layar galat: ikon info abu-abu, dua baris teks, tombol coba lagi bergaris. */
+/** Layar galat video, gayanya sama dengan layar gagal muat katalog:
+ *  ikon 24 dp, judul tebal 14 sp, keterangan abu 12 sp, tombol pil putih.
+ *  Isi dipusatkan di bawah bar judul sehingga tidak saling menimpa. */
 @Composable
 private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
                        sebabRes: Int =
                            com.animekit.app.R.string.video_gagal_ket,
                        onTutup: () -> Unit, onCoba: () -> Unit,
                        modifier: Modifier = Modifier) {
-    Box(modifier.background(Color.Black)
+    val ctx = LocalContext.current
+    // HP offline: jangan menyalahkan server.
+    val offline = !com.animekit.app.data.PengelolaUnduhan.adaJaringan(ctx)
+    Column(modifier.background(Color.Black)
         .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
+        Row(Modifier.fillMaxWidth()
             .padding(horizontal = uk.pad - 8.dp, vertical = uk.padAtas),
             verticalAlignment = Alignment.CenterVertically) {
             IkonDatar(Icons.Filled.Close, uk.kotakIkon, uk.ikonAtas) { onTutup() }
@@ -3405,20 +3410,29 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
                 fontSize = uk.judul, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
         }
-        Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.ErrorOutline, null, tint = AbuPutar,
-                modifier = Modifier.size(uk.ikonGalat))
-            Spacer(Modifier.height(14.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.video_gagal_judul), color = Putih,
-                fontSize = uk.teksGalat, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(androidx.compose.ui.res.stringResource(sebabRes), color = Putih,
-                fontSize = uk.teksGalatKecil, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(18.dp))
-            Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.coba_lagi), Modifier.border(1.dp, Putih).clickable { onCoba() }
-                .padding(horizontal = uk.padLewatiH + 8.dp, vertical = uk.padLewatiV + 2.dp),
-                color = Putih, fontSize = uk.teksLewati)
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            Icon(Icons.Outlined.ErrorOutline, null, tint = Color(0xFFABABAB),
+                modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(androidx.compose.ui.res.stringResource(
+                com.animekit.app.R.string.video_gagal_judul), color = Putih,
+                fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 21.sp,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
+            Text(androidx.compose.ui.res.stringResource(
+                if (offline) com.animekit.app.R.string.katalog_gagal else sebabRes),
+                color = Color(0xFFABABAB), fontSize = 12.sp, lineHeight = 18.sp,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.height(36.dp).clip(CircleShape)
+                .background(Putih).clickable { onCoba() }
+                .padding(horizontal = 16.dp), Alignment.Center) {
+                Text(androidx.compose.ui.res.stringResource(
+                    com.animekit.app.R.string.coba_lagi), color = Color.Black,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
         }
     }
 }

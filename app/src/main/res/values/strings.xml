@@ -101,7 +101,7 @@
     <string name="katalog_gagal">Periksa koneksi internet, lalu coba lagi</string>
     <string name="coba_lagi">Coba Lagi</string>
     <string name="cuplikan_gagal">Cuplikan belum bisa diputar</string>
-    <string name="musim_episode">Musim %1$s Episode %2$d</string>
+    <string name="musim_episode">Season %1$s Episode %2$d</string>
     <string name="episode_nomor">Episode %1$d</string>
     <string name="detail">Detail</string>
     <string name="cari_placeholder">Cari judul, tag</string>
@@ -468,5 +468,5 @@
     <string name="cari_riwayat">Terakhir dicari</string>
     <string name="cast_tidak_tersedia">Buka Smart View / Screen Cast dari panel notifikasi HP</string>
     <string name="dijeda">Dijeda</string>
-    <string name="musim_nomor">Musim %1$d</string>
+    <string name="musim_nomor">Season %1$d</string>
 </resources>
