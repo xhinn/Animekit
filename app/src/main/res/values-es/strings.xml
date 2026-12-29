@@ -434,4 +434,21 @@
     <string name="layar_regang">Estirar</string>
     <string name="galat_sub_tidak_tersedia">El subtítulo %1$s no está disponible para este episodio</string>
     <string name="galat_durasi_hasil">La duración del resultado de %1$s segundos no coincide con el episodio de %2$s segundos</string>
+    <string name="masuk_email_judul">Iniciar sesión con correo</string>
+    <string name="buat_akun">Crear cuenta</string>
+    <string name="daftar_akun">Registrarse</string>
+    <string name="isian_email">Correo</string>
+    <string name="isian_sandi">Contraseña</string>
+    <string name="lihat_sandi">Mostrar contraseña</string>
+    <string name="lupa_sandi">¿Olvidaste tu contraseña?</string>
+    <string name="belum_punya_akun">¿No tienes cuenta? Regístrate</string>
+    <string name="sudah_punya_akun">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="email_tidak_valid">Revisa el correo</string>
+    <string name="sandi_kosong">Escribe tu contraseña</string>
+    <string name="sandi_pendek">La contraseña necesita al menos 6 caracteres</string>
+    <string name="email_salah">Correo o contraseña incorrectos</string>
+    <string name="email_terpakai">El correo ya está registrado</string>
+    <string name="email_terlalu_sering">Demasiados intentos. Inténtalo más tarde</string>
+    <string name="email_belum_aktif">El acceso con correo aún no está disponible</string>
+    <string name="tautan_terkirim">Revisa tu correo para restablecer la contraseña</string>
 </resources>

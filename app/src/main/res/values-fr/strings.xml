@@ -434,4 +434,21 @@
     <string name="layar_regang">Étirer</string>
     <string name="galat_sub_tidak_tersedia">Le sous-titre %1$s n’est pas disponible pour cet épisode</string>
     <string name="galat_durasi_hasil">La durée du résultat de %1$s secondes ne correspond pas à l’épisode de %2$s secondes</string>
+    <string name="masuk_email_judul">Se connecter par e-mail</string>
+    <string name="buat_akun">Créer un compte</string>
+    <string name="daftar_akun">S’inscrire</string>
+    <string name="isian_email">E-mail</string>
+    <string name="isian_sandi">Mot de passe</string>
+    <string name="lihat_sandi">Afficher le mot de passe</string>
+    <string name="lupa_sandi">Mot de passe oublié ?</string>
+    <string name="belum_punya_akun">Pas de compte ? S’inscrire</string>
+    <string name="sudah_punya_akun">Déjà un compte ? Se connecter</string>
+    <string name="email_tidak_valid">Vérifiez l’adresse e-mail</string>
+    <string name="sandi_kosong">Saisissez votre mot de passe</string>
+    <string name="sandi_pendek">Le mot de passe doit avoir au moins 6 caractères</string>
+    <string name="email_salah">E-mail ou mot de passe incorrect</string>
+    <string name="email_terpakai">E-mail déjà utilisé</string>
+    <string name="email_terlalu_sering">Trop de tentatives. Réessayez plus tard</string>
+    <string name="email_belum_aktif">Connexion par e-mail pas encore disponible</string>
+    <string name="tautan_terkirim">Consultez vos e-mails pour réinitialiser le mot de passe</string>
 </resources>

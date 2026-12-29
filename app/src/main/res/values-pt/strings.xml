@@ -434,4 +434,21 @@
     <string name="layar_regang">Esticar</string>
     <string name="galat_sub_tidak_tersedia">A legenda %1$s não está disponível para este episódio</string>
     <string name="galat_durasi_hasil">A duração do resultado de %1$s segundos não corresponde ao episódio de %2$s segundos</string>
+    <string name="masuk_email_judul">Entrar com e-mail</string>
+    <string name="buat_akun">Criar conta</string>
+    <string name="daftar_akun">Cadastrar</string>
+    <string name="isian_email">E-mail</string>
+    <string name="isian_sandi">Senha</string>
+    <string name="lihat_sandi">Mostrar senha</string>
+    <string name="lupa_sandi">Esqueceu a senha?</string>
+    <string name="belum_punya_akun">Sem conta? Cadastre-se</string>
+    <string name="sudah_punya_akun">Já tem conta? Entre</string>
+    <string name="email_tidak_valid">Verifique o e-mail</string>
+    <string name="sandi_kosong">Digite sua senha</string>
+    <string name="sandi_pendek">A senha precisa de pelo menos 6 caracteres</string>
+    <string name="email_salah">E-mail ou senha incorretos</string>
+    <string name="email_terpakai">E-mail já cadastrado</string>
+    <string name="email_terlalu_sering">Muitas tentativas. Tente mais tarde</string>
+    <string name="email_belum_aktif">Entrada por e-mail ainda indisponível</string>
+    <string name="tautan_terkirim">Verifique seu e-mail para redefinir a senha</string>
 </resources>

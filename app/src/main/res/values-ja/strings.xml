@@ -434,4 +434,21 @@
     <string name="layar_regang">ストレッチ</string>
     <string name="galat_sub_tidak_tersedia">字幕 %1$s はこのエピソードでは利用できません</string>
     <string name="galat_durasi_hasil">結果の長さ %1$s 秒がエピソードの %2$s 秒と一致しません</string>
+    <string name="masuk_email_judul">メールでログイン</string>
+    <string name="buat_akun">アカウント作成</string>
+    <string name="daftar_akun">登録</string>
+    <string name="isian_email">メール</string>
+    <string name="isian_sandi">パスワード</string>
+    <string name="lihat_sandi">パスワードを表示</string>
+    <string name="lupa_sandi">パスワードをお忘れですか？</string>
+    <string name="belum_punya_akun">アカウントがない場合は登録</string>
+    <string name="sudah_punya_akun">登録済みの場合はログイン</string>
+    <string name="email_tidak_valid">メールアドレスを確認してください</string>
+    <string name="sandi_kosong">パスワードを入力してください</string>
+    <string name="sandi_pendek">パスワードは6文字以上です</string>
+    <string name="email_salah">メールまたはパスワードが違います</string>
+    <string name="email_terpakai">このメールは登録済みです</string>
+    <string name="email_terlalu_sering">試行回数が多すぎます。後でお試しください</string>
+    <string name="email_belum_aktif">メールログインはまだ利用できません</string>
+    <string name="tautan_terkirim">再設定用のメールを確認してください</string>
 </resources>

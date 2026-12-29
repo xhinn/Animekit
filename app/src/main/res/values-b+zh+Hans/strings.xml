@@ -434,4 +434,21 @@
     <string name="layar_regang">拉伸</string>
     <string name="galat_sub_tidak_tersedia">本集没有 %1$s 字幕</string>
     <string name="galat_durasi_hasil">结果时长 %1$s 秒与本集 %2$s 秒不一致</string>
+    <string name="masuk_email_judul">使用邮箱登录</string>
+    <string name="buat_akun">创建账号</string>
+    <string name="daftar_akun">注册</string>
+    <string name="isian_email">邮箱</string>
+    <string name="isian_sandi">密码</string>
+    <string name="lihat_sandi">显示密码</string>
+    <string name="lupa_sandi">忘记密码？</string>
+    <string name="belum_punya_akun">没有账号？注册</string>
+    <string name="sudah_punya_akun">已有账号？登录</string>
+    <string name="email_tidak_valid">请检查邮箱地址</string>
+    <string name="sandi_kosong">请输入密码</string>
+    <string name="sandi_pendek">密码至少 6 个字符</string>
+    <string name="email_salah">邮箱或密码错误</string>
+    <string name="email_terpakai">该邮箱已注册</string>
+    <string name="email_terlalu_sering">尝试次数过多，请稍后再试</string>
+    <string name="email_belum_aktif">邮箱登录暂不可用</string>
+    <string name="tautan_terkirim">请查收邮件以重置密码</string>
 </resources>

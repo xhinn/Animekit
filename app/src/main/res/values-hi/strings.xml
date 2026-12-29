@@ -434,4 +434,21 @@
     <string name="layar_regang">खींचें</string>
     <string name="galat_sub_tidak_tersedia">इस एपिसोड के लिए उपशीर्षक %1$s उपलब्ध नहीं है</string>
     <string name="galat_durasi_hasil">परिणाम अवधि %1$s सेकंड एपिसोड के %2$s सेकंड से मेल नहीं खाती</string>
+    <string name="masuk_email_judul">ईमेल से साइन इन करें</string>
+    <string name="buat_akun">खाता बनाएँ</string>
+    <string name="daftar_akun">साइन अप</string>
+    <string name="isian_email">ईमेल</string>
+    <string name="isian_sandi">पासवर्ड</string>
+    <string name="lihat_sandi">पासवर्ड दिखाएँ</string>
+    <string name="lupa_sandi">पासवर्ड भूल गए?</string>
+    <string name="belum_punya_akun">खाता नहीं है? साइन अप करें</string>
+    <string name="sudah_punya_akun">खाता है? साइन इन करें</string>
+    <string name="email_tidak_valid">ईमेल पता जाँचें</string>
+    <string name="sandi_kosong">पासवर्ड डालें</string>
+    <string name="sandi_pendek">पासवर्ड में कम से कम 6 अक्षर हों</string>
+    <string name="email_salah">ईमेल या पासवर्ड गलत है</string>
+    <string name="email_terpakai">ईमेल पहले से पंजीकृत है</string>
+    <string name="email_terlalu_sering">बहुत अधिक प्रयास। बाद में कोशिश करें</string>
+    <string name="email_belum_aktif">ईमेल साइन इन अभी उपलब्ध नहीं है</string>
+    <string name="tautan_terkirim">पासवर्ड रीसेट करने के लिए ईमेल देखें</string>
 </resources>

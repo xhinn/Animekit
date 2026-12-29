@@ -1158,6 +1158,12 @@ private fun LayarMasuk(
     penuh: Boolean = false,
     latar: List<Judul>? = null,
 ) {
+    var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(false) }
+    if (lewatEmail) {
+        LayarMasukEmail(onKembali = { lewatEmail = false }, onBerhasil = onTutup)
+        return
+    }
     // Latar: video campuran adegan memenuhi layar, makin gelap ke bawah
     // sampai hitam (pola etalase hidup); logo dan tombol diam di depan.
     Box(Modifier.fillMaxSize().background(Hitam)) {
@@ -1174,7 +1180,7 @@ private fun LayarMasuk(
             .then(if (penuh) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TombolMasuk(stringResource(R.string.lanjut_email), Kuning, Hitam, onSegera,
+            TombolMasuk(stringResource(R.string.lanjut_email), Kuning, Hitam, { lewatEmail = true },
                 ikon = { Icon(Icons.Outlined.Email, null, tint = Hitam, modifier = Modifier.size(24.dp)) })
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -1238,7 +1244,7 @@ fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
 }
 
 @Composable
-private fun TombolMasuk(
+internal fun TombolMasuk(
     teks: String,
     latar: Color,
     tulisan: Color,

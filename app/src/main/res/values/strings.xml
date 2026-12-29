@@ -435,4 +435,21 @@
     <string name="layar_regang">Regang</string>
     <string name="galat_sub_tidak_tersedia">Subtitel %1$s tidak tersedia untuk episode ini</string>
     <string name="galat_durasi_hasil">Durasi hasil %1$s detik tidak sesuai episode %2$s detik</string>
+    <string name="masuk_email_judul">Masuk dengan Email</string>
+    <string name="buat_akun">Buat Akun</string>
+    <string name="daftar_akun">Daftar</string>
+    <string name="isian_email">Email</string>
+    <string name="isian_sandi">Kata sandi</string>
+    <string name="lihat_sandi">Tampilkan kata sandi</string>
+    <string name="lupa_sandi">Lupa kata sandi?</string>
+    <string name="belum_punya_akun">Belum punya akun? Daftar</string>
+    <string name="sudah_punya_akun">Sudah punya akun? Masuk</string>
+    <string name="email_tidak_valid">Periksa alamat email</string>
+    <string name="sandi_kosong">Isi kata sandi</string>
+    <string name="sandi_pendek">Kata sandi minimal 6 karakter</string>
+    <string name="email_salah">Email atau kata sandi salah</string>
+    <string name="email_terpakai">Email sudah terdaftar</string>
+    <string name="email_terlalu_sering">Terlalu banyak percobaan. Coba lagi nanti</string>
+    <string name="email_belum_aktif">Masuk dengan email belum tersedia</string>
+    <string name="tautan_terkirim">Cek email untuk mengatur ulang kata sandi</string>
 </resources>

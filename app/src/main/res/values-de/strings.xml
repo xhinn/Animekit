@@ -434,4 +434,21 @@
     <string name="layar_regang">Strecken</string>
     <string name="galat_sub_tidak_tersedia">Untertitel %1$s ist für diese Episode nicht verfügbar</string>
     <string name="galat_durasi_hasil">Die Ergebnisdauer von %1$s Sekunden entspricht nicht der Episode mit %2$s Sekunden</string>
+    <string name="masuk_email_judul">Mit E-Mail anmelden</string>
+    <string name="buat_akun">Konto erstellen</string>
+    <string name="daftar_akun">Registrieren</string>
+    <string name="isian_email">E-Mail</string>
+    <string name="isian_sandi">Passwort</string>
+    <string name="lihat_sandi">Passwort anzeigen</string>
+    <string name="lupa_sandi">Passwort vergessen?</string>
+    <string name="belum_punya_akun">Noch kein Konto? Registrieren</string>
+    <string name="sudah_punya_akun">Schon ein Konto? Anmelden</string>
+    <string name="email_tidak_valid">E-Mail-Adresse prüfen</string>
+    <string name="sandi_kosong">Passwort eingeben</string>
+    <string name="sandi_pendek">Das Passwort braucht mindestens 6 Zeichen</string>
+    <string name="email_salah">E-Mail oder Passwort falsch</string>
+    <string name="email_terpakai">E-Mail ist bereits registriert</string>
+    <string name="email_terlalu_sering">Zu viele Versuche. Später erneut versuchen</string>
+    <string name="email_belum_aktif">Anmeldung per E-Mail noch nicht verfügbar</string>
+    <string name="tautan_terkirim">Prüfe deine E-Mails, um das Passwort zurückzusetzen</string>
 </resources>

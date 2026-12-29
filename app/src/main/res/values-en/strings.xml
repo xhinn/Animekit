@@ -435,4 +435,21 @@
     <string name="layar_regang">Stretch</string>
     <string name="galat_sub_tidak_tersedia">Subtitle %1$s is not available for this episode</string>
     <string name="galat_durasi_hasil">Result duration %1$s seconds does not match the %2$s second episode</string>
+    <string name="masuk_email_judul">Sign in with Email</string>
+    <string name="buat_akun">Create Account</string>
+    <string name="daftar_akun">Sign up</string>
+    <string name="isian_email">Email</string>
+    <string name="isian_sandi">Password</string>
+    <string name="lihat_sandi">Show password</string>
+    <string name="lupa_sandi">Forgot password?</string>
+    <string name="belum_punya_akun">No account? Sign up</string>
+    <string name="sudah_punya_akun">Have an account? Sign in</string>
+    <string name="email_tidak_valid">Check the email address</string>
+    <string name="sandi_kosong">Enter your password</string>
+    <string name="sandi_pendek">Password needs at least 6 characters</string>
+    <string name="email_salah">Wrong email or password</string>
+    <string name="email_terpakai">Email is already registered</string>
+    <string name="email_terlalu_sering">Too many attempts. Try again later</string>
+    <string name="email_belum_aktif">Email sign-in is not available yet</string>
+    <string name="tautan_terkirim">Check your email to reset your password</string>
 </resources>

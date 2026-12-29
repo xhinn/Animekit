@@ -434,4 +434,21 @@
     <string name="layar_regang">تمديد</string>
     <string name="galat_sub_tidak_tersedia">الترجمة %1$s غير متوفرة لهذه الحلقة</string>
     <string name="galat_durasi_hasil">مدة النتيجة %1$s ثانية لا تطابق مدة الحلقة %2$s ثانية</string>
+    <string name="masuk_email_judul">تسجيل الدخول بالبريد</string>
+    <string name="buat_akun">إنشاء حساب</string>
+    <string name="daftar_akun">اشتراك</string>
+    <string name="isian_email">البريد الإلكتروني</string>
+    <string name="isian_sandi">كلمة المرور</string>
+    <string name="lihat_sandi">إظهار كلمة المرور</string>
+    <string name="lupa_sandi">نسيت كلمة المرور؟</string>
+    <string name="belum_punya_akun">ليس لديك حساب؟ اشترك</string>
+    <string name="sudah_punya_akun">لديك حساب؟ سجّل الدخول</string>
+    <string name="email_tidak_valid">تحقق من البريد الإلكتروني</string>
+    <string name="sandi_kosong">أدخل كلمة المرور</string>
+    <string name="sandi_pendek">كلمة المرور 6 أحرف على الأقل</string>
+    <string name="email_salah">البريد أو كلمة المرور غير صحيحة</string>
+    <string name="email_terpakai">البريد مسجل بالفعل</string>
+    <string name="email_terlalu_sering">محاولات كثيرة. حاول لاحقًا</string>
+    <string name="email_belum_aktif">الدخول بالبريد غير متاح بعد</string>
+    <string name="tautan_terkirim">تحقق من بريدك لإعادة تعيين كلمة المرور</string>
 </resources>
