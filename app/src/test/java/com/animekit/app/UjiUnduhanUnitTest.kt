@@ -140,10 +140,45 @@ class UjiUnduhanUnitTest {
     }
 
     @Test fun subBawaanIkutiSistemPilihanLamaDihormati() {
-        assertEquals("en", Simpanan.bahasaSubEfektif("sistem", "en"))
-        assertEquals("id", Simpanan.bahasaSubEfektif("sistem", "id"))
-        assertEquals("id", Simpanan.bahasaSubEfektif("sistem", "ko"))
-        assertEquals("id", Simpanan.bahasaSubEfektif("id", "en"))
-        assertEquals("off", Simpanan.bahasaSubEfektif("off", "en"))
+        // Otomatis mengikuti bahasa aplikasi 11 bahasa apa
+        // adanya, bukan jatuh ke Indonesia (akar tangkapan
+        // Spanyol bersub Indonesia 2026-12-29).
+        for (kode in Simpanan.BAHASA_GLOBAL) {
+            assertEquals(kode.substringBefore('-'),
+                Simpanan.bahasaSubEfektif("sistem", kode))
+        }
+        assertEquals("id", Simpanan.bahasaSubEfektif("id", "es"))
+        assertEquals("off", Simpanan.bahasaSubEfektif("off", "es"))
+    }
+
+    @Test fun pilihanSubTersimpanSistemTidakJatuhIndonesia() {
+        // Ganti bahasa di Pengaturan menulis "sistem"
+        // berstempel bahasa baru: tetap Otomatis.
+        for (kode in Simpanan.BAHASA_GLOBAL) {
+            assertEquals("sistem",
+                Simpanan.pilihanSubDari("sistem", kode, kode))
+            assertEquals(kode.substringBefore('-'),
+                Simpanan.bahasaSubEfektif(
+                    Simpanan.pilihanSubDari("sistem", kode, kode),
+                    kode))
+        }
+        // Belum pernah memilih = Otomatis.
+        assertEquals("sistem",
+            Simpanan.pilihanSubDari(null, null, "es"))
+        // Eksplisit berlaku hanya untuk bahasa saat dibuat.
+        assertEquals("id",
+            Simpanan.pilihanSubDari("id", "id", "id"))
+        assertEquals("sistem",
+            Simpanan.pilihanSubDari("id", "id", "es"))
+        assertEquals("es",
+            Simpanan.pilihanSubDari("es", "es", "es"))
+        assertEquals("sistem",
+            Simpanan.pilihanSubDari("es", "es", "id"))
+        // Mati dihormati lintas bahasa.
+        assertEquals("off",
+            Simpanan.pilihanSubDari("off", "id", "es"))
+        // Kode rusak kembali Otomatis, bukan Indonesia.
+        assertEquals("sistem",
+            Simpanan.pilihanSubDari("12345", "es", "es"))
     }
 }

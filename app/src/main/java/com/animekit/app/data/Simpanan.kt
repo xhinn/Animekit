@@ -324,16 +324,29 @@ object Simpanan {
             if (p.getString("bahasaSub", null) == "id") e.remove("bahasaSub")
             e.apply()
         }
-        if (!prefs(ctx).contains("bahasaSub")) return "sistem"
-        // Pilihan sub hanya berlaku untuk bahasa aplikasi saat ia
-        // dibuat. Bahasa aplikasi berganti (lewat jalan apa pun) =
-        // kembali ikut bahasa aplikasi. "Mati" tetap dihormati.
-        if (prefs(ctx).getString("bahasaSub", null) != "off" &&
-            prefs(ctx).getString("subUntukBahasa", null) !=
-                bahasaAplikasi(ctx)) return "sistem"
-        val tersimpan = prefs(ctx).getString("bahasaSub", "id") ?: "id"
-        return if (tersimpan == "off") "off"
-            else normalisasiKodeBahasa(tersimpan) ?: "id"
+        return pilihanSubDari(
+            prefs(ctx).getString("bahasaSub", null),
+            prefs(ctx).getString("subUntukBahasa", null),
+            bahasaAplikasi(ctx))
+    }
+
+    /**
+     * Pilihan sub mentah dari simpanan. "sistem" tersimpan =
+     * ikut bahasa aplikasi, BUKAN kode bahasa: normalisasi
+     * kode mengembalikan null untuknya dan dulu jatuh ke "id"
+     * (akar sub Indonesia saat aplikasi Spanyol 2026-12-29:
+     * ganti bahasa di Pengaturan menulis "sistem" berstempel
+     * bahasa baru, lalu terbaca Indonesia). Pilihan eksplisit
+     * hanya berlaku untuk bahasa aplikasi saat ia dibuat;
+     * bahasa berganti = kembali ikut bahasa aplikasi.
+     * "Mati" tetap dihormati lintas bahasa.
+     */
+    fun pilihanSubDari(tersimpan: String?, subUntukBahasa: String?,
+                       bahasaAplikasi: String): String {
+        if (tersimpan == null || tersimpan == "sistem") return "sistem"
+        if (tersimpan == "off") return "off"
+        if (subUntukBahasa != bahasaAplikasi) return "sistem"
+        return normalisasiKodeBahasa(tersimpan) ?: "sistem"
     }
 
     /**
@@ -343,16 +356,17 @@ object Simpanan {
      */
     fun bahasaSub(ctx: Context): String {
         val pilihan = pilihanBahasaSub(ctx)
-        return if (pilihan != "sistem") pilihan
-        else kodeLocaleAplikasi(bahasaAplikasi(ctx), bahasaHp(ctx))
-            .substringBefore('-')
+        return bahasaSubEfektif(pilihan, bahasaAplikasi(ctx))
     }
 
-    /** Sub efektif dari pilihan + bahasa sistem. */
+    /** Sub efektif dari pilihan + bahasa aplikasi efektif:
+     *  "sistem" mengikuti bahasa aplikasi apa adanya (11
+     *  bahasa global), bukan jatuh ke Indonesia. */
     fun bahasaSubEfektif(pilihan: String,
-                         bahasaSistem: String): String =
+                         bahasaAplikasi: String): String =
         if (pilihan != "sistem") pilihan
-        else if (bahasaSistem == "en") "en" else "id"
+        else kodeLocaleAplikasi(bahasaAplikasi, bahasaAplikasi)
+            .substringBefore('-')
 
     fun ubahBahasaSub(ctx: Context, kode: String) =
         prefs(ctx).edit().putBoolean("subMigrasiSistem", true)

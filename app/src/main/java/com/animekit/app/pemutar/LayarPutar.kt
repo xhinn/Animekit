@@ -1666,8 +1666,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     }
 
     // Home / pindah aplikasi: jeda dan simpan posisi.
+    // Kembali ke depan: pilihan sub dibaca ulang, bahasa
+    // aplikasi bisa berganti selagi pemutar terbuka.
     DisposableEffect(player, siklus) {
         val pengamat = LifecycleEventObserver { _, kejadian ->
+            if (kejadian == Lifecycle.Event.ON_RESUME) {
+                val segar = Simpanan.bahasaSub(ctx)
+                if (segar != pilihanSub) pilihanSub = segar
+            }
             if (kejadian == Lifecycle.Event.ON_STOP) {
                 simpanPosisiKini()
                 player.pause()
@@ -2625,7 +2631,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 calon = calon, indeks = indeks,
                 subMenempel = calon.getOrNull(indeks)?.subMenempel == true,
                 offline = offline,
-                pilihanSub = pilihanSub, pilihanDub = pilihanDub,
+                pilihanSub = Simpanan.pilihanBahasaSub(ctx)
+                    .takeIf { it == "sistem" } ?: pilihanSub,
+                pilihanDub = pilihanDub,
                 // Indonesia tersedia bila ada trek id ATAU trek bahasa
                 // lain yang bisa diterjemahkan server cue tetap.
                 subAdaId = if (offline)
@@ -2640,13 +2648,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     audioManual = true
                     pilihanDub = dub
                     Simpanan.ubahBahasaAudio(ctx, if (dub) "en" else "ja")
-                    // Hanya bila penonton memang mengganti subtitel.
-                    if (sub != pilihanSub) Simpanan.ubahBahasaSub(ctx, sub)
+                    // Hanya bila penonton memang mengganti subtitel
+                    // dari pilihan mentah tersimpan (Otomatis
+                    // termasuk); state pemutar kode efektifnya.
+                    val mentahLama = Simpanan.pilihanBahasaSub(ctx)
+                    if (sub != mentahLama) Simpanan.ubahBahasaSub(ctx, sub)
+                    val subEfektifBaru = Simpanan.bahasaSub(ctx)
                     val dubAktif = calon.getOrNull(indeks)?.dub == true
                     val i = indeksAudioTerbaik(calon, dub)
                     if (dub != dubAktif && i >= 0) {
-                        pilihanSub = sub; gantiCalon(i, blacklist = false, gantiAudio = true)
-                    } else if (sub != pilihanSub) {
+                        pilihanSub = subEfektifBaru; gantiCalon(i, blacklist = false, gantiAudio = true)
+                    } else if (subEfektifBaru != pilihanSub) {
                         // Ganti sub saja: overlay cue dimuat
                         // ulang, video tidak disiapkan ulang.
                         if (perluSiapkanUlang(dubAktif, dub, true))
@@ -2655,7 +2667,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                                     player.currentPosition,
                                     it.geserSubMs, it.geserSubMs,
                                     durasi)) }
-                        pilihanSub = sub
+                        pilihanSub = subEfektifBaru
                     }
                 },
                 onBatal = { panelBawah = "" },
@@ -3672,6 +3684,10 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                     if (subMenempel)
                         BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_indonesia), true, uk, track = true) { }
                     else {
+                        // Otomatis = ikut bahasa aplikasi; tanpa
+                        // baris ini pilihan eksplisit dan ikut
+                        // bahasa tidak bisa dibedakan penonton.
+                        BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), sub == "sistem", uk, track = true) { sub = "sistem" }
                         BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), sub == "off", uk, track = true) { sub = "off" }
                         if (subAdaId)
                             BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_indonesia), sub == "id", uk, track = true) { sub = "id" }
@@ -3687,7 +3703,8 @@ private fun PanelAudioSub(calon: List<Calon>, indeks: Int, subMenempel: Boolean,
                             !offline)
                             BarisPilihan(namaBahasaSub(ctx, sub),
                                 true, uk, track = true) { }
-                        else if (sub != "off" && sub != "id" && sub !in bahasaAda)
+                        else if (sub != "off" && sub != "id" &&
+                            sub != "sistem" && sub !in bahasaAda)
                             BarisPilihan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.bahasa_belum_tersedia,
                                 namaBahasaSub(ctx, sub)),
                                 true, uk, track = true) { }

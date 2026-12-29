@@ -191,15 +191,21 @@ class UjiBahasaTest {
         assertFalse(bolehTimpa(418, 417))
     }
 
-    @Test fun subIkutiSistemFallbackIndonesia() {
+    @Test fun subIkutiBahasaAplikasi() {
         assertEquals("en",
             Simpanan.bahasaSubEfektif("sistem", "en"))
-        assertEquals("id",
+        assertEquals("ar",
             Simpanan.bahasaSubEfektif("sistem", "ar"))
+        assertEquals("es",
+            Simpanan.bahasaSubEfektif("sistem", "es"))
         assertEquals("id",
-            Simpanan.bahasaSubEfektif("id", "en"))
+            Simpanan.bahasaSubEfektif("id", "es"))
         assertEquals("off",
-            Simpanan.bahasaSubEfektif("off", "en"))
+            Simpanan.bahasaSubEfektif("off", "es"))
+        // "sistem" tersimpan berstempel bahasa baru tetap
+        // Otomatis, bukan Indonesia.
+        assertEquals("sistem",
+            Simpanan.pilihanSubDari("sistem", "es", "es"))
     }
 
     // Regresi id117000 ep1 (HP 2026-12-24): server memberi calon
