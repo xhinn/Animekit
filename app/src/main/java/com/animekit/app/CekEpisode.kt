@@ -27,7 +27,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         val episodeAktif = Simpanan.pengaturan(ctx, "notif", false)
         nm.createNotificationChannel(
             NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
-        katalog.filter { it.id in favorit || it.id in pengingat }
+        katalog.filter { !it.sembunyi && (it.id in favorit || it.id in pengingat) }
             .forEach { j ->
             // Gerbang: hanya episode layak terbukti, daftar
             // kosong tidak mengarang episode 1.
@@ -48,7 +48,8 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
                 val pi = PendingIntent.getActivity(ctx, j.id, buka,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 try {
-                    nm.notify(j.id, NotificationCompat.Builder(ctx, "episode")
+                    // Tag memisahkan dari notifikasi unduhan (id 7101).
+                    nm.notify("episode", j.id, NotificationCompat.Builder(ctx, "episode")
                         .setSmallIcon(android.R.drawable.ic_media_play)
                         .setContentTitle(j.judul).setContentText(ctx.getString(R.string.episode_sudah_tersedia, kini))
                         .setContentIntent(pi).setAutoCancel(true).build())

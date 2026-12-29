@@ -145,11 +145,14 @@ object SinopsisPrefetch {
         }
 
     private fun muatDisk() {
-        synchronized(kunci) {
+        // Ditandai termuat hanya bila konteks sudah ada; kalau
+        // tidak, cache disk terlewat seumur proses lalu tertimpa.
+        val berkas = synchronized(kunci) {
             if (diskDimuat) return
+            val b = berkasDisk() ?: return
             diskDimuat = true
+            b
         }
-        val berkas = berkasDisk() ?: return
         runCatching {
             if (!berkas.isFile) return
             val o = JSONObject(berkas.readText())

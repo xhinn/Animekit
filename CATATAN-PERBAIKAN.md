@@ -6,6 +6,14 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Perbaikan bug unduhan, notifikasi, sinopsis (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-29
+- Oleh: Claude
+- Status: selesai (belum di-build, unit test belum dijalankan)
+- Permintaan pengguna: perbaiki bug
+- Perubahan: antrean unduhan dikunci supaya pekerja tidak dobel; notifikasi episode memakai tag dan melewati judul sembunyi; cache sinopsis disk tidak lagi terlewat
+- File: data/Unduhan.kt, CekEpisode.kt, data/SinopsisPrefetch.kt
+
 ## #100 Bawaan Wi-Fi kembali Otomatis
 - Tanggal: 2026-12-28
 - Oleh: Claude

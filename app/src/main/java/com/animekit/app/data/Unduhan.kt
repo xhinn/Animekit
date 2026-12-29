@@ -586,7 +586,10 @@ object PengelolaUnduhan {
     private fun berkasIndeks(ctx: Context) =
         File(folder(ctx), "indeks.json")
 
-    /** Muat antrean tersimpan; dipanggil saat aplikasi dibuka. */
+    /** Muat antrean tersimpan; dipanggil saat aplikasi dibuka.
+     *  Dikunci: layanan, WorkManager, dan layar bisa memanggil
+     *  bersamaan lalu menimpa antrean yang baru berubah. */
+    @Synchronized
     fun siapkan(ctx: Context) {
         val app = ctx.applicationContext
         konteks = app
@@ -950,6 +953,10 @@ object PengelolaUnduhan {
         }
     }
 
+    // Dikunci: dipanggil dari utas UI, callback jaringan, dan
+    // coroutine IO. Tanpa kunci dua pekerja bisa hidup sekaligus
+    // dan menulis berkas unduhan yang sama.
+    @Synchronized
     private fun jalankanPekerja(ctx: Context) {
         val app = ctx.applicationContext
         konteks = app
@@ -960,30 +967,35 @@ object PengelolaUnduhan {
         LayananUnduhan.mulai(app)
         pekerja = lingkup.launch {
             while (true) {
-                val sekarang = System.currentTimeMillis()
-                val berikut = _daftar.value.firstOrNull {
-                    (it.status == StatusUnduhan.ANTRE &&
-                        it.antreUlangPada <= sekarang) ||
-                        // Sisa dari proses sebelumnya ikut dikerjakan.
-                        it.status == StatusUnduhan.TUNGGU_WIFI
-                }
-                if (berikut == null) {
-                    // Hanya item antre ulang berjeda yang sisa:
-                    // bangun lagi saat jedanya habis.
-                    val bangunPada = _daftar.value
-                        .filter {
-                            it.status == StatusUnduhan.ANTRE &&
-                                it.antreUlangPada > sekarang }
-                        .minOfOrNull { it.antreUlangPada }
-                    if (bangunPada != null) lingkup.launch {
-                        delay(bangunPada - sekarang + 100)
-                        jalankanPekerja(app)
+                // Pilih item dan putuskan berhenti di bawah kunci
+                // yang sama dengan jalankanPekerja: item yang masuk
+                // tepat saat pekerja selesai tidak tertinggal.
+                val berikut = synchronized(this@PengelolaUnduhan) {
+                    val sekarang = System.currentTimeMillis()
+                    val pilihan = _daftar.value.firstOrNull {
+                        (it.status == StatusUnduhan.ANTRE &&
+                            it.antreUlangPada <= sekarang) ||
+                            // Sisa dari proses sebelumnya ikut dikerjakan.
+                            it.status == StatusUnduhan.TUNGGU_WIFI
                     }
-                    break
-                }
+                    if (pilihan == null) {
+                        pekerja = null
+                        // Hanya item antre ulang berjeda yang sisa:
+                        // bangun lagi saat jedanya habis.
+                        val bangunPada = _daftar.value
+                            .filter {
+                                it.status == StatusUnduhan.ANTRE &&
+                                    it.antreUlangPada > sekarang }
+                            .minOfOrNull { it.antreUlangPada }
+                        if (bangunPada != null) lingkup.launch {
+                            delay(bangunPada - sekarang + 100)
+                            jalankanPekerja(app)
+                        }
+                    }
+                    pilihan
+                } ?: break
                 kerjakan(app, berikut)
             }
-            kunciJalan = null
         }
     }
 
