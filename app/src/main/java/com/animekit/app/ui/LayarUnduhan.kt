@@ -526,12 +526,12 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     val ruang = PengelolaUnduhan.ruangKosong(ctx)
     val ruangCukup = perkiraanTotal <= 0 ||
         ruang > perkiraanTotal + 50L * 1024 * 1024
+    val subHilang = com.animekit.app.data.subWajibHilang(
+        pilihanSub, subTersedia)
     val bisaUnduh = !memuat && galat.isEmpty() &&
         kualitas in kualitasAudio && ruangCukup &&
         subHilang.isEmpty()
     val subIkut = MesinUnduh.bahasaSubUnduhanPilihan(
-        pilihanSub, subTersedia)
-    val subHilang = com.animekit.app.data.subWajibHilang(
         pilihanSub, subTersedia)
     val subIdAda = "id" in subTersedia || subTersedia.isNotEmpty()
     val subEnAda = "en" in subTersedia
