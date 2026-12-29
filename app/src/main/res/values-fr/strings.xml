@@ -465,4 +465,5 @@
     <string name="isian_nama">Nom affiché</string>
     <string name="nama_pengguna">Utilisateur</string>
     <string name="cari_riwayat">Recherches récentes</string>
+    <string name="cast_tidak_tersedia">Ouvrez Caster l’écran depuis le panneau de notifications</string>
 </resources>

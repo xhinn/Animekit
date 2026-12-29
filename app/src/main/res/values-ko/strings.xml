@@ -465,4 +465,5 @@
     <string name="isian_nama">표시 이름</string>
     <string name="nama_pengguna">사용자</string>
     <string name="cari_riwayat">최근 검색</string>
+    <string name="cast_tidak_tersedia">알림창에서 화면 전송(Smart View)을 여세요</string>
 </resources>

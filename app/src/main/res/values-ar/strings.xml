@@ -465,4 +465,5 @@
     <string name="isian_nama">اسم العرض</string>
     <string name="nama_pengguna">مستخدم</string>
     <string name="cari_riwayat">عمليات البحث الأخيرة</string>
+    <string name="cast_tidak_tersedia">افتح بث الشاشة من لوحة الإشعارات</string>
 </resources>

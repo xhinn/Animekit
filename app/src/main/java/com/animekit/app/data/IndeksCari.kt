@@ -14,6 +14,7 @@ class IndeksCari {
     private var bahasa: String = ""
     private var entri: Map<Int, Pair<Judul, EntriCari>> = emptyMap()
 
+    @Synchronized
     fun perbarui(
         daftar: List<Judul>, bahasa: String,
         labelGenre: (String) -> String,

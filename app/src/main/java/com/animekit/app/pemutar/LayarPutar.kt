@@ -101,6 +101,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.OpenInFull
@@ -2396,6 +2397,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             // DEBUG-WAKTU: panel deteksi, ketuk untuk sembunyi.
             if (!pip) {
             PanelDebugWaktu(Modifier.align(Alignment.TopStart)
+                .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)
+                // Teks DEBUG sejajar judul (dikurangi padding panel).
+                .offset(x = (-8).dp)
                 .padding(start = uk.pad, top = 54.dp))
             if (cincin && sibuk)
                 CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp),
@@ -3096,7 +3100,7 @@ private class UkPutar(
 )
 
 private val UkPotret = UkPutar(
-    pad = 12.dp, padAtas = 4.dp, padBawah = 2.dp,
+    pad = 16.dp, padAtas = 4.dp, padBawah = 2.dp,
     judul = 14.sp, teks = 12.sp,
     kotakIkon = 48.dp, ikonAtas = 24.dp,
     kotakSeek10 = 48.dp, ikonSeek10 = 32.dp,
@@ -3117,7 +3121,7 @@ private val UkLanskap = UkPutar(
     kotakIkon = 48.dp, ikonAtas = 24.dp,
     kotakSeek10 = 60.dp, ikonSeek10 = 40.dp,
     tinggiJeda = 42.7.dp, jarakTengah = 82.dp, thumb = 14.dp,
-    ikonMenu = 24.dp, teksMenu = 14.sp, padMenuV = 6.dp, jarakMenu = 24.dp,
+    ikonMenu = 18.dp, teksMenu = 12.sp, padMenuV = 6.dp, jarakMenu = 24.dp,
     gradBawah = 160.dp, lewatiBawah = 96.dp, teksLewati = 14.sp,
     padLewatiH = 12.dp, padLewatiV = 6.dp,
     ikonGalat = 48.dp, teksGalat = 18.sp, teksGalatKecil = 16.sp,
@@ -3238,8 +3242,10 @@ private fun KontrolPutar(
         Box(Modifier.fillMaxSize()
             .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
             val tepi = uk.pad - 8.dp
+            // Satu garis tepi: glif 24 dp di kotak 48 dp menjorok 12 dp.
+            val tepiIkon = uk.pad - (uk.kotakIkon - uk.ikonAtas) / 2
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
-                .padding(horizontal = tepi, vertical = uk.padAtas),
+                .padding(start = tepi, end = tepiIkon, top = uk.padAtas, bottom = uk.padAtas),
                 verticalAlignment = Alignment.CenterVertically) {
                 // Potret dan layar penuh sama: judul seri, lalu nomor episode.
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -3251,6 +3257,11 @@ private fun KontrolPutar(
                 }
                 // Pintasan penting langsung di pemutar, tanpa menu.
                 // Daftar episode hanya di lanskap.
+                // Cast TV: cermin layar bawaan HP.
+                val ctxCast = androidx.compose.ui.platform.LocalContext.current
+                IkonDatar(Icons.Filled.Cast, uk.kotakIkon, uk.ikonAtas) {
+                    bukaCastTv(ctxCast)
+                }
                 if (layarPenuh) IkonDatar(Icons.Filled.VideoLibrary, uk.kotakIkon, uk.ikonAtas) { onDaftarEpisode() }
                 IkonDatar(Icons.Filled.Lock, uk.kotakIkon, uk.ikonAtas) { onKunci() }
             }
@@ -3277,10 +3288,11 @@ private fun KontrolPutar(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(bottom = uk.padBawah),
                 horizontalAlignment = Alignment.End) {
-                if (layarPenuh && adaBerikut) Row(Modifier.padding(end = tepi)) {
+                if (layarPenuh && adaBerikut) Row(Modifier.padding(end = uk.pad - 4.dp)) {
                     MenuBawahPutar(Icons.Rounded.IkonBerikut, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), uk) { onBerikut() }
                 }
-                Row(Modifier.fillMaxWidth().padding(start = uk.pad, end = tepi),
+                Row(Modifier.fillMaxWidth()
+                    .padding(start = uk.pad - uk.thumb / 2, end = tepiIkon),
                     verticalAlignment = Alignment.CenterVertically) {
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
@@ -3816,22 +3828,22 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
 private fun bersihSinopsisPutar(s: String): String =
     com.animekit.app.data.bersihkanTeksSinopsis(s)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/**
+ * Buka pemilih TV bawaan Android. Layar HP dicerminkan, jadi sumber
+ * ber-header dan subtitle tetap jalan. Menu ini beda nama tiap merek,
+ * karena itu ada cadangan lalu pesan bila tidak tersedia.
+ */
+private fun bukaCastTv(ctx: android.content.Context) {
+    val berhasil = listOf(android.provider.Settings.ACTION_CAST_SETTINGS,
+        "android.settings.WIFI_DISPLAY_SETTINGS").any { aksi ->
+        runCatching {
+            ctx.startActivity(android.content.Intent(aksi).addFlags(
+                // Bukan "pengguna pergi": jangan masuk PiP.
+                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                    android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+        }.isSuccess
+    }
+    if (!berhasil) android.widget.Toast.makeText(ctx,
+        com.animekit.app.R.string.cast_tidak_tersedia,
+        android.widget.Toast.LENGTH_LONG).show()
+}

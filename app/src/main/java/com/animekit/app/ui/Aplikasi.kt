@@ -252,7 +252,7 @@ private val TAB = listOf(
 // Durasi pendek konsisten; angka per rute Laftel belum terbukti.
 @Composable
 private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
-                                  durasi: Int = 250): Modifier {
+                                  durasi: Int = 160): Modifier {
     val jalan = remember { Animatable(0f) }
     LaunchedEffect(Unit) { jalan.animateTo(1f, tween(durasi)) }
     return graphicsLayer {
@@ -442,7 +442,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
-            .masukHalaman(durasi = 300)) { // pemutar REA fade 300
+            .masukHalaman(durasi = 200)) { // pemutar memudar singkat
             LayarPutar(putar!!.first, putar!!.second,
                 onKembali = { putar = null; putarLokal = null },
                 onEpisode = { ep ->
@@ -456,7 +456,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 unduhanLokal = putarLokal)
         }
         detail != null -> Box(Modifier.fillMaxSize().background(Hitam)
-            .masukHalaman(geserX = 120f)) {
+            .masukHalaman(geserX = 80f)) {
             simpan.SaveableStateProvider("detail") {
                 // key: pindah musim memulai layar Detail baru.
                 key(detail!!.id) {
@@ -1053,8 +1053,10 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         item(key = "hero") { HeroAnimekit(unggulan, lanjut, onDetail, onPutar, onNotifikasi) }
         // Rail hanya target lanjut sah: tamat terakhir dan
         // daftar episode kosong keluar rail (tetap Riwayat).
+        val dicari = lanjut.mapTo(HashSet()) { it.id }
+        val perIdLanjut = daftar.filter { it.id in dicari }.associateBy { it.id }
         val lanjutTampil = lanjut.mapNotNull { p ->
-            val j = daftar.firstOrNull { it.id == p.id }
+            val j = perIdLanjut[p.id]
                 ?: return@mapNotNull null
             val target = com.animekit.app.data
                 .targetLanjut(j, p) ?: return@mapNotNull null

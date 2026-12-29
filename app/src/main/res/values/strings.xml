@@ -466,4 +466,5 @@
     <string name="isian_nama">Nama tampilan</string>
     <string name="nama_pengguna">Pengguna</string>
     <string name="cari_riwayat">Terakhir dicari</string>
+    <string name="cast_tidak_tersedia">Buka Smart View / Screen Cast dari panel notifikasi HP</string>
 </resources>

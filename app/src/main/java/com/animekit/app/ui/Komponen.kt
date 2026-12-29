@@ -408,7 +408,7 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
         scrimColor = Color(0x99000000),
         dragHandle = null) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(vertical = 4.dp)) {
+            .padding(top = 12.dp, bottom = 16.dp)) {
             pilihan.forEach { p ->
                 val on = p == terpilih
                 BarisLembar(p, if (on) Icons.Filled.Check else null,
@@ -416,10 +416,6 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
                         onPilih(p); tutup()
                     })
             }
-            Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                .fillMaxWidth().height(1.dp).background(Color(0xFF262626)))
-            BarisLembar(stringResource(R.string.batal), Icons.Filled.Close,
-                Modifier.clickable(role = Role.Button) { tutup() })
         }
     }
 }
@@ -427,15 +423,16 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
 /** Satu baris lembar: ruang ikon 24 dp tetap supaya teks sejajar. */
 @Composable
 private fun BarisLembar(teks: String, ikon: ImageVector?, modifier: Modifier) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .padding(horizontal = 16.dp),
+    Row(modifier.fillMaxWidth().heightIn(min = 52.dp)
+        .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp)) {
+        // Teks di kiri, centang di kanan: semua baris sejajar.
+        Text(teks, color = Tinta, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f))
+        Box(Modifier.padding(start = 12.dp).size(20.dp)) {
             if (ikon != null) Icon(ikon, null, tint = Tinta,
                 modifier = Modifier.fillMaxSize())
         }
-        Spacer(Modifier.width(12.dp))
-        Text(teks, color = Tinta, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 

@@ -465,4 +465,5 @@
     <string name="isian_nama">显示名称</string>
     <string name="nama_pengguna">用户</string>
     <string name="cari_riwayat">最近搜索</string>
+    <string name="cast_tidak_tersedia">请从通知面板打开“投屏”</string>
 </resources>

@@ -130,14 +130,12 @@ import androidx.media3.ui.PlayerView
 import com.animekit.app.R
 import androidx.compose.ui.res.stringResource
 
+private val indeksCari = com.animekit.app.data.IndeksCari()
+private var cariTersimpan: Pair<List<Any>, List<Judul>>? = null
+
 // ---------- Cari ----------
 @Composable
 fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
-    // Cari tidak pernah menampilkan judul sembunyi server.
-    // Daftar stabil per katalog: filter tidak dibuat ulang
-    // tiap recomposition/keystroke.
-    val daftar = remember(daftarMentah) {
-        daftarMentah.filter { !it.sembunyi } }
     val ctx = LocalContext.current
     var cari by rememberSaveable { mutableStateOf("") }
     // State filter = kode stabil, bukan teks bahasa: ganti Bahasa
@@ -166,41 +164,12 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         "BL/GL" -> j.genre.any { it in listOf("Boys Love", "Girls Love", "BL", "GL") }
         else -> genre in j.genre
     }
-    // Indeks cari lokal: teks ternormalisasi (judul+romaji+
-    // genre+label genre bahasa aplikasi) disusun SEKALI per
-    // katalog, bukan labelGenre+contains per judul per
-    // keystroke. Urutan juga disusun sekali per pilihan urut;
-    // menyaring daftar terurut menjaga urutan hasil yang sama
-    // persis dengan mengurutkan hasil saringan (sort stabil).
     val bahasaIndeks = java.util.Locale.getDefault().toLanguageTag()
-    // Pemegang indeks hidup selama layar Cari: delta katalog
-    // hanya mengindeks ulang judul baru/berubah, bukan 10 ribu.
-    val pemegangIndeks = remember {
-        com.animekit.app.data.IndeksCari() }
-    val teksIndeks = remember(daftar, bahasaIndeks) {
-        pemegangIndeks.perbarui(daftar, bahasaIndeks) { g ->
-            labelGenre(ctx, g) }
-    }
     // Urutan "Baru diperbarui": diambil saat pilihan ini dipakai.
     val idDiperbarui by androidx.compose.runtime.produceState(
         emptyList<Int>(), urut) {
         if (urut == "diperbarui")
             value = ambilUrutanDiperbarui(ctx.applicationContext) { value = it }
-    }
-    val terurut = remember(daftar, urut, idDiperbarui) {
-        when (urut) {
-            // Di luar daftar itu: menurut urutan masuk katalog.
-            "diperbarui" -> {
-                val posisi = idDiperbarui.withIndex()
-                    .associate { it.value to it.index }
-                daftar.sortedWith(compareBy<Judul> { posisi[it.id] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.urutanMasuk }
-                    .thenByDescending { it.masukPadaMs })
-            }
-            // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
-            else -> daftar.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
-                .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
-        }
     }
     val kueri = rapikanCari(cari)
     val riwayatSimpan = remember {
@@ -217,24 +186,12 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             (listOf(t) + riwayat.filter { !it.equals(t, true) }).take(8))
     }
     val fokus = androidx.compose.ui.platform.LocalFocusManager.current
-    // Saat mengetik, cari di semua genre. Paling cocok di atas;
-    // kalau kosong, tampilkan judul yang ejaannya mirip.
-    val hasil = remember(terurut, teksIndeks, kueri, genre, kodeFormat) {
-        val cocok = if (kueri.isEmpty()) terurut.filter {
-            cocokGenre(it) &&
-                (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true))
-        } else terurut.mapNotNull { j -> teksIndeks[j.id]?.skor(kueri)?.let { j to it } }
-            .sortedBy { it.second }.map { it.first }
-            .ifEmpty {
-                terurut.filter { teksIndeks[it.id]?.mirip(kueri) == true }
-            }
-        cocok.distinctBy { it.id }
-            // Entri katalog ganda persis (judul+tahun+format sama)
-            // tampil satu; musim berbeda tetap tampil semua.
-            .distinctBy {
-                it.judul.lowercase() + "|" + it.tahun + "|" + it.format
-            }
-    }
+    // Hasil terakhir disimpan di luar layar: pindah tab atau kembali
+    // dari Detail langsung tampil tanpa dihitung ulang.
+    val kunci = listOf(daftarMentah, bahasaIndeks, urut, idDiperbarui,
+        kueri, genre, kodeFormat)
+    var hasilHitung by remember { mutableStateOf(cariTersimpan?.second) }
+    val hasil = hasilHitung.orEmpty()
     val filterAktif = genre.isNotEmpty() || format.isNotEmpty() || urut != "populer"
     val labelUrut = mapOf("populer" to R.string.label_populer,
         "diperbarui" to R.string.urut_diperbarui)
@@ -297,11 +254,53 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
         val kisi = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         // Disimpan supaya kembali dari Detail tidak melompat ke atas.
         var tandaFilter by rememberSaveable { mutableStateOf("$genre|$format|$urut|$cari") }
-        LaunchedEffect(genre, format, urut, cari) {
+        // Indeks, urut, dan saring ±10 ribu judul di latar supaya
+        // perpindahan halaman tidak tertahan.
+        LaunchedEffect(kunci) {
+            val simpanan = cariTersimpan
+            val baru = if (simpanan?.first == kunci) simpanan.second
+            else {
+                // Urutan "diperbarui" belum tiba: tahan hasil lama.
+                if (urut == "diperbarui" && idDiperbarui.isEmpty() &&
+                    simpanan != null && simpanan.first[2] == urut) return@LaunchedEffect
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val daftar = daftarMentah.filter { !it.sembunyi }
+                    val terurut = when (urut) {
+                        // Di luar daftar itu: menurut urutan masuk katalog.
+                        "diperbarui" -> {
+                            val posisi = idDiperbarui.withIndex()
+                                .associate { it.value to it.index }
+                            daftar.sortedWith(compareBy<Judul> { posisi[it.id] ?: Int.MAX_VALUE }
+                                .thenByDescending { it.urutanMasuk }
+                                .thenByDescending { it.masukPadaMs })
+                        }
+                        // Katalog tidak punya angka popularitas: pakai penanda populer/tren.
+                        else -> daftar.sortedWith(compareByDescending<Judul> { "populer" in it.baris }
+                            .thenByDescending { "tren" in it.baris }.thenByDescending { it.skor })
+                    }
+                    // Indeks hanya dibuat saat benar-benar mencari.
+                    val cocok = if (kueri.isEmpty()) terurut.filter {
+                        cocokGenre(it) &&
+                            (kodeFormat.isEmpty() || it.format.equals(kodeFormat, true))
+                    } else {
+                        val teks = indeksCari.perbarui(daftar, bahasaIndeks) { g ->
+                            labelGenre(ctx, g) }
+                        terurut.mapNotNull { j -> teks[j.id]?.skor(kueri)?.let { j to it } }
+                            .sortedBy { it.second }.map { it.first }
+                            .ifEmpty { terurut.filter { teks[it.id]?.mirip(kueri) == true } }
+                    }
+                    cocok.distinctBy { it.id }
+                        // Entri katalog ganda persis (judul+tahun+format sama)
+                        // tampil satu; musim berbeda tetap tampil semua.
+                        .distinctBy { it.judul.lowercase() + "|" + it.tahun + "|" + it.format }
+                }
+            }
+            cariTersimpan = kunci to baru
             val tanda = "$genre|$format|$urut|$cari"
             if (tanda != tandaFilter) {
-                geser = 0f; tandaFilter = tanda; kisi.scrollToItem(0)
+                geser = 0f; tandaFilter = tanda; kisi.requestScrollToItem(0)
             }
+            hasilHitung = baru
         }
         LaunchedEffect(kisi.isScrollInProgress) {
             if (kisi.isScrollInProgress) fokus.clearFocus()
@@ -351,7 +350,8 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             Row(Modifier.fillMaxWidth()
                 .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.hasil_jumlah, hasil.size), color = Color(0xFFABABAB), fontSize = 13.sp,
+                Text(if (hasilHitung == null) ""
+                    else stringResource(R.string.hasil_jumlah, hasil.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     maxLines = 1, softWrap = false)
                 Spacer(Modifier.weight(1f))
                 if (filterAktif) {
@@ -381,7 +381,7 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
                 contentPadding = PaddingValues(16.dp, tinggiDp, 16.dp, 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (hasil.isEmpty()) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                if (hasilHitung?.isEmpty() == true) item(key = "kosong", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Kosong(stringResource(R.string.tidak_ada_judul_cocok))
                 }
                 items(hasil, key = { it.id }) { j -> KartuCari(j, kueri) { catat(); onDetail(j) } }
@@ -473,6 +473,11 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val favorit = remember { Simpanan.favorit(ctx) }
     val progres = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
     val nilai = remember { Simpanan.semuaNilai(ctx) }
+    // Sekali lintasan katalog, bukan sekali per baris riwayat.
+    val perId = remember(daftar, progres) {
+        val dicari = progres.mapTo(HashSet()) { it.id }
+        daftar.filter { it.id in dicari }.associateBy { it.id }
+    }
     // Riwayat, Daftar Saya, dan Dinilai hanya tampil sesudah masuk.
     // Unduhan tetap terbuka supaya bisa ditonton tanpa akun.
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
@@ -535,7 +540,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                 // Judul yang sudah hilang dari katalog tidak dihitung dan
                 // tidak meninggalkan sel kosong di kisi.
                 val riwayat = progres.mapNotNull { p ->
-                    daftar.firstOrNull { it.id == p.id }?.let { p to it } }
+                    perId[p.id]?.let { p to it } }
                 Text(stringResource(R.string.seri_jumlah, riwayat.size), color = Color(0xFFABABAB), fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 16.dp))
                 if (riwayat.isEmpty())
@@ -990,10 +995,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) { tentang = true }
-            BarisAkun(stringResource(R.string.ketentuan)) {
-                dokumen = "ketentuan" }
-            BarisAkun(stringResource(R.string.kebijakan_privasi)) {
-                dokumen = "privasi" }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }
     }

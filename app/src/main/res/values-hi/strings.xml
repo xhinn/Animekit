@@ -465,4 +465,5 @@
     <string name="isian_nama">दिखने वाला नाम</string>
     <string name="nama_pengguna">उपयोगकर्ता</string>
     <string name="cari_riwayat">हाल की खोजें</string>
+    <string name="cast_tidak_tersedia">नोटिफ़िकेशन पैनल से स्क्रीन कास्ट खोलें</string>
 </resources>

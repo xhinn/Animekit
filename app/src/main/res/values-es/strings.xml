@@ -465,4 +465,5 @@
     <string name="isian_nama">Nombre visible</string>
     <string name="nama_pengguna">Usuario</string>
     <string name="cari_riwayat">Búsquedas recientes</string>
+    <string name="cast_tidak_tersedia">Abre Enviar pantalla desde el panel de notificaciones</string>
 </resources>
