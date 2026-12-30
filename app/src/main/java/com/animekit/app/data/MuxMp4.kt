@@ -197,6 +197,8 @@ object MuxMp4 {
             "galat_hasil_tanpa_audio")
         if (hasil.mimeAudio.lowercase() !in AUDIO_DIDUKUNG)
             throw GalatUnduh("galat_audio_belum_aac", hasil.labelAudio)
+        if (audioMasihAdts(berkas)) throw GalatUnduh(
+            "galat_hasil_tanpa_audio")
         if (subMau != null) {
             val mauIso = subMau.map { bahasaIso3(it) }.toSet()
             if (hasil.subBahasa.toSet() != mauIso) throw GalatUnduh(
@@ -231,6 +233,17 @@ object MuxMp4 {
                 throw GalatUnduh("galat_audio_bahasa")
         }
         return hasil
+    }
+
+    private fun audioMasihAdts(berkas: File): Boolean {
+        val s = cariTrek(berkas, "audio/") ?: return false
+        return try {
+            val buf = ByteBuffer.allocate(1024 * 1024)
+            val n = s.extractor.readSampleData(buf, 0)
+            n > 0 && awalAdts(buf, 0, n)
+        } finally {
+            s.extractor.release()
+        }
     }
 
     /**
@@ -325,6 +338,66 @@ object MuxMp4 {
         return null
     }
 
+    private val LAJU_ADTS = intArrayOf(96000, 88200, 64000, 48000,
+        44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)
+
+    private fun awalAdts(buf: ByteBuffer, pos: Int, batas: Int) =
+        pos + 7 <= batas && (buf.get(pos).toInt() and 0xFF) == 0xFF &&
+            (buf.get(pos + 1).toInt() and 0xF6) == 0xF0
+
+    /** Format AAC mentah (csd-0 dari header ADTS), tanpa is-adts.
+     *  null bila sampel pertama bukan ADTS. */
+    private fun formatAacMentah(s: TrekSumber): MediaFormat? {
+        val buf = ByteBuffer.allocate(1024 * 1024)
+        val n = s.extractor.readSampleData(buf, 0)
+        if (n < 0 || !awalAdts(buf, 0, n)) return null
+        val b2 = buf.get(2).toInt() and 0xFF
+        val b3 = buf.get(3).toInt() and 0xFF
+        val tipe = (b2 shr 6) + 1
+        val idx = (b2 shr 2) and 0x0F
+        val kanal = ((b2 and 1) shl 2) or (b3 shr 6)
+        if (idx >= LAJU_ADTS.size || kanal == 0) throw GalatUnduh(
+            "galat_codec_audio", "ADTS")
+        val format = MediaFormat.createAudioFormat(
+            MediaFormat.MIMETYPE_AUDIO_AAC, LAJU_ADTS[idx], kanal)
+        format.setByteBuffer("csd-0", ByteBuffer.wrap(byteArrayOf(
+            ((tipe shl 3) or (idx shr 1)).toByte(),
+            (((idx and 1) shl 7) or (kanal shl 3)).toByte())))
+        runCatching { s.format.getString(MediaFormat.KEY_LANGUAGE) }
+            .getOrNull()?.let {
+                format.setString(MediaFormat.KEY_LANGUAGE, it) }
+        return format
+    }
+
+    /** Satu sampel TS berisi banyak frame ADTS: tulis satu per
+     *  satu tanpa header, waktu 1024 sampel per frame. */
+    private fun tulisFrameAdts(muxer: MediaMuxer, trek: Int,
+                               buf: ByteBuffer, ukuran: Int,
+                               ptsUs: Long, laju: Int,
+                               ptsTerakhir: Long): Long {
+        var pos = 0
+        var ke = 0
+        var terakhir = ptsTerakhir
+        val info = MediaCodec.BufferInfo()
+        while (awalAdts(buf, pos, ukuran)) {
+            val kepala = if (buf.get(pos + 1).toInt() and 1 == 0) 9 else 7
+            val panjang =
+                ((buf.get(pos + 3).toInt() and 0x03) shl 11) or
+                ((buf.get(pos + 4).toInt() and 0xFF) shl 3) or
+                ((buf.get(pos + 5).toInt() and 0xFF) shr 5)
+            if (panjang <= kepala || pos + panjang > ukuran) break
+            val pts = maxOf(ptsUs + ke * 1024L * 1_000_000L / laju,
+                terakhir + 1)
+            info.set(pos + kepala, panjang - kepala, pts,
+                MediaCodec.BUFFER_FLAG_KEY_FRAME)
+            muxer.writeSampleData(trek, buf, info)
+            terakhir = pts
+            pos += panjang
+            ke++
+        }
+        return terakhir
+    }
+
     private fun muxVideoAudio(berkasVideo: File, berkasAudio: File?,
                               tujuan: File) {
         val video = cariTrek(berkasVideo, "video/")
@@ -352,7 +425,11 @@ object MuxMp4 {
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             try {
                 val trekVideo = muxer.addTrack(video.format)
-                val trekAudio = muxer.addTrack(audio.format)
+                val aacMentah = formatAacMentah(audio)
+                val trekAudio = muxer.addTrack(aacMentah ?: audio.format)
+                val laju = aacMentah
+                    ?.getInteger(MediaFormat.KEY_SAMPLE_RATE) ?: 0
+                var ptsAudio = -1L
                 muxer.start()
                 // Sampel ditulis urut waktu dari kedua sumber.
                 val sumber = listOf(
@@ -391,6 +468,15 @@ object MuxMp4 {
                         ukuran = s.extractor.readSampleData(buf, 0)
                     }
                     if (ukuran < 0) { selesai[pilih] = true; continue }
+                    if (pilih == 1 && aacMentah != null) {
+                        ptsAudio = tulisFrameAdts(muxer, trekTujuan,
+                            buf, ukuran,
+                            s.extractor.sampleTime.coerceAtLeast(0),
+                            laju, ptsAudio)
+                        sampelTertulis[pilih]++
+                        s.extractor.advance()
+                        continue
+                    }
                     info.offset = 0
                     info.size = ukuran
                     info.presentationTimeUs =
