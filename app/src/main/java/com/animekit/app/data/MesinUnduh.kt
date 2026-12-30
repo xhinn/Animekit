@@ -300,8 +300,16 @@ object UraiHls {
      */
     fun pilihVarian(varian: List<VarianHls>, kualitas: Int,
                     tinggiCalon: Int = 0): VarianHls? =
+        // H.264 dulu (paling aman di galeri/media sosial), lalu
+        // codec tak disebut, baru HEVC/AV1; setara = bitrate.
         varian.filter { it.kelasKualitas == kualitas }
-            .maxByOrNull { it.bandwidth }
+            .maxWithOrNull(compareBy<VarianHls> {
+                when {
+                    "avc" in it.codecs.lowercase() -> 2
+                    it.codecs.isBlank() -> 1
+                    else -> 0
+                }
+            }.thenBy { it.bandwidth })
 
     /** Samakan kode bahasa audio: ja/jpn/Japanese, en/eng/English. */
     fun normalisasiBahasaAudio(bahasa: String): String =
