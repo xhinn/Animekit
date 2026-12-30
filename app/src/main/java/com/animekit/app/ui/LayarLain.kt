@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.ui.graphics.Brush
@@ -491,7 +492,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
-    val (sibukGoogle, masukGoogle) = aksiMasukGoogle { profil = it }
+    val (sibukGoogle, _) = aksiMasukGoogle { profil = it }
     // Sesudah berhasil masuk, tandanya dikosongkan supaya keluar akun
     // tidak membuka layar Masuk lagi.
     androidx.compose.runtime.LaunchedEffect(profil) {
@@ -504,14 +505,6 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         confirmButton = {
             TextButton({ segeraPustaka = false }) {
                 Text(stringResource(R.string.tutup)) } })
-    if (masukDiPustaka && profil == null) {
-        // Tanpa bar bawah, tombol kembali harus menutup layar ini.
-        BackHandler { masukDiPustaka = false }
-        LayarMasuk(onTutup = { masukDiPustaka = false },
-            onSegera = { segeraPustaka = true },
-            onGoogle = masukGoogle, sibukGoogle = sibukGoogle)
-        return
-    }
     val tabNama = listOf(R.string.terakhir_ditonton, R.string.daftar_saya,
         R.string.unduhan, R.string.dinilai)
     // Pager REA: geser antar tab + ketuk tab, garis aktif mengikuti.
@@ -821,10 +814,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
-    val (sibukGoogle, masukGoogle) = aksiMasukGoogle {
-        profil = it
-        halaman = ""
-    }
     val (sibukGanti, gantiAkun) = aksiMasukGoogle(pilihAkun = true) {
         profil = it
     }
@@ -894,15 +883,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (halaman == "premium") {
         LayarPremium(onKembali = { halaman = "" },
             onMasuk = { halaman = "masuk" }); return }
-    if (halaman == "masuk") {
-        LayarMasuk(
-            onTutup = { halaman = "" },
-            onSegera = { segera = true },
-            onGoogle = masukGoogle,
-            sibukGoogle = sibukGoogle,
-        )
-        return
-    }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
@@ -1284,7 +1264,27 @@ private val IkonGoogle = ikonMerek("Google", 48f, listOf(
  * aplikasi ke latar dan dilepas saat layar ditutup.
  */
 @Composable
-private fun VideoLatarMasuk() {
+private fun VideoLatarMasuk(aktif: Boolean) {
+    // Pemutar video disiapkan sesudah halaman selesai memudar masuk,
+    // dan dilepas saat mulai keluar. Poster tampil sementara itu.
+    var siap by remember { mutableStateOf(false) }
+    LaunchedEffect(aktif) {
+        siap = false
+        if (aktif) {
+            kotlinx.coroutines.delay(170)
+            siap = true
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Hitam)) {
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.poster_masuk), null,
+            Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (siap) IsiVideoMasuk()
+    }
+}
+
+@Composable
+private fun IsiVideoMasuk() {
     val ctx = LocalContext.current
     var bingkai by remember { mutableStateOf(false) }
     val player = remember {
@@ -1315,10 +1315,7 @@ private fun VideoLatarMasuk() {
             player.release()
         }
     }
-    Box(Modifier.fillMaxSize().background(Hitam)) {
-        androidx.compose.foundation.Image(
-            painterResource(R.drawable.poster_masuk), null,
-            Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+    Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { c ->
             PlayerView(c).also { pv ->
                 pv.useController = false
@@ -1336,6 +1333,42 @@ private fun VideoLatarMasuk() {
  *  menyembunyikan bar navigasi pada bingkai yang sama. */
 internal var masukDiPustaka by mutableStateOf(false)
 
+/** Layar Masuk sebagai lapisan pudar 150 ms; dipasang Aplikasi.kt. */
+@Composable
+internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
+    var segera by remember { mutableStateOf(false) }
+    val (sibukGoogle, masukGoogle) = aksiMasukGoogle { onTutup() }
+    if (segera) LembarDialog(
+        onDismissRequest = { segera = false },
+        title = { Text(stringResource(R.string.segera_hadir)) },
+        text = { Text(stringResource(R.string.fitur_disiapkan)) },
+        confirmButton = {
+            TextButton({ segera = false }) {
+                Text(stringResource(R.string.tutup)) } })
+    androidx.compose.animation.AnimatedVisibility(tampil,
+        enter = androidx.compose.animation.fadeIn(
+            androidx.compose.animation.core.tween(150)),
+        exit = androidx.compose.animation.fadeOut(
+            androidx.compose.animation.core.tween(150))) {
+        // Dipasang sebelum isi: penangan kembali milik isi menang.
+        BackHandler(tampil) { onTutup() }
+        Box(Modifier.fillMaxSize()
+            // Sentuhan tidak tembus ke halaman di bawah.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent() } }) {
+            LayarMasuk(
+                onTutup = onTutup,
+                onSegera = { segera = true },
+                onGoogle = masukGoogle,
+                sibukGoogle = sibukGoogle,
+                penuh = true,
+                videoAktif = tampil,
+            )
+        }
+    }
+}
+
 @Composable
 private fun LayarMasuk(
     onTutup: () -> Unit,
@@ -1344,6 +1377,7 @@ private fun LayarMasuk(
     sibukGoogle: Boolean = false,
     penuh: Boolean = false,
     latar: List<Judul>? = null,
+    videoAktif: Boolean = true,
 ) {
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
@@ -1359,7 +1393,7 @@ private fun LayarMasuk(
     // Latar: video campuran adegan memenuhi layar, makin gelap ke bawah
     // sampai hitam (pola etalase hidup); logo dan tombol diam di depan.
     Box(Modifier.fillMaxSize().background(Hitam)) {
-        VideoLatarMasuk()
+        VideoLatarMasuk(videoAktif)
         Box(Modifier.matchParentSize().background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
                 0f to Color.Transparent, 0.42f to Color(0x33000000),
@@ -1473,7 +1507,7 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
         .clip(RoundedCornerShape(8.dp))
         .background(Brush.horizontalGradient(
             listOf(Color(0xFF2A6FB0), BiruTua, Color(0xFF45AEE0))))
-        .clickable(role = Role.Button) { onUpgrade() }
+        .clickable(enabled = !vip, role = Role.Button) { onUpgrade() }
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(if (vip) R.string.status_vip else R.string.status_gratis),
