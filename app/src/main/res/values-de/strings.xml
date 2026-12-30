@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">30 Tage werbefrei</string>
     <string name="premium_promo">Promo</string>
     <string name="premium_cara">DANA-QR scannen, Rp9.900 zahlen, Nachweis senden. Der Inhaber aktiviert Premium manuell</string>
-    <string name="premium_qr_belum">Der echte QR ist noch nicht hinterlegt. Nicht zahlen, bevor er erscheint</string>
+    <string name="premium_qr_belum">Ein QRIS für DANA, GoPay und Banken</string>
     <string name="premium_nama_pengirim">DANA-Absendername</string>
     <string name="premium_digit">Letzte 4 Ziffern der DANA-Nummer</string>
     <string name="premium_catatan">Transaktionszeit / Notiz</string>

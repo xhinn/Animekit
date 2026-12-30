@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">30日間広告なし</string>
     <string name="premium_promo">プロモ</string>
     <string name="premium_cara">下のDANA QRを読み取り、Rp9.900を支払って証明を送ってください。Premiumは所有者が手動で有効化します</string>
-    <string name="premium_qr_belum">本物のQRはまだ設置されていません。表示されるまで支払わないでください</string>
+    <string name="premium_qr_belum">DANA、GoPay、銀行対応のQRIS</string>
     <string name="premium_nama_pengirim">DANA送金者名</string>
     <string name="premium_digit">DANA番号の下4桁</string>
     <string name="premium_catatan">取引時刻 / メモ</string>

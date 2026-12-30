@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">30天无广告</string>
     <string name="premium_promo">优惠</string>
     <string name="premium_cara">扫描下方DANA二维码，支付Rp9.900，然后发送凭证。Premium由所有者手动开通</string>
-    <string name="premium_qr_belum">真实二维码尚未安装。显示前请勿付款</string>
+    <string name="premium_qr_belum">一个QRIS支持DANA、GoPay和银行</string>
     <string name="premium_nama_pengirim">DANA付款人姓名</string>
     <string name="premium_digit">DANA号码后4位</string>
     <string name="premium_catatan">交易时间 / 备注</string>

@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">بدون إعلانات 30 يومًا</string>
     <string name="premium_promo">عرض</string>
     <string name="premium_cara">امسح رمز DANA أدناه وادفع Rp9.900 ثم أرسل الإثبات. يُفعّل المالك Premium يدويًا</string>
-    <string name="premium_qr_belum">الرمز الحقيقي غير مثبت بعد. لا تدفع قبل ظهوره</string>
+    <string name="premium_qr_belum">QRIS واحد لـ DANA وGoPay والبنوك</string>
     <string name="premium_nama_pengirim">اسم مرسل DANA</string>
     <string name="premium_digit">آخر 4 أرقام من رقم DANA</string>
     <string name="premium_catatan">وقت المعاملة / ملاحظة</string>

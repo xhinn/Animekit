@@ -473,7 +473,7 @@
     <string name="premium_bebas_iklan">Bebas iklan 30 hari</string>
     <string name="premium_promo">Promo</string>
     <string name="premium_cara">Scan QR di bawah, bayar Rp9.900, lalu kirim bukti. Premium diaktifkan manual oleh pemilik</string>
-    <string name="premium_qr_belum">QR asli pemilik belum dipasang. Jangan bayar sebelum QR tampil</string>
+    <string name="premium_qr_belum">Satu QRIS untuk DANA, GoPay, dan bank</string>
     <string name="premium_nama_pengirim">Nama pengirim DANA</string>
     <string name="premium_digit">4 digit terakhir nomor DANA</string>
     <string name="premium_catatan">Waktu transaksi / catatan</string>

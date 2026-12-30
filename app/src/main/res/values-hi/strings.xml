@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">30 दिन विज्ञापन-मुक्त</string>
     <string name="premium_promo">प्रोमो</string>
     <string name="premium_cara">नीचे DANA QR स्कैन करें, Rp9.900 दें, फिर प्रमाण भेजें। Premium मालिक मैन्युअल रूप से सक्रिय करता है</string>
-    <string name="premium_qr_belum">असली QR अभी नहीं लगा है। दिखने से पहले भुगतान न करें</string>
+    <string name="premium_qr_belum">DANA, GoPay और बैंकों के लिए एक QRIS</string>
     <string name="premium_nama_pengirim">DANA भेजने वाले का नाम</string>
     <string name="premium_digit">DANA नंबर के अंतिम 4 अंक</string>
     <string name="premium_catatan">लेनदेन समय / नोट</string>

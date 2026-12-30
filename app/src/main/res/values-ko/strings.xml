@@ -472,7 +472,7 @@
     <string name="premium_bebas_iklan">30일 광고 없음</string>
     <string name="premium_promo">프로모</string>
     <string name="premium_cara">아래 DANA QR을 스캔해 Rp9.900을 결제하고 증빙을 보내세요. Premium은 소유자가 수동 활성화합니다</string>
-    <string name="premium_qr_belum">실제 QR이 아직 설치되지 않았습니다. 표시되기 전에는 결제하지 마세요</string>
+    <string name="premium_qr_belum">DANA, GoPay, 은행용 QRIS 하나</string>
     <string name="premium_nama_pengirim">DANA 송금자 이름</string>
     <string name="premium_digit">DANA 번호 끝 4자리</string>
     <string name="premium_catatan">거래 시간 / 메모</string>
