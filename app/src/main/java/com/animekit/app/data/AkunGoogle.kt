@@ -88,6 +88,19 @@ fun profilTampil(
 )
 
 /**
+ * Alamat masuk Discord langsung: ketuk tombol langsung membuka
+ * Discord, tidak singgah halaman api dulu. Client ID publik;
+ * penukaran kode dan rahasia tetap di server utama.
+ */
+fun urlMasukDiscord(state: String): String =
+    "https://discord.com/oauth2/authorize" +
+        "?client_id=1587748430015500464" +
+        "&response_type=code" +
+        "&redirect_uri=https%3A%2F%2Fapi.animekit.my.id%2Fapi%2Fdiscord%2Fkembali" +
+        "&scope=identify+email" +
+        "&state=" + state
+
+/**
  * Masuk Google satu ketuk lewat Credential Manager, lalu token ID
  * ditukar menjadi sesi persisten. Konfigurasi Firebase Animekit
  * dibaca otomatis dari google-services.json oleh plugin resmi.
@@ -128,13 +141,43 @@ object MasukGoogle {
     }
 
     fun profil(ctx: Context): ProfilAkun? =
-        runCatching { profilDari(auth(ctx).currentUser) }.getOrNull()
+        runCatching { gabungDiscord(ctx, profilDari(auth(ctx).currentUser)) }
+            .getOrNull()
+
+    /**
+     * Nama/foto Discord disimpan lokal per uid: token khusus
+     * Firebase tidak membawa nama/foto ke sesi, dan pendengar
+     * sesi menyala sebelum updateProfile selesai, jadi tanpa
+     * simpanan ini Akun tampil tanpa nama dan foto.
+     */
+    private fun gabungDiscord(ctx: Context, profil: ProfilAkun?): ProfilAkun? {
+        if (profil == null || !profil.uid.startsWith("discord-")) return profil
+        val simpan = ctx.getSharedPreferences("discord_profil", Context.MODE_PRIVATE)
+        if (simpan.getString("uid", "") != profil.uid) return profil
+        return profil.copy(
+            nama = profil.nama.ifBlank { simpan.getString("nama", "").orEmpty() },
+            email = profil.email.ifBlank { simpan.getString("email", "").orEmpty() },
+            avatar = profil.avatar.ifBlank { simpan.getString("avatar", "").orEmpty() },
+            penyedia = "discord",
+        )
+    }
+
+    private fun simpanDiscord(ctx: Context, profil: ProfilAkun) {
+        ctx.getSharedPreferences("discord_profil", Context.MODE_PRIVATE)
+            .edit()
+            .putString("uid", profil.uid)
+            .putString("nama", profil.nama)
+            .putString("email", profil.email)
+            .putString("avatar", profil.avatar)
+            .apply()
+    }
 
     /** Amati perubahan sesi; nilai balik melepas pendengar. */
     fun amati(ctx: Context, onUbah: (ProfilAkun?) -> Unit): () -> Unit {
         val a = runCatching { auth(ctx) }.getOrNull()
             ?: return {}
-        val pendengar = FirebaseAuth.AuthStateListener { onUbah(profilDari(it.currentUser)) }
+        val pendengar = FirebaseAuth.AuthStateListener {
+            onUbah(gabungDiscord(ctx, profilDari(it.currentUser))) }
         a.addAuthStateListener(pendengar)
         return { a.removeAuthStateListener(pendengar) }
     }
@@ -302,9 +345,10 @@ object MasukGoogle {
                 } else if (lanjut.isActive) lanjut.resume(hasil)
             }
             lanjut.invokeOnCancellation { penungguDiscord = null }
-            val mulai = android.net.Uri.parse(
-                "https://api.animekit.my.id/api/discord/mulai")
-                .buildUpon().appendQueryParameter("state", negara).build()
+            // Langsung ke Discord, tanpa singgah halaman api dulu.
+            // Client ID publik; rahasia tetap hanya di server utama
+            // yang menukar kode di /api/discord/kembali.
+            val mulai = android.net.Uri.parse(urlMasukDiscord(negara))
             try {
                 aktivitas(ctx).startActivity(
                     android.content.Intent(android.content.Intent.ACTION_VIEW, mulai))
@@ -338,12 +382,14 @@ object MasukGoogle {
         }
         val dasar = profilDari(pengguna)
             ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
-        return dasar.copy(
+        val hasil = dasar.copy(
             nama = dasar.nama.ifBlank { nama },
             email = dasar.email.ifBlank { uri.getQueryParameter("email").orEmpty() },
             avatar = dasar.avatar.ifBlank { avatar },
             penyedia = "discord",
         )
+        simpanDiscord(ctx, hasil)
+        return hasil
     }
 
     /**
@@ -399,6 +445,9 @@ object MasukGoogle {
     }
 
     suspend fun keluar(ctx: Context) {
+        runCatching {
+            ctx.getSharedPreferences("discord_profil", Context.MODE_PRIVATE)
+                .edit().clear().apply() }
         runCatching { auth(ctx).signOut() }
         runCatching {
             CredentialManager.create(ctx)
@@ -406,3 +455,4 @@ object MasukGoogle {
         }
     }
 }
+
