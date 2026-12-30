@@ -121,7 +121,7 @@ import androidx.compose.foundation.lazy.items as itemsRow
 import com.animekit.app.ui.Hitam
 import com.animekit.app.ui.labelEpisode
 import androidx.compose.ui.draw.rotate
-import androidx.compose.material3.CircularProgressIndicator
+import com.animekit.app.ui.Pemuatan
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -2411,8 +2411,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 })
             if (!pip) {
             if (cincin && sibuk)
-                CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp),
-                    color = Putih, strokeWidth = 2.dp)
+                Pemuatan(Modifier.align(Alignment.Center), ukuran = 36.dp)
             // Layar galat: ikon info abu-abu + dua baris teks di tengah,
             // tombol tutup + judul di kiri atas (susunan sama potret/lanskap).
             if (gagal) LayarGalat(uk, layarPenuh, judulBar,
@@ -2747,8 +2746,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) {
                 // Langsung ke Telegram pemilik, pesan sudah terisi.
                 val pesan = ctx.getString(com.animekit.app.R.string.pesan_lapor,
-                    judul.judul, episode, judul.id,
-                    com.animekit.app.BuildConfig.VERSION_NAME)
+                    judul.judul, episode, judul.id)
                 runCatching {
                     ctx.startActivity(android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
