@@ -9,11 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,7 +21,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,8 +32,8 @@ private val Redup = Color(0xFFABABAB)
 
 @Composable
 internal fun LayarKotakNotifikasi(
-    katalog: List<Judul>, onKembali: () -> Unit,
-    onPengaturan: () -> Unit, onPutar: (Judul, Int) -> Unit,
+    katalog: List<Judul>,
+    onPutar: (Judul, Int) -> Unit,
 ) {
     val ctx = LocalContext.current
     var isi by remember { mutableStateOf(KotakNotif.daftar(ctx)) }
@@ -55,32 +51,12 @@ internal fun LayarKotakNotifikasi(
     val tampil = isi.mapNotNull { n -> judul[n.id]?.let { n to it } }
 
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onKembali) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack,
-                    stringResource(R.string.kembali), tint = Putih)
-            }
-            Text(stringResource(R.string.notifikasi), color = Putih,
-                fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                modifier = Modifier.weight(1f).padding(start = 8.dp))
-            IconButton(onClick = onPengaturan) {
-                Icon(Icons.Rounded.Settings,
-                    stringResource(R.string.pengaturan_notifikasi), tint = Putih)
-            }
-        }
+        KepalaHalaman(stringResource(R.string.notifikasi))
         if (tampil.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(32.dp),
                 Arrangement.Center, Alignment.CenterHorizontally) {
                 Icon(Icons.Rounded.NotificationsNone, null, tint = Redup,
-                    modifier = Modifier.size(56.dp))
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.belum_ada_notifikasi), color = Putih,
-                    fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                    textAlign = TextAlign.Center)
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.belum_ada_notifikasi_ket), color = Redup,
-                    fontSize = 14.sp, textAlign = TextAlign.Center)
+                    modifier = Modifier.size(32.dp))
             }
         } else LazyColumn(Modifier.fillMaxSize()) {
             items(tampil, key = { "${it.first.id}-${it.first.episode}" }) { (n, j) ->
