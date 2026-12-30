@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.asPainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import androidx.compose.foundation.layout.fillMaxSize
@@ -238,7 +239,8 @@ fun UbinEpisode(judul: Judul, episode: Int,
             cadangan = judul.posterCadangan.ifBlank { judul.banner },
             idJudul = judul.id, gambarVersi = judul.gambarVersi,
             warnaPlaceholder = judul.warna,
-            placeholderBuram = judul.placeholder)
+            placeholderBuram = judul.placeholder,
+            tahanGambar = true)
     }
 }
 
@@ -276,7 +278,10 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            jenisBanner: Boolean = false,
            // Ukuran decode tepat kartu bila pemanggil tahu
            // ukurannya; 0 = Coil mengikuti ukuran layout.
-           lebarPx: Int = 0, tinggiPx: Int = 0) {
+           lebarPx: Int = 0, tinggiPx: Int = 0,
+           // Ingat gambar yang sudah tampil: halaman yang disusun
+           // ulang (kembali dari Pemutar) langsung menggambarnya.
+           tahanGambar: Boolean = false) {
     val ctx = LocalContext.current
     // Varian terbesar dulu + alamat bersih (GambarHD); URL
     // katalog asal hanya cadangan bila varian terbesar 404.
@@ -289,6 +294,9 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
                 cadangan, jenisBanner, lebarPx))
             .distinct()
     }
+    val kunciTahan = "$idJudul|$gambarVersi|${rantaiKatalog.joinToString()}"
+    val tertahan = remember(kunciTahan) {
+        if (tahanGambar) gambarTertahan.get(kunciTahan) else null }
     // Tahap dikunci rantai alamat bersih, bukan URL mentah:
     // data segar isi sama (query/tanda tangan berubah) tidak
     // mengulang tahap dan tidak mengganti gambar yang tampil.
@@ -296,7 +304,10 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
     var kandidatGo by remember(rantaiKatalog, idJudul) {
         mutableStateOf<List<String>>(emptyList()) }
     var goDiminta by remember(rantaiKatalog, idJudul) { mutableStateOf(false) }
-    val rantai = (rantaiKatalog + kandidatGo).distinct()
+    // Alamat yang terbukti berhasil dicoba paling dulu, supaya
+    // kandidat yang 404 tidak diulang setiap kembali.
+    val rantai = (listOfNotNull(tertahan?.url) + rantaiKatalog +
+        kandidatGo).distinct()
     // URL utama kosong: langsung minta kandidat Go.
     LaunchedEffect(rantaiKatalog, idJudul, tahap) {
         if (idJudul > 0 && !goDiminta && tahap >= rantaiKatalog.size) {
@@ -329,7 +340,7 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             aktif, gambarVersi, lebarPx, tinggiPx)
         val pembangun = ImageRequest.Builder(ctx).data(aktif.ifBlank { null })
             .diskCacheKey(kunci).memoryCacheKey(kunci)
-            .crossfade(300)
+            .crossfade(if (tertahan != null) 0 else 300)
         if (lebarPx > 0 && tinggiPx > 0) pembangun.size(lebarPx, tinggiPx)
         pembangun.build()
     }
@@ -353,7 +364,8 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
                 }.getOrNull()
             }
     }
-    val dasar = buram ?: ColorPainter(warnaDasar)
+    val lama = remember(tertahan) { tertahan?.gambar?.asPainter(ctx) }
+    val dasar = lama ?: buram ?: ColorPainter(warnaDasar)
     // key: percobaan baru memuat ulang walau alamatnya sama.
     androidx.compose.runtime.key(percobaan) {
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,
@@ -363,6 +375,8 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             // Ukuran asli gambar: hero/detail memakainya untuk
             // menolak banner ultra-lebar yang pasti buram di-crop.
             val gambar = hasil.result.image
+            if (tahanGambar) gambarTertahan.put(
+                kunciTahan, GambarTertahan(aktif, gambar))
             if (gambar.width > 0 && gambar.height > 0)
                 onUkuran?.invoke(gambar.width, gambar.height)
         },
@@ -376,6 +390,15 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             }
         })
     }
+}
+
+private class GambarTertahan(val url: String, val gambar: coil3.Image)
+
+/** Paling banyak 32 MB gambar Detail; yang lama terbuang sendiri. */
+private val gambarTertahan = object :
+    android.util.LruCache<String, GambarTertahan>(32 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: GambarTertahan) =
+        value.gambar.size.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
 }
 
 val POLA_MUSIM = listOf(

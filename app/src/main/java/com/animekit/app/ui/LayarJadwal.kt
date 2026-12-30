@@ -83,6 +83,9 @@ fun LayarJadwal(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(isi.orEmpty()) { t ->
                 val j = daftar.firstOrNull { it.id == t.id } ?: return@items
+                androidx.compose.runtime.LaunchedEffect(j.id) {
+                    com.animekit.app.data.SinopsisPrefetch.antre(j)
+                }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Kartu)
                     .clickable { onDetail(j) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {

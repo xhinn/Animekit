@@ -612,6 +612,9 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
 @Composable
 private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                           onPutar: () -> Unit, onDetail: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(j.id) {
+        com.animekit.app.data.SinopsisPrefetch.antre(j)
+    }
     Column {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(12.dp)).background(KremGelap)
@@ -688,6 +691,9 @@ private fun AjakanMasuk(sibuk: Boolean, onMasuk: () -> Unit) {
 /** Kartu poster Pustaka REA: poster selebar kolom (112x159 di 384), radius 4, judul 14. */
 @Composable
 private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(j.id) {
+        com.animekit.app.data.SinopsisPrefetch.antre(j)
+    }
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
         Box(Modifier.fillMaxWidth().aspectRatio(112f / 159f)
             .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {

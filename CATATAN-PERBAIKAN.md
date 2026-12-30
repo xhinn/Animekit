@@ -6,6 +6,24 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Sinopsis Detail siap saat judul diklik
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: judul saat diklik sinopsis memuat, harusnya langsung siap
+- Perubahan: semua kartu judul menyiapkan sinopsis; yang sedang di layar diambil dulu (jeda 350 -> 100 md, antrean 60 -> 200, simpanan 300 -> 1500); Detail memakai shard lokal dan hasil prefetch yang baru tiba
+- File: data/SinopsisPrefetch.kt, ui/LayarDetail.kt, ui/Aplikasi.kt, ui/LayarJadwal.kt, ui/LayarLain.kt
+- Cara memeriksa: tunggu Beranda tampil 1-2 detik, ketuk judul; sinopsis langsung ada
+
+## Poster dan sinopsis Detail tidak loncat saat kembali
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: perbaiki bug poster loncat dan sinopsis
+- Perubahan: daftar musim diingat dan daftar episode menunggunya; gambar atas dan ubin episode diingat (maks 32 MB) sehingga tidak abu-abu saat kembali; tinggi sinopsis 3 baris selalu disediakan; sinopsis Pemutar memakai info di memori
+- File: ui/Komponen.kt, ui/LayarDetail.kt, pemutar/LayarPutar.kt
+- Cara memeriksa: buka Detail, putar episode, kembali; poster langsung tampil dan daftar episode tidak bergeser
+
 ## Dialog seragam
 - Tanggal: 2026-12-30
 - Oleh: Claude

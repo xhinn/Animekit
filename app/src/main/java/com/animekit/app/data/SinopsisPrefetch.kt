@@ -42,8 +42,8 @@ object SinopsisPrefetch {
     private var diskDimuat = false
     private var versiDisk = 0
 
-    private const val MAKS_ANTRE = 60
-    private const val MAKS_DISK = 300
+    private const val MAKS_ANTRE = 200
+    private const val MAKS_DISK = 1500
 
     fun cache(id: Int): String? {
         muatDisk()
@@ -63,6 +63,9 @@ object SinopsisPrefetch {
             if (siap.containsKey(id) || id in berjalan) return
             if (negatifVersi[id] == Katalog.versiKatalog &&
                 Katalog.versiKatalog > 0) return
+            // Yang baru diminta (sedang di layar) pindah ke ujung
+            // antrean dan diambil paling dulu.
+            antrean.remove(id)
             antrean.add(id)
             while (antrean.size > MAKS_ANTRE) {
                 antrean.remove(antrean.first())
@@ -87,14 +90,15 @@ object SinopsisPrefetch {
             while (true) {
                 val hemat = Katalog.konteksAplikasi()
                     ?.let { HematData.kebijakan(it).hemat } ?: false
-                delay(if (hemat) 900 else 350)
+                delay(if (hemat) 900 else 100)
                 val batch: List<Int>
                 synchronized(kunci) {
                     if (antrean.isEmpty()) {
                         pengumpulJalan = false
                         return
                     }
-                    batch = antrean.take(if (hemat) 10 else 20)
+                    batch = antrean.toList()
+                        .takeLast(if (hemat) 10 else 20).asReversed()
                     antrean.removeAll(batch.toSet())
                     berjalan.addAll(batch)
                 }

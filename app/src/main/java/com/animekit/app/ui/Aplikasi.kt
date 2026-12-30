@@ -1236,6 +1236,9 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                                         .background(Kuning))
                                 }
                             }
+                            androidx.compose.runtime.LaunchedEffect(j.id) {
+                                com.animekit.app.data.SinopsisPrefetch.antre(j)
+                            }
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)
@@ -1389,6 +1392,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
             // jalur lama mengganti banner katalog -> banner HD
             // async -> poster sesudah rasio terbaca, sehingga
             // unggulan pertama berkedip/berganti tanpa slide.
+            androidx.compose.runtime.LaunchedEffect(j.id) {
+                com.animekit.app.data.SinopsisPrefetch.antre(j)
+            }
             val urlHero = urlHeroStabil(j)
             Box(Modifier.fillMaxSize().clickable { onDetail(j) }) {
                 Gambar(urlHero, j.judul, Modifier.matchParentSize(),

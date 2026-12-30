@@ -2784,7 +2784,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     judul.bahasaDasar) {
                 com.animekit.app.data.sinopsisEnglish(judul) }
             var sinopsisDetail by remember(judul.id) {
-                mutableStateOf(com.animekit.app.data.SinopsisPrefetch.cache(judul.id)) }
+                mutableStateOf(com.animekit.app.data.SinopsisPrefetch.cache(judul.id)
+                    ?: com.animekit.app.data.Katalog.detailMemori(judul.id)
+                        ?.sinopsis) }
             LaunchedEffect(judul.id) {
                 if (sinopsisKatalog != null || sinopsisDetail != null || offline)
                     return@LaunchedEffect

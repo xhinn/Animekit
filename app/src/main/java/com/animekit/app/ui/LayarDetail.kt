@@ -100,6 +100,9 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         mutableStateOf(
             com.animekit.app.data.SinopsisPrefetch.cache(judul.id)
                 ?: com.animekit.app.data.Katalog.detailMemori(judul.id)
+                    ?.sinopsis
+                // Shard katalog di HP: tanpa jaringan.
+                ?: com.animekit.app.data.Statis.detailLokal(judul.id)
                     ?.sinopsis) }
     LaunchedEffect(judul.id) {
         com.animekit.app.data.SinopsisPrefetch.antre(judul)
@@ -257,7 +260,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                     cadangan = judul.posterCadangan.ifBlank {
                         judul.bannerCadangan.ifBlank { judul.banner } },
                     idJudul = judul.id, gambarVersi = judul.gambarVersi,
-                    warnaPlaceholder = judul.warna, jenisBanner = false)
+                    warnaPlaceholder = judul.warna, jenisBanner = false,
+                    tahanGambar = true)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
                     .background(Brush.verticalGradient(
                         0f to Color(0x80000000), 1f to Color.Transparent)))
@@ -363,9 +367,17 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                     com.animekit.app.data.sinopsisEnglish(judul) }
                 // Sinopsis Detail diambil bersama info tayang
                 // di atas (satu permintaan, cache terbatas).
+                // Prefetch yang selesai sesudah Detail terbuka
+                // langsung tampil, tanpa menunggu permintaan Detail.
                 val sinopsis = sinopsisKatalog ?: sinopsisDetail
+                    ?: com.animekit.app.data.SinopsisPrefetch.siap[judul.id]
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.padding(bottom = 13.dp)) {
+                // Tinggi 3 baris selalu disediakan: sinopsis yang
+                // datang belakangan atau pendek tidak menggeser
+                // daftar episode.
+                Column(Modifier.padding(bottom = 13.dp).heightIn(min = with(
+                    androidx.compose.ui.platform.LocalDensity
+                        .current) { 54.sp.toDp() })) {
                     if (sinopsis != null) {
                         var buka by remember(sinopsis) {
                             mutableStateOf(false) }
@@ -409,15 +421,16 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         stringResource(
                             R.string.sinopsis_menyiapkan),
                         color = Color(0xFFABABAB),
-                        fontSize = 12.sp, lineHeight = 18.sp,
-                        // Sediakan tinggi 3 baris seperti sinopsis.
-                        modifier = Modifier.heightIn(min = with(
-                            androidx.compose.ui.platform.LocalDensity
-                                .current) { 54.sp.toDp() }))
+                        fontSize = 12.sp, lineHeight = 18.sp)
                 }
-                PilihMusim(judul, semua, onPindah)
-                DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
-                    { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
+                // Daftar episode menunggu daftar musim, supaya tombol
+                // Season tidak menyisip lalu mendorongnya ke bawah.
+                val musim = muatMusim(judul, semua)
+                if (musim != null) {
+                    PilihMusim(judul, musim, onPindah)
+                    DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
+                        { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
+                }
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
         }
@@ -427,14 +440,18 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
 
 private val POLA_BAGIAN = Regex("""(?i)(?:part|cour)\s*(\d+)""")
 
-/** Tombol pindah musim: judul berjudul dasar sama, urut tahun.
- *  Hanya tampil bila ada lebih dari satu; film tidak ikut. */
+/** Daftar musim per judul; diingat supaya kembali dari Pemutar
+ *  langsung lengkap di frame pertama. */
+private val musimTersimpan =
+    java.util.concurrent.ConcurrentHashMap<Int, List<Judul>>()
+
+/** null = belum selesai dihitung. */
 @Composable
-private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Unit) {
+private fun muatMusim(judul: Judul, semua: List<Judul>): List<Judul>? {
     // Di luar thread utama: katalog ±10 ribu judul.
-    val musim by androidx.compose.runtime.produceState(
-        emptyList<Judul>(), judul.id, semua) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    val musim by androidx.compose.runtime.produceState<List<Judul>?>(
+        musimTersimpan[judul.id], judul.id, semua) {
+        val hasil = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val dasar = judulDasar(judul.judul)
             if (dasar.isEmpty() || judul.format == "MOVIE" || judul.format == "MUSIC")
                 emptyList()
@@ -447,7 +464,16 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
                 .sortedWith(compareBy<Judul> { if (it.tahun > 0) it.tahun else Int.MAX_VALUE }
                     .thenBy { it.judul.lowercase() })
         }
+        musimTersimpan[judul.id] = hasil
+        value = hasil
     }
+    return musim
+}
+
+/** Tombol pindah musim: judul berjudul dasar sama, urut tahun.
+ *  Hanya tampil bila ada lebih dari satu; film tidak ikut. */
+@Composable
+private fun PilihMusim(judul: Judul, musim: List<Judul>, onPindah: (Judul) -> Unit) {
     if (musim.size < 2) return
     // Label ringkas per judul. Nomor diambil dari judul; yang tanpa
     // nomor melanjutkan urutan. "Part 2" ikut season sebelumnya.
