@@ -359,7 +359,6 @@
     <string name="selesai_folder_aplikasi">Fertig und geprüft %1$s, Audio %2$s im App-Ordner: %3$s</string>
     <string name="episode_jumlah">%1$d Episoden</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp nicht verfügbar. Andere Qualität wählen. (%2$s)</string>
-    <string name="masuk_google_sibuk">Wird verarbeitet…</string>
     <string name="masuk_google_batal">Anmeldung abgebrochen</string>
     <string name="masuk_google_tidak_ada">Google-Konto in den Einstellungen hinzufügen</string>
     <string name="masuk_google_gagal">Anmeldung fehlgeschlagen. Erneut versuchen</string>
@@ -496,6 +495,6 @@
     <string name="premium_saweria_buka">Saweria öffnen</string>
     <string name="premium_saweria_cek">Status prüfen</string>
     <string name="premium_saweria_belum">Saweria-Zahlung noch nicht aktiv</string>
-    <string name="pesan_lapor">Episode melden\n\n%1$s\nFolge: %2$d\nProblem: \nMinute: \n\nID: %3$d | Version: %4$s</string>
-    <string name="pesan_bantuan">Hallo Admin, ich brauche Hilfe\n\nVersion: %1$s</string>
+    <string name="pesan_lapor">Hallo Admin, ich brauche Hilfe.\n\n%1$s\nFolge: %2$d\nProblem: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">Hallo Admin, ich brauche Hilfe.\n\nProblem: </string>
 </resources>
