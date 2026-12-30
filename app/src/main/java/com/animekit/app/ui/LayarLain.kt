@@ -1119,7 +1119,7 @@ internal fun KepalaHalaman(judul: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp)
         .padding(horizontal = 16.dp), Alignment.CenterStart) {
         Text(judul, color = Putih, fontWeight = FontWeight.Bold,
-            fontSize = 16.sp, lineHeight = 24.sp, maxLines = 1,
+            fontSize = 20.sp, lineHeight = 30.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
@@ -1733,9 +1733,15 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     var sibuk by remember { mutableStateOf(false) }
     var pesan by remember { mutableIntStateOf(0) }
     val masuk = remember { MasukGoogle.profil(ctx) != null }
+    var pernah by remember {
+        mutableStateOf(com.animekit.app.data.Premium.pernahBeli(ctx)) }
     LaunchedEffect(Unit) {
-        konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
+        // Riwayat dulu, baru konfigurasi: paket belum bisa dipesan
+        // sebelum status promo diketahui.
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
+        pernah = keadaan.aktifSampai > 0L ||
+            com.animekit.app.data.Premium.pernahBeli(ctx)
+        konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         // Lengkapi QR tiga paket selagi daftar paket dilihat,
         // supaya ketukan mana pun langsung tampil tanpa loading.
         if (masuk && !keadaan.aktif) lingkup.launch {
@@ -1761,6 +1767,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                 .cekStatus(ctx, kode) ?: continue
             keadaan = hasil
             if (hasil.aktif) {
+                pernah = true
                 // Kabar lewat panel notifikasi; dialog hanya bila izin mati.
                 if (!com.animekit.app.CekBayar.kabari(ctx, kode))
                     pesan = R.string.premium_cek_aktif
@@ -1824,7 +1831,13 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                         .format(java.util.Date(keadaan.aktifSampai))),
                 color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 8.dp))
-            com.animekit.app.data.PaketPremium.values().forEach { paket ->
+            // Satu baris 30 hari: Promo untuk pembelian pertama,
+            // Reguler untuk yang sudah pernah beli.
+            com.animekit.app.data.PaketPremium.values().filter {
+                it != if (pernah)
+                    com.animekit.app.data.PaketPremium.PROMO_30
+                else com.animekit.app.data.PaketPremium.REGULER_30
+            }.forEach { paket ->
                 Column(Modifier.fillMaxWidth().clickable { pilih(paket) }
                     .padding(vertical = 8.dp)) {
                     Text(judulPaket(paket), color = Putih,

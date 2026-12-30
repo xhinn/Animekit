@@ -6,6 +6,43 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Promo hanya sekali beli
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai di aplikasi (belum di-build, tes belum dijalankan); server belum diubah
+- Permintaan pengguna: promo hanya sekali beli
+- Perubahan: akun yang pernah Premium melihat Reguler Rp15.000, bukan Promo; pesanan promo tidak disiapkan untuknya
+- File: data/Premium.kt, ui/LayarLain.kt
+- Cara memeriksa: akun baru melihat Promo; akun dengan Premium habis melihat Rp15.000
+- Belum: server (ServerGO) harus menolak promo30 untuk akun yang pernah membeli
+
+## Paket ganda di halaman Premium
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: perbaiki bug di halaman Premium (tangkapan layar)
+- Perubahan: baris Bebas iklan 30 hari Rp15.000 disembunyikan; harga itu tetap tampil dicoret di baris Promo
+- File: ui/LayarLain.kt
+- Cara memeriksa: Akun > Premium; hanya ada Promo 30 hari dan 2 bulan
+
+## Bug Cuplikan: ketuk lanjut dan audio dub
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: periksa bug di Cuplikan
+- Perubahan: satu ketuk melanjutkan video yang dijeda sistem; dub tidak dipilih sebelum daftar sumber lengkap diterima
+- File: ui/Aplikasi.kt
+- Cara memeriksa: putar musik aplikasi lain lalu kembali dan ketuk video sekali; geser judul yang punya audio Jepang dan Inggris
+
+## Samakan halaman dengan Beranda dan transisi halus
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: semua halaman konsisten seperti Beranda dan lebih mulus
+- Perubahan: pindah tab, halaman Akun, dan kotak notifikasi memudar 150 ms; judul halaman 20 sp seperti judul bagian Beranda; sudut gambar Unduhan 12 dp seperti poster
+- File: ui/Aplikasi.kt, ui/LayarLain.kt, ui/LayarUnduhan.kt
+- Cara memeriksa: build; pindah antar tab dan buka halaman di Akun
+
 ## Baris Ganti akun dihapus dari Akun
 - Tanggal: 2026-12-30
 - Oleh: Claude

@@ -253,13 +253,14 @@ private val TAB = listOf(
 internal val LocalTertutup =
     androidx.compose.runtime.compositionLocalOf { false }
 
-// Transisi pindah halaman: Detail dan Pemutar memudar, tab tanpa
-// animasi.
+// Transisi pindah halaman: semua memudar singkat (tab, halaman
+// Akun, kotak notifikasi, Detail, Pemutar).
 @Composable
 private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
-                                  durasi: Int = 160): Modifier {
-    val jalan = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { jalan.animateTo(1f, tween(durasi)) }
+                                  durasi: Int = 160,
+                                  kunci: Any = Unit): Modifier {
+    val jalan = remember(kunci) { Animatable(0f) }
+    LaunchedEffect(jalan) { jalan.animateTo(1f, tween(durasi)) }
     return graphicsLayer {
         alpha = jalan.value
         translationX = geserX * (1f - jalan.value)
@@ -542,8 +543,10 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     LocalTertutup provides tertutup) {
                 if (bukaNotif && profil != null && tab == 0) {
                     BackHandler { bukaNotif = false }
-                    LayarKotakNotifikasi(daftar.orEmpty(),
-                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                    Box(Modifier.fillMaxSize().masukHalaman(durasi = 150)) {
+                        LayarKotakNotifikasi(daftar.orEmpty(),
+                            onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                    }
                 }
                 else Scaffold(containerColor = Hitam,
                     bottomBar = {
@@ -551,7 +554,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                             if (it == 4 && tab == 4) halamanAkun.value = ""
                             tab = it } }) { pad ->
                     Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-                        key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
+                        key(tab) { Box(Modifier.fillMaxSize().masukHalaman(durasi = 150,
+                            kunci = if (tab == 4) halamanAkun.value else "")) {
                         simpan.SaveableStateProvider("tab$tab") { when {
                             daftar == null -> KerangkaBeranda()
                             daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
@@ -1872,7 +1876,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                 paksaSegar = ulang > 0,
                 onPertama = { pertama ->
                     if (semuaCalon.isEmpty()) semuaCalon = pertama
-                    if (calon == null) calon = pilih(pertama)
+                    // Dub ditahan sampai daftar lengkap tiba,
+                    // supaya audio asli tidak terlewat.
+                    if (calon == null) calon = pilih(pertama)?.takeIf { !it.dub }
                 })
         }.getOrNull()?.let { semua ->
             lengkap = true
@@ -1880,6 +1886,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             if (calon == null) calon = pilih(semua)
         }
         // Tidak ada calon sama sekali: hentikan putaran memuat.
+        // Pencarian lengkap gagal: pakai yang sudah diterima.
+        if (calon == null) calon = pilih(semuaCalon)
         if (calon == null) gagal = true
     }
 
@@ -2139,7 +2147,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
                         gagal = false
                         ulang++
                     } else if (aktif) {
-                        jedaManual = !jedaManual
+                        // Ikut keadaan pemutar: fokus audio yang
+                        // hilang juga menjeda, satu ketuk melanjutkan.
+                        jedaManual = player.playWhenReady
                         if (jedaManual) player.pause() else player.play()
                         tampilTombol++
                     }

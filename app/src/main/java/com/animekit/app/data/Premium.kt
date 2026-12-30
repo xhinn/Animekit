@@ -106,6 +106,17 @@ object Premium {
             System.currentTimeMillis()
     }
 
+    /** Promo hanya sekali beli: akun yang pernah Premium tidak
+     *  ditawari lagi. Tanda disimpan supaya tidak hilang. */
+    fun pernahBeli(ctx: Context): Boolean {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return false
+        val p = prefs(ctx)
+        if (p.getBoolean("pernah_$uid", false)) return true
+        if (p.getLong("aktifSampai_$uid", 0L) <= 0L) return false
+        p.edit().putBoolean("pernah_$uid", true).apply()
+        return true
+    }
+
     private fun db() = FirebaseFirestore.getInstance()
 
     suspend fun muat(ctx: Context): KeadaanPremium {
@@ -312,7 +323,10 @@ object SaweriaPremium {
         if (!konfig.aktif) return PaketPremium.values()
             .mapNotNull { pesananTersimpan(ctx, it) }
         return coroutineScope {
-            PaketPremium.values().map { paket ->
+            val pernah = Premium.pernahBeli(ctx)
+            PaketPremium.values().filter {
+                !(pernah && it == PaketPremium.PROMO_30)
+            }.map { paket ->
                 async { pesananPaket(ctx, paket, konfig.username) }
             }.awaitAll().filterNotNull()
         }
