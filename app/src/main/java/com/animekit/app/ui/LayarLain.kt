@@ -1703,13 +1703,18 @@ private fun LembarHapusAkun(perluSandi: Boolean,
         bahaya = true)
 }
 
-@Volatile private var qrTergambar:
-    Pair<String, androidx.compose.ui.graphics.ImageBitmap>? = null
+private val qrTergambar = java.util.Collections.synchronizedMap(
+    object : LinkedHashMap<String,
+        androidx.compose.ui.graphics.ImageBitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String,
+                androidx.compose.ui.graphics.ImageBitmap>?) = size > 8
+    })
 
-/** Bitmap QR; hasil terakhir disimpan supaya tampil seketika. */
+/** Bitmap QR; tiga paket disimpan supaya tampil seketika. */
 internal fun gambarQr(isi: String): androidx.compose.ui.graphics.ImageBitmap? {
     if (isi.isEmpty()) return null
-    qrTergambar?.let { if (it.first == isi) return it.second }
+    qrTergambar[isi]?.let { return it }
     return runCatching {
         val sisi = 720
         val matriks = com.google.zxing.qrcode.QRCodeWriter()
@@ -1720,7 +1725,7 @@ internal fun gambarQr(isi: String): androidx.compose.ui.graphics.ImageBitmap? {
         }
         android.graphics.Bitmap.createBitmap(piksel, sisi, sisi,
             android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-    }.getOrNull()?.also { qrTergambar = isi to it }
+    }.getOrNull()?.also { qrTergambar[isi] = it }
 }
 
 /** Halaman Premium Saweria: pilih paket, lalu pindai QR. */
@@ -1742,6 +1747,14 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     LaunchedEffect(Unit) {
         konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
+        // Lengkapi QR tiga paket selagi daftar paket dilihat,
+        // supaya ketukan mana pun langsung tampil tanpa loading.
+        if (masuk && !keadaan.aktif) lingkup.launch {
+            runCatching {
+                com.animekit.app.data.SaweriaPremium.praAmbilSemua(ctx)
+                    .forEach { gambarQr(it.qr) }
+            }
+        }
     }
     val izinBayar = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts
@@ -1770,10 +1783,10 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     BackHandler(enabled = pilihan != null) { tutupQr() }
     fun pilih(paket: com.animekit.app.data.PaketPremium) {
         val konfig = konfigurasi
-        val promo = paket == com.animekit.app.data.PaketPremium.PROMO_30
-        // QR yang sudah siap tampil langsung, tanpa menunggu jaringan.
-        val siap = if (promo) com.animekit.app.data.SaweriaPremium
-            .pesananTersimpan(ctx) else null
+        // QR tiga paket sudah disiapkan: tampil langsung,
+        // tanpa menunggu jaringan.
+        val siap = com.animekit.app.data.SaweriaPremium
+            .pesananTersimpan(ctx, paket)
         if (siap != null && masuk && !sibuk && !keadaan.aktif &&
             konfig?.aktif != false &&
             !com.animekit.app.data.Premium.cacheAktif(ctx)) {
@@ -1788,10 +1801,10 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                 pilihan = paket
                 sibuk = true
                 lingkup.launch {
-                    val pesanan = if (promo) com.animekit.app.data
-                        .SaweriaPremium.pesananPromo(ctx)
-                    else com.animekit.app.data
-                        .SaweriaPremium.buatPesanan(ctx, paket)
+                    // Mutex per paket: menunggu pra-ambil yang sama,
+                    // tidak membuat pesanan dobel.
+                    val pesanan = com.animekit.app.data
+                        .SaweriaPremium.pesananPaket(ctx, paket)
                     sibuk = false
                     // Pengguna bisa sudah menekan kembali.
                     if (pilihan != paket) return@launch

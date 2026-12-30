@@ -4,6 +4,7 @@ import com.animekit.app.data.StatusPremium
 import com.animekit.app.data.PaketPremium
 import com.animekit.app.data.bolehPremium
 import com.animekit.app.data.emailQrPremium
+import com.animekit.app.data.kunciQrPremium
 import com.animekit.app.data.vonisPremium
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +49,16 @@ class UjiPremiumTest {
         assertEquals(9900, PaketPremium.PROMO_30.harga)
         assertEquals(15000, PaketPremium.REGULER_30.harga)
         assertEquals(30000, PaketPremium.DUA_BULAN.harga)
+    }
+
+    @Test fun kunciQrBedaPerPaketDanAkun() {
+        // Cache QR tiga paket tidak boleh saling menimpa,
+        // dan QR akun lain tidak ikut tampil.
+        val kunci = PaketPremium.values()
+            .map { kunciQrPremium("uid-a", it) }
+        assertEquals(3, kunci.toSet().size)
+        assertFalse(kunci.contains(
+            kunciQrPremium("uid-b", PaketPremium.PROMO_30)))
     }
 
     @Test fun kedaluwarsaKembaliGratis() {

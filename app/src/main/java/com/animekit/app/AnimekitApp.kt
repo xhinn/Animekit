@@ -30,8 +30,9 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
                     lingkup.launch {
                         runCatching {
                             com.animekit.app.data.SaweriaPremium
-                                .praAmbil(this@AnimekitApp)
-                                ?.let { com.animekit.app.ui.gambarQr(it.qr) }
+                                .praAmbilSemua(this@AnimekitApp)
+                                .forEach {
+                                    com.animekit.app.ui.gambarQr(it.qr) }
                         }
                     }
                 }

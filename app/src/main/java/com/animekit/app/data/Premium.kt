@@ -6,6 +6,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -265,35 +268,69 @@ enum class PaketPremium(val id: String, val harga: Int) {
     DUA_BULAN("bulan2", 30000)
 }
 
+/** Kunci cache QR per akun + paket: tiga paket tidak saling menimpa. */
+fun kunciQrPremium(uid: String, paket: PaketPremium): String =
+    uid + "|" + paket.id
+
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
     private const val BASIS = "https://api.animekit.my.id/api/premium"
-    /** Cache memori terikat uid supaya QR akun lain tidak ikut tampil. */
-    @Volatile private var cache: Pair<String, PesananSaweria>? = null
-    private val kunciPromo = kotlinx.coroutines.sync.Mutex()
+    /** Cache memori per akun+paket: QR tiga paket siap semua. */
+    private val cache =
+        java.util.concurrent.ConcurrentHashMap<String, PesananSaweria>()
+    private val kunciPaket = PaketPremium.values().associateWith {
+        kotlinx.coroutines.sync.Mutex() }
 
-    fun pesananTersimpan(ctx: Context): PesananSaweria? {
+    fun pesananTersimpan(ctx: Context,
+            paket: PaketPremium = PaketPremium.PROMO_30): PesananSaweria? {
         val uid = runCatching {
             com.google.firebase.auth.FirebaseAuth.getInstance()
                 .currentUser?.uid }.getOrNull() ?: return null
-        cache?.let { if (it.first == uid) return it.second }
+        cache[kunciQrPremium(uid, paket)]?.let { return it }
         val sp = ctx.getSharedPreferences("premium", Context.MODE_PRIVATE)
-        val kode = sp.getString("kode_$uid", "") ?: ""
-        val qr = sp.getString("qr_$uid", "") ?: ""
+        var kode = sp.getString("kode_${paket.id}_$uid", "") ?: ""
+        var qr = sp.getString("qr_${paket.id}_$uid", "") ?: ""
+        if ((kode.isEmpty() || qr.isEmpty()) &&
+            paket == PaketPremium.PROMO_30) {
+            // Cache promo format lama tetap dipakai.
+            kode = sp.getString("kode_$uid", "") ?: ""
+            qr = sp.getString("qr_$uid", "") ?: ""
+        }
         if (kode.isEmpty() || qr.isEmpty()) return null
-        return PesananSaweria(kode, qr).also { cache = uid to it }
+        return PesananSaweria(kode, qr).also {
+            cache[kunciQrPremium(uid, paket)] = it }
+    }
+
+    /**
+     * Pra-ambil QR TIGA paket sejak aplikasi dibuka dan sesudah
+     * login, sejajar, supaya paket mana pun yang diketuk langsung
+     * tampil tanpa loading. Yang sudah tersimpan tidak dibuat ulang.
+     */
+    suspend fun praAmbilSemua(ctx: Context): List<PesananSaweria> {
+        if (Premium.cacheAktif(ctx)) return emptyList()
+        val konfig = konfigurasi()
+        if (!konfig.aktif) return PaketPremium.values()
+            .mapNotNull { pesananTersimpan(ctx, it) }
+        return coroutineScope {
+            PaketPremium.values().map { paket ->
+                async { pesananPaket(ctx, paket, konfig.username) }
+            }.awaitAll().filterNotNull()
+        }
     }
 
     /** Pra-ambil QR sejak aplikasi dibuka dan sesudah login. */
-    suspend fun praAmbil(ctx: Context): PesananSaweria? {
-        if (Premium.cacheAktif(ctx)) return null
-        pesananTersimpan(ctx)?.let { return it }
-        return if (konfigurasi().aktif) pesananPromo(ctx) else null
-    }
+    suspend fun praAmbil(ctx: Context): PesananSaweria? =
+        praAmbilSemua(ctx).firstOrNull()
 
-    /** Satu pesanan promo saja: pra-ambil dan ketukan tidak dobel. */
+    /** Satu pesanan per paket: pra-ambil dan ketukan tidak dobel. */
+    suspend fun pesananPaket(ctx: Context, paket: PaketPremium,
+            usernameCadangan: String? = null): PesananSaweria? =
+        kunciPaket.getValue(paket).withLock {
+            pesananTersimpan(ctx, paket)
+                ?: buatPesanan(ctx, paket, usernameCadangan) }
+
     suspend fun pesananPromo(ctx: Context): PesananSaweria? =
-        kunciPromo.withLock { pesananTersimpan(ctx) ?: buatPesanan(ctx) }
+        pesananPaket(ctx, PaketPremium.PROMO_30)
 
     private suspend fun ambil(path: String): JSONObject? =
         withContext(Dispatchers.IO) {
@@ -321,13 +358,15 @@ object SaweriaPremium {
     }
 
     suspend fun buatPesanan(ctx: Context? = null,
-            paket: PaketPremium = PaketPremium.PROMO_30): PesananSaweria? {
+            paket: PaketPremium = PaketPremium.PROMO_30,
+            usernameSiap: String? = null): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
         if (!bolehPremium(pengguna.uid, pengguna.isEmailVerified)) return null
         val email = emailQrPremium(pengguna.email)
-        // Cadangan username bila balasan pesanan tidak membawanya.
-        val usernameCadangan = runCatching { konfigurasi().username }
-            .getOrDefault("")
+        // Cadangan username bila balasan pesanan tidak membawanya;
+        // pra-ambil tiga paket cukup mengambil konfigurasi sekali.
+        val usernameCadangan = usernameSiap
+            ?: runCatching { konfigurasi().username }.getOrDefault("")
         return withContext(Dispatchers.IO) {
             runCatching {
                 val k = URL("$BASIS/pesanan").openConnection()
@@ -371,14 +410,17 @@ object SaweriaPremium {
                         else ""
                     }
                     PesananSaweria(kode, qr).also { p ->
-                        // Hanya QR promo yang disimpan untuk dibuka cepat.
-                        if (p.qr.isNotEmpty() &&
-                            paket == PaketPremium.PROMO_30) {
-                            cache = pengguna.uid to p
+                        // QR semua paket disimpan per paket supaya
+                        // ketukan berikutnya langsung tampil.
+                        if (p.qr.isNotEmpty()) {
+                            cache[kunciQrPremium(pengguna.uid, paket)] = p
                             ctx?.getSharedPreferences(
                                 "premium", Context.MODE_PRIVATE)?.edit()
-                                ?.putString("kode_${pengguna.uid}", p.kode)
-                                ?.putString("qr_${pengguna.uid}", p.qr)
+                                ?.putString(
+                                    "kode_${paket.id}_${pengguna.uid}",
+                                    p.kode)
+                                ?.putString(
+                                    "qr_${paket.id}_${pengguna.uid}", p.qr)
                                 ?.apply()
                         }
                     } }
@@ -474,12 +516,19 @@ object SaweriaPremium {
                     else -> StatusPremium.TIDAK_ADA
                 }
                 if (status == StatusPremium.AKTIF) {
-                    // Pesanan lunas: QR lama tidak ditampilkan lagi.
-                    cache = null
-                    ctx.getSharedPreferences(
+                    // Pesanan lunas: QR tiga paket tidak tampil lagi.
+                    PaketPremium.values().forEach { paket ->
+                        cache.remove(kunciQrPremium(pengguna.uid, paket))
+                    }
+                    val editor = ctx.getSharedPreferences(
                         "premium", Context.MODE_PRIVATE).edit()
                         .remove("kode_${pengguna.uid}")
-                        .remove("qr_${pengguna.uid}").apply()
+                        .remove("qr_${pengguna.uid}")
+                    PaketPremium.values().forEach { paket ->
+                        editor.remove("kode_${paket.id}_${pengguna.uid}")
+                            .remove("qr_${paket.id}_${pengguna.uid}")
+                    }
+                    editor.apply()
                 }
                 return KeadaanPremium(status, sampai)
             }
