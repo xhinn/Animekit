@@ -490,4 +490,10 @@
     <string name="premium_aktifkan">开通30天</string>
     <string name="premium_tolak">拒绝</string>
     <string name="premium_tidak_ada_permintaan">没有等待中的申请</string>
+    <string name="premium_saweria_cara">在Saweria支付Rp9.900，在留言写订单代码，Premium自动开通30天</string>
+    <string name="premium_saweria_bayar">通过Saweria付款</string>
+    <string name="premium_saweria_kode">订单代码，写在Saweria留言中</string>
+    <string name="premium_saweria_buka">打开Saweria</string>
+    <string name="premium_saweria_cek">查看状态</string>
+    <string name="premium_saweria_belum">Saweria付款尚未开通</string>
 </resources>

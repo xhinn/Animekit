@@ -490,4 +490,10 @@
     <string name="premium_aktifkan">30일 활성화</string>
     <string name="premium_tolak">거절</string>
     <string name="premium_tidak_ada_permintaan">대기 중인 요청 없음</string>
+    <string name="premium_saweria_cara">Saweria에서 Rp9.900 결제, 주문 코드를 메시지에 쓰면 Premium 30일 자동 활성화</string>
+    <string name="premium_saweria_bayar">Saweria로 결제</string>
+    <string name="premium_saweria_kode">주문 코드, Saweria 메시지에 입력</string>
+    <string name="premium_saweria_buka">Saweria 열기</string>
+    <string name="premium_saweria_cek">상태 확인</string>
+    <string name="premium_saweria_belum">Saweria 결제가 아직 활성화되지 않았습니다</string>
 </resources>

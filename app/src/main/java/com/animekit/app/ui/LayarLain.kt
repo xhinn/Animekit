@@ -960,7 +960,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             var premiumAktif by remember { mutableStateOf(
                 com.animekit.app.data.Premium.cacheAktif(ctx)) }
             LaunchedEffect(profil?.email) {
-                premiumAktif = com.animekit.app.data.Premium
+                premiumAktif = com.animekit.app.data.SaweriaPremium
                     .muat(ctx).aktif }
             KartuLangganan(vip = premiumAktif) { halaman = "premium" }
             if (!premiumAktif) {
@@ -1647,22 +1647,22 @@ private fun LembarHapusAkun(perluSandi: Boolean,
         bahaya = true)
 }
 
-/** Halaman Premium manual DANA: bebas iklan 30 hari. */
+/** Halaman Premium Saweria: checkout otomatis, bebas iklan 30 hari. */
 @Composable
 private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     val ctx = LocalContext.current
     val lingkup = rememberCoroutineScope()
     var keadaan by remember {
         mutableStateOf(com.animekit.app.data.KeadaanPremium()) }
-    var metode by remember { mutableStateOf("dana") }
-    var nama by remember { mutableStateOf("") }
-    var digit by remember { mutableStateOf("") }
-    var catatan by remember { mutableStateOf("") }
-    var mengirim by remember { mutableStateOf(false) }
+    var konfigurasi by remember {
+        mutableStateOf<com.animekit.app.data.KonfigurasiSaweria?>(null) }
+    var kode by remember { mutableStateOf("") }
+    var sibuk by remember { mutableStateOf(false) }
     var pesan by remember { mutableIntStateOf(0) }
     val masuk = remember { MasukGoogle.profil(ctx) != null }
     LaunchedEffect(Unit) {
-        keadaan = com.animekit.app.data.Premium.muat(ctx)
+        konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
+        keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
     }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())
@@ -1710,87 +1710,69 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                         .padding(12.dp))
                 Spacer(Modifier.height(12.dp))
             }
-            Text(stringResource(R.string.premium_cara),
+            Text(stringResource(R.string.premium_saweria_cara),
                 color = TintaLembut, fontSize = 14.sp)
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.premium_pilih_bayar),
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
-                listOf("dana" to "DANA", "gopay" to "GoPay").forEach { (k, label) ->
-                    val pilih = metode == k
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (pilih) Putih else Color(0xFF1C1C1C))
-                        .clickable(role = Role.Button) { metode = k },
-                        Alignment.Center) {
-                        Text(label, color = if (pilih) Hitam else Putih,
-                            fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                    if (k == "dana") Spacer(Modifier.width(12.dp))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            // QR asli pemilik: ganti berkas qr_premium.png, jangan
-            // pakai QR contoh. Placeholder berlabel jelas.
-            Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                androidx.compose.foundation.Image(
-                    painterResource(if (metode == "gopay") R.drawable.qr_gopay else R.drawable.qr_dana), null,
-                    Modifier.size(240.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Putih).padding(12.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.premium_qr_belum),
-                color = TintaLembut, fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(20.dp))
-            if (!masuk) {
-                Text(stringResource(R.string.premium_masuk_dulu),
+            val konfig = konfigurasi
+            when {
+                !masuk -> {
+                    Text(stringResource(R.string.premium_masuk_dulu),
+                        color = Putih, fontSize = 14.sp)
+                    Spacer(Modifier.height(12.dp))
+                    TombolPremium(stringResource(R.string.masuk), true) {
+                        onMasuk() }
+                }
+                konfig == null -> Text(
+                    stringResource(R.string.premium_status_menunggu),
+                    color = TintaLembut, fontSize = 14.sp)
+                !konfig.aktif -> Text(
+                    stringResource(R.string.premium_saweria_belum),
                     color = Putih, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(Putih)
-                    .clickable(role = Role.Button) { onMasuk() },
-                    Alignment.Center) {
-                    Text(stringResource(R.string.masuk), color = Hitam,
-                        fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                kode.isEmpty() -> TombolPremium(
+                    stringResource(R.string.premium_saweria_bayar),
+                    !sibuk) {
+                    sibuk = true
+                    lingkup.launch {
+                        kode = com.animekit.app.data.SaweriaPremium
+                            .buatPesanan() ?: ""
+                        sibuk = false
+                        if (kode.isEmpty())
+                            pesan = R.string.premium_gagal
+                    }
                 }
-            } else {
-                KolomPremium(stringResource(R.string.premium_nama_pengirim),
-                    nama) { nama = it.take(60) }
-                Spacer(Modifier.height(12.dp))
-                KolomPremium(stringResource(R.string.premium_digit),
-                    digit, angka = true) {
-                    digit = it.filter { c -> c.isDigit() }.take(4) }
-                Spacer(Modifier.height(12.dp))
-                KolomPremium(stringResource(R.string.premium_catatan),
-                    catatan) { catatan = it.take(200) }
-                Spacer(Modifier.height(16.dp))
-                val bisa = !mengirim && nama.isNotBlank() && digit.length == 4
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (bisa) Putih else Color(0xFF505050))
-                    .clickable(enabled = bisa, role = Role.Button) {
-                        mengirim = true
-                        lingkup.launch {
-                            val ok = com.animekit.app.data.Premium
-                                .kirimBukti(metode, nama, digit, catatan)
-                            mengirim = false
-                            pesan = if (ok) R.string.premium_terkirim
-                                else R.string.premium_gagal
-                            if (ok) keadaan =
-                                com.animekit.app.data.Premium.muat(ctx)
+                else -> {
+                    Text(stringResource(R.string.premium_saweria_kode),
+                        color = TintaLembut, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(kode, color = Putih, fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF1C1C1C))
+                            .padding(16.dp),
+                        textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    TombolPremium(
+                        stringResource(R.string.premium_saweria_buka),
+                        true) {
+                        runCatching {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                                Uri.parse(
+                                    "https://saweria.co/" + konfig.username)))
                         }
-                    }, Alignment.Center) {
-                    Text(stringResource(R.string.premium_kirim_bukti),
-                        color = if (bisa) Hitam else TintaLembut,
-                        fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    TombolPremium(
+                        stringResource(R.string.premium_saweria_cek),
+                        !sibuk) {
+                        sibuk = true
+                        lingkup.launch {
+                            keadaan = com.animekit.app.data
+                                .SaweriaPremium.muat(ctx)
+                            sibuk = false
+                        }
+                    }
                 }
-            }
-            if (com.animekit.app.data.Premium.pemilik(ctx)) {
-                Spacer(Modifier.height(28.dp))
-                PanelPemilikPremium()
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1805,90 +1787,13 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
 }
 
 @Composable
-private fun KolomPremium(label: String, nilai: String,
-                         angka: Boolean = false,
-                         onUbah: (String) -> Unit) {
-    Column {
-        Text(label, color = TintaLembut, fontSize = 12.sp)
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF1C1C1C)).padding(14.dp)) {
-            androidx.compose.foundation.text.BasicTextField(
-                value = nilai, onValueChange = onUbah, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    color = Putih, fontSize = 15.sp),
-                keyboardOptions =
-                    androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = if (angka)
-                            androidx.compose.ui.text.input.KeyboardType.Number
-                        else androidx.compose.ui.text.input.KeyboardType.Text),
-                modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-/** Panel pemilik: daftar bukti menunggu, aktifkan/tolak manual. */
-@Composable
-private fun PanelPemilikPremium() {
-    val lingkup = rememberCoroutineScope()
-    var daftar by remember {
-        mutableStateOf<List<com.animekit.app.data.PermintaanPremium>>(
-            emptyList()) }
-    var sibuk by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        daftar = com.animekit.app.data.Premium.daftarPermintaan() }
-    Text(stringResource(R.string.premium_panel_pemilik),
-        color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-    Spacer(Modifier.height(8.dp))
-    if (daftar.isEmpty()) Text(
-        stringResource(R.string.premium_tidak_ada_permintaan),
-        color = TintaLembut, fontSize = 14.sp)
-    daftar.forEach { minta ->
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF1C1C1C)).padding(12.dp)) {
-            Text((if (minta.metode == "gopay") "GoPay" else "DANA") +
-                " • Rp" + minta.nominal + " • " + minta.namaPengirim +
-                " • ••••" + minta.digitTerakhir,
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            if (minta.catatan.isNotBlank()) Text(minta.catatan,
-                color = TintaLembut, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            Row {
-                Box(Modifier.weight(1f).heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(Putih)
-                    .clickable(enabled = !sibuk, role = Role.Button) {
-                        sibuk = true
-                        lingkup.launch {
-                            com.animekit.app.data.Premium
-                                .aktifkan(minta.uid)
-                            daftar = com.animekit.app.data.Premium
-                                .daftarPermintaan()
-                            sibuk = false
-                        }
-                    }, Alignment.Center) {
-                    Text(stringResource(R.string.premium_aktifkan),
-                        color = Hitam, fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.weight(1f).heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF505050))
-                    .clickable(enabled = !sibuk, role = Role.Button) {
-                        sibuk = true
-                        lingkup.launch {
-                            com.animekit.app.data.Premium.tolak(minta.uid)
-                            daftar = com.animekit.app.data.Premium
-                                .daftarPermintaan()
-                            sibuk = false
-                        }
-                    }, Alignment.Center) {
-                    Text(stringResource(R.string.premium_tolak),
-                        color = Putih, fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
+private fun TombolPremium(teks: String, bisa: Boolean, onKlik: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .clip(RoundedCornerShape(8.dp))
+        .background(if (bisa) Putih else Color(0xFF505050))
+        .clickable(enabled = bisa, role = Role.Button) { onKlik() },
+        Alignment.Center) {
+        Text(teks, color = if (bisa) Hitam else TintaLembut,
+            fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }

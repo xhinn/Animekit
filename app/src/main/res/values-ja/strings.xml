@@ -490,4 +490,10 @@
     <string name="premium_aktifkan">30日有効化</string>
     <string name="premium_tolak">却下</string>
     <string name="premium_tidak_ada_permintaan">待機中の申請なし</string>
+    <string name="premium_saweria_cara">SaweriaでRp9.900を支払い、注文コードをメッセージに書くとPremiumが30日自動有効化</string>
+    <string name="premium_saweria_bayar">Saweriaで支払う</string>
+    <string name="premium_saweria_kode">注文コード、Saweriaのメッセージに記入</string>
+    <string name="premium_saweria_buka">Saweriaを開く</string>
+    <string name="premium_saweria_cek">状態を確認</string>
+    <string name="premium_saweria_belum">Saweria支払いはまだ有効ではありません</string>
 </resources>

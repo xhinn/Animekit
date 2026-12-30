@@ -490,4 +490,10 @@
     <string name="premium_aktifkan">Ativar 30 dias</string>
     <string name="premium_tolak">Recusar</string>
     <string name="premium_tidak_ada_permintaan">Nenhuma solicitação aguardando</string>
+    <string name="premium_saweria_cara">Pague Rp9.900 no Saweria, escreva o código na mensagem, Premium ativa automaticamente por 30 dias</string>
+    <string name="premium_saweria_bayar">Pagar via Saweria</string>
+    <string name="premium_saweria_kode">Código do pedido, escreva na mensagem do Saweria</string>
+    <string name="premium_saweria_buka">Abrir Saweria</string>
+    <string name="premium_saweria_cek">Ver status</string>
+    <string name="premium_saweria_belum">Pagamento Saweria ainda não ativo</string>
 </resources>

@@ -227,3 +227,79 @@ object Premium {
         false
     }
 }
+
+
+data class KonfigurasiSaweria(val aktif: Boolean, val username: String)
+
+/** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
+object SaweriaPremium {
+    private const val BASIS = "https://api.animekit.my.id/api/premium"
+
+    private suspend fun ambil(path: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val k = URL(BASIS + path).openConnection()
+                    as HttpURLConnection
+                k.connectTimeout = 10_000
+                k.readTimeout = 10_000
+                val isi = k.inputStream.bufferedReader().readText()
+                k.disconnect()
+                JSONObject(isi)
+            }.getOrNull()
+        }
+
+    suspend fun konfigurasi(): KonfigurasiSaweria {
+        val j = ambil("/konfigurasi")
+            ?: return KonfigurasiSaweria(false, "")
+        return KonfigurasiSaweria(
+            j.optBoolean("aktif"), j.optString("username"))
+    }
+
+    suspend fun buatPesanan(): String? {
+        val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
+        if (!pengguna.isEmailVerified) return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val k = URL("$BASIS/pesanan").openConnection()
+                    as HttpURLConnection
+                k.requestMethod = "POST"
+                k.doOutput = true
+                k.connectTimeout = 10_000
+                k.readTimeout = 10_000
+                k.setRequestProperty("Content-Type", "application/json")
+                val isi = JSONObject()
+                    .put("uid", pengguna.uid)
+                    .put("email", pengguna.email ?: "")
+                    .toString()
+                k.outputStream.use { it.write(isi.toByteArray()) }
+                val jawab = JSONObject(
+                    k.inputStream.bufferedReader().readText())
+                k.disconnect()
+                jawab.optString("kode").ifBlank { null }
+            }.getOrNull()
+        }
+    }
+
+    suspend fun muat(ctx: Context): KeadaanPremium {
+        val pengguna = FirebaseAuth.getInstance().currentUser
+            ?: return KeadaanPremium()
+        val j = ambil("/status?uid=" +
+            java.net.URLEncoder.encode(pengguna.uid, "UTF-8"))
+        if (j == null) {
+            val sampai = ctx.getSharedPreferences(
+                "premium", Context.MODE_PRIVATE)
+                .getLong("aktifSampai_${pengguna.uid}", 0L)
+            return vonisPremium(null, sampai, 0L, 0L,
+                System.currentTimeMillis())
+        }
+        val sampai = j.optLong("aktifSampai")
+        ctx.getSharedPreferences("premium", Context.MODE_PRIVATE).edit()
+            .putLong("aktifSampai_${pengguna.uid}", sampai).apply()
+        val status = when (j.optString("status")) {
+            "aktif" -> StatusPremium.AKTIF
+            "menunggu" -> StatusPremium.MENUNGGU
+            else -> StatusPremium.TIDAK_ADA
+        }
+        return KeadaanPremium(status, sampai)
+    }
+}
