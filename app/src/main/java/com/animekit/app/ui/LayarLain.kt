@@ -967,7 +967,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                     }
                 }
             }
-            PemisahPutar()
+            // Tanpa garis: jarak antarbagian sama dengan di atas "Pengaturan".
+            Spacer(Modifier.height(12.dp))
             // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
             Text(stringResource(R.string.pusat_bantuan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
