@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">नोटिफ़िकेशन पैनल से स्क्रीन कास्ट खोलें</string>
     <string name="dijeda">रुका हुआ</string>
     <string name="musim_nomor">सीज़न %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">30 दिन विज्ञापन-मुक्त</string>
+    <string name="premium_promo">प्रोमो</string>
+    <string name="premium_cara">नीचे DANA QR स्कैन करें, Rp9.900 दें, फिर प्रमाण भेजें। Premium मालिक मैन्युअल रूप से सक्रिय करता है।</string>
+    <string name="premium_qr_belum">असली QR अभी नहीं लगा है। दिखने से पहले भुगतान न करें।</string>
+    <string name="premium_nama_pengirim">DANA भेजने वाले का नाम</string>
+    <string name="premium_digit">DANA नंबर के अंतिम 4 अंक</string>
+    <string name="premium_catatan">लेनदेन समय / नोट</string>
+    <string name="premium_kirim_bukti">प्रमाण भेजें</string>
+    <string name="premium_status_menunggu">स्थिति: प्रतीक्षा</string>
+    <string name="premium_status_aktif">Premium %1$s तक सक्रिय</string>
+    <string name="premium_status_ditolak">स्थिति: अस्वीकृत। जांचकर फिर भेजें।</string>
+    <string name="premium_masuk_dulu">Premium खाते से जोड़ने के लिए पहले लॉगिन करें।</string>
+    <string name="premium_terkirim">प्रमाण भेजा गया। मैन्युअल सक्रियण की प्रतीक्षा करें।</string>
+    <string name="premium_gagal">भेजना विफल। फॉर्म और नेटवर्क जांचें।</string>
+    <string name="premium_iklan">विज्ञापन</string>
+    <string name="premium_iklan_isi">Premium विज्ञापन-मुक्त, Rp9.900 से</string>
+    <string name="premium_pilih_bayar">भुगतान चुनें</string>
+    <string name="premium_panel_pemilik">मालिक पैनल</string>
+    <string name="premium_aktifkan">30 दिन सक्रिय करें</string>
+    <string name="premium_tolak">अस्वीकार</string>
+    <string name="premium_tidak_ada_permintaan">कोई प्रतीक्षारत अनुरोध नहीं</string>
 </resources>

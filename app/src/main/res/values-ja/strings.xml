@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">通知パネルから画面のキャストを開いてください</string>
     <string name="dijeda">一時停止中</string>
     <string name="musim_nomor">シーズン %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">30日間広告なし</string>
+    <string name="premium_promo">プロモ</string>
+    <string name="premium_cara">下のDANA QRを読み取り、Rp9.900を支払って証明を送ってください。Premiumは所有者が手動で有効化します。</string>
+    <string name="premium_qr_belum">本物のQRはまだ設置されていません。表示されるまで支払わないでください。</string>
+    <string name="premium_nama_pengirim">DANA送金者名</string>
+    <string name="premium_digit">DANA番号の下4桁</string>
+    <string name="premium_catatan">取引時刻 / メモ</string>
+    <string name="premium_kirim_bukti">証明を送る</string>
+    <string name="premium_status_menunggu">状態: 待機中</string>
+    <string name="premium_status_aktif">Premium有効期限 %1$s</string>
+    <string name="premium_status_ditolak">状態: 却下。確認して再送してください。</string>
+    <string name="premium_masuk_dulu">Premiumをアカウントに紐付けるためログインしてください。</string>
+    <string name="premium_terkirim">証明を送信しました。手動有効化をお待ちください。</string>
+    <string name="premium_gagal">送信失敗。入力とネットワークを確認してください。</string>
+    <string name="premium_iklan">広告</string>
+    <string name="premium_iklan_isi">Premiumは広告なし、Rp9.900から</string>
+    <string name="premium_pilih_bayar">支払い方法</string>
+    <string name="premium_panel_pemilik">所有者パネル</string>
+    <string name="premium_aktifkan">30日有効化</string>
+    <string name="premium_tolak">却下</string>
+    <string name="premium_tidak_ada_permintaan">待機中の申請なし</string>
 </resources>

@@ -469,4 +469,26 @@
     <string name="cast_tidak_tersedia">Buka Smart View / Screen Cast dari panel notifikasi HP</string>
     <string name="dijeda">Dijeda</string>
     <string name="musim_nomor">Season %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">Bebas iklan 30 hari</string>
+    <string name="premium_promo">Promo</string>
+    <string name="premium_cara">Scan QR di bawah, bayar Rp9.900, lalu kirim bukti. Premium diaktifkan manual oleh pemilik.</string>
+    <string name="premium_qr_belum">QR asli pemilik belum dipasang. Jangan bayar sebelum QR tampil.</string>
+    <string name="premium_nama_pengirim">Nama pengirim DANA</string>
+    <string name="premium_digit">4 digit terakhir nomor DANA</string>
+    <string name="premium_catatan">Waktu transaksi / catatan</string>
+    <string name="premium_kirim_bukti">Kirim Bukti</string>
+    <string name="premium_status_menunggu">Status: Menunggu</string>
+    <string name="premium_status_aktif">Premium aktif sampai %1$s</string>
+    <string name="premium_status_ditolak">Status: Ditolak. Periksa bukti lalu kirim lagi.</string>
+    <string name="premium_masuk_dulu">Masuk dulu supaya Premium menempel ke akunmu.</string>
+    <string name="premium_terkirim">Bukti terkirim. Tunggu aktivasi manual pemilik.</string>
+    <string name="premium_gagal">Gagal mengirim. Periksa isian dan jaringan, coba lagi.</string>
+    <string name="premium_iklan">Iklan</string>
+    <string name="premium_iklan_isi">Premium bebas iklan, mulai Rp9.900</string>
+    <string name="premium_pilih_bayar">Pilih pembayaran</string>
+    <string name="premium_panel_pemilik">Panel pemilik</string>
+    <string name="premium_aktifkan">Aktifkan 30 hari</string>
+    <string name="premium_tolak">Tolak</string>
+    <string name="premium_tidak_ada_permintaan">Tidak ada permintaan menunggu</string>
 </resources>

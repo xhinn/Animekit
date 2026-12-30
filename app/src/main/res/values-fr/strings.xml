@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">Ouvrez Caster l’écran depuis le panneau de notifications</string>
     <string name="dijeda">En pause</string>
     <string name="musim_nomor">Saison %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">Sans publicité 30 jours</string>
+    <string name="premium_promo">Promo</string>
+    <string name="premium_cara">Scannez le QR DANA, payez Rp9.900, puis envoyez la preuve. Le propriétaire active Premium manuellement.</string>
+    <string name="premium_qr_belum">Le vrai QR n'est pas encore installé. Ne payez pas avant son affichage.</string>
+    <string name="premium_nama_pengirim">Nom de l'expéditeur DANA</string>
+    <string name="premium_digit">4 derniers chiffres DANA</string>
+    <string name="premium_catatan">Heure de transaction / note</string>
+    <string name="premium_kirim_bukti">Envoyer la preuve</string>
+    <string name="premium_status_menunggu">Statut : En attente</string>
+    <string name="premium_status_aktif">Premium actif jusqu'au %1$s</string>
+    <string name="premium_status_ditolak">Statut : Refusé. Vérifiez et renvoyez.</string>
+    <string name="premium_masuk_dulu">Connectez-vous pour lier Premium à votre compte.</string>
+    <string name="premium_terkirim">Preuve envoyée. Attendez l'activation manuelle.</string>
+    <string name="premium_gagal">Échec d'envoi. Vérifiez le formulaire et le réseau.</string>
+    <string name="premium_iklan">Publicité</string>
+    <string name="premium_iklan_isi">Premium sans publicité, dès Rp9.900</string>
+    <string name="premium_pilih_bayar">Choisir le paiement</string>
+    <string name="premium_panel_pemilik">Panneau propriétaire</string>
+    <string name="premium_aktifkan">Activer 30 jours</string>
+    <string name="premium_tolak">Refuser</string>
+    <string name="premium_tidak_ada_permintaan">Aucune demande en attente</string>
 </resources>

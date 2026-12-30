@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">Abra Transmitir tela no painel de notificações</string>
     <string name="dijeda">Pausado</string>
     <string name="musim_nomor">Temporada %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">Sem anúncios por 30 dias</string>
+    <string name="premium_promo">Promo</string>
+    <string name="premium_cara">Escaneie o QR DANA, pague Rp9.900 e envie o comprovante. O dono ativa o Premium manualmente.</string>
+    <string name="premium_qr_belum">O QR real ainda não foi instalado. Não pague até ele aparecer.</string>
+    <string name="premium_nama_pengirim">Nome do remetente DANA</string>
+    <string name="premium_digit">Últimos 4 dígitos DANA</string>
+    <string name="premium_catatan">Hora da transação / nota</string>
+    <string name="premium_kirim_bukti">Enviar comprovante</string>
+    <string name="premium_status_menunggu">Status: Aguardando</string>
+    <string name="premium_status_aktif">Premium ativo até %1$s</string>
+    <string name="premium_status_ditolak">Status: Recusado. Confira e envie de novo.</string>
+    <string name="premium_masuk_dulu">Entre para vincular o Premium à sua conta.</string>
+    <string name="premium_terkirim">Comprovante enviado. Aguarde a ativação manual.</string>
+    <string name="premium_gagal">Falha ao enviar. Confira o formulário e a rede.</string>
+    <string name="premium_iklan">Anúncio</string>
+    <string name="premium_iklan_isi">Premium sem anúncios, a partir de Rp9.900</string>
+    <string name="premium_pilih_bayar">Escolha o pagamento</string>
+    <string name="premium_panel_pemilik">Painel do dono</string>
+    <string name="premium_aktifkan">Ativar 30 dias</string>
+    <string name="premium_tolak">Recusar</string>
+    <string name="premium_tidak_ada_permintaan">Nenhuma solicitação aguardando</string>
 </resources>

@@ -1,0 +1,229 @@
+package com.animekit.app.data
+
+import android.content.Context
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Premium manual DANA/GoPay: penonton membayar QR pemilik,
+ * lalu mengirim bukti (metode, nama pengirim, 4 digit terakhir
+ * nomor, catatan waktu transaksi).
+ * Permintaan: premiumPermintaan/{uid}
+ * Status:     premiumStatus/{uid} {status, aktifSampai, diperbarui}
+ * Hanya pemilik (email pemilik, ditegakkan rules) yang bisa
+ * membaca semua permintaan dan menulis status dari panel
+ * pemilik di aplikasi. Penonton tidak bisa mengaktifkan sendiri.
+ * Notifikasi email ke pemilik dikirim best-effort sesudah bukti
+ * terkirim; panel pemilik tetap sumber kebenaran.
+ */
+enum class StatusPremium { TIDAK_ADA, MENUNGGU, AKTIF, DITOLAK }
+
+data class KeadaanPremium(
+    val status: StatusPremium = StatusPremium.TIDAK_ADA,
+    val aktifSampai: Long = 0L,
+) {
+    val aktif: Boolean get() = status == StatusPremium.AKTIF
+}
+
+data class PermintaanPremium(
+    val uid: String,
+    val metode: String,
+    val namaPengirim: String,
+    val digitTerakhir: String,
+    val catatan: String,
+    val nominal: Long,
+    val waktu: Long,
+)
+
+/** Vonis status dari dokumen status + waktu permintaan terakhir. */
+fun vonisPremium(
+    statusDokumen: String?,
+    aktifSampai: Long,
+    statusDiperbarui: Long,
+    permintaanWaktu: Long,
+    sekarang: Long,
+): KeadaanPremium = when {
+    aktifSampai > sekarang ->
+        KeadaanPremium(StatusPremium.AKTIF, aktifSampai)
+    permintaanWaktu > 0L && permintaanWaktu > statusDiperbarui ->
+        KeadaanPremium(StatusPremium.MENUNGGU, aktifSampai)
+    statusDokumen == "ditolak" ->
+        KeadaanPremium(StatusPremium.DITOLAK, aktifSampai)
+    else -> KeadaanPremium(StatusPremium.TIDAK_ADA, aktifSampai)
+}
+
+object Premium {
+    const val HARGA = 15_000
+    const val HARGA_PROMO = 9_900
+    const val HARI = 30
+    const val EMAIL_PEMILIK = "adiyth.arpansa@gmail.com"
+
+    private fun prefs(ctx: Context) =
+        ctx.getSharedPreferences("premium", Context.MODE_PRIVATE)
+
+    fun pemilik(ctx: Context): Boolean =
+        MasukGoogle.profil(ctx)?.email.equals(EMAIL_PEMILIK, true)
+
+    /** Cache lokal per akun supaya bebas iklan tetap jalan offline. */
+    fun cacheAktif(ctx: Context): Boolean {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return false
+        return prefs(ctx).getLong("aktifSampai_$uid", 0L) >
+            System.currentTimeMillis()
+    }
+
+    private fun db() = FirebaseFirestore.getInstance()
+
+    suspend fun muat(ctx: Context): KeadaanPremium {
+        val pengguna = FirebaseAuth.getInstance().currentUser
+            ?: return KeadaanPremium()
+        if (!pengguna.isEmailVerified) return KeadaanPremium()
+        return try {
+            val status = db().collection("premiumStatus")
+                .document(pengguna.uid).get().tungguHasil()
+            val minta = db().collection("premiumPermintaan")
+                .document(pengguna.uid).get().tungguHasil()
+            val aktifSampai = (status.get("aktifSampai") as? Number)
+                ?.toLong() ?: 0L
+            val diperbarui = (status.get("diperbarui") as? Number)
+                ?.toLong() ?: 0L
+            val waktuMinta = (minta.get("waktu") as? Timestamp)
+                ?.toDate()?.time ?: 0L
+            prefs(ctx).edit()
+                .putLong("aktifSampai_${pengguna.uid}", aktifSampai).apply()
+            vonisPremium(status.getString("status"), aktifSampai,
+                diperbarui, waktuMinta, System.currentTimeMillis())
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val sampai = prefs(ctx)
+                .getLong("aktifSampai_${pengguna.uid}", 0L)
+            vonisPremium(null, sampai, 0L, 0L, System.currentTimeMillis())
+        }
+    }
+
+    suspend fun kirimBukti(
+        metode: String,
+        namaPengirim: String,
+        digitTerakhir: String,
+        catatan: String,
+    ): Boolean {
+        val pengguna = FirebaseAuth.getInstance().currentUser ?: return false
+        if (!pengguna.isEmailVerified) return false
+        val nama = namaPengirim.trim().take(60)
+        val digit = digitTerakhir.filter { it.isDigit() }.takeLast(4)
+        val cara = if (metode == "gopay") "gopay" else "dana"
+        if (nama.isEmpty() || digit.length != 4) return false
+        return try {
+            db().collection("premiumPermintaan").document(pengguna.uid).set(
+                mapOf(
+                    "uid" to pengguna.uid,
+                    "email" to (pengguna.email ?: ""),
+                    "metode" to cara,
+                    "namaPengirim" to nama,
+                    "digitTerakhir" to digit,
+                    "catatan" to catatan.trim().take(200),
+                    "nominal" to HARGA_PROMO,
+                    "status" to "menunggu",
+                    "waktu" to FieldValue.serverTimestamp(),
+                )).tungguHasil()
+            notifikasiEmail(cara, nama, digit, catatan.trim().take(200),
+                pengguna.email ?: "")
+            true
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            false
+        }
+    }
+
+    /** Email pemberitahuan ke pemilik; gagal tidak menggagalkan bukti. */
+    private suspend fun notifikasiEmail(
+        metode: String, nama: String, digit: String,
+        catatan: String, emailPengguna: String,
+    ) = withContext(Dispatchers.IO) {
+        runCatching {
+            val isi = JSONObject()
+                .put("_subject", "Premium: bukti $metode baru")
+                .put("metode", metode)
+                .put("namaPengirim", nama)
+                .put("digitTerakhir", digit)
+                .put("catatan", catatan)
+                .put("emailPengguna", emailPengguna)
+                .put("nominal", HARGA_PROMO)
+                .toString()
+            val koneksi = URL("https://formsubmit.co/ajax/$EMAIL_PEMILIK")
+                .openConnection() as HttpURLConnection
+            koneksi.requestMethod = "POST"
+            koneksi.doOutput = true
+            koneksi.connectTimeout = 10_000
+            koneksi.readTimeout = 10_000
+            koneksi.setRequestProperty("Content-Type", "application/json")
+            koneksi.setRequestProperty("Accept", "application/json")
+            koneksi.outputStream.use { it.write(isi.toByteArray()) }
+            koneksi.inputStream.use { it.readBytes() }
+            koneksi.disconnect()
+        }
+        Unit
+    }
+
+    // ---- Panel pemilik ----
+
+    suspend fun daftarPermintaan(): List<PermintaanPremium> = try {
+        db().collection("premiumPermintaan").get().tungguHasil()
+            .documents.mapNotNull { d ->
+                if (d.getString("status") != "menunggu") null
+                else PermintaanPremium(
+                    uid = d.id,
+                    metode = d.getString("metode") ?: "dana",
+                    namaPengirim = d.getString("namaPengirim") ?: "",
+                    digitTerakhir = d.getString("digitTerakhir") ?: "",
+                    catatan = d.getString("catatan") ?: "",
+                    nominal = (d.get("nominal") as? Number)?.toLong() ?: 0L,
+                    waktu = (d.get("waktu") as? Timestamp)
+                        ?.toDate()?.time ?: 0L,
+                )
+            }.sortedByDescending { it.waktu }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        emptyList()
+    }
+
+    /** Aktifkan/perpanjang 30 hari dari sisa masa aktif. */
+    suspend fun aktifkan(uid: String): Boolean = try {
+        val statusRef = db().collection("premiumStatus").document(uid)
+        val lama = (statusRef.get().tungguHasil()
+            .get("aktifSampai") as? Number)?.toLong() ?: 0L
+        val mulai = maxOf(lama, System.currentTimeMillis())
+        val sampai = mulai + HARI * 24L * 60 * 60 * 1000
+        statusRef.set(mapOf(
+            "status" to "aktif",
+            "aktifSampai" to sampai,
+            "diperbarui" to System.currentTimeMillis(),
+        )).tungguHasil()
+        db().collection("premiumPermintaan").document(uid)
+            .update("status", "aktif").tungguHasil()
+        true
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        false
+    }
+
+    suspend fun tolak(uid: String): Boolean = try {
+        db().collection("premiumStatus").document(uid).set(mapOf(
+            "status" to "ditolak",
+            "aktifSampai" to 0L,
+            "diperbarui" to System.currentTimeMillis(),
+        )).tungguHasil()
+        db().collection("premiumPermintaan").document(uid)
+            .update("status", "ditolak").tungguHasil()
+        true
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        false
+    }
+}

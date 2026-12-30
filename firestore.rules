@@ -92,6 +92,48 @@ service cloud.firestore {
                + request.auth.uid
         && exists(/databases/$(database)/documents/komentar/$(request.resource.data.ruang)/isi/$(request.resource.data.komentar));
     }
+    // Premium manual DANA/GoPay: penonton mengirim bukti dan
+    // membaca statusnya sendiri. Hanya pemilik yang membaca
+    // semua permintaan dan menulis status (panel pemilik).
+    function pemilik() {
+      return masuk()
+        && request.auth.token.email == 'adiyth.arpansa@gmail.com';
+    }
+    match /premiumPermintaan/{uid} {
+      allow read: if pemilik()
+        || (masuk() && uid == request.auth.uid);
+      allow create, update: if pemilik()
+        || (masuk() && tidakDiblokir(database)
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['uid','email','metode','namaPengirim','digitTerakhir',
+              'catatan','nominal','status','waktu'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.metode in ['dana','gopay']
+        && request.resource.data.namaPengirim is string
+        && request.resource.data.namaPengirim.size() >= 1
+        && request.resource.data.namaPengirim.size() <= 60
+        && request.resource.data.digitTerakhir is string
+        && request.resource.data.digitTerakhir.matches('[0-9]{4}')
+        && request.resource.data.catatan is string
+        && request.resource.data.catatan.size() <= 200
+        && request.resource.data.nominal == 9900
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.waktu == request.time);
+      allow delete: if masuk() && uid == request.auth.uid;
+    }
+    match /premiumStatus/{uid} {
+      allow read: if pemilik()
+        || (masuk() && uid == request.auth.uid);
+      allow create, update: if pemilik()
+        && request.resource.data.keys().hasOnly(
+             ['status','aktifSampai','diperbarui'])
+        && request.resource.data.status in ['aktif','ditolak']
+        && request.resource.data.aktifSampai is int
+        && request.resource.data.diperbarui is int;
+      allow delete: if masuk() && uid == request.auth.uid;
+    }
     // Sinkron progres akun: hanya pemilik terverifikasi,
     // satu dokumen utama, field dan ukuran dibatasi.
     match /pengguna/{uid}/sinkron/{dokumen} {

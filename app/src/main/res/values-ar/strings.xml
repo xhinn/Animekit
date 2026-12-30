@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">افتح بث الشاشة من لوحة الإشعارات</string>
     <string name="dijeda">متوقف مؤقتًا</string>
     <string name="musim_nomor">الموسم %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">بدون إعلانات 30 يومًا</string>
+    <string name="premium_promo">عرض</string>
+    <string name="premium_cara">امسح رمز DANA أدناه وادفع Rp9.900 ثم أرسل الإثبات. يُفعّل المالك Premium يدويًا.</string>
+    <string name="premium_qr_belum">الرمز الحقيقي غير مثبت بعد. لا تدفع قبل ظهوره.</string>
+    <string name="premium_nama_pengirim">اسم مرسل DANA</string>
+    <string name="premium_digit">آخر 4 أرقام من رقم DANA</string>
+    <string name="premium_catatan">وقت المعاملة / ملاحظة</string>
+    <string name="premium_kirim_bukti">إرسال الإثبات</string>
+    <string name="premium_status_menunggu">الحالة: قيد الانتظار</string>
+    <string name="premium_status_aktif">Premium نشط حتى %1$s</string>
+    <string name="premium_status_ditolak">الحالة: مرفوض. تحقق وأعد الإرسال.</string>
+    <string name="premium_masuk_dulu">سجّل الدخول أولًا لربط Premium بحسابك.</string>
+    <string name="premium_terkirim">تم إرسال الإثبات. انتظر التفعيل اليدوي.</string>
+    <string name="premium_gagal">فشل الإرسال. تحقق من النموذج والشبكة.</string>
+    <string name="premium_iklan">إعلان</string>
+    <string name="premium_iklan_isi">Premium بدون إعلانات، من Rp9.900</string>
+    <string name="premium_pilih_bayar">اختر الدفع</string>
+    <string name="premium_panel_pemilik">لوحة المالك</string>
+    <string name="premium_aktifkan">تفعيل 30 يومًا</string>
+    <string name="premium_tolak">رفض</string>
+    <string name="premium_tidak_ada_permintaan">لا طلبات قيد الانتظار</string>
 </resources>

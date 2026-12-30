@@ -468,4 +468,26 @@
     <string name="cast_tidak_tersedia">Öffne „Bildschirm übertragen“ in der Benachrichtigungsleiste</string>
     <string name="dijeda">Pausiert</string>
     <string name="musim_nomor">Staffel %1$d</string>
+    <string name="premium_judul">Premium</string>
+    <string name="premium_bebas_iklan">30 Tage werbefrei</string>
+    <string name="premium_promo">Promo</string>
+    <string name="premium_cara">DANA-QR scannen, Rp9.900 zahlen, Nachweis senden. Der Inhaber aktiviert Premium manuell.</string>
+    <string name="premium_qr_belum">Der echte QR ist noch nicht hinterlegt. Nicht zahlen, bevor er erscheint.</string>
+    <string name="premium_nama_pengirim">DANA-Absendername</string>
+    <string name="premium_digit">Letzte 4 Ziffern der DANA-Nummer</string>
+    <string name="premium_catatan">Transaktionszeit / Notiz</string>
+    <string name="premium_kirim_bukti">Nachweis senden</string>
+    <string name="premium_status_menunggu">Status: Wartend</string>
+    <string name="premium_status_aktif">Premium aktiv bis %1$s</string>
+    <string name="premium_status_ditolak">Status: Abgelehnt. Prüfen und erneut senden.</string>
+    <string name="premium_masuk_dulu">Zuerst anmelden, damit Premium zum Konto gehört.</string>
+    <string name="premium_terkirim">Nachweis gesendet. Auf manuelle Aktivierung warten.</string>
+    <string name="premium_gagal">Senden fehlgeschlagen. Formular und Netzwerk prüfen.</string>
+    <string name="premium_iklan">Werbung</string>
+    <string name="premium_iklan_isi">Premium werbefrei, ab Rp9.900</string>
+    <string name="premium_pilih_bayar">Zahlung wählen</string>
+    <string name="premium_panel_pemilik">Inhaber-Panel</string>
+    <string name="premium_aktifkan">30 Tage aktivieren</string>
+    <string name="premium_tolak">Ablehnen</string>
+    <string name="premium_tidak_ada_permintaan">Keine wartenden Anfragen</string>
 </resources>
