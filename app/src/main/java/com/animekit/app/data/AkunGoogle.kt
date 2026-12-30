@@ -92,6 +92,13 @@ fun profilTampil(
  * Discord, tidak singgah halaman api dulu. Client ID publik;
  * penukaran kode dan rahasia tetap di server utama.
  */
+/** Foto bawaan Discord dari uid, bila akun tanpa foto. */
+fun avatarBawaanDiscord(uid: String): String {
+    val id = uid.removePrefix("discord-").toLongOrNull() ?: return ""
+    return "https://cdn.discordapp.com/embed/avatars/" +
+        ((id shr 22) % 6) + ".png"
+}
+
 fun urlMasukDiscord(state: String): String =
     "https://discord.com/oauth2/authorize" +
         "?client_id=1587748430015500464" +
@@ -161,7 +168,8 @@ object MasukGoogle {
         return profil.copy(
             nama = profil.nama.ifBlank { simpan.getString("nama", "").orEmpty() },
             email = profil.email.ifBlank { simpan.getString("email", "").orEmpty() },
-            avatar = profil.avatar.ifBlank { simpan.getString("avatar", "").orEmpty() },
+            avatar = profil.avatar.ifBlank { simpan.getString("avatar", "").orEmpty() }
+                .ifBlank { avatarBawaanDiscord(profil.uid) },
             penyedia = "discord",
         )
     }
@@ -389,7 +397,8 @@ object MasukGoogle {
         val profilDiscord = dasar.copy(
             nama = dasar.nama.ifBlank { nama },
             email = dasar.email.ifBlank { uri.getQueryParameter("email").orEmpty() },
-            avatar = dasar.avatar.ifBlank { avatar },
+            avatar = dasar.avatar.ifBlank { avatar }
+                .ifBlank { avatarBawaanDiscord(dasar.uid) },
             penyedia = "discord",
         )
         simpanDiscord(ctx, profilDiscord)
