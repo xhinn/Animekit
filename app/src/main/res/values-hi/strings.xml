@@ -359,7 +359,6 @@
     <string name="selesai_folder_aplikasi">पूरा और सत्यापित %1$s, ऑडियो %2$s ऐप फ़ोल्डर में: %3$s</string>
     <string name="episode_jumlah">%1$d एपिसोड</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp उपलब्ध नहीं। दूसरी क्वालिटी चुनें। (%2$s)</string>
-    <string name="masuk_google_sibuk">प्रोसेस हो रहा है…</string>
     <string name="masuk_google_batal">साइन-इन रद्द कर दिया गया</string>
     <string name="masuk_google_tidak_ada">सेटिंग में Google खाता जोड़ें</string>
     <string name="masuk_google_gagal">साइन-इन विफल। फिर कोशिश करें</string>
@@ -496,6 +495,6 @@
     <string name="premium_saweria_buka">Saweria खोलें</string>
     <string name="premium_saweria_cek">स्थिति देखें</string>
     <string name="premium_saweria_belum">Saweria भुगतान अभी सक्रिय नहीं</string>
-    <string name="pesan_lapor">एपिसोड रिपोर्ट\n\n%1$s\nएपिसोड: %2$d\nसमस्या: \nमिनट: \n\nID: %3$d | संस्करण: %4$s</string>
-    <string name="pesan_bantuan">नमस्ते एडमिन, मुझे मदद चाहिए\n\nसंस्करण: %1$s</string>
+    <string name="pesan_lapor">नमस्ते एडमिन, मुझे मदद चाहिए।\n\n%1$s\nएपिसोड: %2$d\nसमस्या: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">नमस्ते एडमिन, मुझे मदद चाहिए।\n\nसमस्या: </string>
 </resources>
