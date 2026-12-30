@@ -359,7 +359,6 @@
     <string name="selesai_folder_aplikasi">已完成并验证 %1$s，音频 %2$s，位于应用文件夹：%3$s</string>
     <string name="episode_jumlah">%1$d 集</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp 不可用，请选择其他画质。（%2$s）</string>
-    <string name="masuk_google_sibuk">处理中…</string>
     <string name="masuk_google_batal">登录已取消</string>
     <string name="masuk_google_tidak_ada">请在设置中添加 Google 账号</string>
     <string name="masuk_google_gagal">登录失败，请重试</string>
@@ -496,6 +495,6 @@
     <string name="premium_saweria_buka">打开Saweria</string>
     <string name="premium_saweria_cek">查看状态</string>
     <string name="premium_saweria_belum">Saweria付款尚未开通</string>
-    <string name="pesan_lapor">剧集问题报告\n\n%1$s\n集数: %2$d\n问题: \n第几分钟: \n\nID: %3$d | 版本: %4$s</string>
-    <string name="pesan_bantuan">管理员你好，我需要帮助\n\n版本: %1$s</string>
+    <string name="pesan_lapor">管理员您好，我需要帮助。\n\n%1$s\n集数: %2$d\n问题: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">管理员您好，我需要帮助。\n\n问题: </string>
 </resources>
