@@ -486,7 +486,13 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 onPutar = { j, ep -> putarLokal = null; putar = j to ep })
         }
         else -> Scaffold(containerColor = Hitam,
-            bottomBar = { if (layarMasukTerbuka == 0) NavigasiBawah(tab) {
+            bottomBar = {
+                // Dihitung langsung dari state, bukan lewat efek, supaya
+                // bar hilang bersamaan dengan munculnya layar Masuk.
+                val diMasuk = profil == null &&
+                    ((tab == 4 && halamanAkun.value == "masuk") ||
+                        (tab == 3 && masukDiPustaka))
+                if (!diMasuk) NavigasiBawah(tab) {
                 if (it == 4 && tab == 4) halamanAkun.value = ""
                 tab = it } }) { pad ->
             Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {

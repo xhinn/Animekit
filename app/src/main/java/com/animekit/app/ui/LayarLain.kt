@@ -486,7 +486,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         onDispose { lepas() }
     }
     val (sibukGoogle, masukGoogle) = aksiMasukGoogle { profil = it }
-    var tampilMasuk by remember { mutableStateOf(false) }
+    // Sesudah berhasil masuk, tandanya dikosongkan supaya keluar akun
+    // tidak membuka layar Masuk lagi.
+    androidx.compose.runtime.LaunchedEffect(profil) {
+        if (profil != null) masukDiPustaka = false }
     var segeraPustaka by remember { mutableStateOf(false) }
     if (segeraPustaka) LembarDialog(
         onDismissRequest = { segeraPustaka = false },
@@ -495,10 +498,10 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         confirmButton = {
             TextButton({ segeraPustaka = false }) {
                 Text(stringResource(R.string.tutup)) } })
-    if (tampilMasuk && profil == null) {
+    if (masukDiPustaka && profil == null) {
         // Tanpa bar bawah, tombol kembali harus menutup layar ini.
-        BackHandler { tampilMasuk = false }
-        LayarMasuk(onTutup = { tampilMasuk = false },
+        BackHandler { masukDiPustaka = false }
+        LayarMasuk(onTutup = { masukDiPustaka = false },
             onSegera = { segeraPustaka = true },
             onGoogle = masukGoogle, sibukGoogle = sibukGoogle)
         return
@@ -536,7 +539,7 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
         HorizontalPager(pagerPustaka, Modifier.fillMaxSize()) { halamanTab ->
         Column(Modifier.fillMaxSize()) {
         if (profil == null && halamanTab != 2)
-            AjakanMasuk(sibukGoogle) { tampilMasuk = true }
+            AjakanMasuk(sibukGoogle) { masukDiPustaka = true }
         else when (halamanTab) {
             0 -> {
                 // Judul yang sudah hilang dari katalog tidak dihitung dan
@@ -1241,9 +1244,6 @@ private val IkonGoogle = ikonMerek("Google", 48f, listOf(
     "M11.69 28.18C11.25 26.86 11 25.45 11 24s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24c0 3.55.85 6.91 2.34 9.88l7.35-5.7z" to Color(0xFFFBBC05),
     "M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07z" to Color(0xFFEA4335)))
 
-private val IkonApple = ikonMerek("Apple", 24f, listOf(
-    "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" to Color.White))
-
 /**
  * Video latar layar Masuk: campuran adegan fight tertanam di aplikasi,
  * bisu, berulang tanpa jeda, langsung bergerak sejak layar dibuka.
@@ -1302,10 +1302,9 @@ private fun VideoLatarMasuk() {
     }
 }
 
-/** Jumlah layar Masuk yang sedang terbuka; bar navigasi bawah
- *  disembunyikan selama nilainya di atas nol. */
-internal var layarMasukTerbuka by mutableStateOf(0)
-    private set
+/** Layar Masuk di Pustaka sedang terbuka. Dibaca Aplikasi.kt untuk
+ *  menyembunyikan bar navigasi pada bingkai yang sama. */
+internal var masukDiPustaka by mutableStateOf(false)
 
 @Composable
 private fun LayarMasuk(
@@ -1319,12 +1318,6 @@ private fun LayarMasuk(
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
-    // Dipasang sebelum cabang di bawah, jadi layar email dan dokumen
-    // yang dibuka dari sini juga tanpa bar navigasi.
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        layarMasukTerbuka++
-        onDispose { layarMasukTerbuka-- }
-    }
     if (dokumen.isNotEmpty()) {
         LayarDokumen(dokumen) { dokumen = "" }
         return
@@ -1373,8 +1366,9 @@ private fun LayarMasuk(
                 aktif = !sibukGoogle,
             )
             Spacer(Modifier.height(15.dp))
-            TombolMasuk(stringResource(R.string.lanjut_apple), Color(0xFF2E2E2E), Putih, onSegera,
-                ikon = { androidx.compose.foundation.Image(IkonApple, null, Modifier.size(24.dp)) })
+            TombolMasuk(stringResource(R.string.lanjut_facebook), Color(0xFF2E2E2E), Putih, onSegera,
+                ikon = { androidx.compose.foundation.Image(
+                    painterResource(R.drawable.logo_facebook), null, Modifier.size(24.dp)) })
             Spacer(Modifier.height(20.dp))
             val garis = androidx.compose.ui.text.SpanStyle(
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
