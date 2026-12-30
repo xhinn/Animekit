@@ -233,7 +233,7 @@ data class KonfigurasiSaweria(val aktif: Boolean, val username: String)
 
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
-    private const val BASIS = "https://api4.animekit.my.id/api/premium"
+    private const val BASIS = "https://api.animekit.my.id/api/premium"
 
     private suspend fun ambil(path: String): JSONObject? =
         withContext(Dispatchers.IO) {
