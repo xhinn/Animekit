@@ -878,9 +878,9 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (halaman == "unduhan") {
         LayarUnduhanAkun(onKembali = { halaman = "" }); return }
     if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
-    if (halaman == "premium" || halaman == "premiumMasuk") {
+    if (halaman == "premium") {
         LayarPremium(onKembali = { halaman = "" },
-            onMasuk = { halaman = "premiumMasuk" }); return }
+            onMasuk = { halaman = "masuk" }); return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
@@ -1309,8 +1309,7 @@ private fun IsiVideoMasuk() {
  *  menyembunyikan bar navigasi pada bingkai yang sama. */
 internal var masukDiPustaka by mutableStateOf(false)
 
-/** Layar Masuk sebagai lapisan yang bergeser dari bawah; dipasang
- *  Aplikasi.kt. Tanpa pudar supaya dua halaman tidak bertumpuk. */
+/** Layar Masuk sebagai lapisan pudar 150 ms; dipasang Aplikasi.kt. */
 @Composable
 internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
     var segera by remember { mutableStateOf(false) }
@@ -1324,10 +1323,10 @@ internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
             TextButton({ segera = false }) {
                 Text(stringResource(R.string.tutup)) } })
     androidx.compose.animation.AnimatedVisibility(tampil,
-        enter = androidx.compose.animation.slideInVertically(
-            androidx.compose.animation.core.tween(250)) { it },
-        exit = androidx.compose.animation.slideOutVertically(
-            androidx.compose.animation.core.tween(200)) { it }) {
+        enter = androidx.compose.animation.fadeIn(
+            androidx.compose.animation.core.tween(150)),
+        exit = androidx.compose.animation.fadeOut(
+            androidx.compose.animation.core.tween(150))) {
         // Dipasang sebelum isi: penangan kembali milik isi menang.
         BackHandler(tampil) { onTutup() }
         Box(Modifier.fillMaxSize()

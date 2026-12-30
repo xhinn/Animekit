@@ -530,8 +530,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             // Layar Masuk dari Akun/Pustaka: lapisan di atas tab,
             // bar navigasi tetap di bawahnya (tinggi tidak melompat).
             val diMasuk = profil == null &&
-                ((tab == 4 && (halamanAkun.value == "masuk" ||
-                    halamanAkun.value == "premiumMasuk")) ||
+                ((tab == 4 && halamanAkun.value == "masuk") ||
                     (tab == 3 && masukDiPustaka))
             // Halaman dasar: tetap terpasang, tidak digambar selagi
             // tertutup penuh, tidak dibaca pembaca layar.
@@ -584,8 +583,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 }
             }
             LapisanMasuk(diMasuk) {
-                if (tab == 4) halamanAkun.value =
-                    if (halamanAkun.value == "premiumMasuk") "premium" else ""
+                if (tab == 4) halamanAkun.value = ""
                 else masukDiPustaka = false
             }
             if (lapis != null) {

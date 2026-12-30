@@ -6,15 +6,6 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
-## Transisi layar Masuk
-- Tanggal: 2026-12-30
-- Oleh: Claude
-- Status: selesai (belum di-build, tes belum dijalankan)
-- Permintaan pengguna: transisi masuk
-- Perubahan: layar Masuk bergeser dari bawah 250 ms dan keluar 200 ms, tanpa pudar; masuk dari Premium kembali ke Premium sesudah login
-- File: ui/Aplikasi.kt, ui/LayarLain.kt
-- Cara memeriksa: buka Masuk dari Akun dan dari Premium; lapisan bergeser dari bawah, sesudah masuk dari Premium kembali ke halaman Premium
-
 ## Dialog seragam
 - Tanggal: 2026-12-30
 - Oleh: Claude
