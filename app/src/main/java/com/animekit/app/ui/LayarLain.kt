@@ -474,9 +474,11 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
                         com.animekit.app.data.ItemUnduhan) -> Unit =
                         { j, item -> onPutar(j, item.episode) }) {
     val ctx = LocalContext.current
-    val favorit = remember { Simpanan.favorit(ctx) }
+    // Dibaca ulang sepulang dari Detail (halaman ini tetap hidup).
+    val tertutup = LocalTertutup.current
+    val favorit = remember(tertutup) { Simpanan.favorit(ctx) }
     val progres = remember(Simpanan.versiProgres) { Simpanan.progres(ctx) }
-    val nilai = remember { Simpanan.semuaNilai(ctx) }
+    val nilai = remember(tertutup) { Simpanan.semuaNilai(ctx) }
     // Sekali lintasan katalog, bukan sekali per baris riwayat.
     val perId = remember(daftar, progres) {
         val dicari = progres.mapTo(HashSet()) { it.id }

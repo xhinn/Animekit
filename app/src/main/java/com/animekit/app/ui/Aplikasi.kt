@@ -1,5 +1,7 @@
 package com.animekit.app.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
@@ -247,9 +249,13 @@ private val TAB = listOf(
 )
 
 
-// Transisi pindah halaman pola REA Laftel (native slide/fade):
-// Detail geser dari kanan, Pemutar naik dari bawah, tab memudar.
-// Durasi pendek konsisten; angka per rute Laftel belum terbukti.
+// Halaman di bawah Detail tetap hidup; ini tandanya sedang
+// tertutup supaya video dan geser otomatisnya berhenti.
+internal val LocalTertutup =
+    androidx.compose.runtime.compositionLocalOf { false }
+
+// Transisi pindah halaman: Detail geser dari kanan (masuk dan
+// keluar), Pemutar memudar, tab tanpa animasi.
 @Composable
 private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
                                   durasi: Int = 160): Modifier {
@@ -288,7 +294,27 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var subPustaka by rememberSaveable { mutableIntStateOf(0) }
     val simpan = rememberSaveableStateHolder()
     val halamanAkun = rememberSaveable { mutableStateOf("") }
-    fun tutupDetail() { detail = null; simpan.removeState("detail") }
+    fun tutupDetail() { detail = null }
+    // Lapisan Detail: judul terakhir ditahan selama animasi keluar.
+    // 0 = di luar layar kanan, 1 = menutup penuh. Ditaruh di sini
+    // supaya kembali dari Pemutar tidak mengulang animasi masuk.
+    var detailLapis by remember { mutableStateOf<Judul?>(null) }
+    val majuDetail = remember { Animatable(0f) }
+    androidx.compose.runtime.SideEffect {
+        detail?.let { detailLapis = it } }
+    val fokusAktif = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(detail != null) {
+        if (detail != null) {
+            fokusAktif.clearFocus()
+            majuDetail.animateTo(1f, tween(220))
+        } else if (detailLapis != null) {
+            majuDetail.animateTo(0f, tween(200))
+            // Dipanggil selagi Detail masih terpasang, supaya
+            // posisinya tidak tersimpan lagi saat dilepas.
+            simpan.removeState("detail")
+            detailLapis = null
+        }
+    }
     // Permintaan dari notifikasi dipakai sekali, dan tidak menyela
     // penonton yang sudah pindah ke layar lain.
     var sudahBuka by rememberSaveable { mutableStateOf(false) }
@@ -474,66 +500,93 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 },
                 unduhanLokal = putarLokal)
         }
-        detail != null -> Box(Modifier.fillMaxSize().background(Hitam)
-            .masukHalaman(geserX = 80f)) {
-            simpan.SaveableStateProvider("detail") {
-                // key: pindah musim memulai layar Detail baru.
-                key(detail!!.id) {
-                    LayarDetail(detail!!,
-                        onKembali = { tutupDetail() },
-                        onPutar = { ep ->
-                            detail?.let { putarLokal = null; putar = it to ep }
-                        },
-                        semua = daftarTampil,
-                        onPindah = { detail = it })
+        else -> Box(Modifier.fillMaxSize()) {
+            val tertutup = detail != null
+            val lapis = detail ?: detailLapis
+            // Halaman dasar: tetap terpasang, tidak digambar selagi
+            // tertutup penuh, tidak dibaca pembaca layar.
+            Box(Modifier.fillMaxSize()
+                .drawWithContent {
+                    if (lapis == null || majuDetail.value < 1f) drawContent() }
+                .then(if (tertutup) Modifier.clearAndSetSemantics { }
+                    else Modifier)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalTertutup provides tertutup) {
+                if (bukaNotif && profil != null && tab == 0) {
+                    var diPengaturan by rememberSaveable { mutableStateOf(false) }
+                    BackHandler {
+                        if (diPengaturan) diPengaturan = false else bukaNotif = false
+                    }
+                    if (diPengaturan) LayarNotifikasi { diPengaturan = false }
+                    else LayarKotakNotifikasi(daftar.orEmpty(),
+                        onKembali = { bukaNotif = false },
+                        onPengaturan = { diPengaturan = true },
+                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                }
+                else Scaffold(containerColor = Hitam,
+                    bottomBar = {
+                        // Dihitung langsung dari state, bukan lewat efek, supaya
+                        // bar hilang bersamaan dengan munculnya layar Masuk.
+                        val diMasuk = profil == null &&
+                            ((tab == 4 && halamanAkun.value == "masuk") ||
+                                (tab == 3 && masukDiPustaka))
+                        if (!diMasuk) NavigasiBawah(tab) {
+                        if (it == 4 && tab == 4) halamanAkun.value = ""
+                        tab = it } }) { pad ->
+                    Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+                        key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
+                        simpan.SaveableStateProvider("tab$tab") { when {
+                            daftar == null -> KerangkaBeranda()
+                            daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
+                                onUlang = { katalog = null; ulang++ })
+                            tab == 0 -> LayarBeranda(
+                                daftarTampil, baruMasuk, onDetail = { detail = it },
+                                onPutar = { j, ep -> putarLokal = null; putar = j to ep },
+                                onNotifikasi = if (profil != null) {
+                                    { bukaNotif = true } } else null)
+                            tab == 1 -> LayarJelajah(daftarTampil, false) { detail = it }
+                            tab == 2 -> LayarIntip(daftarTampil, onDetail = { detail = it },
+                                onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                            tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
+                                onDetail = { detail = it },
+                                onPutar = { j, ep -> putarLokal = null; putar = j to ep },
+                                onPutarOffline = { j, item ->
+                                    putarLokal = item; putar = j to item.episode
+                                })
+                            else -> LayarAkun(halamanAkun) {
+                                // Buang posisi tab lama supaya tab yang diminta terbuka.
+                                simpan.removeState("tab3"); subPustaka = it; tab = 3 }
+                        } } } }
+                    }
+                }
                 }
             }
-        }
-        bukaNotif && profil != null && tab == 0 -> {
-            var diPengaturan by rememberSaveable { mutableStateOf(false) }
-            BackHandler {
-                if (diPengaturan) diPengaturan = false else bukaNotif = false
-            }
-            if (diPengaturan) LayarNotifikasi { diPengaturan = false }
-            else LayarKotakNotifikasi(daftar.orEmpty(),
-                onKembali = { bukaNotif = false },
-                onPengaturan = { diPengaturan = true },
-                onPutar = { j, ep -> putarLokal = null; putar = j to ep })
-        }
-        else -> Scaffold(containerColor = Hitam,
-            bottomBar = {
-                // Dihitung langsung dari state, bukan lewat efek, supaya
-                // bar hilang bersamaan dengan munculnya layar Masuk.
-                val diMasuk = profil == null &&
-                    ((tab == 4 && halamanAkun.value == "masuk") ||
-                        (tab == 3 && masukDiPustaka))
-                if (!diMasuk) NavigasiBawah(tab) {
-                if (it == 4 && tab == 4) halamanAkun.value = ""
-                tab = it } }) { pad ->
-            Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-                key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
-                simpan.SaveableStateProvider("tab$tab") { when {
-                    daftar == null -> KerangkaBeranda()
-                    daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
-                        onUlang = { katalog = null; ulang++ })
-                    tab == 0 -> LayarBeranda(
-                        daftarTampil, baruMasuk, onDetail = { detail = it },
-                        onPutar = { j, ep -> putarLokal = null; putar = j to ep },
-                        onNotifikasi = if (profil != null) {
-                            { bukaNotif = true } } else null)
-                    tab == 1 -> LayarJelajah(daftarTampil, false) { detail = it }
-                    tab == 2 -> LayarIntip(daftarTampil, onDetail = { detail = it },
-                        onPutar = { j, ep -> putarLokal = null; putar = j to ep })
-                    tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
-                        onDetail = { detail = it },
-                        onPutar = { j, ep -> putarLokal = null; putar = j to ep },
-                        onPutarOffline = { j, item ->
-                            putarLokal = item; putar = j to item.episode
-                        })
-                    else -> LayarAkun(halamanAkun) {
-                        // Buang posisi tab lama supaya tab yang diminta terbuka.
-                        simpan.removeState("tab3"); subPustaka = it; tab = 3 }
-                } } } }
+            if (lapis != null) {
+                // Dipasang sesudah halaman dasar: menang atas penangan
+                // kembali di bawahnya.
+                BackHandler(tertutup) { tutupDetail() }
+                Box(Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = size.width * (1f - majuDetail.value) }
+                    .background(Hitam)
+                    // Sentuhan tidak tembus ke halaman di bawah.
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent() } }) {
+                    simpan.SaveableStateProvider("detail") {
+                        // key: pindah musim memulai layar Detail baru.
+                        key(lapis.id) {
+                            LayarDetail(lapis,
+                                onKembali = { tutupDetail() },
+                                onPutar = { ep ->
+                                    detail?.let {
+                                        putarLokal = null; putar = it to ep }
+                                },
+                                semua = daftarTampil,
+                                onPindah = { detail = it })
+                        }
+                    }
+                }
             }
         }
     }
@@ -1041,8 +1094,11 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
     }
     DisposableEffect(Unit) { onDispose { Sumber.batalPraAntre() } }
     // Pra-ambil tetap: Lanjut teratas + hero, maks 5, di latar.
-    LaunchedEffect(dataSiap) {
-        if (!dataSiap) return@LaunchedEffect
+    // Detail terbuka: antrean dibatalkan, bandwidth untuk Detail.
+    val tertutup = LocalTertutup.current
+    LaunchedEffect(dataSiap, tertutup) {
+        if (tertutup) Sumber.batalPraAntre()
+        if (!dataSiap || tertutup) return@LaunchedEffect
         delay(2000)
         val sasaran = mutableListOf<Sumber.PraSiap>()
         fun tambah(j: Judul, ep: Int) {
@@ -1235,13 +1291,15 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     if (unggulan.isEmpty()) return
     val status = rememberPagerState(pageCount = { unggulan.size })
     val ditarik by status.interactionSource.collectIsDraggedAsState()
+    val tertutup = LocalTertutup.current
     // Halaman yang gambarnya benar sudah termuat; timer geser
     // otomatis hanya jalan sesudah itu (bukan sejak komposisi).
     var termuat by remember { mutableStateOf(emptySet<Int>()) }
     val idAktif = unggulan[status.settledPage
         .coerceIn(0, unggulan.lastIndex)].id
     LaunchedEffect(status.settledPage, ditarik, unggulan.map { it.id },
-        idAktif in termuat) {
+        idAktif in termuat, tertutup) {
+        if (tertutup) return@LaunchedEffect
         if (!bolehGeserOtomatisHero(unggulan.size, ditarik,
                 idAktif in termuat)) return@LaunchedEffect
         delay(7000)
@@ -1250,8 +1308,9 @@ private fun HeroAnimekit(unggulan: List<Judul>,
     }
     // Gambar gagal termuat tidak mengunci hero selamanya:
     // sesudah batas wajar halaman tetap bergeser dengan slide.
-    LaunchedEffect(status.settledPage, ditarik, unggulan.map { it.id }) {
-        if (unggulan.size < 2 || ditarik) return@LaunchedEffect
+    LaunchedEffect(status.settledPage, ditarik, unggulan.map { it.id },
+        tertutup) {
+        if (unggulan.size < 2 || ditarik || tertutup) return@LaunchedEffect
         delay(15000)
         if (idAktif !in termuat)
             status.animateScrollToPage(
@@ -1418,6 +1477,11 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
         intipTersimpan = isi
     }
     var favoritSet by remember { mutableStateOf(Simpanan.favorit(ctx)) }
+    // Halaman ini tidak disusun ulang sepulang dari Detail: baca
+    // lagi Daftar Saya di sana, dan hentikan video selagi tertutup.
+    val tertutup = LocalTertutup.current
+    LaunchedEffect(tertutup) {
+        if (!tertutup) favoritSet = Simpanan.favorit(ctx) }
     // Snapshot satu komposisi untuk pager: isi async bisa
     // berganti di tengah jalan, halaman pager dan jumlah
     // halaman wajib dari daftar yang sama.
@@ -1480,7 +1544,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
             snapAnimationSpec = spring(dampingRatio = 0.949f, stiffness = 250f),
             snapPositionalThreshold = 0.25f)) { i ->
         val j = isiTampil.getOrNull(i) ?: return@VerticalPager
-        val aktif = status.currentPage == i
+        val aktif = status.currentPage == i && !tertutup
         val siap = kotlin.math.abs(status.currentPage - i) <= 1
         var sinopsisTerbuka by remember(j.id) { mutableStateOf(false) }
         val warnaTonton by animateColorAsState(

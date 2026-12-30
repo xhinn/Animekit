@@ -1,0 +1,5 @@
+# Profil awal tulisan tangan: semua kode aplikasi dikompilasi saat
+# pasang. Hanya berlaku di build release. Ganti dengan hasil
+# Macrobenchmark bila modul ukurnya sudah ada.
+HSPLcom/animekit/app/**->**(**)**
+Lcom/animekit/app/**;
