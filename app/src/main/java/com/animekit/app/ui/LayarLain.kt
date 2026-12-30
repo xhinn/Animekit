@@ -871,7 +871,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         title = { Text(stringResource(R.string.hubungi_kami)) },
         // Hanya muncul bila tautan gagal dibuka: bisa disalin manual.
         text = { androidx.compose.foundation.text.selection.SelectionContainer {
-            Text(com.animekit.app.data.DiscordKanal.UNDANGAN) } },
+            Text(com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN) } },
         confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
     if (segera) LembarDialog(
         onDismissRequest = { segera = false },
@@ -998,7 +998,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 // Chat admin di kanal #bantuan server Discord.
                 val pesan = ctx.getString(R.string.pesan_bantuan)
                 if (!com.animekit.app.data.DiscordKanal.buka(
-                        ctx, pesan, R.string.pesan_discord_bantuan))
+                        ctx, pesan, R.string.pesan_discord_bantuan,
+                        com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN))
                     tentang = true
             }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
@@ -1937,3 +1938,4 @@ private fun TombolPremium(teks: String, bisa: Boolean, sibuk: Boolean = false,
     TombolMasuk(teks, if (bisa || sibuk) Kuning else Color(0xFF505050),
         if (bisa || sibuk) Hitam else TintaLembut, onKlik, aktif = bisa, sibuk = sibuk)
 }
+
