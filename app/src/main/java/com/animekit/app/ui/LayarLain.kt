@@ -1729,6 +1729,14 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
         siap = true
+        // QR langsung tampil tanpa ketuk tombol dulu.
+        if (masuk && konfigurasi?.aktif == true && kode.isEmpty()) {
+            sibuk = true
+            val pesanan = com.animekit.app.data.SaweriaPremium.buatPesanan()
+            kode = pesanan?.kode ?: ""
+            qr = pesanan?.qr ?: ""
+            sibuk = false
+        }
     }
     Column(Modifier.fillMaxSize().background(Hitam)
         .statusBarsPadding()
