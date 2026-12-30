@@ -401,7 +401,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     var audioManual by remember { mutableStateOf(false) }
     // Aksi di bawah pemutar: dialog unduh dan laporkan.
     var dialogUnduh by remember { mutableStateOf(false) }
-    var dialogLapor by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var panelBawah by remember { mutableStateOf("") }
     var terkunci by remember { mutableStateOf(false) }
@@ -2329,7 +2328,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     LaunchedEffect(pip) {
         if (pip) {
             panel = false; panelBawah = ""
-            dialogUnduh = false; dialogLapor = false
+            dialogUnduh = false
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -2745,7 +2744,25 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     kirim, ctx.getString(com.animekit.app.R.string.bagikan))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
             }
-            AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) { dialogLapor = true }
+            AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) {
+                // Langsung ke Telegram pemilik, pesan sudah terisi.
+                val pesan = "Laporan Episode\n\n" +
+                    "${judul.judul}\n" +
+                    "Episode: $episode\n" +
+                    "Kendala: \n" +
+                    "Menit ke: \n\n" +
+                    "ID: ${judul.id} | Versi: ${com.animekit.app.BuildConfig.VERSION_NAME}"
+                runCatching {
+                    ctx.startActivity(android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://t.me/aditya_senpai?text=" +
+                            android.net.Uri.encode(pesan)))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+                }.onFailure {
+                    android.widget.Toast.makeText(ctx, "t.me/aditya_senpai",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
             if (!offline) AksiPutar(Icons.Outlined.FileDownload,
                 com.animekit.app.R.string.unduh) { dialogUnduh = true }
             }
@@ -2820,18 +2837,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             dialogUnduh = false
             android.widget.Toast.makeText(ctx, pesan, android.widget.Toast.LENGTH_LONG).show()
         })
-    if (dialogLapor) DialogLaporPutar(onTutup = { dialogLapor = false }) { masalah ->
-        dialogLapor = false
-        val isi = "Animekit: ${judul.judul} (id ${judul.id}), episode $episode. $masalah"
-        com.animekit.app.data.LaporanGalat.kejadian("Laporan penonton: $masalah",
-            "id=${judul.id} ep=$episode")
-        // Belum ada server laporan: penonton mengirimnya sendiri.
-        val kirim = android.content.Intent(android.content.Intent.ACTION_SEND)
-            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, isi)
-        ctx.startActivity(android.content.Intent.createChooser(
-            kirim, ctx.getString(com.animekit.app.R.string.laporkan))
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
-    }
     // Potret: lapisan bening di bawah video, sentuhan menutup menu.
     if (panel && !layarPenuh && !pip) Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
@@ -2905,35 +2910,6 @@ private fun AksiPutar(ikon: androidx.compose.ui.graphics.vector.ImageVector,
         Text(androidx.compose.ui.res.stringResource(label), color = TintaLembut,
             fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
     }
-}
-
-/** Pilihan masalah; sesudah dipilih laporan dibagikan penonton. */
-@Composable
-private fun DialogLaporPutar(onTutup: () -> Unit, onPilih: (String) -> Unit) {
-    val pilihan = listOf(
-        com.animekit.app.R.string.lapor_video,
-        com.animekit.app.R.string.lapor_audio,
-        com.animekit.app.R.string.masukan_sub_tidak_sinkron,
-        com.animekit.app.R.string.masukan_terjemahan_salah,
-    ).map { androidx.compose.ui.res.stringResource(it) }
-    LembarDialog(
-        onDismissRequest = onTutup,
-        title = { Text(androidx.compose.ui.res.stringResource(
-            com.animekit.app.R.string.laporkan), color = Putih) },
-        text = {
-            Column {
-                pilihan.forEach { teks ->
-                    Text(teks, Modifier.fillMaxWidth().clickable { onPilih(teks) }
-                        .padding(vertical = 12.dp), color = Putih, fontSize = 14.sp)
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onTutup) {
-                Text(androidx.compose.ui.res.stringResource(
-                    com.animekit.app.R.string.batal))
-            }
-        })
 }
 
 /** Satu entri antrean coba sub pemutar utama. */
