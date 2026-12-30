@@ -254,8 +254,8 @@ private val TAB = listOf(
 internal val LocalTertutup =
     androidx.compose.runtime.compositionLocalOf { false }
 
-// Transisi pindah halaman: Detail geser dari kanan (masuk dan
-// keluar), Pemutar memudar, tab tanpa animasi.
+// Transisi pindah halaman: Detail dan Pemutar memudar, tab tanpa
+// animasi.
 @Composable
 private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
                                   durasi: Int = 160): Modifier {
@@ -296,7 +296,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     val halamanAkun = rememberSaveable { mutableStateOf("") }
     fun tutupDetail() { detail = null }
     // Lapisan Detail: judul terakhir ditahan selama animasi keluar.
-    // 0 = di luar layar kanan, 1 = menutup penuh. Ditaruh di sini
+    // 0 = tembus pandang, 1 = menutup penuh. Ditaruh di sini
     // supaya kembali dari Pemutar tidak mengulang animasi masuk.
     var detailLapis by remember { mutableStateOf<Judul?>(null) }
     val majuDetail = remember { Animatable(0f) }
@@ -306,9 +306,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     LaunchedEffect(detail != null) {
         if (detail != null) {
             fokusAktif.clearFocus()
-            majuDetail.animateTo(1f, tween(220))
+            majuDetail.animateTo(1f, tween(150))
         } else if (detailLapis != null) {
-            majuDetail.animateTo(0f, tween(200))
+            majuDetail.animateTo(0f, tween(150))
             // Dipanggil selagi Detail masih terpasang, supaya
             // posisinya tidak tersimpan lagi saat dilepas.
             simpan.removeState("detail")
@@ -503,12 +503,17 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         else -> Box(Modifier.fillMaxSize()) {
             val tertutup = detail != null
             val lapis = detail ?: detailLapis
+            // Layar Masuk dari Akun/Pustaka: lapisan di atas tab,
+            // bar navigasi tetap di bawahnya (tinggi tidak melompat).
+            val diMasuk = profil == null &&
+                ((tab == 4 && halamanAkun.value == "masuk") ||
+                    (tab == 3 && masukDiPustaka))
             // Halaman dasar: tetap terpasang, tidak digambar selagi
             // tertutup penuh, tidak dibaca pembaca layar.
             Box(Modifier.fillMaxSize()
                 .drawWithContent {
                     if (lapis == null || majuDetail.value < 1f) drawContent() }
-                .then(if (tertutup) Modifier.clearAndSetSemantics { }
+                .then(if (tertutup || diMasuk) Modifier.clearAndSetSemantics { }
                     else Modifier)) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalTertutup provides tertutup) {
@@ -525,14 +530,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 }
                 else Scaffold(containerColor = Hitam,
                     bottomBar = {
-                        // Dihitung langsung dari state, bukan lewat efek, supaya
-                        // bar hilang bersamaan dengan munculnya layar Masuk.
-                        val diMasuk = profil == null &&
-                            ((tab == 4 && halamanAkun.value == "masuk") ||
-                                (tab == 3 && masukDiPustaka))
-                        if (!diMasuk) NavigasiBawah(tab) {
-                        if (it == 4 && tab == 4) halamanAkun.value = ""
-                        tab = it } }) { pad ->
+                        NavigasiBawah(tab) {
+                            if (it == 4 && tab == 4) halamanAkun.value = ""
+                            tab = it } }) { pad ->
                     Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
                         key(tab) { Box(Modifier.fillMaxSize()) { // pindah tab REA tanpa animasi
                         simpan.SaveableStateProvider("tab$tab") { when {
@@ -561,13 +561,16 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 }
                 }
             }
+            LapisanMasuk(diMasuk) {
+                if (tab == 4) halamanAkun.value = ""
+                else masukDiPustaka = false
+            }
             if (lapis != null) {
                 // Dipasang sesudah halaman dasar: menang atas penangan
                 // kembali di bawahnya.
                 BackHandler(tertutup) { tutupDetail() }
                 Box(Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = size.width * (1f - majuDetail.value) }
+                    .graphicsLayer { alpha = majuDetail.value }
                     .background(Hitam)
                     // Sentuhan tidak tembus ke halaman di bawah.
                     .pointerInput(Unit) {
