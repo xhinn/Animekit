@@ -46,7 +46,8 @@ import kotlinx.coroutines.launch
 
 /** Masuk/Daftar lewat email di latar hitam polos. */
 @Composable
-internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
+internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit,
+                             tengah: Boolean = false) {
     val ctx = LocalContext.current
     val lingkup = rememberCoroutineScope()
     var daftar by rememberSaveable { mutableStateOf(false) }
@@ -57,7 +58,8 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
     var sibuk by remember { mutableStateOf(false) }
     var selesaiDaftar by rememberSaveable { mutableStateOf(false) }
     var pesan by remember { mutableStateOf<Int?>(null) }
-    BackHandler { onKembali() }
+    // Di tengah tab Akun, tombol kembali tidak dicegat.
+    BackHandler(!tengah) { onKembali() }
 
     fun jalankan(aturUlang: Boolean = false) {
         if (sibuk) return
@@ -96,16 +98,18 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Hitam)) {
         // Mulai dari atas; bisa digulir saat keyboard terbuka.
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        Column(Modifier.align(if (tengah) Alignment.Center else Alignment.TopCenter).fillMaxWidth()
             .statusBarsPadding().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(
-                if (daftar) R.string.buat_akun else R.string.masuk_email_judul),
-                color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(24.dp))
+            // Mode masuk tanpa judul; hanya pendaftaran yang berjudul.
+            if (daftar) {
+                Text(stringResource(R.string.buat_akun),
+                    color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(24.dp))
+            }
             if (daftar) {
                 Isian(nama, { nama = it; pesan = null },
                     stringResource(R.string.isian_nama),
@@ -137,11 +141,6 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                         tint = TintaLembut, modifier = Modifier.size(20.dp))
                 }
             }
-            if (!daftar) Text(stringResource(R.string.lupa_sandi),
-                color = TintaLembut, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.End)
-                    .clickable(enabled = !sibuk) { jalankan(aturUlang = true) }
-                    .padding(8.dp))
             pesan?.let {
                 Text(stringResource(it), color = Putih, fontSize = 12.sp,
                     textAlign = TextAlign.Center,
@@ -160,13 +159,11 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 else -> R.string.masuk
             }), Kuning, Hitam, { jalankan() }, sibuk = sibuk)
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(
-                if (daftar) R.string.sudah_punya_akun
-                else R.string.belum_punya_akun),
-                color = TintaLembut, fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.clickable(enabled = !sibuk) {
-                    daftar = !daftar; pesan = null }.padding(8.dp))
+            if (!daftar) Text(stringResource(R.string.lupa_sandi),
+                color = TintaLembut, fontSize = 12.sp,
+                modifier = Modifier
+                    .clickable(enabled = !sibuk) { jalankan(aturUlang = true) }
+                    .padding(8.dp))
         }
     }
 }

@@ -503,4 +503,7 @@
     <string name="pesan_discord_laporan">संदेश कॉपी हो गया, Discord #laporan चैनल में चिपकाएँ</string>
     <string name="kelola_akun">खाता प्रबंधन</string>
     <string name="ganti_akun">खाता बदलें</string>
+    <string name="pengaturan_akun">Account Settings</string>
+    <string name="keluar_semua">Sign out of all devices</string>
+    <string name="kembali">Back</string>
 </resources>

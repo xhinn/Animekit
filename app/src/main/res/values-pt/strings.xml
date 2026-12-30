@@ -503,4 +503,7 @@
     <string name="pesan_discord_laporan">Mensagem copiada, cole no canal #laporan do Discord</string>
     <string name="kelola_akun">Gerenciar conta</string>
     <string name="ganti_akun">Trocar de conta</string>
+    <string name="pengaturan_akun">Account Settings</string>
+    <string name="keluar_semua">Sign out of all devices</string>
+    <string name="kembali">Back</string>
 </resources>

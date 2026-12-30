@@ -113,6 +113,7 @@ import com.animekit.app.data.ProfilAkun
 import com.animekit.app.data.labelGenre
 import com.animekit.app.data.namaBahasaSub
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -872,132 +873,71 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     "unduhan" -> LayarUnduhanAkun(onKembali = { halaman = "" })
     "bahasa" -> LayarBahasaAkun { halaman = "" }
     "kelola" -> LayarKelolaAkun(
-        onGanti = {
-            lingkupAkun.launch {
-                MasukGoogle.keluar(ctx)
-                profil = null
-                halaman = "masuk"
-            }
-        },
-        onKeluar = { konfirmasiKeluar = true })
+        email = profil?.email.orEmpty(),
+        nama = profil?.nama.orEmpty(),
+        penyedia = profil?.penyedia.orEmpty(),
+        onKeluar = { konfirmasiKeluar = true },
+        onSegera = { segera = true })
     "premium" -> LayarPremium(onKembali = { halaman = "" },
         onMasuk = { halaman = "masuk" })
-    else -> LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
-        contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
-        item {
-            // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
-            var premiumAktif by remember { mutableStateOf(
-                com.animekit.app.data.Premium.cacheAktif(ctx)) }
-            LaunchedEffect(profil?.email) {
-                premiumAktif = com.animekit.app.data.SaweriaPremium
-                    .muat(ctx).aktif }
-            val akun = profil
-            if (akun == null) {
-                Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
-                    .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.avatar_bawaan), null,
-                        Modifier.size(52.dp).clip(CircleShape))
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.masuk), color = Putih,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Putih,
-                        modifier = Modifier.size(16.dp))
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().clickable { halaman = "kelola" }
-                    .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    // Bingkai premium mengelilingi foto akun asli;
-                    // tanpa foto memakai avatar bawaan.
-                    AvatarBingkai(
-                        if (premiumAktif) bingkaiTerpilih(ctx) else -1,
-                        akun.avatar)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            akun.nama.ifBlank {
-                                stringResource(R.string.nama_pengguna)
-                            },
-                            color = Putih, fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (tampilkanEmail(ctx) && akun.email.isNotBlank()) Text(
-                            akun.email, color = TintaLembut, fontSize = 13.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        stringResource(R.string.kelola_akun), tint = Putih,
-                        modifier = Modifier.size(16.dp))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            KartuLangganan(vip = premiumAktif) { halaman = "premium" }
-            Spacer(Modifier.height(24.dp))
-            Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(8.dp))
-        }
-        item {
-            BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
-            BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
-            val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
-            // Ukuran hanya tampil kalau sudah ada unduhan (tanpa "0 B").
-            BarisAkun(stringResource(R.string.unduhan),
-                if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
-                else null) { halaman = "unduhan" }
-            BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
-            if (profil != null) {
-                if (profil?.emailTerverifikasi == false) {
-                    BarisAkun(
-                        stringResource(R.string.email_belum_terverifikasi),
-                        stringResource(R.string.kirim_ulang_verifikasi)) {
-                        lingkupAkun.launch {
-                            pesanAkun = try {
-                                com.animekit.app.data.MasukEmail
-                                    .kirimVerifikasi(ctx)
-                                R.string.verifikasi_terkirim
-                            } catch (e: Exception) {
-                                com.animekit.app.data.MasukEmail
-                                    .pesanGalat(e)
-                            }
-                        }
-                    }
-                }
-            }
-            // Tanpa garis: jarak antarbagian sama dengan di atas "Pengaturan".
-            Spacer(Modifier.height(12.dp))
-            // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
-            Text(stringResource(R.string.pusat_bantuan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(8.dp))
-            BarisAkun(stringResource(R.string.hubungi_kami)) {
-                // Chat admin di kanal #bantuan server Discord.
-                val pesan = ctx.getString(R.string.pesan_bantuan)
-                if (!com.animekit.app.data.DiscordKanal.buka(
-                        ctx, pesan, R.string.pesan_discord_bantuan,
-                        com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN))
-                    tentang = true
-            }
-            BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
-        }
-    }
+    else -> if (profil == null) Box(Modifier.fillMaxSize().background(Hitam)) {
+        LayarMasukEmail(
+            onKembali = {},
+            onBerhasil = { profil = MasukGoogle.profil(ctx) },
+            tengah = true)
+    } else LayarKelolaAkun(
+            email = profil?.email.orEmpty(),
+            nama = profil?.nama.orEmpty(),
+            penyedia = profil?.penyedia.orEmpty(),
+            onKeluar = { konfirmasiKeluar = true },
+            onSegera = { segera = true })
     }
     }
 }
 
-/** Ganti atau keluar akun. */
+/** Pengaturan akun: email, keluar, dan hapus akun. */
 @Composable
-private fun LayarKelolaAkun(onGanti: () -> Unit, onKeluar: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
-        .verticalScroll(rememberScrollState())) {
-        KepalaHalaman(stringResource(R.string.kelola_akun))
-        Spacer(Modifier.height(8.dp))
-        BarisAkun(stringResource(R.string.ganti_akun), onKlik = onGanti)
-        BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
-        Spacer(Modifier.height(24.dp))
+private fun LayarKelolaAkun(email: String, nama: String, penyedia: String,
+                            onKeluar: () -> Unit, onSegera: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp,
+                top = 32.dp, bottom = 24.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Ikon mengikuti cara masuk: Google, Discord, atau email.
+                    when (penyedia) {
+                        "google.com" -> Box(
+                            Modifier.size(18.dp).clip(CircleShape).background(Putih),
+                            Alignment.Center) {
+                            Image(IkonGoogle, null, Modifier.size(13.dp))
+                        }
+                        "discord" -> Image(painterResource(R.drawable.logo_discord),
+                            null, Modifier.size(18.dp))
+                        else -> Icon(Icons.Outlined.Email, null, tint = TintaLembut,
+                            modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(when (penyedia) {
+                        "google.com" -> "Google"
+                        "discord" -> "Discord"
+                        else -> stringResource(R.string.isian_email)
+                    }, color = TintaLembut, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(if (penyedia == "discord") nama.ifBlank { email } else email,
+                    color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                .height(1.dp).background(Garis))
+            Spacer(Modifier.height(12.dp))
+            BarisAkun(stringResource(R.string.keluar_semua), onKlik = onSegera)
+            BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
+        }
+        Text(stringResource(R.string.hapus_akun), color = TintaLembut, fontSize = 14.sp,
+            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+                .padding(bottom = ruangBawah())
+                .clickable(onClick = onSegera).padding(16.dp))
     }
 }
 

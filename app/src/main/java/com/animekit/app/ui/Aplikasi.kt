@@ -547,6 +547,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 }
                 else Scaffold(containerColor = Hitam,
                     bottomBar = {
+                        // Halaman pengaturan akun tampil penuh tanpa navigasi bawah.
+                        if (!(tab == 4 && profil != null && halamanAkun.value == ""))
                         NavigasiBawah(tab) {
                             if (it == 4 && tab == 4) halamanAkun.value = ""
                             tab = it } }) { pad ->

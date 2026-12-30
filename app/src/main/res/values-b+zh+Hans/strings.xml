@@ -503,4 +503,7 @@
     <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
     <string name="kelola_akun">管理账号</string>
     <string name="ganti_akun">切换账号</string>
+    <string name="pengaturan_akun">Account Settings</string>
+    <string name="keluar_semua">Sign out of all devices</string>
+    <string name="kembali">Back</string>
 </resources>

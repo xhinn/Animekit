@@ -503,4 +503,7 @@
     <string name="pesan_discord_laporan">메시지가 복사되었습니다. Discord #laporan 채널에 붙여넣으세요</string>
     <string name="kelola_akun">계정 관리</string>
     <string name="ganti_akun">계정 전환</string>
+    <string name="pengaturan_akun">Account Settings</string>
+    <string name="keluar_semua">Sign out of all devices</string>
+    <string name="kembali">Back</string>
 </resources>
