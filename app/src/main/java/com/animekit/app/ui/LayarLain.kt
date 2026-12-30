@@ -870,7 +870,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         title = { Text(stringResource(R.string.hubungi_kami)) },
         // Hanya muncul bila tautan gagal dibuka: bisa disalin manual.
         text = { androidx.compose.foundation.text.selection.SelectionContainer {
-            Text("https://t.me/aditya09090909") } },
+            Text("https://t.me/aditya_senpai") } },
         confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
     if (segera) LembarDialog(
         onDismissRequest = { segera = false },
@@ -996,7 +996,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             BarisAkun(stringResource(R.string.hubungi_kami)) {
                 runCatching {
                     ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/aditya09090909")))
+                        Uri.parse("https://t.me/aditya_senpai")))
                 }.onFailure { tentang = true }
             }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
