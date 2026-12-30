@@ -932,6 +932,15 @@ private fun LayarKelolaAkun(email: String, nama: String, penyedia: String,
             Spacer(Modifier.height(12.dp))
             BarisAkun(stringResource(R.string.keluar_semua), onKlik = onSegera)
             BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
+            val ctxKelola = LocalContext.current
+            BarisAkun(stringResource(R.string.hubungi_kami)) {
+                // Chat admin di kanal #bantuan server Discord.
+                val pesan = ctxKelola.getString(R.string.pesan_bantuan)
+                if (!com.animekit.app.data.DiscordKanal.buka(
+                        ctxKelola, pesan, R.string.pesan_discord_bantuan,
+                        com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN))
+                    onSegera()
+            }
         }
         Text(stringResource(R.string.hapus_akun), color = TintaLembut, fontSize = 14.sp,
             textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
