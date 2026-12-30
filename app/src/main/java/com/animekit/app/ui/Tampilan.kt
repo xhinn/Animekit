@@ -5,7 +5,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,17 +14,12 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.animekit.app.R
 import kotlin.math.*
 
-private val namaBingkai = listOf(R.string.bingkai_emas, R.string.bingkai_api,
-    R.string.bingkai_orbit, R.string.bingkai_kristal, R.string.bingkai_galaksi)
 private fun simpanan(c: Context) = c.getSharedPreferences("tampilan", Context.MODE_PRIVATE)
 fun bingkaiTerpilih(c: Context) = simpanan(c).getInt("bingkai", 0)
 
@@ -105,68 +99,5 @@ private fun DrawScope.gambar(jenis: Int, t: Float) {
                 drawCircle(Color.White, 1.3.dp.toPx(), titik(i * 0.618f + t, r + (i % 3 - 1) * 2.dp.toPx()), alpha = nyala)
             }
         }
-    }
-}
-
-@Composable
-internal fun LayarTampilan(onKembali: () -> Unit, onPremium: () -> Unit) {
-    val ctx = LocalContext.current
-    val premium = remember { com.animekit.app.data.Premium.cacheAktif(ctx) }
-    var pilihan by remember { mutableIntStateOf(bingkaiTerpilih(ctx)) }
-    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
-        .verticalScroll(rememberScrollState())) {
-        Text("‹ " + stringResource(R.string.kembali), color = TintaLembut, fontSize = 14.sp,
-            modifier = Modifier.clickable(onClick = onKembali).padding(16.dp))
-        KepalaHalaman(stringResource(R.string.tampilan_judul))
-        var animasi by remember { mutableStateOf(simpanan(ctx).getBoolean("animasi", true)) }
-        var email by remember { mutableStateOf(tampilkanEmail(ctx)) }
-        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-            val fotoSaya = remember {
-                com.animekit.app.data.MasukGoogle.profil(ctx)?.avatar.orEmpty() }
-            key(pilihan, animasi) {
-                AvatarBingkai(if (premium) pilihan else -1, fotoSaya) }
-        }
-        Judul(stringResource(R.string.bingkai_premium))
-        (listOf(R.string.tanpa_bingkai) + namaBingkai).forEachIndexed { n, namaRes ->
-            val nama = stringResource(namaRes)
-            val i = n - 1
-            Pilihan(nama, if (!premium && i >= 0) stringResource(R.string.premium_judul)
-                else if (premium && pilihan == i) stringResource(R.string.bingkai_dipakai) else "",
-                { AvatarBingkai(i) }) {
-                if (premium) { pilihan = i; simpanan(ctx).edit().putInt("bingkai", i).apply() }
-                else if (i >= 0) onPremium()
-            }
-        }
-        Judul(stringResource(R.string.genre_lainnya))
-        Pilihan(stringResource(R.string.bingkai_animasi),
-            if (animasi) stringResource(R.string.status_aktif)
-            else stringResource(R.string.mati), {}) {
-            animasi = !animasi; simpanan(ctx).edit().putBoolean("animasi", animasi).apply()
-        }
-        Pilihan(stringResource(R.string.tampilkan_email),
-            if (email) stringResource(R.string.status_aktif)
-            else stringResource(R.string.mati), {}) {
-            email = !email; simpanan(ctx).edit().putBoolean("email", email).apply()
-        }
-        Spacer(Modifier.height(96.dp))
-    }
-}
-
-@Composable
-private fun Judul(teks: String) =
-    Text(teks, color = TintaLembut, fontSize = 12.sp, modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp))
-
-@Composable
-private fun Pilihan(nama: String, status: String, ikon: @Composable () -> Unit, onKlik: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-        .background(if (status == stringResource(R.string.bingkai_dipakai))
-                Color(0xFF1C1C1E) else Color.Transparent)
-        .clickable(onClick = onKlik).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        ikon()
-        Text(nama, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp), color = Putih,
-            fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(status, color = TintaLembut, fontSize = 12.sp)
     }
 }

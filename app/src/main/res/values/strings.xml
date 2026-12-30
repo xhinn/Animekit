@@ -8,7 +8,6 @@
     <string name="nav_cuplikan">Cuplikan</string>
     <string name="nav_pustaka">Pustaka</string>
     <string name="nav_akun">Akun</string>
-    <string name="kembali">Kembali</string>
     <string name="bahasa">Bahasa</string>
     <string name="bahasa_aplikasi">Bahasa aplikasi</string>
     <string name="ikuti_sistem">Otomatis</string>
@@ -365,7 +364,6 @@
     <string name="masuk_google_gagal">Gagal masuk. Coba lagi</string>
     <string name="masuk_google_jaringan">Periksa koneksi, lalu coba lagi</string>
     <string name="masuk_google_konfigurasi">Masuk Google belum tersedia</string>
-    <string name="ganti_akun">Ganti akun</string>
     <string name="keluar_akun">Keluar</string>
     <string name="keluar_akun_judul">Keluar dari akun?</string>
     <string name="keluar_akun_ket">Data di HP ini tetap tersimpan</string>
@@ -505,16 +503,4 @@
     <string name="premium_pindai_qr">Pindai kode QR untuk membayar</string>
     <string name="pesan_discord_bantuan">Pesan tersalin, tempel di kanal #bantuan Discord</string>
     <string name="pesan_discord_laporan">Pesan tersalin, tempel di kanal #laporan Discord</string>
-    <string name="tampilan_judul">Tampilan</string>
-    <string name="bingkai_premium">Bingkai premium</string>
-    <string name="tanpa_bingkai">Tanpa bingkai</string>
-    <string name="bingkai_emas">Emas cair</string>
-    <string name="bingkai_api">Api plasma</string>
-    <string name="bingkai_orbit">Orbit</string>
-    <string name="bingkai_kristal">Kristal es</string>
-    <string name="bingkai_galaksi">Galaksi</string>
-    <string name="bingkai_animasi">Animasi bingkai</string>
-    <string name="tampilkan_email">Tampilkan email</string>
-    <string name="bingkai_dipakai">Dipakai</string>
-    <string name="status_aktif">Aktif</string>
 </resources>

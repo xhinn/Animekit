@@ -6,6 +6,35 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Baris Ganti akun dihapus dari Akun
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: Hapus barisan ganti akun
+- Perubahan: baris Ganti akun dan kode serta teks yang hanya dipakainya dihapus; untuk berganti akun pengguna Keluar lalu Masuk lagi
+- File: ui/LayarLain.kt, data/AkunGoogle.kt, res/values*/strings.xml
+- Cara memeriksa: masuk, buka tab Akun; Hapus akun tepat di bawah Bahasa; Keluar lalu Masuk dengan Google
+
+## Bersihkan kode layar Tampilan
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: bersihkan yang tidak dipakai
+- Perubahan: LayarTampilan, komponen pembantunya, dan teks yang hanya dipakainya (semua bahasa) dihapus; menggantikan "Sengaja tidak diubah" pada entri di bawah
+- File: ui/Tampilan.kt, res/values*/strings.xml
+- Cara memeriksa: build; tab Akun terbuka, avatar dan bingkai premium tampil
+- Sengaja tidak diubah: AvatarSaya, AvatarBingkai, bingkaiTerpilih, tampilkanEmail masih dipakai
+
+## Baris Tampilan dihapus dari Akun
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, belum dicoba di HP)
+- Permintaan pengguna: Hapus barisan tampilan
+- Perubahan: baris Tampilan di tab Akun dan jalur navigasinya dihapus; pilihan bingkai, animasi bingkai, dan tampilkan email tidak bisa diubah lagi dari aplikasi (nilai tersimpan tetap dipakai)
+- File: ui/LayarLain.kt
+- Cara memeriksa: tab Akun; bagian Pengaturan dimulai dari Notifikasi
+- Sengaja tidak diubah: LayarTampilan di ui/Tampilan.kt dan teksnya tetap ada supaya mudah dikembalikan
+
 ## Anti-buffering: cadangan lebih tebal, ulang muat lebih sabar
 - Tanggal: 2026-12-30
 - Oleh: Claude

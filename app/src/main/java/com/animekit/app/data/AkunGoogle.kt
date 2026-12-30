@@ -284,9 +284,9 @@ object MasukGoogle {
      * Google membuka pemilih akun. Batal oleh pengguna tidak
      * memicu pemilih kedua.
      */
-    suspend fun masuk(ctx: Context, pilihAkun: Boolean = false): ProfilAkun {
+    suspend fun masuk(ctx: Context): ProfilAkun {
         val kredensial = try {
-            ambilKredensial(ctx, satuKetuk = !pilihAkun)
+            ambilKredensial(ctx, satuKetuk = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialCancellationException) {
@@ -324,14 +324,6 @@ object MasukGoogle {
             e,
         )
     }
-
-    /**
-     * Ganti akun lewat pemilih akun resmi tanpa auto-select.
-     * Sesi lama tidak dihapus lebih dulu, jadi batal atau gagal
-     * memilih akun tidak mengeluarkan pengguna dari sesi lama.
-     */
-    suspend fun gantiAkun(ctx: Context): ProfilAkun =
-        tukarToken(ctx, ambilKredensialCadangan(ctx))
 
     // Penunggu hasil Discord: deep link animekit://discord dari api utama.
     @Volatile private var penungguDiscord: ((android.net.Uri?) -> Unit)? = null

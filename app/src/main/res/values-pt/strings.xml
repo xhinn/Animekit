@@ -7,7 +7,6 @@
     <string name="nav_cuplikan">Clipes</string>
     <string name="nav_pustaka">Biblioteca</string>
     <string name="nav_akun">Conta</string>
-    <string name="kembali">Voltar</string>
     <string name="bahasa">Idioma</string>
     <string name="bahasa_aplikasi">Idioma do aplicativo</string>
     <string name="ikuti_sistem">Automático</string>
@@ -364,7 +363,6 @@
     <string name="masuk_google_gagal">Falha no login. Tente novamente</string>
     <string name="masuk_google_jaringan">Verifique a conexão e tente novamente</string>
     <string name="masuk_google_konfigurasi">Login do Google indisponível</string>
-    <string name="ganti_akun">Trocar conta</string>
     <string name="keluar_akun">Sair</string>
     <string name="keluar_akun_judul">Sair da conta?</string>
     <string name="keluar_akun_ket">Os dados neste telefone são mantidos</string>
@@ -504,16 +502,4 @@
     <string name="premium_pindai_qr">Escaneie o código QR para pagar</string>
     <string name="pesan_discord_bantuan">Mensagem copiada, cole no canal #bantuan do Discord</string>
     <string name="pesan_discord_laporan">Mensagem copiada, cole no canal #laporan do Discord</string>
-    <string name="tampilan_judul">Aparência</string>
-    <string name="bingkai_premium">Molduras Premium</string>
-    <string name="tanpa_bingkai">Sem moldura</string>
-    <string name="bingkai_emas">Ouro líquido</string>
-    <string name="bingkai_api">Fogo de plasma</string>
-    <string name="bingkai_orbit">Órbita</string>
-    <string name="bingkai_kristal">Cristal de gelo</string>
-    <string name="bingkai_galaksi">Galáxia</string>
-    <string name="bingkai_animasi">Animação da moldura</string>
-    <string name="tampilkan_email">Mostrar e-mail</string>
-    <string name="bingkai_dipakai">Em uso</string>
-    <string name="status_aktif">Ligado</string>
 </resources>

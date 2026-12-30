@@ -7,7 +7,6 @@
     <string name="nav_cuplikan">مقاطع</string>
     <string name="nav_pustaka">المكتبة</string>
     <string name="nav_akun">الحساب</string>
-    <string name="kembali">رجوع</string>
     <string name="bahasa">اللغة</string>
     <string name="bahasa_aplikasi">لغة التطبيق</string>
     <string name="ikuti_sistem">تلقائي</string>
@@ -364,7 +363,6 @@
     <string name="masuk_google_gagal">تعذّر تسجيل الدخول. حاول مجددًا</string>
     <string name="masuk_google_jaringan">تحقق من الاتصال وحاول مجددًا</string>
     <string name="masuk_google_konfigurasi">تسجيل الدخول بـ Google غير متاح</string>
-    <string name="ganti_akun">تبديل الحساب</string>
     <string name="keluar_akun">تسجيل الخروج</string>
     <string name="keluar_akun_judul">تسجيل الخروج؟</string>
     <string name="keluar_akun_ket">تبقى البيانات على هذا الهاتف</string>
@@ -504,16 +502,4 @@
     <string name="premium_pindai_qr">امسح رمز QR للدفع</string>
     <string name="pesan_discord_bantuan">تم نسخ الرسالة، الصقها في قناة #bantuan على Discord</string>
     <string name="pesan_discord_laporan">تم نسخ الرسالة، الصقها في قناة #laporan على Discord</string>
-    <string name="tampilan_judul">المظهر</string>
-    <string name="bingkai_premium">إطارات بريميوم</string>
-    <string name="tanpa_bingkai">بدون إطار</string>
-    <string name="bingkai_emas">ذهب سائل</string>
-    <string name="bingkai_api">نار البلازما</string>
-    <string name="bingkai_orbit">مدار</string>
-    <string name="bingkai_kristal">بلورة ثلج</string>
-    <string name="bingkai_galaksi">مجرة</string>
-    <string name="bingkai_animasi">حركة الإطار</string>
-    <string name="tampilkan_email">إظهار البريد</string>
-    <string name="bingkai_dipakai">قيد الاستخدام</string>
-    <string name="status_aktif">تشغيل</string>
 </resources>

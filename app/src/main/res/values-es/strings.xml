@@ -7,7 +7,6 @@
     <string name="nav_cuplikan">Clips</string>
     <string name="nav_pustaka">Biblioteca</string>
     <string name="nav_akun">Cuenta</string>
-    <string name="kembali">Atrás</string>
     <string name="bahasa">Idioma</string>
     <string name="bahasa_aplikasi">Idioma de la aplicación</string>
     <string name="ikuti_sistem">Automático</string>
@@ -364,7 +363,6 @@
     <string name="masuk_google_gagal">Error al iniciar sesión. Reintenta</string>
     <string name="masuk_google_jaringan">Revisa tu conexión e inténtalo de nuevo</string>
     <string name="masuk_google_konfigurasi">Inicio con Google no disponible</string>
-    <string name="ganti_akun">Cambiar cuenta</string>
     <string name="keluar_akun">Cerrar sesión</string>
     <string name="keluar_akun_judul">¿Cerrar sesión?</string>
     <string name="keluar_akun_ket">Los datos de este teléfono se conservan</string>
@@ -504,16 +502,4 @@
     <string name="premium_pindai_qr">Escanea el código QR para pagar</string>
     <string name="pesan_discord_bantuan">Mensaje copiado, pégalo en el canal #bantuan de Discord</string>
     <string name="pesan_discord_laporan">Mensaje copiado, pégalo en el canal #laporan de Discord</string>
-    <string name="tampilan_judul">Apariencia</string>
-    <string name="bingkai_premium">Marcos Premium</string>
-    <string name="tanpa_bingkai">Sin marco</string>
-    <string name="bingkai_emas">Oro líquido</string>
-    <string name="bingkai_api">Fuego de plasma</string>
-    <string name="bingkai_orbit">Órbita</string>
-    <string name="bingkai_kristal">Cristal de hielo</string>
-    <string name="bingkai_galaksi">Galaxia</string>
-    <string name="bingkai_animasi">Animación del marco</string>
-    <string name="tampilkan_email">Mostrar correo</string>
-    <string name="bingkai_dipakai">En uso</string>
-    <string name="status_aktif">Activado</string>
 </resources>

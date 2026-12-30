@@ -7,7 +7,6 @@
     <string name="nav_cuplikan">क्लिप</string>
     <string name="nav_pustaka">लाइब्रेरी</string>
     <string name="nav_akun">खाता</string>
-    <string name="kembali">वापस</string>
     <string name="bahasa">भाषा</string>
     <string name="bahasa_aplikasi">ऐप की भाषा</string>
     <string name="ikuti_sistem">स्वचालित</string>
@@ -364,7 +363,6 @@
     <string name="masuk_google_gagal">साइन-इन विफल। फिर कोशिश करें</string>
     <string name="masuk_google_jaringan">कनेक्शन जाँचकर फिर कोशिश करें</string>
     <string name="masuk_google_konfigurasi">Google साइन-इन उपलब्ध नहीं</string>
-    <string name="ganti_akun">खाता बदलें</string>
     <string name="keluar_akun">साइन आउट</string>
     <string name="keluar_akun_judul">साइन आउट करें?</string>
     <string name="keluar_akun_ket">इस फ़ोन का डेटा बना रहेगा</string>
@@ -504,16 +502,4 @@
     <string name="premium_pindai_qr">भुगतान के लिए QR कोड स्कैन करें</string>
     <string name="pesan_discord_bantuan">संदेश कॉपी हो गया, Discord #bantuan चैनल में चिपकाएँ</string>
     <string name="pesan_discord_laporan">संदेश कॉपी हो गया, Discord #laporan चैनल में चिपकाएँ</string>
-    <string name="tampilan_judul">दिखावट</string>
-    <string name="bingkai_premium">प्रीमियम फ्रेम</string>
-    <string name="tanpa_bingkai">कोई फ्रेम नहीं</string>
-    <string name="bingkai_emas">तरल सोना</string>
-    <string name="bingkai_api">प्लाज़्मा आग</string>
-    <string name="bingkai_orbit">कक्षा</string>
-    <string name="bingkai_kristal">बर्फ़ क्रिस्टल</string>
-    <string name="bingkai_galaksi">आकाशगंगा</string>
-    <string name="bingkai_animasi">फ्रेम एनीमेशन</string>
-    <string name="tampilkan_email">ईमेल दिखाएँ</string>
-    <string name="bingkai_dipakai">उपयोग में</string>
-    <string name="status_aktif">चालू</string>
 </resources>

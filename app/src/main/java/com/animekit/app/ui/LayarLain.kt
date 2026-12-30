@@ -717,7 +717,6 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
  */
 @Composable
 private fun aksiMasukGoogle(
-    pilihAkun: Boolean = false,
     discord: Boolean = false,
     onBerhasil: (ProfilAkun) -> Unit,
 ): Pair<Boolean, () -> Unit> {
@@ -738,7 +737,7 @@ private fun aksiMasukGoogle(
         if (!sibuk) lingkup.launch {
             sibuk = true
             try {
-                onBerhasil(if (discord) MasukGoogle.masukDiscord(ctx) else MasukGoogle.masuk(ctx, pilihAkun))
+                onBerhasil(if (discord) MasukGoogle.masukDiscord(ctx) else MasukGoogle.masuk(ctx))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: MasukGoogleException) {
@@ -816,9 +815,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
-    val (sibukGanti, gantiAkun) = aksiMasukGoogle(pilihAkun = true) {
-        profil = it
-    }
     // Segarkan keadaan verifikasi saat tab Akun dibuka.
     LaunchedEffect(Unit) {
         com.animekit.app.data.MasukEmail.segarkan(ctx)
@@ -887,8 +883,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (halaman == "premium") {
         LayarPremium(onKembali = { halaman = "" },
             onMasuk = { halaman = "masuk" }); return }
-    if (halaman == "tampilan") {
-        LayarTampilan({ halaman = "" }) { halaman = "premium" }; return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
@@ -951,7 +945,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
         }
         item {
-            BarisAkun(stringResource(R.string.tampilan_judul)) { halaman = "tampilan" }
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
             BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
@@ -961,8 +954,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
             if (profil != null) {
-                BarisAkun(stringResource(R.string.ganti_akun), sibuk = sibukGanti) {
-                    if (!sibukGanti) gantiAkun() }
                 if (profil?.emailTerverifikasi == false) {
                     BarisAkun(
                         stringResource(R.string.email_belum_terverifikasi),
@@ -1520,7 +1511,6 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
 
 @Composable
 private fun BarisAkun(teks: String, kanan: String? = null,
-                      sibuk: Boolean = false,
                       onKlik: (() -> Unit)? = null) {
     // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
     Row(Modifier.fillMaxWidth()
@@ -1530,8 +1520,7 @@ private fun BarisAkun(teks: String, kanan: String? = null,
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
-        if (sibuk) Pemuatan(ukuran = 16.dp)
-        else if (onKlik != null) {
+        if (onKlik != null) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color(0xFFABABAB),
                 modifier = Modifier.size(16.dp))

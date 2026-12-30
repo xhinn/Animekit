@@ -7,7 +7,6 @@
     <string name="nav_cuplikan">クリップ</string>
     <string name="nav_pustaka">ライブラリ</string>
     <string name="nav_akun">アカウント</string>
-    <string name="kembali">戻る</string>
     <string name="bahasa">言語</string>
     <string name="bahasa_aplikasi">アプリの言語</string>
     <string name="ikuti_sistem">自動</string>
@@ -364,7 +363,6 @@
     <string name="masuk_google_gagal">ログインできません。再試行してください</string>
     <string name="masuk_google_jaringan">接続を確認して再試行してください</string>
     <string name="masuk_google_konfigurasi">Googleログインは利用できません</string>
-    <string name="ganti_akun">アカウントを切り替え</string>
     <string name="keluar_akun">ログアウト</string>
     <string name="keluar_akun_judul">ログアウトしますか？</string>
     <string name="keluar_akun_ket">この端末のデータは残ります</string>
@@ -504,16 +502,4 @@
     <string name="premium_pindai_qr">QRコードを読み取ってお支払いください</string>
     <string name="pesan_discord_bantuan">メッセージをコピーしました。Discordの#bantuanチャンネルに貼り付けてください</string>
     <string name="pesan_discord_laporan">メッセージをコピーしました。Discordの#laporanチャンネルに貼り付けてください</string>
-    <string name="tampilan_judul">外観</string>
-    <string name="bingkai_premium">プレミアムフレーム</string>
-    <string name="tanpa_bingkai">フレームなし</string>
-    <string name="bingkai_emas">液体ゴールド</string>
-    <string name="bingkai_api">プラズマの炎</string>
-    <string name="bingkai_orbit">軌道</string>
-    <string name="bingkai_kristal">氷の結晶</string>
-    <string name="bingkai_galaksi">銀河</string>
-    <string name="bingkai_animasi">フレームアニメーション</string>
-    <string name="tampilkan_email">メールを表示</string>
-    <string name="bingkai_dipakai">使用中</string>
-    <string name="status_aktif">オン</string>
 </resources>
