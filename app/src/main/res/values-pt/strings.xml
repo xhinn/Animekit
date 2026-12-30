@@ -456,8 +456,8 @@
     <string name="hapus_akun_ket">Sua conta e comentários são excluídos para sempre</string>
     <string name="hapus_akun_sandi">Digite sua senha para excluir sua conta</string>
     <string name="komentar_verifikasi_dulu">Verifique seu e-mail primeiro para comentar</string>
-    <string name="ketentuan_isi">Ao usar o Animekit, você concorda com estes termos.\n\nSua conta é para comentários e recursos pessoais. Guarde sua senha; a atividade da sua conta é sua responsabilidade.\n\nComentários devem ser respeitosos e legais. Comentários que violem podem ser removidos e contas limitadas.\n\nTítulos, imagens e vídeos são oferecidos como estão e podem mudar ou sumir a qualquer momento.\n\nVocê pode excluir sua conta quando quiser na aba Conta</string>
-    <string name="privasi_isi">Coletamos o mínimo de dados possível.\n\nAo entrar, o provedor do serviço de contas guarda seu nome, e-mail e foto de perfil. Seus comentários são públicos com seu nome e foto.\n\nHistórico, listas, avaliações, downloads e ajustes ficam neste celular.\n\nDados não são vendidos nem usados para anúncios. Só são compartilhados com provedores que operam contas e comentários.\n\nExcluir sua conta na aba Conta apaga sua conta e comentários</string>
+    <string name="ketentuan_isi">Ao usar o Animekit, você concorda com estes termos.\n\nSua conta é para comentários e recursos pessoais. Guarde sua senha; a atividade da sua conta é sua responsabilidade.\n\nComentários devem ser respeitosos e legais. Comentários que violem podem ser removidos e contas limitadas.\n\nTítulos, imagens e vídeos são oferecidos como estão e podem mudar ou sumir a qualquer momento.\n\nPara excluir sua conta e comentários, fale conosco em Fale conosco</string>
+    <string name="privasi_isi">Coletamos o mínimo de dados possível.\n\nAo entrar, o provedor do serviço de contas guarda seu nome, e-mail e foto de perfil. Seus comentários são públicos com seu nome e foto.\n\nHistórico, listas, avaliações, downloads e ajustes ficam neste celular.\n\nDados não são vendidos nem usados para anúncios. Só são compartilhados com provedores que operam contas e comentários.\n\nPara excluir sua conta e comentários, fale conosco em Fale conosco</string>
     <string name="isian_nama">Nome de exibição</string>
     <string name="nama_pengguna">Usuário</string>
     <string name="cari_riwayat">Buscas recentes</string>
@@ -501,4 +501,6 @@
     <string name="premium_pindai_qr">Escaneie o código QR para pagar</string>
     <string name="pesan_discord_bantuan">Mensagem copiada, cole no canal #bantuan do Discord</string>
     <string name="pesan_discord_laporan">Mensagem copiada, cole no canal #laporan do Discord</string>
+    <string name="kelola_akun">Gerenciar conta</string>
+    <string name="ganti_akun">Trocar de conta</string>
 </resources>

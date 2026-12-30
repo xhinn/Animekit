@@ -811,7 +811,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     var segera by remember { mutableStateOf(false) }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
     var konfirmasiKeluar by remember { mutableStateOf(false) }
-    var konfirmasiHapus by remember { mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
     var pesanAkun by remember { mutableStateOf(0) }
     val lingkupAkun = rememberCoroutineScope()
@@ -842,31 +841,15 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         confirmButton = {
             TextButton({ pesanAkun = 0 }) {
                 Text(stringResource(R.string.tutup)) } })
-    if (konfirmasiHapus) LembarHapusAkun(
-        perluSandi = profil?.penyedia == "password",
-        onTutup = { konfirmasiHapus = false },
-        onHapus = { sandi ->
-            konfirmasiHapus = false
-            lingkupAkun.launch {
-                try {
-                    MasukGoogle.hapusAkun(ctx, sandi)
-                    profil = null
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: MasukGoogleException) {
-                    if (e.galat != GalatMasukGoogle.BATAL)
-                        pesanAkun = R.string.masuk_google_gagal
-                } catch (e: Exception) {
-                    pesanAkun =
-                        com.animekit.app.data.MasukEmail.pesanGalat(e)
-                }
-            }
-        })
     if (dokumen.isNotEmpty()) {
         LayarDokumen(dokumen) { dokumen = "" }
         return
     }
     BackHandler(halaman.isNotEmpty()) { halaman = "" }
+    // Sesudah keluar/hapus akun, halaman kelola tidak relevan lagi.
+    LaunchedEffect(profil == null, halaman) {
+        if (profil == null && halaman == "kelola") halaman = ""
+    }
     if (tentang) LembarDialog(
         onDismissRequest = { tentang = false },
         title = { Text(stringResource(R.string.hubungi_kami)) },
@@ -888,6 +871,15 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     "putar" -> LayarPutarAkun { halaman = "" }
     "unduhan" -> LayarUnduhanAkun(onKembali = { halaman = "" })
     "bahasa" -> LayarBahasaAkun { halaman = "" }
+    "kelola" -> LayarKelolaAkun(
+        onGanti = {
+            lingkupAkun.launch {
+                MasukGoogle.keluar(ctx)
+                profil = null
+                halaman = "masuk"
+            }
+        },
+        onKeluar = { konfirmasiKeluar = true })
     "premium" -> LayarPremium(onKembali = { halaman = "" },
         onMasuk = { halaman = "masuk" })
     else -> LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
@@ -914,7 +906,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                         modifier = Modifier.size(16.dp))
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Row(Modifier.fillMaxWidth().clickable { halaman = "kelola" }
+                    .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     // Bingkai premium mengelilingi foto akun asli;
                     // tanpa foto memakai avatar bawaan.
@@ -935,13 +928,9 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             akun.email, color = TintaLembut, fontSize = 13.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    // Keluar di kanan atas; tetap lewat dialog konfirmasi.
-                    Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
-                        fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1,
-                        modifier = Modifier.align(Alignment.Top).padding(start = 12.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button) { konfirmasiKeluar = true }
-                            .padding(horizontal = 4.dp, vertical = 8.dp))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        stringResource(R.string.kelola_akun), tint = Putih,
+                        modifier = Modifier.size(16.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -977,8 +966,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                         }
                     }
                 }
-                BarisAkun(stringResource(R.string.hapus_akun)) {
-                    konfirmasiHapus = true }
             }
             PemisahPutar()
             // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
@@ -997,6 +984,19 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         }
     }
     }
+    }
+}
+
+/** Ganti atau keluar akun. */
+@Composable
+private fun LayarKelolaAkun(onGanti: () -> Unit, onKeluar: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
+        .verticalScroll(rememberScrollState())) {
+        KepalaHalaman(stringResource(R.string.kelola_akun))
+        Spacer(Modifier.height(8.dp))
+        BarisAkun(stringResource(R.string.ganti_akun), onKlik = onGanti)
+        BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -1644,56 +1644,6 @@ private fun LayarDokumen(jenis: String, onTutup: () -> Unit) {
                 .padding(16.dp)
                 .navigationBarsPadding())
     }
-}
-
-/** Konfirmasi hapus akun; akun email wajib sandi. */
-@Composable
-private fun LembarHapusAkun(perluSandi: Boolean,
-                            onTutup: () -> Unit,
-                            onHapus: (String?) -> Unit) {
-    var sandi by remember { mutableStateOf("") }
-    LembarDialog(
-        onDismissRequest = onTutup,
-        title = { Text(stringResource(R.string.hapus_akun_judul)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.hapus_akun_ket))
-                if (perluSandi) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.hapus_akun_sandi))
-                    Spacer(Modifier.height(8.dp))
-                    androidx.compose.foundation.text.BasicTextField(
-                        sandi, { sandi = it },
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            Putih, 14.sp),
-                        cursorBrush = androidx.compose.ui.graphics
-                            .SolidColor(Putih),
-                        keyboardOptions = androidx.compose.foundation.text
-                            .KeyboardOptions(
-                                keyboardType = androidx.compose.ui.text
-                                    .input.KeyboardType.Password),
-                        visualTransformation = androidx.compose.ui.text
-                            .input.PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF2E2E2E))
-                            .padding(horizontal = 16.dp, vertical = 12.dp))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                { onHapus(if (perluSandi) sandi else null) },
-                enabled = !perluSandi || sandi.isNotEmpty()) {
-                Text(stringResource(R.string.hapus_akun))
-            }
-        },
-        dismissButton = {
-            TextButton(onTutup) {
-                Text(stringResource(R.string.batal)) }
-        },
-        bahaya = true)
 }
 
 private val qrTergambar = java.util.Collections.synchronizedMap(
