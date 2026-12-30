@@ -504,4 +504,16 @@
     <string name="premium_pindai_qr">QRコードを読み取ってお支払いください</string>
     <string name="pesan_discord_bantuan">メッセージをコピーしました。Discordの#bantuanチャンネルに貼り付けてください</string>
     <string name="pesan_discord_laporan">メッセージをコピーしました。Discordの#laporanチャンネルに貼り付けてください</string>
+    <string name="tampilan_judul">外観</string>
+    <string name="bingkai_premium">プレミアムフレーム</string>
+    <string name="tanpa_bingkai">フレームなし</string>
+    <string name="bingkai_emas">液体ゴールド</string>
+    <string name="bingkai_api">プラズマの炎</string>
+    <string name="bingkai_orbit">軌道</string>
+    <string name="bingkai_kristal">氷の結晶</string>
+    <string name="bingkai_galaksi">銀河</string>
+    <string name="bingkai_animasi">フレームアニメーション</string>
+    <string name="tampilkan_email">メールを表示</string>
+    <string name="bingkai_dipakai">使用中</string>
+    <string name="status_aktif">オン</string>
 </resources>

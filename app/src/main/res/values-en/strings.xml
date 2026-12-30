@@ -505,4 +505,16 @@
     <string name="premium_pindai_qr">Scan the QR code to pay</string>
     <string name="pesan_discord_bantuan">Message copied, paste it in the #bantuan Discord channel</string>
     <string name="pesan_discord_laporan">Message copied, paste it in the #laporan Discord channel</string>
+    <string name="tampilan_judul">Appearance</string>
+    <string name="bingkai_premium">Premium frames</string>
+    <string name="tanpa_bingkai">No frame</string>
+    <string name="bingkai_emas">Liquid gold</string>
+    <string name="bingkai_api">Plasma fire</string>
+    <string name="bingkai_orbit">Orbit</string>
+    <string name="bingkai_kristal">Ice crystal</string>
+    <string name="bingkai_galaksi">Galaxy</string>
+    <string name="bingkai_animasi">Frame animation</string>
+    <string name="tampilkan_email">Show email</string>
+    <string name="bingkai_dipakai">In use</string>
+    <string name="status_aktif">On</string>
 </resources>

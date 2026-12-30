@@ -951,7 +951,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
         }
         item {
-            BarisAkun("Tampilan") { halaman = "tampilan" }
+            BarisAkun(stringResource(R.string.tampilan_judul)) { halaman = "tampilan" }
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
             BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)

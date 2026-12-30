@@ -504,4 +504,16 @@
     <string name="premium_pindai_qr">扫描二维码付款</string>
     <string name="pesan_discord_bantuan">消息已复制，请粘贴到 Discord #bantuan 频道</string>
     <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
+    <string name="tampilan_judul">外观</string>
+    <string name="bingkai_premium">高级边框</string>
+    <string name="tanpa_bingkai">无边框</string>
+    <string name="bingkai_emas">液态金</string>
+    <string name="bingkai_api">等离子火焰</string>
+    <string name="bingkai_orbit">轨道</string>
+    <string name="bingkai_kristal">冰晶</string>
+    <string name="bingkai_galaksi">星系</string>
+    <string name="bingkai_animasi">边框动画</string>
+    <string name="tampilkan_email">显示邮箱</string>
+    <string name="bingkai_dipakai">使用中</string>
+    <string name="status_aktif">开启</string>
 </resources>

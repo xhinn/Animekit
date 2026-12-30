@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,7 +24,8 @@ import coil3.compose.AsyncImage
 import com.animekit.app.R
 import kotlin.math.*
 
-private val namaBingkai = listOf("Emas cair", "Api plasma", "Orbit", "Kristal es", "Galaksi")
+private val namaBingkai = listOf(R.string.bingkai_emas, R.string.bingkai_api,
+    R.string.bingkai_orbit, R.string.bingkai_kristal, R.string.bingkai_galaksi)
 private fun simpanan(c: Context) = c.getSharedPreferences("tampilan", Context.MODE_PRIVATE)
 fun bingkaiTerpilih(c: Context) = simpanan(c).getInt("bingkai", 0)
 
@@ -113,9 +115,9 @@ internal fun LayarTampilan(onKembali: () -> Unit, onPremium: () -> Unit) {
     var pilihan by remember { mutableIntStateOf(bingkaiTerpilih(ctx)) }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .verticalScroll(rememberScrollState())) {
-        Text("‹ Kembali", color = TintaLembut, fontSize = 14.sp,
+        Text("‹ " + stringResource(R.string.kembali), color = TintaLembut, fontSize = 14.sp,
             modifier = Modifier.clickable(onClick = onKembali).padding(16.dp))
-        KepalaHalaman("Tampilan")
+        KepalaHalaman(stringResource(R.string.tampilan_judul))
         var animasi by remember { mutableStateOf(simpanan(ctx).getBoolean("animasi", true)) }
         var email by remember { mutableStateOf(tampilkanEmail(ctx)) }
         Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -124,20 +126,26 @@ internal fun LayarTampilan(onKembali: () -> Unit, onPremium: () -> Unit) {
             key(pilihan, animasi) {
                 AvatarBingkai(if (premium) pilihan else -1, fotoSaya) }
         }
-        Judul("Bingkai premium")
-        (listOf("Tanpa bingkai") + namaBingkai).forEachIndexed { n, nama ->
+        Judul(stringResource(R.string.bingkai_premium))
+        (listOf(R.string.tanpa_bingkai) + namaBingkai).forEachIndexed { n, namaRes ->
+            val nama = stringResource(namaRes)
             val i = n - 1
-            Pilihan(nama, if (!premium && i >= 0) "Premium" else if (premium && pilihan == i) "Dipakai" else "",
+            Pilihan(nama, if (!premium && i >= 0) stringResource(R.string.premium_judul)
+                else if (premium && pilihan == i) stringResource(R.string.bingkai_dipakai) else "",
                 { AvatarBingkai(i) }) {
                 if (premium) { pilihan = i; simpanan(ctx).edit().putInt("bingkai", i).apply() }
                 else if (i >= 0) onPremium()
             }
         }
-        Judul("Lainnya")
-        Pilihan("Animasi bingkai", if (animasi) "Aktif" else "Mati", {}) {
+        Judul(stringResource(R.string.genre_lainnya))
+        Pilihan(stringResource(R.string.bingkai_animasi),
+            if (animasi) stringResource(R.string.status_aktif)
+            else stringResource(R.string.mati), {}) {
             animasi = !animasi; simpanan(ctx).edit().putBoolean("animasi", animasi).apply()
         }
-        Pilihan("Tampilkan email", if (email) "Aktif" else "Mati", {}) {
+        Pilihan(stringResource(R.string.tampilkan_email),
+            if (email) stringResource(R.string.status_aktif)
+            else stringResource(R.string.mati), {}) {
             email = !email; simpanan(ctx).edit().putBoolean("email", email).apply()
         }
         Spacer(Modifier.height(96.dp))
@@ -152,7 +160,8 @@ private fun Judul(teks: String) =
 private fun Pilihan(nama: String, status: String, ikon: @Composable () -> Unit, onKlik: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-        .background(if (status == "Dipakai") Color(0xFF1C1C1E) else Color.Transparent)
+        .background(if (status == stringResource(R.string.bingkai_dipakai))
+                Color(0xFF1C1C1E) else Color.Transparent)
         .clickable(onClick = onKlik).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         ikon()
