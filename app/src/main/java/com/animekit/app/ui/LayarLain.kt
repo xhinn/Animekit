@@ -676,9 +676,8 @@ private fun AjakanMasuk(sibuk: Boolean, onMasuk: () -> Unit) {
         Box(Modifier.height(36.dp).clip(CircleShape)
             .background(Putih).clickable(enabled = !sibuk) { onMasuk() }
             .padding(horizontal = 24.dp), Alignment.Center) {
-            Text(stringResource(
-                if (sibuk) R.string.masuk_google_sibuk
-                else R.string.masuk_sekarang),
+            if (sibuk) Pemuatan(warna = Hitam)
+            else Text(stringResource(R.string.masuk_sekarang),
                 color = Hitam, fontWeight = FontWeight.Bold,
                 fontSize = 12.sp)
         }
@@ -968,7 +967,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
             if (profil != null) {
-                BarisAkun(stringResource(R.string.ganti_akun)) {
+                BarisAkun(stringResource(R.string.ganti_akun), sibuk = sibukGanti) {
                     if (!sibukGanti) gantiAkun() }
                 if (profil?.emailTerverifikasi == false) {
                     BarisAkun(
@@ -996,8 +995,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) {
                 runCatching {
-                    val pesan = ctx.getString(R.string.pesan_bantuan,
-                        com.animekit.app.BuildConfig.VERSION_NAME)
+                    val pesan = ctx.getString(R.string.pesan_bantuan)
                     ctx.startActivity(Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://t.me/aditya_senpai?text=" + Uri.encode(pesan))))
                 }.onFailure { tentang = true }
@@ -1412,16 +1410,13 @@ private fun LayarMasuk(
             }
             Spacer(Modifier.height(15.dp))
             TombolMasuk(
-                stringResource(
-                    if (sibukGoogle) R.string.masuk_google_sibuk
-                    else R.string.lanjut_google,
-                ),
+                stringResource(R.string.lanjut_google),
                 Color(0xFF2E2E2E), Putih, onGoogle,
                 ikon = {
                     androidx.compose.foundation.Image(
                         IkonGoogle, null, Modifier.size(22.dp))
                 },
-                aktif = !sibukGoogle,
+                sibuk = sibukGoogle,
             )
             Spacer(Modifier.height(15.dp))
             TombolMasuk(stringResource(R.string.lanjut_facebook), Color(0xFF2E2E2E), Putih, onSegera,
@@ -1484,12 +1479,14 @@ internal fun TombolMasuk(
     onKlik: () -> Unit,
     ikon: @Composable () -> Unit = {},
     aktif: Boolean = true,
+    sibuk: Boolean = false,
 ) {
     Box(Modifier.fillMaxWidth().height(36.dp).clip(CircleShape)
         .background(latar)
-        .clickable(enabled = aktif) { onKlik() }) {
+        .clickable(enabled = aktif && !sibuk) { onKlik() }) {
         Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) { ikon() }
-        Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+        if (sibuk) Pemuatan(Modifier.align(Alignment.Center), warna = tulisan)
+        else Text(teks, color = tulisan, fontWeight = FontWeight.Bold, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.Center))
     }
 }
@@ -1520,6 +1517,7 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
 
 @Composable
 private fun BarisAkun(teks: String, kanan: String? = null,
+                      sibuk: Boolean = false,
                       onKlik: (() -> Unit)? = null) {
     // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
     Row(Modifier.fillMaxWidth()
@@ -1529,7 +1527,8 @@ private fun BarisAkun(teks: String, kanan: String? = null,
         Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
-        if (onKlik != null) {
+        if (sibuk) Pemuatan(ukuran = 16.dp)
+        else if (onKlik != null) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color(0xFFABABAB),
                 modifier = Modifier.size(16.dp))
@@ -1781,7 +1780,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                     color = Putih, fontSize = 14.sp)
                 kode.isEmpty() -> TombolPremium(
                     stringResource(R.string.premium_saweria_bayar),
-                    !sibuk) {
+                    !sibuk, sibuk) {
                     sibuk = true
                     lingkup.launch {
                         val pesanan = com.animekit.app.data
@@ -1850,7 +1849,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     TombolPremium(
                         stringResource(R.string.premium_saweria_cek),
-                        !sibuk) {
+                        !sibuk, sibuk) {
                         sibuk = true
                         lingkup.launch {
                             keadaan = com.animekit.app.data
@@ -1873,8 +1872,9 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
 }
 
 @Composable
-private fun TombolPremium(teks: String, bisa: Boolean, onKlik: () -> Unit) {
+private fun TombolPremium(teks: String, bisa: Boolean, sibuk: Boolean = false,
+                          onKlik: () -> Unit) {
     // Gaya sama dengan tombol di layar Masuk.
-    TombolMasuk(teks, if (bisa) Kuning else Color(0xFF505050),
-        if (bisa) Hitam else TintaLembut, onKlik, aktif = bisa)
+    TombolMasuk(teks, if (bisa || sibuk) Kuning else Color(0xFF505050),
+        if (bisa || sibuk) Hitam else TintaLembut, onKlik, aktif = bisa, sibuk = sibuk)
 }
