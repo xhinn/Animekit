@@ -386,14 +386,14 @@ object MasukGoogle {
         }
         val dasar = profilDari(pengguna)
             ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
-        val hasil = dasar.copy(
+        val profilDiscord = dasar.copy(
             nama = dasar.nama.ifBlank { nama },
             email = dasar.email.ifBlank { uri.getQueryParameter("email").orEmpty() },
             avatar = dasar.avatar.ifBlank { avatar },
             penyedia = "discord",
         )
-        simpanDiscord(ctx, hasil)
-        return hasil
+        simpanDiscord(ctx, profilDiscord)
+        return profilDiscord
     }
 
     /**
