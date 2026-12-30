@@ -481,8 +481,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                         teksGagalMasuk
                     }
                 }
-            }) { Text(stringResource(R.string.kirim_ulang_verifikasi),
-                fontWeight = FontWeight.Bold) }
+            }) { Text(stringResource(R.string.kirim_ulang_verifikasi)) }
         },
         dismissButton = {
             TextButton(onClick = { mintaVerifikasi = false }) {
@@ -510,7 +509,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                         sedangMasuk = false
                     }
                 }
-            }) { Text(stringResource(R.string.masuk), fontWeight = FontWeight.Bold) }
+            }) { Text(stringResource(R.string.masuk)) }
         },
         dismissButton = {
             TextButton(onClick = { mintaMasuk = false }) {

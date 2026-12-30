@@ -365,7 +365,6 @@
     <string name="masuk_google_konfigurasi">Google 로그인을 사용할 수 없습니다</string>
     <string name="keluar_akun">로그아웃</string>
     <string name="keluar_akun_judul">로그아웃하시겠습니까?</string>
-    <string name="keluar_akun_ket">이 기기의 데이터는 유지됩니다</string>
     <string name="akun_google">Google 계정</string>
     <string name="masuk_sekarang">지금 로그인</string>
     <string name="pustaka_ajakan_masuk">로그인하고 시청 기록을 확인하세요</string>
@@ -454,7 +453,7 @@
     <string name="kirim_ulang_verifikasi">인증 다시 보내기</string>
     <string name="hapus_akun">계정 삭제</string>
     <string name="hapus_akun_judul">계정을 영구 삭제할까요?</string>
-    <string name="hapus_akun_ket">계정과 댓글이 영구 삭제됩니다. 이 휴대폰의 데이터는 남습니다</string>
+    <string name="hapus_akun_ket">계정과 댓글이 영구 삭제됩니다</string>
     <string name="hapus_akun_sandi">계정을 삭제하려면 비밀번호를 입력하세요</string>
     <string name="komentar_verifikasi_dulu">댓글을 쓰려면 먼저 이메일을 인증하세요</string>
     <string name="ketentuan_isi">Animekit을 사용하면 이 약관에 동의한 것으로 봅니다.\n\n계정은 댓글과 개인 기능용입니다. 비밀번호를 지키세요. 계정 활동은 본인 책임입니다.\n\n댓글은 정중하고 합법적이어야 합니다. 위반 댓글은 삭제되고 계정이 제한될 수 있습니다.\n\n제목, 이미지, 영상은 있는 그대로 제공되며 언제든 바뀌거나 사라질 수 있습니다.\n\n계정 탭에서 언제든 계정을 삭제할 수 있습니다</string>

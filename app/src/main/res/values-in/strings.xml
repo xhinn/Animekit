@@ -43,7 +43,7 @@
     <string name="premium_status_ditolak">Status: Ditolak. Periksa bukti lalu kirim lagi</string>
     <string name="premium_masuk_dulu">Masuk dulu supaya Premium menempel ke akunmu</string>
     <string name="premium_terkirim">Bukti terkirim. Tunggu aktivasi manual pemilik</string>
-    <string name="premium_gagal">Gagal mengirim. Periksa isian dan jaringan, coba lagi</string>
+    <string name="premium_gagal">Gagal mengirim. Periksa isian dan koneksi, lalu coba lagi</string>
     <string name="premium_iklan">Iklan</string>
     <string name="premium_iklan_isi">Premium bebas iklan, mulai Rp9.900</string>
     <string name="premium_pilih_bayar">Pilih pembayaran</string>
@@ -59,7 +59,7 @@
     <string name="premium_cek_menunggu">Pembayaran belum diterima. Selesaikan pembayaran QR, lalu cek lagi</string>
     <string name="premium_cek_gagal">Gagal memeriksa status. Periksa jaringan, coba lagi</string>
     <string name="premium_cek_aktif">Pembayaran diterima. Premium sudah aktif</string>
-    <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
+    <string name="premium_saweria_belum">Pembayaran melalui Saweria belum tersedia</string>
     <string name="premium_bebas_iklan_2_bulan">Bebas iklan 2 bulan</string>
     <string name="premium_pindai_qr">Pindai kode QR untuk membayar</string>
 </resources>

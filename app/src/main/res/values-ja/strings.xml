@@ -365,7 +365,6 @@
     <string name="masuk_google_konfigurasi">Googleログインは利用できません</string>
     <string name="keluar_akun">ログアウト</string>
     <string name="keluar_akun_judul">ログアウトしますか？</string>
-    <string name="keluar_akun_ket">この端末のデータは残ります</string>
     <string name="akun_google">Googleアカウント</string>
     <string name="masuk_sekarang">今すぐログイン</string>
     <string name="pustaka_ajakan_masuk">ログインして視聴履歴を表示しましょう</string>
@@ -454,7 +453,7 @@
     <string name="kirim_ulang_verifikasi">認証メールを再送</string>
     <string name="hapus_akun">アカウントを削除</string>
     <string name="hapus_akun_judul">アカウントを完全に削除しますか？</string>
-    <string name="hapus_akun_ket">アカウントとコメントは完全に削除されます。この端末のデータは残ります</string>
+    <string name="hapus_akun_ket">アカウントとコメントは完全に削除されます</string>
     <string name="hapus_akun_sandi">アカウントを削除するにはパスワードを入力してください</string>
     <string name="komentar_verifikasi_dulu">コメントするには先にメールを認証してください</string>
     <string name="ketentuan_isi">Animekitを使うことで、この規約に同意したものとみなされます。\n\nアカウントはコメントと個人機能のためです。パスワードを守ってください。アカウントの活動はあなたの責任です。\n\nコメントは礼儀正しく合法である必要があります。違反コメントは削除され、アカウントが制限される場合があります。\n\nタイトル、画像、動画は現状のまま提供され、いつでも変更・消失する場合があります。\n\nアカウントはいつでもアカウントタブで削除できます</string>

@@ -365,7 +365,6 @@
     <string name="masuk_google_konfigurasi">Google-Anmeldung nicht verfügbar</string>
     <string name="keluar_akun">Abmelden</string>
     <string name="keluar_akun_judul">Abmelden?</string>
-    <string name="keluar_akun_ket">Daten auf diesem Handy bleiben erhalten</string>
     <string name="akun_google">Google-Konto</string>
     <string name="masuk_sekarang">Jetzt anmelden</string>
     <string name="pustaka_ajakan_masuk">Melde dich an, um deinen Verlauf zu sehen</string>
@@ -454,7 +453,7 @@
     <string name="kirim_ulang_verifikasi">Verifizierung erneut senden</string>
     <string name="hapus_akun">Konto löschen</string>
     <string name="hapus_akun_judul">Konto endgültig löschen?</string>
-    <string name="hapus_akun_ket">Dein Konto und deine Kommentare werden endgültig gelöscht. Daten auf diesem Handy bleiben</string>
+    <string name="hapus_akun_ket">Dein Konto und deine Kommentare werden endgültig gelöscht</string>
     <string name="hapus_akun_sandi">Gib dein Passwort ein, um dein Konto zu löschen</string>
     <string name="komentar_verifikasi_dulu">Verifiziere zuerst deine E-Mail, um zu kommentieren</string>
     <string name="ketentuan_isi">Mit der Nutzung von Animekit stimmst du diesen Bedingungen zu.\n\nDein Konto ist für Kommentare und persönliche Funktionen. Halte dein Passwort geheim; Aktivitäten deines Kontos liegen in deiner Verantwortung.\n\nKommentare müssen respektvoll und rechtmäßig sein. Verstöße können entfernt und Konten eingeschränkt werden.\n\nTitel, Bilder und Videos werden wie besehen bereitgestellt und können sich jederzeit ändern oder verschwinden.\n\nDu kannst dein Konto jederzeit im Tab Konto löschen</string>

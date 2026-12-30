@@ -365,7 +365,6 @@
     <string name="masuk_google_konfigurasi">Google 登录不可用</string>
     <string name="keluar_akun">退出登录</string>
     <string name="keluar_akun_judul">退出登录？</string>
-    <string name="keluar_akun_ket">本机数据会保留</string>
     <string name="akun_google">Google 账号</string>
     <string name="masuk_sekarang">立即登录</string>
     <string name="pustaka_ajakan_masuk">登录即可查看观看记录</string>
@@ -454,7 +453,7 @@
     <string name="kirim_ulang_verifikasi">重新发送验证</string>
     <string name="hapus_akun">删除账号</string>
     <string name="hapus_akun_judul">永久删除账号？</string>
-    <string name="hapus_akun_ket">你的账号和评论将被永久删除。本机数据保留</string>
+    <string name="hapus_akun_ket">你的账号和评论将被永久删除</string>
     <string name="hapus_akun_sandi">输入密码以删除账号</string>
     <string name="komentar_verifikasi_dulu">先验证邮箱才能评论</string>
     <string name="ketentuan_isi">使用 Animekit 即表示你同意这些条款。\n\n账号用于评论和个人功能。请保管好密码；账号活动由你负责。\n\n评论必须礼貌合法。违规评论可能被删除，账号可能被限制。\n\n标题、图片和视频按现状提供，可能随时变更或消失。\n\n你可以随时在账号页删除账号</string>

@@ -365,7 +365,6 @@
     <string name="masuk_google_konfigurasi">Google साइन-इन उपलब्ध नहीं</string>
     <string name="keluar_akun">साइन आउट</string>
     <string name="keluar_akun_judul">साइन आउट करें?</string>
-    <string name="keluar_akun_ket">इस फ़ोन का डेटा बना रहेगा</string>
     <string name="akun_google">Google खाता</string>
     <string name="masuk_sekarang">अभी लॉग इन करें</string>
     <string name="pustaka_ajakan_masuk">अपना इतिहास देखने के लिए लॉग इन करें</string>
@@ -454,7 +453,7 @@
     <string name="kirim_ulang_verifikasi">सत्यापन फिर भेजें</string>
     <string name="hapus_akun">खाता हटाएं</string>
     <string name="hapus_akun_judul">खाता हमेशा के लिए हटाएं?</string>
-    <string name="hapus_akun_ket">आपका खाता और टिप्पणियाँ हमेशा के लिए हट जाएंगी। इस फोन का डेटा रहेगा</string>
+    <string name="hapus_akun_ket">आपका खाता और टिप्पणियाँ हमेशा के लिए हट जाएंगी</string>
     <string name="hapus_akun_sandi">खाता हटाने के लिए पासवर्ड डालें</string>
     <string name="komentar_verifikasi_dulu">टिप्पणी के लिए पहले ईमेल सत्यापित करें</string>
     <string name="ketentuan_isi">Animekit इस्तेमाल करके आप इन शर्तों से सहमत हैं।\n\nखाता टिप्पणियों और निजी सुविधाओं के लिए है। पासवर्ड सुरक्षित रखें; खाते की गतिविधि आपकी ज़िम्मेदारी है।\n\nटिप्पणियाँ सम्मानजनक और कानूनी होनी चाहिए। उल्लंघन वाली टिप्पणियाँ हट सकती हैं और खाता सीमित हो सकता है।\n\nशीर्षक, चित्र और वीडियो जैसे हैं वैसे दिए जाते हैं और कभी भी बदल या गायब हो सकते हैं।\n\nआप खाता टैब में कभी भी खाता हटा सकते हैं</string>

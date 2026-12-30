@@ -784,8 +784,6 @@ private fun LembarKeluar(nama: String, email: String, foto: String,
                         overflow = TextOverflow.Ellipsis)
                     if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.keluar_akun_ket),
-                        color = TintaLembut, fontSize = 12.sp)
                 }
             }
         },
@@ -1654,8 +1652,7 @@ private fun LembarHapusAkun(perluSandi: Boolean,
                 Text(stringResource(R.string.hapus_akun_ket))
                 if (perluSandi) {
                     Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.hapus_akun_sandi),
-                        fontSize = 13.sp)
+                    Text(stringResource(R.string.hapus_akun_sandi))
                     Spacer(Modifier.height(8.dp))
                     androidx.compose.foundation.text.BasicTextField(
                         sandi, { sandi = it },
@@ -1681,8 +1678,7 @@ private fun LembarHapusAkun(perluSandi: Boolean,
             TextButton(
                 { onHapus(if (perluSandi) sandi else null) },
                 enabled = !perluSandi || sandi.isNotEmpty()) {
-                Text(stringResource(R.string.hapus_akun),
-                    color = Color(0xFFFF6B6B))
+                Text(stringResource(R.string.hapus_akun))
             }
         },
         dismissButton = {

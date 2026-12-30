@@ -226,7 +226,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         onDismissRequest = { pesanUnduh = "" },
         title = { Text(stringResource(R.string.unduhan)) },
         text = { Text(pesanUnduh) },
-        confirmButton = { TextButton({ pesanUnduh = "" }) { Text(stringResource(R.string.mengerti)) } })
+        confirmButton = { TextButton({ pesanUnduh = "" }) { Text(stringResource(R.string.tutup)) } })
     if (lembarNilai) LembarDialog(
         onDismissRequest = { lembarNilai = false },
         title = { Text(stringResource(R.string.nilai)) },

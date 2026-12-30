@@ -6,6 +6,15 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Dialog seragam
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: dialog seragam
+- Perubahan: bahasa dialog diseragamkan formal dan konsisten (Indonesia dan Inggris); tombol dialog tanpa tebal/warna/ukuran khusus; tombol Mengerti menjadi Tutup; keterangan keluar akun dihapus
+- File: ui/Komentar.kt, ui/LayarDetail.kt, ui/LayarLain.kt, ui/LayarUnduhan.kt, res/values*/strings.xml
+- Cara memeriksa: buka dialog masuk komentar, hapus akun, unduhan, dan Premium; bahasa dan tombol seragam
+
 ## Promo hanya sekali beli
 - Tanggal: 2026-12-30
 - Oleh: Claude

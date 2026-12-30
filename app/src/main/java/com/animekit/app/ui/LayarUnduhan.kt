@@ -563,7 +563,7 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     if (!memuat && !bisaUnduh) LembarDialog(
         onDismissRequest = onTutup,
         title = { Text(androidx.compose.ui.res.stringResource(R.string.unduhan)) },
-        text = { Text(masalah, color = Putih, fontSize = 13.sp) },
+        text = { Text(masalah) },
         confirmButton = {
             // Gagal: aksi utama mengulang pemeriksaan, Batal di sebelahnya.
             TextButton({ memuat = true; ulang++ }) {
