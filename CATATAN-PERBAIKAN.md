@@ -6,6 +6,16 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Tombol lebar dan layar penuh di pemutar diperbesar
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, belum dicoba di HP)
+- Permintaan pengguna: tombol pembesar dan pelebar terlalu kecil
+- Perubahan: ikon 20 jadi 28 dp, area ketuk 36 jadi 48 dp, potret dan lanskap; Lewati Opening di potret naik dari 40 ke 52 dp supaya tidak menempel
+- Lewati Opening: tepi kanan sejajar ikon layar penuh, teks semi tebal satu baris
+- File: pemutar/LayarPutar.kt
+- Cara memeriksa: putar episode, cek potret dan lanskap; tombol tidak menimpa Lewati Opening
+
 ## Layar Masuk tidak lagi mental
 - Tanggal: 2026-12-30
 - Oleh: Claude
