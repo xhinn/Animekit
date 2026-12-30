@@ -300,8 +300,15 @@ object SaweriaPremium {
                 val jawab = JSONObject(
                     k.inputStream.bufferedReader().readText())
                 k.disconnect()
-                jawab.optString("kode").ifBlank { null }?.let {
-                    PesananSaweria(it, jawab.optString("qr")).also { p ->
+                jawab.optString("kode").ifBlank { null }?.let { kode ->
+                    // Server datacenter bisa ditolak Saweria (QR kosong):
+                    // HP mengambil QR langsung, kode tetap dari server
+                    // supaya webhook mengaktifkan akun yang benar.
+                    val qrServer = jawab.optString("qr")
+                    val qr = qrServer.ifBlank {
+                        buatQrSaweria(jawab.optString("username"),
+                            kode, pengguna.email ?: "") }
+                    PesananSaweria(kode, qr).also { p ->
                         if (p.qr.isNotEmpty()) {
                             pesananCache = p
                             ctx?.getSharedPreferences(
@@ -314,6 +321,65 @@ object SaweriaPremium {
             }.getOrNull()
         }
     }
+
+    /** QRIS Saweria langsung dari HP; "" bila gagal. */
+    private fun buatQrSaweria(username: String, kode: String,
+            email: String): String {
+        if (username.isBlank()) return ""
+        val ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+        repeat(3) { percobaan ->
+            val hasil = runCatching {
+                val halaman = URL("https://saweria.co/" + username)
+                    .openConnection() as HttpURLConnection
+                halaman.connectTimeout = 15_000
+                halaman.readTimeout = 15_000
+                halaman.setRequestProperty("User-Agent", ua)
+                halaman.setRequestProperty("Accept",
+                    "text/html,application/xhtml+xml")
+                halaman.setRequestProperty("Accept-Language",
+                    "id-ID,id;q=0.9,en;q=0.8")
+                val isi = halaman.inputStream.bufferedReader()
+                    .readText()
+                halaman.disconnect()
+                val awal = isi.indexOf("__NEXT_DATA__")
+                if (awal < 0) return@runCatching ""
+                val id = Regex(
+                    "\"id\"\\s*:\\s*\"([0-9a-fA-F-]{36})\"")
+                    .find(isi.substring(awal))?.groupValues?.get(1)
+                    ?: return@runCatching ""
+                val nama = email.substringBefore("@")
+                    .ifBlank { "Penonton" }
+                val badan = JSONObject()
+                    .put("agree", true).put("notUnderage", true)
+                    .put("message", kode).put("amount", 9900)
+                    .put("payment_type", "qris").put("vote", "")
+                    .put("currency", "IDR")
+                    .put("customer_info", JSONObject()
+                        .put("first_name", nama)
+                        .put("email", email).put("phone", ""))
+                    .toString()
+                val k = URL("https://backend.saweria.co/donations/" + id)
+                    .openConnection() as HttpURLConnection
+                k.requestMethod = "POST"; k.doOutput = true
+                k.connectTimeout = 15_000; k.readTimeout = 15_000
+                k.setRequestProperty("Content-Type", "application/json")
+                k.setRequestProperty("User-Agent", ua)
+                k.setRequestProperty("Origin", "https://saweria.co")
+                k.setRequestProperty("Referer",
+                    "https://saweria.co/" + username)
+                k.outputStream.use { it.write(badan.toByteArray()) }
+                val jawab = JSONObject(
+                    k.inputStream.bufferedReader().readText())
+                k.disconnect()
+                jawab.optJSONObject("data")?.optString("qr_string") ?: ""
+            }.getOrDefault("")
+            if (hasil.isNotBlank()) return hasil
+            if (percobaan < 2) Thread.sleep(1200)
+        }
+        return ""
+    }
+
 
     suspend fun muat(ctx: Context): KeadaanPremium {
         val pengguna = FirebaseAuth.getInstance().currentUser
