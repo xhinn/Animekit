@@ -1,8 +1,11 @@
 package com.animekit.app
 
 import com.animekit.app.data.StatusPremium
+import com.animekit.app.data.bolehPremium
 import com.animekit.app.data.vonisPremium
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UjiPremiumTest {
@@ -21,6 +24,12 @@ class UjiPremiumTest {
     @Test fun ditolakBilaKeputusanTerbaru() {
         val k = vonisPremium("ditolak", 0, kini, kini - 10, kini)
         assertEquals(StatusPremium.DITOLAK, k.status)
+    }
+
+    @Test fun discordBolehPremiumWalauEmailBelumTerverifikasi() {
+        assertTrue(bolehPremium("discord-123", false))
+        assertTrue(bolehPremium("uid-biasa", true))
+        assertFalse(bolehPremium("uid-biasa", false))
     }
 
     @Test fun kedaluwarsaKembaliGratis() {
