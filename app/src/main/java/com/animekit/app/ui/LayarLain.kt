@@ -995,8 +995,10 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) {
                 runCatching {
+                    val pesan = "Halo Admin, saya butuh bantuan:\n\n" +
+                        "Versi: ${com.animekit.app.BuildConfig.VERSION_NAME}"
                     ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/aditya_senpai")))
+                        Uri.parse("https://t.me/aditya_senpai?text=" + Uri.encode(pesan))))
                 }.onFailure { tentang = true }
             }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
