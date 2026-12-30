@@ -1718,13 +1718,15 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         mutableStateOf(com.animekit.app.data.KeadaanPremium()) }
     var konfigurasi by remember {
         mutableStateOf<com.animekit.app.data.KonfigurasiSaweria?>(null) }
-    var kode by remember { mutableStateOf("") }
-    var qr by remember { mutableStateOf("") }
+    val cacheAwal = remember {
+        com.animekit.app.data.SaweriaPremium.pesananTersimpan(ctx) }
+    var kode by remember { mutableStateOf(cacheAwal?.kode ?: "") }
+    var qr by remember { mutableStateOf(cacheAwal?.qr ?: "") }
     var sibuk by remember { mutableStateOf(false) }
     var pesan by remember { mutableIntStateOf(0) }
     val masuk = remember { MasukGoogle.profil(ctx) != null }
     // Tamu tidak menunggu data; akun masuk menunggu agar isi tidak bergeser.
-    var siap by remember { mutableStateOf(!masuk) }
+    var siap by remember { mutableStateOf(!masuk || cacheAwal != null) }
     LaunchedEffect(Unit) {
         konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
@@ -1732,7 +1734,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         // QR langsung tampil tanpa ketuk tombol dulu.
         if (masuk && konfigurasi?.aktif == true && kode.isEmpty()) {
             sibuk = true
-            val pesanan = com.animekit.app.data.SaweriaPremium.buatPesanan()
+            val pesanan = com.animekit.app.data.SaweriaPremium.buatPesanan(ctx)
             kode = pesanan?.kode ?: ""
             qr = pesanan?.qr ?: ""
             sibuk = false
@@ -1809,7 +1811,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                         sibuk = true
                         lingkup.launch {
                             val pesanan = com.animekit.app.data
-                                .SaweriaPremium.buatPesanan()
+                                .SaweriaPremium.buatPesanan(ctx)
                             kode = pesanan?.kode ?: ""
                             qr = pesanan?.qr ?: ""
                             sibuk = false
