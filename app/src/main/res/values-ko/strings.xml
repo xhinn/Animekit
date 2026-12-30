@@ -359,7 +359,6 @@
     <string name="selesai_folder_aplikasi">완료 및 검증됨 %1$s, 오디오 %2$s, 앱 폴더: %3$s</string>
     <string name="episode_jumlah">%1$d화</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp를 사용할 수 없습니다. 다른 화질을 고르세요. (%2$s)</string>
-    <string name="masuk_google_sibuk">처리 중…</string>
     <string name="masuk_google_batal">로그인이 취소되었습니다</string>
     <string name="masuk_google_tidak_ada">설정에서 Google 계정을 추가하세요</string>
     <string name="masuk_google_gagal">로그인 실패. 다시 시도하세요</string>
@@ -496,6 +495,6 @@
     <string name="premium_saweria_buka">Saweria 열기</string>
     <string name="premium_saweria_cek">상태 확인</string>
     <string name="premium_saweria_belum">Saweria 결제가 아직 활성화되지 않았습니다</string>
-    <string name="pesan_lapor">에피소드 신고\n\n%1$s\n에피소드: %2$d\n문제: \n몇 분: \n\nID: %3$d | 버전: %4$s</string>
-    <string name="pesan_bantuan">관리자님, 도움이 필요합니다\n\n버전: %1$s</string>
+    <string name="pesan_lapor">관리자님, 도움이 필요합니다.\n\n%1$s\n에피소드: %2$d\n문제: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">관리자님, 도움이 필요합니다.\n\n문제: </string>
 </resources>
