@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -267,29 +268,32 @@ enum class PaketPremium(val id: String, val harga: Int) {
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
     private const val BASIS = "https://api.animekit.my.id/api/premium"
-    @Volatile var pesananCache: PesananSaweria? = null
-    @Volatile private var praAmbilJalan = false
+    /** Cache memori terikat uid supaya QR akun lain tidak ikut tampil. */
+    @Volatile private var cache: Pair<String, PesananSaweria>? = null
+    private val kunciPromo = kotlinx.coroutines.sync.Mutex()
 
     fun pesananTersimpan(ctx: Context): PesananSaweria? {
-        pesananCache?.let { return it }
         val uid = runCatching {
             com.google.firebase.auth.FirebaseAuth.getInstance()
                 .currentUser?.uid }.getOrNull() ?: return null
+        cache?.let { if (it.first == uid) return it.second }
         val sp = ctx.getSharedPreferences("premium", Context.MODE_PRIVATE)
         val kode = sp.getString("kode_$uid", "") ?: ""
         val qr = sp.getString("qr_$uid", "") ?: ""
         if (kode.isEmpty() || qr.isEmpty()) return null
-        return PesananSaweria(kode, qr).also { pesananCache = it }
+        return PesananSaweria(kode, qr).also { cache = uid to it }
     }
 
-    /** Pra-ambil QR sejak aplikasi dibuka, sesudah sesi login diketahui. */
-    suspend fun praAmbil(ctx: Context) {
-        if (praAmbilJalan || pesananTersimpan(ctx) != null) return
-        praAmbilJalan = true
-        try {
-            if (konfigurasi().aktif) buatPesanan(ctx)
-        } finally { praAmbilJalan = false }
+    /** Pra-ambil QR sejak aplikasi dibuka dan sesudah login. */
+    suspend fun praAmbil(ctx: Context): PesananSaweria? {
+        if (Premium.cacheAktif(ctx)) return null
+        pesananTersimpan(ctx)?.let { return it }
+        return if (konfigurasi().aktif) pesananPromo(ctx) else null
     }
+
+    /** Satu pesanan promo saja: pra-ambil dan ketukan tidak dobel. */
+    suspend fun pesananPromo(ctx: Context): PesananSaweria? =
+        kunciPromo.withLock { pesananTersimpan(ctx) ?: buatPesanan(ctx) }
 
     private suspend fun ambil(path: String): JSONObject? =
         withContext(Dispatchers.IO) {
@@ -370,7 +374,7 @@ object SaweriaPremium {
                         // Hanya QR promo yang disimpan untuk dibuka cepat.
                         if (p.qr.isNotEmpty() &&
                             paket == PaketPremium.PROMO_30) {
-                            pesananCache = p
+                            cache = pengguna.uid to p
                             ctx?.getSharedPreferences(
                                 "premium", Context.MODE_PRIVATE)?.edit()
                                 ?.putString("kode_${pengguna.uid}", p.kode)
@@ -471,7 +475,7 @@ object SaweriaPremium {
                 }
                 if (status == StatusPremium.AKTIF) {
                     // Pesanan lunas: QR lama tidak ditampilkan lagi.
-                    pesananCache = null
+                    cache = null
                     ctx.getSharedPreferences(
                         "premium", Context.MODE_PRIVATE).edit()
                         .remove("kode_${pengguna.uid}")

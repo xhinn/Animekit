@@ -22,10 +22,19 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         runCatching { com.animekit.app.data.SinkronAkun.mulai(this) }
         // QR Premium disiapkan sejak aplikasi dibuka.
         runCatching {
-            kotlinx.coroutines.CoroutineScope(
-                kotlinx.coroutines.Dispatchers.IO).launch {
-                com.animekit.app.data.SaweriaPremium.praAmbil(this@AnimekitApp)
-            }
+            val lingkup = kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.Dispatchers.IO)
+            // Terpanggil saat aplikasi dibuka dan tiap ganti akun.
+            com.google.firebase.auth.FirebaseAuth.getInstance()
+                .addAuthStateListener {
+                    lingkup.launch {
+                        runCatching {
+                            com.animekit.app.data.SaweriaPremium
+                                .praAmbil(this@AnimekitApp)
+                                ?.let { com.animekit.app.ui.gambarQr(it.qr) }
+                        }
+                    }
+                }
         }
         // App Check Play Integrity: mode pantau sampai konsol
         // menegakkan; tanpa penegakan tidak memblokir apa pun.

@@ -1703,6 +1703,26 @@ private fun LembarHapusAkun(perluSandi: Boolean,
         bahaya = true)
 }
 
+@Volatile private var qrTergambar:
+    Pair<String, androidx.compose.ui.graphics.ImageBitmap>? = null
+
+/** Bitmap QR; hasil terakhir disimpan supaya tampil seketika. */
+internal fun gambarQr(isi: String): androidx.compose.ui.graphics.ImageBitmap? {
+    if (isi.isEmpty()) return null
+    qrTergambar?.let { if (it.first == isi) return it.second }
+    return runCatching {
+        val sisi = 720
+        val matriks = com.google.zxing.qrcode.QRCodeWriter()
+            .encode(isi, com.google.zxing.BarcodeFormat.QR_CODE, sisi, sisi)
+        val piksel = IntArray(sisi * sisi) {
+            if (matriks[it % sisi, it / sisi]) android.graphics.Color.BLACK
+            else android.graphics.Color.WHITE
+        }
+        android.graphics.Bitmap.createBitmap(piksel, sisi, sisi,
+            android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }.getOrNull()?.also { qrTergambar = isi to it }
+}
+
 /** Halaman Premium Saweria: pilih paket, lalu pindai QR. */
 @Composable
 private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
@@ -1723,16 +1743,26 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
     }
+    val izinBayar = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts
+            .RequestPermission()) {}
     // Status diperiksa sendiri tiap 10 detik selama QR tampil.
     LaunchedEffect(kode) {
+        if (kode.isNotEmpty()) {
+            com.animekit.app.CekBayar.mulai(ctx, kode)
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                izinBayar.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         while (kode.isNotEmpty()) {
             kotlinx.coroutines.delay(10_000)
             val hasil = com.animekit.app.data.SaweriaPremium
                 .cekStatus(ctx, kode) ?: continue
             keadaan = hasil
             if (hasil.aktif) {
+                // Kabar lewat panel notifikasi; dialog hanya bila izin mati.
+                if (!com.animekit.app.CekBayar.kabari(ctx, kode))
+                    pesan = R.string.premium_cek_aktif
                 kode = ""; qr = ""; pilihan = null
-                pesan = R.string.premium_cek_aktif
             }
         }
     }
@@ -1740,6 +1770,16 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     BackHandler(enabled = pilihan != null) { tutupQr() }
     fun pilih(paket: com.animekit.app.data.PaketPremium) {
         val konfig = konfigurasi
+        val promo = paket == com.animekit.app.data.PaketPremium.PROMO_30
+        // QR yang sudah siap tampil langsung, tanpa menunggu jaringan.
+        val siap = if (promo) com.animekit.app.data.SaweriaPremium
+            .pesananTersimpan(ctx) else null
+        if (siap != null && masuk && !sibuk && !keadaan.aktif &&
+            konfig?.aktif != false &&
+            !com.animekit.app.data.Premium.cacheAktif(ctx)) {
+            pilihan = paket; kode = siap.kode; qr = siap.qr
+            return
+        }
         when {
             !masuk -> onMasuk()
             konfig == null || sibuk || keadaan.aktif -> Unit
@@ -1748,11 +1788,9 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                 pilihan = paket
                 sibuk = true
                 lingkup.launch {
-                    val simpanan = if (paket ==
-                        com.animekit.app.data.PaketPremium.PROMO_30)
-                        com.animekit.app.data.SaweriaPremium
-                            .pesananTersimpan(ctx) else null
-                    val pesanan = simpanan ?: com.animekit.app.data
+                    val pesanan = if (promo) com.animekit.app.data
+                        .SaweriaPremium.pesananPromo(ctx)
+                    else com.animekit.app.data
                         .SaweriaPremium.buatPesanan(ctx, paket)
                     sibuk = false
                     // Pengguna bisa sudah menekan kembali.
@@ -1820,24 +1858,10 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
             Text(hargaPaket(terpilih), color = Putih,
                 fontWeight = FontWeight.Bold, fontSize = 24.sp)
             Spacer(Modifier.height(24.dp))
-            val gambarQr = remember(qr) {
-                if (qr.isEmpty()) null else runCatching {
-                    val matriks = com.google.zxing.qrcode.QRCodeWriter()
-                        .encode(qr, com.google.zxing.BarcodeFormat.QR_CODE,
-                            720, 720)
-                    val bmp = android.graphics.Bitmap.createBitmap(720, 720,
-                        android.graphics.Bitmap.Config.ARGB_8888)
-                    for (x in 0 until 720)
-                        for (y in 0 until 720)
-                            bmp.setPixel(x, y,
-                                if (matriks[x, y]) android.graphics.Color.BLACK
-                                else android.graphics.Color.WHITE)
-                    bmp.asImageBitmap()
-                }.getOrNull()
-            }
-            if (gambarQr != null) {
+            val bitmapQr = remember(qr) { gambarQr(qr) }
+            if (bitmapQr != null) {
                 androidx.compose.foundation.Image(
-                    bitmap = gambarQr,
+                    bitmap = bitmapQr,
                     contentDescription = "QR",
                     modifier = Modifier.fillMaxWidth(0.8f)
                         .aspectRatio(1f)
