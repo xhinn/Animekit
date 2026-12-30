@@ -497,10 +497,12 @@
     <string name="premium_saweria_cek">Cek Status</string>
     <string name="premium_cek_menunggu">Pembayaran belum diterima. Selesaikan pembayaran QR, lalu cek lagi</string>
     <string name="premium_cek_gagal">Gagal memeriksa status. Periksa jaringan, coba lagi</string>
-    <string name="premium_cek_aktif">Pembayaran diterima. Premium aktif 30 hari</string>
+    <string name="premium_cek_aktif">Pembayaran diterima. Premium sudah aktif</string>
     <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
     <string name="pesan_lapor">Halo Admin, saya butuh bantuan.\n\n%1$s\nEpisode: %2$d\nKendala: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Halo Admin, saya butuh bantuan.\n\nKendala: </string>
+    <string name="premium_bebas_iklan_2_bulan">Bebas iklan 2 bulan</string>
+    <string name="premium_pindai_qr">Pindai kode QR untuk membayar</string>
     <string name="pesan_discord_bantuan">Pesan tersalin, tempel di kanal #bantuan Discord</string>
     <string name="pesan_discord_laporan">Pesan tersalin, tempel di kanal #laporan Discord</string>
 </resources>

@@ -6,6 +6,15 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Anti-buffering: cadangan lebih tebal, ulang muat lebih sabar
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: buat anti buffering
+- Perubahan: buffer minimum naik (Wi-Fi 60 ke 100 dtk, seluler 50 ke 75 dtk, heap kecil 40 ke 50 dtk), maksimum tetap; segmen gagal diulang dengan jeda 0,5-1-2-4-5 dtk (sebelumnya 0,5-1-1-1-1)
+- File: pemutar/LayarPutar.kt, UjiBufferPutarTest.kt, UjiPutarTest.kt
+- Cara memeriksa: putar episode, tunggu 1 menit, matikan data 10 detik lalu nyalakan; video terus jalan
+
 ## Tombol lebar dan layar penuh di pemutar diperbesar
 - Tanggal: 2026-12-30
 - Oleh: Claude

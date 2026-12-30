@@ -254,7 +254,8 @@ internal fun ukuranEmber(ember: Int): Pair<Int, Int> = when (ember) {
  * Jeda ulang muat pemutar (pola aplikasi streaming matang):
  * 403/404/410 tidak pernah sembuh dengan mengulang URL yang sama
  * (token kedaluwarsa/header ditolak), jadi langsung fatal supaya
- * ganti calon jalan. Galat lain diulang singkat 0,5-1 detik.
+ * ganti calon jalan. Galat lain diulang dengan jeda menanjak
+ * 0,5-1-2-4-5 detik: sinyal putus beberapa detik tertutup buffer.
  * [bawaan] adalah keputusan kebijakan Media3; TIME_UNSET darinya
  * (parser dll) tetap dihormati.
  */
@@ -262,7 +263,7 @@ internal fun jedaUlangMs(kodeHttp: Int?, jumlahGalat: Int, bawaan: Long): Long =
     when {
         kodeHttp == 403 || kodeHttp == 404 || kodeHttp == 410 -> C.TIME_UNSET
         bawaan == C.TIME_UNSET -> C.TIME_UNSET
-        else -> minOf(jumlahGalat.coerceAtLeast(1) * 500L, 1_000L)
+        else -> minOf(500L shl (jumlahGalat.coerceIn(1, 5) - 1), 5_000L)
     }
 
 /**
@@ -298,9 +299,9 @@ internal fun kebijakanGalatPutar(): LoadErrorHandlingPolicy =
  */
 internal fun batasBufferMs(wifi: Boolean, heapMb: Int): Pair<Int, Int> =
     when {
-        heapMb < 256 -> 40_000 to 60_000
-        wifi -> 60_000 to 120_000
-        else -> 50_000 to 90_000
+        heapMb < 256 -> 50_000 to 60_000
+        wifi -> 100_000 to 120_000
+        else -> 75_000 to 90_000
     }
 
 /** Tamat: sisa <30 detik DAN >=90% durasi. */

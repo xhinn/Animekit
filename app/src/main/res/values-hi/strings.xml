@@ -496,10 +496,12 @@
     <string name="premium_saweria_cek">स्थिति देखें</string>
     <string name="premium_cek_menunggu">भुगतान अभी नहीं मिला। QR भुगतान पूरा करके फिर जांचें</string>
     <string name="premium_cek_gagal">स्थिति नहीं जांची जा सकी। कनेक्शन जांचकर फिर कोशिश करें</string>
-    <string name="premium_cek_aktif">भुगतान मिल गया। Premium 30 दिनों के लिए सक्रिय है</string>
+    <string name="premium_cek_aktif">भुगतान मिल गया। Premium अब सक्रिय है</string>
     <string name="premium_saweria_belum">Saweria भुगतान अभी सक्रिय नहीं</string>
     <string name="pesan_lapor">नमस्ते एडमिन, मुझे मदद चाहिए।\n\n%1$s\nएपिसोड: %2$d\nसमस्या: \n\nID: %3$d</string>
     <string name="pesan_bantuan">नमस्ते एडमिन, मुझे मदद चाहिए।\n\nसमस्या: </string>
+    <string name="premium_bebas_iklan_2_bulan">2 महीने विज्ञापन-मुक्त</string>
+    <string name="premium_pindai_qr">भुगतान के लिए QR कोड स्कैन करें</string>
     <string name="pesan_discord_bantuan">संदेश कॉपी हो गया, Discord #bantuan चैनल में चिपकाएँ</string>
     <string name="pesan_discord_laporan">संदेश कॉपी हो गया, Discord #laporan चैनल में चिपकाएँ</string>
 </resources>

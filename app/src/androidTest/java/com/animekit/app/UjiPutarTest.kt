@@ -77,7 +77,7 @@ class UjiPutarTest {
         assertTrue(jedaUlangMs(404, 1, 0) == C.TIME_UNSET)
         assertTrue(jedaUlangMs(410, 2, 1000) == C.TIME_UNSET)
         assertTrue(jedaUlangMs(500, 1, 0) == 500L)
-        assertTrue(jedaUlangMs(503, 3, 2000) == 1000L)
+        assertTrue(jedaUlangMs(503, 3, 2000) == 2000L)
         assertTrue(jedaUlangMs(null, 1, C.TIME_UNSET) == C.TIME_UNSET)
         val kebijakan = kebijakanGalatPutar()
         assertTrue(kebijakan.getMinimumLoadableRetryCount(

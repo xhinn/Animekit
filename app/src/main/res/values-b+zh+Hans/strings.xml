@@ -496,10 +496,12 @@
     <string name="premium_saweria_cek">查看状态</string>
     <string name="premium_cek_menunggu">尚未收到付款。请完成二维码付款后再检查</string>
     <string name="premium_cek_gagal">无法检查状态。请检查网络后重试</string>
-    <string name="premium_cek_aktif">付款已收到。Premium 已开通 30 天</string>
+    <string name="premium_cek_aktif">付款已收到。Premium 已开通</string>
     <string name="premium_saweria_belum">Saweria付款尚未开通</string>
     <string name="pesan_lapor">管理员您好，我需要帮助。\n\n%1$s\n集数: %2$d\n问题: \n\nID: %3$d</string>
     <string name="pesan_bantuan">管理员您好，我需要帮助。\n\n问题: </string>
+    <string name="premium_bebas_iklan_2_bulan">2个月无广告</string>
+    <string name="premium_pindai_qr">扫描二维码付款</string>
     <string name="pesan_discord_bantuan">消息已复制，请粘贴到 Discord #bantuan 频道</string>
     <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
 </resources>

@@ -1710,7 +1710,7 @@ private fun LembarHapusAkun(perluSandi: Boolean,
         bahaya = true)
 }
 
-/** Halaman Premium Saweria: checkout otomatis, bebas iklan 30 hari. */
+/** Halaman Premium Saweria: pilih paket, lalu pindai QR. */
 @Composable
 private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     val ctx = LocalContext.current
@@ -1719,38 +1719,60 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         mutableStateOf(com.animekit.app.data.KeadaanPremium()) }
     var konfigurasi by remember {
         mutableStateOf<com.animekit.app.data.KonfigurasiSaweria?>(null) }
-    val cacheAwal = remember {
-        com.animekit.app.data.SaweriaPremium.pesananTersimpan(ctx) }
-    var kode by remember { mutableStateOf(cacheAwal?.kode ?: "") }
-    var qr by remember { mutableStateOf(cacheAwal?.qr ?: "") }
+    var pilihan by remember {
+        mutableStateOf<com.animekit.app.data.PaketPremium?>(null) }
+    var kode by remember { mutableStateOf("") }
+    var qr by remember { mutableStateOf("") }
     var sibuk by remember { mutableStateOf(false) }
     var pesan by remember { mutableIntStateOf(0) }
     val masuk = remember { MasukGoogle.profil(ctx) != null }
-    // Tamu tidak menunggu data; akun masuk menunggu agar isi tidak bergeser.
-    var siap by remember { mutableStateOf(!masuk || cacheAwal != null) }
     LaunchedEffect(Unit) {
         konfigurasi = com.animekit.app.data.SaweriaPremium.konfigurasi()
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
-        siap = true
-        // QR langsung tampil tanpa ketuk tombol dulu.
-        if (masuk && konfigurasi?.aktif == true && kode.isEmpty() &&
-            !keadaan.aktif) {
-            sibuk = true
-            val pesanan = com.animekit.app.data.SaweriaPremium.buatPesanan(ctx)
-            kode = pesanan?.kode ?: ""
-            qr = pesanan?.qr ?: ""
-            sibuk = false
-        }
     }
-    // Status diperiksa sendiri tiap 10 detik selama menunggu,
-    // jadi Premium aktif tanpa harus menekan Cek Status.
-    LaunchedEffect(kode, keadaan.status) {
-        while (kode.isNotEmpty() && !keadaan.aktif) {
+    // Status diperiksa sendiri tiap 10 detik selama QR tampil.
+    LaunchedEffect(kode) {
+        while (kode.isNotEmpty()) {
             kotlinx.coroutines.delay(10_000)
             val hasil = com.animekit.app.data.SaweriaPremium
                 .cekStatus(ctx, kode) ?: continue
             keadaan = hasil
-            if (hasil.aktif) { kode = ""; qr = "" }
+            if (hasil.aktif) {
+                kode = ""; qr = ""; pilihan = null
+                pesan = R.string.premium_cek_aktif
+            }
+        }
+    }
+    fun tutupQr() { pilihan = null; kode = ""; qr = "" }
+    BackHandler(enabled = pilihan != null) { tutupQr() }
+    fun pilih(paket: com.animekit.app.data.PaketPremium) {
+        val konfig = konfigurasi
+        when {
+            !masuk -> onMasuk()
+            konfig == null || sibuk || keadaan.aktif -> Unit
+            !konfig.aktif -> pesan = R.string.premium_saweria_belum
+            else -> {
+                pilihan = paket
+                sibuk = true
+                lingkup.launch {
+                    val simpanan = if (paket ==
+                        com.animekit.app.data.PaketPremium.PROMO_30)
+                        com.animekit.app.data.SaweriaPremium
+                            .pesananTersimpan(ctx) else null
+                    val pesanan = simpanan ?: com.animekit.app.data
+                        .SaweriaPremium.buatPesanan(ctx, paket)
+                    sibuk = false
+                    // Pengguna bisa sudah menekan kembali.
+                    if (pilihan != paket) return@launch
+                    if (pesanan == null) {
+                        pilihan = null
+                        pesan = R.string.premium_gagal
+                    } else {
+                        kode = pesanan.kode
+                        qr = pesanan.qr
+                    }
+                }
+            }
         }
     }
     Column(Modifier.fillMaxSize().background(Hitam)
@@ -1758,164 +1780,99 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         .verticalScroll(rememberScrollState())
         .padding(bottom = ruangBawah())) {
         KepalaHalaman(stringResource(R.string.premium_judul))
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.premium_bebas_iklan),
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        val terpilih = pilihan
+        if (terpilih == null) Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Rp9.900", color = Putih, fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("Rp15.000", color = TintaLembut, fontSize = 16.sp,
-                    textDecoration =
-                        androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.premium_promo),
-                    color = Putih, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF2A6FB0))
-                        .padding(horizontal = 8.dp, vertical = 4.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            if (!siap) Box(Modifier.fillMaxWidth().padding(32.dp),
-                Alignment.Center) {
-                Pemuatan()
-            } else {
-                val statusTeks = when (keadaan.status) {
-                    com.animekit.app.data.StatusPremium.AKTIF ->
-                        stringResource(R.string.premium_status_aktif,
-                            java.text.DateFormat.getDateInstance(
-                                java.text.DateFormat.MEDIUM,
-                                java.util.Locale.getDefault())
-                                .format(java.util.Date(keadaan.aktifSampai)))
-                    com.animekit.app.data.StatusPremium.MENUNGGU ->
-                        stringResource(R.string.premium_status_menunggu)
-                    com.animekit.app.data.StatusPremium.DITOLAK ->
-                        stringResource(R.string.premium_status_ditolak)
-                    com.animekit.app.data.StatusPremium.TIDAK_ADA -> ""
-                }
-                if (statusTeks.isNotEmpty()) {
-                    Text(statusTeks, color = Putih, fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF1C1C1C))
-                            .padding(12.dp))
-                    Spacer(Modifier.height(12.dp))
-                }
-                // Cara bayar hanya perlu sesudah masuk.
-                if (masuk) Text(stringResource(R.string.premium_saweria_cara),
-                    color = TintaLembut, fontSize = 14.sp)
-                Spacer(Modifier.height(20.dp))
-                val konfig = konfigurasi
-                when {
-                    !masuk -> TombolPremium(stringResource(R.string.masuk), true) {
-                        onMasuk() }
-                    konfig == null -> Text(
-                        stringResource(R.string.premium_status_menunggu),
-                        color = TintaLembut, fontSize = 14.sp)
-                    !konfig.aktif -> Text(
-                        stringResource(R.string.premium_saweria_belum),
-                        color = Putih, fontSize = 14.sp)
-                    keadaan.aktif -> Spacer(Modifier.height(4.dp))
-                    kode.isEmpty() -> TombolPremium(
-                        stringResource(R.string.premium_saweria_bayar),
-                        !sibuk, sibuk) {
-                        sibuk = true
-                        lingkup.launch {
-                            val pesanan = com.animekit.app.data
-                                .SaweriaPremium.buatPesanan(ctx)
-                            kode = pesanan?.kode ?: ""
-                            qr = pesanan?.qr ?: ""
-                            sibuk = false
-                            if (kode.isEmpty())
-                                pesan = R.string.premium_gagal
+            if (keadaan.aktif) Text(
+                stringResource(R.string.premium_status_aktif,
+                    java.text.DateFormat.getDateInstance(
+                        java.text.DateFormat.MEDIUM,
+                        java.util.Locale.getDefault())
+                        .format(java.util.Date(keadaan.aktifSampai))),
+                color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 8.dp))
+            com.animekit.app.data.PaketPremium.values().forEach { paket ->
+                Column(Modifier.fillMaxWidth().clickable { pilih(paket) }
+                    .padding(vertical = 8.dp)) {
+                    Text(judulPaket(paket), color = Putih,
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(hargaPaket(paket), color = Putih,
+                            fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (paket ==
+                            com.animekit.app.data.PaketPremium.PROMO_30) {
+                            Spacer(Modifier.width(10.dp))
+                            Text("Rp15.000", color = TintaLembut,
+                                fontSize = 14.sp,
+                                textDecoration = androidx.compose.ui.text
+                                    .style.TextDecoration.LineThrough)
+                            Spacer(Modifier.width(10.dp))
+                            Text(stringResource(R.string.premium_promo),
+                                color = Putih, fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF2A6FB0))
+                                    .padding(horizontal = 8.dp,
+                                        vertical = 4.dp))
                         }
                     }
-                    else -> {
-                        if (qr.isNotEmpty()) {
-                            // QR langsung di halaman Premium.
-                            val gambarQr = remember(qr) {
-                                runCatching {
-                                    val matriks = com.google.zxing.qrcode
-                                        .QRCodeWriter().encode(qr,
-                                            com.google.zxing.BarcodeFormat
-                                                .QR_CODE, 720, 720)
-                                    val bmp = android.graphics.Bitmap
-                                        .createBitmap(720, 720,
-                                            android.graphics.Bitmap.Config
-                                                .ARGB_8888)
-                                    for (x in 0 until 720)
-                                        for (y in 0 until 720)
-                                            bmp.setPixel(x, y,
-                                                if (matriks[x, y])
-                                                    android.graphics.Color.BLACK
-                                                else android.graphics.Color.WHITE)
-                                    bmp.asImageBitmap()
-                                }.getOrNull()
-                            }
-                            if (gambarQr != null) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = gambarQr,
-                                    contentDescription = "QR",
-                                    modifier = Modifier.fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Putih)
-                                        .padding(16.dp))
-                                Spacer(Modifier.height(16.dp))
-                            }
-                        }
-                        Text(stringResource(R.string.premium_saweria_kode),
-                            color = TintaLembut, fontSize = 13.sp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(kode, color = Putih, fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF1C1C1C))
-                                .padding(16.dp),
-                            textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        if (qr.isEmpty()) TombolPremium(
-                            stringResource(R.string.premium_saweria_buka),
-                            true) {
-                            runCatching {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                                    Uri.parse(
-                                        "https://saweria.co/" + konfig.username)))
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        TombolPremium(
-                            stringResource(R.string.premium_saweria_cek),
-                            !sibuk, sibuk) {
-                            sibuk = true
-                            lingkup.launch {
-                                val mulai = System.currentTimeMillis()
-                                val hasil = com.animekit.app.data
-                                    .SaweriaPremium.cekStatus(ctx, kode)
-                                // Putaran tombol terlihat jelas.
-                                val sisa = 700 -
-                                    (System.currentTimeMillis() - mulai)
-                                if (sisa > 0)
-                                    kotlinx.coroutines.delay(sisa)
-                                sibuk = false
-                                if (hasil == null) {
-                                    pesan = R.string.premium_cek_gagal
-                                } else {
-                                    keadaan = hasil
-                                    if (hasil.aktif) {
-                                        kode = ""; qr = ""
-                                        pesan = R.string.premium_cek_aktif
-                                    } else {
-                                        pesan =
-                                            R.string.premium_cek_menunggu
-                                    }
-                                }
-                            }
-                        }
+                }
+            }
+        } else Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(32.dp))
+            Text(judulPaket(terpilih), color = Putih,
+                fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(hargaPaket(terpilih), color = Putih,
+                fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            Spacer(Modifier.height(24.dp))
+            val gambarQr = remember(qr) {
+                if (qr.isEmpty()) null else runCatching {
+                    val matriks = com.google.zxing.qrcode.QRCodeWriter()
+                        .encode(qr, com.google.zxing.BarcodeFormat.QR_CODE,
+                            720, 720)
+                    val bmp = android.graphics.Bitmap.createBitmap(720, 720,
+                        android.graphics.Bitmap.Config.ARGB_8888)
+                    for (x in 0 until 720)
+                        for (y in 0 until 720)
+                            bmp.setPixel(x, y,
+                                if (matriks[x, y]) android.graphics.Color.BLACK
+                                else android.graphics.Color.WHITE)
+                    bmp.asImageBitmap()
+                }.getOrNull()
+            }
+            if (gambarQr != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = gambarQr,
+                    contentDescription = "QR",
+                    modifier = Modifier.fillMaxWidth(0.8f)
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Putih)
+                        .padding(16.dp))
+                Spacer(Modifier.height(24.dp))
+                Text(stringResource(R.string.premium_pindai_qr),
+                    color = Putih, fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.size(24.dp), color = Putih, strokeWidth = 2.dp)
+            } else if (sibuk) {
+                Pemuatan()
+            } else if (kode.isNotEmpty()) {
+                // QR gagal dibuat: bayar lewat halaman Saweria.
+                Text(stringResource(R.string.premium_saweria_kode),
+                    color = TintaLembut, fontSize = 13.sp)
+                Text(kode, color = Putih, fontWeight = FontWeight.Bold,
+                    fontSize = 28.sp)
+                Spacer(Modifier.height(16.dp))
+                TombolPremium(stringResource(R.string.premium_saweria_buka),
+                    true) {
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://saweria.co/" +
+                                konfigurasi?.username.orEmpty())))
                     }
                 }
             }
@@ -1932,10 +1889,19 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
 }
 
 @Composable
+private fun judulPaket(paket: com.animekit.app.data.PaketPremium): String =
+    stringResource(
+        if (paket == com.animekit.app.data.PaketPremium.DUA_BULAN)
+            R.string.premium_bebas_iklan_2_bulan
+        else R.string.premium_bebas_iklan)
+
+private fun hargaPaket(paket: com.animekit.app.data.PaketPremium): String =
+    "Rp" + "%,d".format(java.util.Locale.US, paket.harga).replace(',', '.')
+
+@Composable
 private fun TombolPremium(teks: String, bisa: Boolean, sibuk: Boolean = false,
                           onKlik: () -> Unit) {
     // Gaya sama dengan tombol di layar Masuk.
     TombolMasuk(teks, if (bisa || sibuk) Kuning else Color(0xFF505050),
         if (bisa || sibuk) Hitam else TintaLembut, onKlik, aktif = bisa, sibuk = sibuk)
 }
-

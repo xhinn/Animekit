@@ -233,6 +233,13 @@ data class KonfigurasiSaweria(val aktif: Boolean, val username: String)
 
 data class PesananSaweria(val kode: String, val qr: String)
 
+/** Paket Premium. Server menentukan masa aktif dari [id]. */
+enum class PaketPremium(val id: String, val harga: Int) {
+    PROMO_30("promo30", 9900),
+    REGULER_30("reguler30", 15000),
+    DUA_BULAN("bulan2", 30000)
+}
+
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
     private const val BASIS = "https://api.animekit.my.id/api/premium"
@@ -285,7 +292,8 @@ object SaweriaPremium {
             j.optBoolean("aktif"), j.optString("username"))
     }
 
-    suspend fun buatPesanan(ctx: Context? = null): PesananSaweria? {
+    suspend fun buatPesanan(ctx: Context? = null,
+            paket: PaketPremium = PaketPremium.PROMO_30): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
         if (!pengguna.isEmailVerified) return null
         return withContext(Dispatchers.IO) {
@@ -300,21 +308,29 @@ object SaweriaPremium {
                 val isi = JSONObject()
                     .put("uid", pengguna.uid)
                     .put("email", pengguna.email ?: "")
+                    .put("paket", paket.id)
                     .toString()
                 k.outputStream.use { it.write(isi.toByteArray()) }
                 val jawab = JSONObject(
                     k.inputStream.bufferedReader().readText())
                 k.disconnect()
-                jawab.optString("kode").ifBlank { null }?.let { kode ->
+                // Selain promo, server wajib membalas nominal yang sama,
+                // supaya pembeli tidak membayar paket yang belum didukung.
+                val cocok = paket == PaketPremium.PROMO_30 ||
+                    jawab.optInt("nominal") == paket.harga
+                jawab.optString("kode").ifBlank { null }
+                    ?.takeIf { cocok }?.let { kode ->
                     // Server datacenter bisa ditolak Saweria (QR kosong):
                     // HP mengambil QR langsung, kode tetap dari server
                     // supaya webhook mengaktifkan akun yang benar.
                     val qrServer = jawab.optString("qr")
                     val qr = qrServer.ifBlank {
                         buatQrSaweria(jawab.optString("username"),
-                            kode, pengguna.email ?: "") }
+                            kode, pengguna.email ?: "", paket.harga) }
                     PesananSaweria(kode, qr).also { p ->
-                        if (p.qr.isNotEmpty()) {
+                        // Hanya QR promo yang disimpan untuk dibuka cepat.
+                        if (p.qr.isNotEmpty() &&
+                            paket == PaketPremium.PROMO_30) {
                             pesananCache = p
                             ctx?.getSharedPreferences(
                                 "premium", Context.MODE_PRIVATE)?.edit()
@@ -329,7 +345,7 @@ object SaweriaPremium {
 
     /** QRIS Saweria langsung dari HP; "" bila gagal. */
     private fun buatQrSaweria(username: String, kode: String,
-            email: String): String {
+            email: String, nominal: Int): String {
         if (username.isBlank()) return ""
         val ua = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
@@ -357,7 +373,7 @@ object SaweriaPremium {
                     .ifBlank { "Penonton" }
                 val badan = JSONObject()
                     .put("agree", true).put("notUnderage", true)
-                    .put("message", kode).put("amount", 9900)
+                    .put("message", kode).put("amount", nominal)
                     .put("payment_type", "qris").put("vote", "")
                     .put("currency", "IDR")
                     .put("customer_info", JSONObject()

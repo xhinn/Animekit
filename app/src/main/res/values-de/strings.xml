@@ -496,10 +496,12 @@
     <string name="premium_saweria_cek">Status prüfen</string>
     <string name="premium_cek_menunggu">Zahlung noch nicht erhalten. QR-Zahlung abschließen und erneut prüfen</string>
     <string name="premium_cek_gagal">Status konnte nicht geprüft werden. Verbindung prüfen und erneut versuchen</string>
-    <string name="premium_cek_aktif">Zahlung erhalten. Premium ist 30 Tage aktiv</string>
+    <string name="premium_cek_aktif">Zahlung erhalten. Premium ist jetzt aktiv</string>
     <string name="premium_saweria_belum">Saweria-Zahlung noch nicht aktiv</string>
     <string name="pesan_lapor">Hallo Admin, ich brauche Hilfe.\n\n%1$s\nFolge: %2$d\nProblem: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Hallo Admin, ich brauche Hilfe.\n\nProblem: </string>
+    <string name="premium_bebas_iklan_2_bulan">2 Monate werbefrei</string>
+    <string name="premium_pindai_qr">QR-Code zum Bezahlen scannen</string>
     <string name="pesan_discord_bantuan">Nachricht kopiert, füge sie im Discord-Kanal #bantuan ein</string>
     <string name="pesan_discord_laporan">Nachricht kopiert, füge sie im Discord-Kanal #laporan ein</string>
 </resources>

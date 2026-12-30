@@ -496,10 +496,12 @@
     <string name="premium_saweria_cek">فحص الحالة</string>
     <string name="premium_cek_menunggu">لم يتم استلام الدفع بعد. أكمل الدفع عبر QR ثم تحقق مرة أخرى</string>
     <string name="premium_cek_gagal">تعذر التحقق من الحالة. تحقق من الاتصال وحاول مرة أخرى</string>
-    <string name="premium_cek_aktif">تم استلام الدفع. Premium نشط لمدة 30 يومًا</string>
+    <string name="premium_cek_aktif">تم استلام الدفع. Premium نشط الآن</string>
     <string name="premium_saweria_belum">دفع Saweria غير نشط بعد</string>
     <string name="pesan_lapor">مرحبًا أيها المشرف، أحتاج إلى مساعدة.\n\n%1$s\nالحلقة: %2$d\nالمشكلة: \n\nID: %3$d</string>
     <string name="pesan_bantuan">مرحبًا أيها المشرف، أحتاج إلى مساعدة.\n\nالمشكلة: </string>
+    <string name="premium_bebas_iklan_2_bulan">بدون إعلانات لمدة شهرين</string>
+    <string name="premium_pindai_qr">امسح رمز QR للدفع</string>
     <string name="pesan_discord_bantuan">تم نسخ الرسالة، الصقها في قناة #bantuan على Discord</string>
     <string name="pesan_discord_laporan">تم نسخ الرسالة، الصقها في قناة #laporan على Discord</string>
 </resources>
