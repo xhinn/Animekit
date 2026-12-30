@@ -360,7 +360,6 @@
     <string name="selesai_folder_aplikasi">Done and verified %1$s, audio %2$s in the app folder: %3$s</string>
     <string name="episode_jumlah">%1$d Episodes</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp unavailable. Choose another quality. (%2$s)</string>
-    <string name="masuk_google_sibuk">Working…</string>
     <string name="masuk_google_batal">Sign-in was cancelled</string>
     <string name="masuk_google_tidak_ada">Add a Google account in phone settings</string>
     <string name="masuk_google_gagal">Sign-in failed. Try again</string>
@@ -497,6 +496,6 @@
     <string name="premium_saweria_buka">Open Saweria</string>
     <string name="premium_saweria_cek">Check Status</string>
     <string name="premium_saweria_belum">Saweria payment is not active yet</string>
-    <string name="pesan_lapor">Episode Report\n\n%1$s\nEpisode: %2$d\nProblem: \nMinute: \n\nID: %3$d | Version: %4$s</string>
-    <string name="pesan_bantuan">Hello Admin, I need help\n\nVersion: %1$s</string>
+    <string name="pesan_lapor">Hello Admin, I need help.\n\n%1$s\nEpisode: %2$d\nProblem: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">Hello Admin, I need help.\n\nProblem: </string>
 </resources>
