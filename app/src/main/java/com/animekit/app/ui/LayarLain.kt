@@ -871,7 +871,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         title = { Text(stringResource(R.string.hubungi_kami)) },
         // Hanya muncul bila tautan gagal dibuka: bisa disalin manual.
         text = { androidx.compose.foundation.text.selection.SelectionContainer {
-            Text("https://t.me/aditya_senpai") } },
+            Text(com.animekit.app.data.DiscordKanal.UNDANGAN) } },
         confirmButton = { TextButton({ tentang = false }) { Text(stringResource(R.string.tutup)) } })
     if (segera) LembarDialog(
         onDismissRequest = { segera = false },
@@ -995,11 +995,11 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 modifier = Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
             BarisAkun(stringResource(R.string.hubungi_kami)) {
-                runCatching {
-                    val pesan = ctx.getString(R.string.pesan_bantuan)
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/aditya_senpai?text=" + Uri.encode(pesan))))
-                }.onFailure { tentang = true }
+                // Chat admin di kanal #bantuan server Discord.
+                val pesan = ctx.getString(R.string.pesan_bantuan)
+                if (!com.animekit.app.data.DiscordKanal.buka(
+                        ctx, pesan, R.string.pesan_discord_bantuan))
+                    tentang = true
             }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }

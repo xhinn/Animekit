@@ -2747,19 +2747,15 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
             }
             AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) {
-                // Langsung ke Telegram pemilik, pesan sudah terisi.
+                // Ke kanal #laporan server Discord, pesan tersalin
+                // untuk ditempel (judul/episode/ID ikut).
                 val pesan = ctx.getString(com.animekit.app.R.string.pesan_lapor,
                     judul.judul, episode, judul.id)
-                runCatching {
-                    ctx.startActivity(android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://t.me/aditya_senpai?text=" +
-                            android.net.Uri.encode(pesan)))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION))
-                }.onFailure {
-                    android.widget.Toast.makeText(ctx, "t.me/aditya_senpai",
+                if (!com.animekit.app.data.DiscordKanal.buka(ctx, pesan,
+                        com.animekit.app.R.string.pesan_discord_laporan))
+                    android.widget.Toast.makeText(ctx,
+                        com.animekit.app.data.DiscordKanal.UNDANGAN,
                         android.widget.Toast.LENGTH_LONG).show()
-                }
             }
             if (!offline) AksiPutar(Icons.Outlined.FileDownload,
                 com.animekit.app.R.string.unduh) { dialogUnduh = true }

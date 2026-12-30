@@ -500,4 +500,6 @@
     <string name="premium_saweria_belum">Saweria支払いはまだ有効ではありません</string>
     <string name="pesan_lapor">管理者さん、サポートをお願いします。\n\n%1$s\nエピソード: %2$d\n問題: \n\nID: %3$d</string>
     <string name="pesan_bantuan">管理者さん、サポートをお願いします。\n\n問題: </string>
+    <string name="pesan_discord_bantuan">メッセージをコピーしました。Discordの#bantuanチャンネルに貼り付けてください</string>
+    <string name="pesan_discord_laporan">メッセージをコピーしました。Discordの#laporanチャンネルに貼り付けてください</string>
 </resources>

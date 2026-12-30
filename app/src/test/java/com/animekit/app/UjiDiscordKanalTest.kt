@@ -1,0 +1,50 @@
+package com.animekit.app
+
+import com.animekit.app.data.DiscordKanal
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Kunci regresi 30 Des 2026: Hubungi Kami chat admin di
+ * kanal #bantuan dan Laporkan episode ke kanal #laporan
+ * server Discord Animekit, bukan Telegram lagi.
+ * Jangan hapus/lemahkan uji ini tanpa perintah pengguna.
+ */
+class UjiDiscordKanalTest {
+
+    @Test
+    fun undanganDiscordTetap() {
+        assertEquals("https://discord.gg/ecyngPjEDh",
+            DiscordKanal.UNDANGAN)
+    }
+
+    @Test
+    fun kabelHubungiDanLaporkanTidakHilang() {
+        val lain = cari("ui/LayarLain.kt").readText()
+        assertTrue(lain.contains("DiscordKanal.buka"))
+        assertTrue(lain.contains("R.string.pesan_discord_bantuan"))
+        assertTrue(lain.contains("R.string.pesan_bantuan"))
+        val putar = cari("pemutar/LayarPutar.kt").readText()
+        assertTrue(putar.contains("DiscordKanal.buka"))
+        assertTrue(putar.contains("R.string.pesan_discord_laporan"))
+        assertTrue(putar.contains("R.string.pesan_lapor"))
+        // Telegram tidak boleh kembali di dua jalur ini.
+        assertFalse(lain.contains("t.me/"))
+        assertFalse(putar.contains("t.me/"))
+    }
+
+    private fun cari(relatif: String): File {
+        var dir: File? = File(System.getProperty("user.dir"))
+        while (dir != null) {
+            for (calon in listOf(
+                File(dir, "src/main/java/com/animekit/app/$relatif"),
+                File(dir, "app/src/main/java/com/animekit/app/$relatif"),
+            )) if (calon.isFile) return calon
+            dir = dir.parentFile
+        }
+        throw AssertionError("$relatif tidak ditemukan")
+    }
+}

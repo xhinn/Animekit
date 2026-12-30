@@ -501,4 +501,6 @@
     <string name="premium_saweria_belum">Saweria payment is not active yet</string>
     <string name="pesan_lapor">Hello Admin, I need help.\n\n%1$s\nEpisode: %2$d\nProblem: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Hello Admin, I need help.\n\nProblem: </string>
+    <string name="pesan_discord_bantuan">Message copied, paste it in the #bantuan Discord channel</string>
+    <string name="pesan_discord_laporan">Message copied, paste it in the #laporan Discord channel</string>
 </resources>

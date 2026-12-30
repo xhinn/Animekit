@@ -500,4 +500,6 @@
     <string name="premium_saweria_belum">Saweria付款尚未开通</string>
     <string name="pesan_lapor">管理员您好，我需要帮助。\n\n%1$s\n集数: %2$d\n问题: \n\nID: %3$d</string>
     <string name="pesan_bantuan">管理员您好，我需要帮助。\n\n问题: </string>
+    <string name="pesan_discord_bantuan">消息已复制，请粘贴到 Discord #bantuan 频道</string>
+    <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
 </resources>

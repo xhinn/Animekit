@@ -500,4 +500,6 @@
     <string name="premium_saweria_belum">Paiement Saweria pas encore actif</string>
     <string name="pesan_lapor">Bonjour Admin, j’ai besoin d’aide.\n\n%1$s\nÉpisode: %2$d\nProblème: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Bonjour Admin, j’ai besoin d’aide.\n\nProblème: </string>
+    <string name="pesan_discord_bantuan">Message copié, collez-le dans le canal #bantuan Discord</string>
+    <string name="pesan_discord_laporan">Message copié, collez-le dans le canal #laporan Discord</string>
 </resources>

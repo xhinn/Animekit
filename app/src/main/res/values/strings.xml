@@ -501,4 +501,6 @@
     <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
     <string name="pesan_lapor">Halo Admin, saya butuh bantuan.\n\n%1$s\nEpisode: %2$d\nKendala: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Halo Admin, saya butuh bantuan.\n\nKendala: </string>
+    <string name="pesan_discord_bantuan">Pesan tersalin, tempel di kanal #bantuan Discord</string>
+    <string name="pesan_discord_laporan">Pesan tersalin, tempel di kanal #laporan Discord</string>
 </resources>
