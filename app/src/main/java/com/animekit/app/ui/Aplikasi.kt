@@ -518,14 +518,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalTertutup provides tertutup) {
                 if (bukaNotif && profil != null && tab == 0) {
-                    var diPengaturan by rememberSaveable { mutableStateOf(false) }
-                    BackHandler {
-                        if (diPengaturan) diPengaturan = false else bukaNotif = false
-                    }
-                    if (diPengaturan) LayarNotifikasi { diPengaturan = false }
-                    else LayarKotakNotifikasi(daftar.orEmpty(),
-                        onKembali = { bukaNotif = false },
-                        onPengaturan = { diPengaturan = true },
+                    BackHandler { bukaNotif = false }
+                    LayarKotakNotifikasi(daftar.orEmpty(),
                         onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                 }
                 else Scaffold(containerColor = Hitam,
