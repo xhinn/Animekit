@@ -6,7 +6,7 @@ service cloud.firestore {
     function masuk() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider
-             in ['google.com', 'password']
+             in ['google.com', 'password', 'facebook.com']
         && request.auth.token.email_verified == true;
     }
     // Saklar blokir admin: dokumen blokir/{uid} di konsol.
