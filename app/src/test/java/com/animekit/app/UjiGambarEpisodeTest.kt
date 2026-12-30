@@ -8,9 +8,8 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Daftar episode bawah seragam semua judul: thumbnail
- *  asli saja, URL berulang/banner/poster seri dibuang,
- *  sisanya ubin nomor (gambar kosong). */
+/** Daftar episode: poster seri sama seragam semua judul,
+ *  ubin nomor tidak pernah tampil. */
 class UjiGambarEpisodeTest {
 
     @Test
@@ -41,11 +40,15 @@ class UjiGambarEpisodeTest {
     }
 
     @Test
-    fun tanpaThumbnailGambarKosongUbinNomor() {
+    fun ubinSelaluPosterSeriSeragam() {
         val j = Judul(id = 1, judul = "Apa Pun",
             poster = "p", banner = "b",
+            gambarEpisode = mapOf(1 to "https://x/ep1.jpg"),
             episode = 500, subEpisode = (1..500).toList())
-        assertEquals("", j.gambarEpisodeAsli(1))
-        assertEquals("", j.gambarEpisodeAsli(500))
+        // Ada/tidak ada thumbnail, semua episode poster sama.
+        assertEquals("p", j.gambarUbinEpisode())
+        val tanpaPoster = j.copy(poster = "",
+            posterCadangan = "pc")
+        assertEquals("pc", tanpaPoster.gambarUbinEpisode())
     }
 }
