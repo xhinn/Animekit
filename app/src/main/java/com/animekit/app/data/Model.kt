@@ -141,10 +141,12 @@ data class Judul(
         episodeTersedia = if (info.episodeTersedia >= 0)
             info.episodeTersedia else episodeTersedia,
     )
-    /** Thumbnail episode asli saja; kosong berarti ubin
-     *  nomor seragam, bukan banner/poster seri. */
     fun gambarEpisodeAsli(ep: Int): String =
         gambarEpisode[ep]?.trim().orEmpty()
+    /** Ubin daftar episode semua judul: poster seri yang
+     *  sama seragam, bukan thumbnail/ubin nomor/banner. */
+    fun gambarUbinEpisode(): String =
+        poster.ifBlank { posterCadangan }.ifBlank { banner }
     val episodePertama: Int get() = episodeTampil.minOrNull() ?: 1
     fun episodeSesudah(ep: Int): Int? = episodeTampil.filter { it > ep }.minOrNull()
     fun episodeSebelum(ep: Int): Int? = episodeTampil.filter { it < ep }.maxOrNull()
