@@ -156,10 +156,9 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 TombolMasuk(stringResource(R.string.lanjut),
                     Kuning, Hitam, onBerhasil)
             } else TombolMasuk(stringResource(when {
-                sibuk -> R.string.masuk_google_sibuk
                 daftar -> R.string.daftar_akun
                 else -> R.string.masuk
-            }), Kuning, Hitam, { jalankan() }, aktif = !sibuk)
+            }), Kuning, Hitam, { jalankan() }, sibuk = sibuk)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(
                 if (daftar) R.string.sudah_punya_akun
