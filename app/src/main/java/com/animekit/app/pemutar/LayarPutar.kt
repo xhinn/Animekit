@@ -4,7 +4,6 @@ import com.animekit.app.ui.LembarDialog
 import androidx.activity.compose.BackHandler
 import com.animekit.app.data.AniList
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
-import com.animekit.app.data.PanelDebugWaktu // DEBUG-WAKTU
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
@@ -2411,13 +2410,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             ketukan++
                         })
                 })
-            // DEBUG-WAKTU: panel deteksi, ketuk untuk sembunyi.
             if (!pip) {
-            PanelDebugWaktu(Modifier.align(Alignment.TopStart)
-                .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)
-                // Teks DEBUG sejajar judul (dikurangi padding panel).
-                .offset(x = (-8).dp)
-                .padding(start = uk.pad, top = 54.dp))
             if (cincin && sibuk)
                 CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp),
                     color = Putih, strokeWidth = 2.dp)
@@ -2590,10 +2583,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         com.animekit.app.R.string.lewati_intro
                         else com.animekit.app.R.string.lewati_outro),
                         Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = bawahLewati)
-                        .clip(CircleShape)
-                        .border(1.dp, Putih, CircleShape)
+                        .padding(end = 16.dp, bottom = bawahLewati - 8.dp)
+                        // Area sentuh lebih tinggi daripada pil yang terlihat.
                         .clickable { player.seekTo(r.last) }
+                        .padding(vertical = 8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x66000000))
+                        .border(1.dp, Color(0xB3FFFFFF), CircleShape)
                         .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
                         color = Putih, fontSize = uk.teksLewati)
                 }
@@ -3119,8 +3115,8 @@ private val UkPotret = UkPutar(
     kotakSeek10 = 48.dp, ikonSeek10 = 32.dp,
     tinggiJeda = 30.dp, jarakTengah = 48.dp, thumb = 12.dp,
     ikonMenu = 16.dp, teksMenu = 11.sp, padMenuV = 6.dp, jarakMenu = 8.dp,
-    gradBawah = 100.dp, lewatiBawah = 74.dp, teksLewati = 12.sp,
-    padLewatiH = 12.dp, padLewatiV = 6.dp,
+    gradBawah = 100.dp, lewatiBawah = 74.dp, teksLewati = 10.sp,
+    padLewatiH = 10.dp, padLewatiV = 3.dp,
     ikonGalat = 36.dp, teksGalat = 15.sp, teksGalatKecil = 13.sp,
 )
 
@@ -3135,8 +3131,8 @@ private val UkLanskap = UkPutar(
     kotakSeek10 = 60.dp, ikonSeek10 = 40.dp,
     tinggiJeda = 42.7.dp, jarakTengah = 82.dp, thumb = 14.dp,
     ikonMenu = 18.dp, teksMenu = 12.sp, padMenuV = 6.dp, jarakMenu = 24.dp,
-    gradBawah = 160.dp, lewatiBawah = 96.dp, teksLewati = 14.sp,
-    padLewatiH = 12.dp, padLewatiV = 6.dp,
+    gradBawah = 160.dp, lewatiBawah = 96.dp, teksLewati = 12.sp,
+    padLewatiH = 10.dp, padLewatiV = 4.dp,
     ikonGalat = 48.dp, teksGalat = 18.sp, teksGalatKecil = 16.sp,
 )
 
@@ -3258,7 +3254,7 @@ private fun KontrolPutar(
             // Satu garis tepi: glif 24 dp di kotak 48 dp menjorok 12 dp.
             val tepiIkon = uk.pad - (uk.kotakIkon - uk.ikonAtas) / 2
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth()
-                .padding(start = tepi, end = tepiIkon, top = uk.padAtas, bottom = uk.padAtas),
+                .padding(start = tepi, end = tepiIkon + 6.dp, top = uk.padAtas, bottom = uk.padAtas),
                 verticalAlignment = Alignment.CenterVertically) {
                 // Potret dan layar penuh sama: judul seri, lalu nomor episode.
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -3272,11 +3268,11 @@ private fun KontrolPutar(
                 // Daftar episode hanya di lanskap.
                 // Cast TV: cermin layar bawaan HP.
                 val ctxCast = androidx.compose.ui.platform.LocalContext.current
-                IkonDatar(Icons.Filled.Cast, uk.kotakIkon, uk.ikonAtas) {
+                IkonDatar(Icons.Filled.Cast, 36.dp, 20.dp) {
                     bukaCastTv(ctxCast)
                 }
-                if (layarPenuh) IkonDatar(Icons.Filled.VideoLibrary, uk.kotakIkon, uk.ikonAtas) { onDaftarEpisode() }
-                IkonDatar(Icons.Filled.Lock, uk.kotakIkon, uk.ikonAtas) { onKunci() }
+                if (layarPenuh) IkonDatar(Icons.Filled.VideoLibrary, 36.dp, 20.dp) { onDaftarEpisode() }
+                IkonDatar(Icons.Filled.Lock, 36.dp, 20.dp) { onKunci() }
             }
             if (tengah) Row(Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
@@ -3305,7 +3301,9 @@ private fun KontrolPutar(
                     MenuBawahPutar(Icons.Rounded.IkonBerikut, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), uk) { onBerikut() }
                 }
                 Row(Modifier.fillMaxWidth()
-                    .padding(start = uk.pad - uk.thumb / 2, end = tepiIkon),
+                    // Kotak ikon di baris ini 36 dp (rapat); +6 dp menjaga
+                    // posisi glif paling kanan.
+                    .padding(start = uk.pad - uk.thumb / 2, end = tepiIkon + 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
@@ -3339,7 +3337,7 @@ private fun KontrolPutar(
                         })
                     // Sisa waktu, mengikuti posisi jari saat digeser.
                     Text(if (durasi > 0) waktu(durasi - (pecah * durasi).toLong()) else "--:--",
-                        Modifier.padding(start = 12.dp, end = 4.dp), color = Putih,
+                        Modifier.padding(start = 8.dp, end = 2.dp), color = Putih,
                         fontSize = uk.teks, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     // Pelebaran layar di pojok kanan bawah,
                     // sebelah layar penuh; ikon berubah tiap
@@ -3348,9 +3346,9 @@ private fun KontrolPutar(
                         ModeLayarVideo.PAS -> Icons.Filled.FitScreen
                         ModeLayarVideo.PENUHI -> Icons.Filled.Crop
                         ModeLayarVideo.REGANG -> Icons.Filled.OpenInFull
-                    }, uk.kotakIkon, uk.ikonAtas) { onModeLayar() }
+                    }, 36.dp, 20.dp) { onModeLayar() }
                     IkonDatar(if (layarPenuh) Icons.Rounded.IkonKecil else Icons.Rounded.IkonPenuh,
-                        uk.kotakIkon, uk.ikonAtas) { onLayarPenuh() }
+                        36.dp, 20.dp) { onLayarPenuh() }
                 }
             }
         }
