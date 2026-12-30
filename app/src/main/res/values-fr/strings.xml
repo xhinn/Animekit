@@ -359,7 +359,6 @@
     <string name="selesai_folder_aplikasi">Terminé et vérifié %1$s, audio %2$s dans le dossier de l’app : %3$s</string>
     <string name="episode_jumlah">%1$d épisodes</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp indisponible. Choisissez une autre qualité. (%2$s)</string>
-    <string name="masuk_google_sibuk">Traitement…</string>
     <string name="masuk_google_batal">Connexion annulée</string>
     <string name="masuk_google_tidak_ada">Ajoutez un compte Google dans les réglages</string>
     <string name="masuk_google_gagal">Échec de la connexion. Réessayez</string>
@@ -496,6 +495,6 @@
     <string name="premium_saweria_buka">Ouvrir Saweria</string>
     <string name="premium_saweria_cek">Vérifier le statut</string>
     <string name="premium_saweria_belum">Paiement Saweria pas encore actif</string>
-    <string name="pesan_lapor">Signalement d’épisode\n\n%1$s\nÉpisode: %2$d\nProblème: \nMinute: \n\nID: %3$d | Version: %4$s</string>
-    <string name="pesan_bantuan">Bonjour Admin, j’ai besoin d’aide\n\nVersion: %1$s</string>
+    <string name="pesan_lapor">Bonjour Admin, j’ai besoin d’aide.\n\n%1$s\nÉpisode: %2$d\nProblème: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">Bonjour Admin, j’ai besoin d’aide.\n\nProblème: </string>
 </resources>
