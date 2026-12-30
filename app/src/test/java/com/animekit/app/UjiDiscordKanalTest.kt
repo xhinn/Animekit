@@ -56,7 +56,7 @@ class UjiDiscordKanalTest {
         // Nama/foto Discord wajib disimpan lokal per uid supaya
         // Akun tidak tampil kosong sesudah masuk.
         val akun = cari("data/AkunGoogle.kt").readText()
-        assertTrue(akun.contains("simpanDiscord(ctx, hasil)"))
+        assertTrue(akun.contains("simpanDiscord(ctx, profilDiscord)"))
         assertTrue(akun.contains("gabungDiscord(ctx, profilDari"))
         assertFalse(akun.contains("api.animekit.my.id/api/discord/mulai"))
         // Discord tidak boleh kena label email belum terverifikasi.
