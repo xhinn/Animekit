@@ -2577,13 +2577,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         else if (layarPenuh && judul.episodeSesudah(episode) != null) 120.dp
                         else if (layarPenuh) uk.lewatiBawah
                         // Potret: di bawah tombol tengah, di atas garis waktu.
-                        else 40.dp,
+                        else 52.dp,
                         tween(220), label = "lewati")
                     Text(ctx.getString(if (label == "intro")
                         com.animekit.app.R.string.lewati_intro
                         else com.animekit.app.R.string.lewati_outro),
                         Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = bawahLewati - 8.dp)
+                        .then(if (layarPenuh) Modifier.displayCutoutPadding()
+                            else Modifier)
+                        // Tepi kanan sejajar dengan ikon layar penuh.
+                        .padding(end = if (layarPenuh) 32.dp else 24.dp,
+                            bottom = bawahLewati - 8.dp)
                         // Area sentuh lebih tinggi daripada pil yang terlihat.
                         .clickable { player.seekTo(r.last) }
                         .padding(vertical = 8.dp)
@@ -2591,7 +2595,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         .background(Color(0x66000000))
                         .border(1.dp, Color(0xB3FFFFFF), CircleShape)
                         .padding(horizontal = uk.padLewatiH, vertical = uk.padLewatiV),
-                        color = Putih, fontSize = uk.teksLewati)
+                        color = Putih, fontSize = uk.teksLewati,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
             // Terkunci pola REA: hanya tombol Buka kunci yang tersisa,
@@ -3301,9 +3306,9 @@ private fun KontrolPutar(
                     MenuBawahPutar(Icons.Rounded.IkonBerikut, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), uk) { onBerikut() }
                 }
                 Row(Modifier.fillMaxWidth()
-                    // Kotak ikon di baris ini 36 dp (rapat); +6 dp menjaga
-                    // posisi glif paling kanan.
-                    .padding(start = uk.pad - uk.thumb / 2, end = tepiIkon + 6.dp),
+                    // Kotak ikon di baris ini 48 dp; +4 dp menjaga glif
+                    // paling kanan tetap di dekat posisi lama.
+                    .padding(start = uk.pad - uk.thumb / 2, end = tepiIkon + 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     val pecahPosisi =
                         if (durasi > 0) (posisi.toFloat() / durasi).coerceIn(0f, 1f) else 0f
@@ -3346,9 +3351,9 @@ private fun KontrolPutar(
                         ModeLayarVideo.PAS -> Icons.Filled.FitScreen
                         ModeLayarVideo.PENUHI -> Icons.Filled.Crop
                         ModeLayarVideo.REGANG -> Icons.Filled.OpenInFull
-                    }, 36.dp, 20.dp) { onModeLayar() }
+                    }, 48.dp, 28.dp) { onModeLayar() }
                     IkonDatar(if (layarPenuh) Icons.Rounded.IkonKecil else Icons.Rounded.IkonPenuh,
-                        36.dp, 20.dp) { onLayarPenuh() }
+                        48.dp, 28.dp) { onLayarPenuh() }
                 }
             }
         }
