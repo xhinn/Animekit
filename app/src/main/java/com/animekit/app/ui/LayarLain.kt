@@ -1691,7 +1691,8 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
             val statusTeks = when (keadaan.status) {
                 com.animekit.app.data.StatusPremium.AKTIF ->
                     stringResource(R.string.premium_status_aktif,
-                        java.text.SimpleDateFormat("dd MMM yyyy",
+                        java.text.DateFormat.getDateInstance(
+                            java.text.DateFormat.MEDIUM,
                             java.util.Locale.getDefault())
                             .format(java.util.Date(keadaan.aktifSampai)))
                 com.animekit.app.data.StatusPremium.MENUNGGU ->
