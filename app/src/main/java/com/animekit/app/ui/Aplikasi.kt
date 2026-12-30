@@ -330,7 +330,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     // sumber 3 video pertama (gambar saja di jaringan hemat).
     LaunchedEffect(daftarTampil.isNotEmpty()) {
         if (daftarTampil.isEmpty()) return@LaunchedEffect
-        val awal = withContext(Dispatchers.Default) { susunCuplikan(daftarTampil) }
+        val awal = withContext(Dispatchers.Default) { susunCuplikan(ctx, daftarTampil) }
         if (intipTersimpan.isEmpty()) intipTersimpan = awal
         awal.take(3).forEach { j ->
             val url = gambarUnggulan(j.banner.ifBlank { j.poster })
@@ -980,11 +980,43 @@ private var barisTersimpan: Pair<List<Pair<Int, Int>>, List<Int>> =
 private var dataTersimpan: DataBeranda? = null
 private var intipTersimpan: List<Judul> = emptyList()
 
-private fun susunCuplikan(daftarMentah: List<Judul>): List<Judul> {
+// Acakan tetap selama aplikasi terbuka (posisi tidak loncat),
+// berganti saat aplikasi dibuka lagi.
+private val benihCuplikan = System.nanoTime()
+// Judul yang sudah dilihat pada pembukaan sebelumnya. Dibaca sekali
+// per proses supaya urutan tidak berubah selagi dipakai.
+private var dilihatLama: Set<Int>? = null
+
+private fun simpananCuplikan(ctx: Context) =
+    ctx.getSharedPreferences("cuplikan", Context.MODE_PRIVATE)
+
+private fun bacaDilihat(ctx: Context): List<Int> =
+    simpananCuplikan(ctx).getString("dilihat", "").orEmpty()
+        .split(",").mapNotNull { it.toIntOrNull() }
+
+private fun tandaiDilihat(ctx: Context, id: Int) {
+    val baru = (bacaDilihat(ctx) - id + id).takeLast(200)
+    simpananCuplikan(ctx).edit()
+        .putString("dilihat", baru.joinToString(",")).apply()
+}
+
+private fun susunCuplikan(ctx: Context, daftarMentah: List<Judul>): List<Judul> {
+    val dilihat = dilihatLama
+        ?: bacaDilihat(ctx).toSet().also { dilihatLama = it }
     val daftar = daftarMentah.filter { !it.sembunyi && it.bisaDitonton }
-    return (daftar.filter { "tren" in it.baris } +
-        daftar.filter { "donghua" in it.baris } +
-        daftar.filter { "populer" in it.baris } + daftar)
+    // Belum dilihat di depan, masing-masing bagian diacak.
+    // Kunci acak per id: katalog yang tersinkron di tengah sesi
+    // tidak mengacak ulang judul yang sudah ada.
+    fun acak(isi: List<Judul>) = isi
+        .sortedBy { kotlin.random.Random(benihCuplikan xor it.id.toLong()).nextLong() }
+        .sortedBy { it.id in dilihat }
+    val kelompok = listOf("tren", "donghua", "populer")
+        .map { baris -> acak(daftar.filter { baris in it.baris }) }
+    // Selang-seling Tren, Donghua, Populer.
+    val campur = (0 until (kelompok.maxOfOrNull { it.size } ?: 0))
+        .flatMap { i -> kelompok.mapNotNull { it.getOrNull(i) } }
+        .sortedBy { it.id in dilihat }
+    return (campur + acak(daftar))
         .tanpaKartuSama().distinctBy { it.id }.take(24)
 }
 
@@ -1475,7 +1507,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     var isi by remember { mutableStateOf(intipTersimpan) }
     LaunchedEffect(daftarMentah) {
         isi = withContext(Dispatchers.Default) {
-            susunCuplikan(daftarMentah)
+            susunCuplikan(ctx, daftarMentah)
         }
         intipTersimpan = isi
     }
@@ -1492,7 +1524,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     val status = rememberPagerState(pageCount = { isiTampil.size })
     // Jendela pra-ambil 7 pola REA: sebelum, aktif, 5 sesudah;
     // poster+banner masuk cache sebelum digeser.
-    LaunchedEffect(status.currentPage) {
+    LaunchedEffect(status.currentPage, isi) {
         val i = status.currentPage
         // Data 7 judul pola REA: i-1/i/i+1 halaman terpasang,
         // i+2..i+5 datanya disiapkan duluan (calon+sub masuk
@@ -1564,7 +1596,15 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
                 cadangan = j.poster)
             // Video kotak 100% lebar, tepat di tengah tegak.
             Box(Modifier.align(Alignment.Center).fillMaxWidth()) {
-                VideoIntip(j, aktif, siap) { onPutar(j, episodeLanjut(ctx, j)) }
+                // Episode berganti = video, sumber, dan sub dibuat ulang.
+                val epCuplikan = remember(j.id, Simpanan.versiProgres) {
+                    episodeLanjut(ctx, j) }
+                key(j.id, epCuplikan) {
+                    VideoIntip(j, aktif, siap) { onPutar(j, epCuplikan) }
+                }
+                LaunchedEffect(aktif, j.id) {
+                    if (aktif) { delay(2_000); tandaiDilihat(ctx, j.id) }
+                }
             }
             // Judul 20 tebal rata tengah, margin 24, wadah min 60,
             // dasar judul 16 di atas tepi atas video:
@@ -1717,7 +1757,8 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         else it
     }
 
-    var cues by remember(j.id, bahasaCuplikan) { mutableStateOf<List<CueSub>>(emptyList()) }
+    // Sumber video berganti = sub dicari ulang.
+    var cues by remember(j.id, bahasaCuplikan, calon?.url) { mutableStateOf<List<CueSub>>(emptyList()) }
     var mulaiKlip by remember(j.id) { mutableStateOf(90_000L) }
     var posisi by remember(j.id) { mutableStateOf(0L) }
     var bingkai by remember(j.id) { mutableStateOf(false) }
@@ -2127,7 +2168,9 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
         val c = calon
         // Sub hanya tampil bila videonya sudah tampil.
         if (bingkai && c != null && c.bersih && !c.subMenempel) {
-            Subtitel.cuePada(cues, posisi - c.geserSubMs)?.let { cue ->
+            // Geseran hanya untuk sub Indonesia, sama seperti pemutar.
+            Subtitel.cuePada(cues, posisi -
+                    if (bahasaCuplikan == "id") c.geserSubMs else 0L)?.let { cue ->
                 // Subtitle REA: huruf 14, jarak bawah 16.
                 Text(cue.teks.replace("\n", " "), color = Putih,
                     fontSize = 14.sp, lineHeight = 21.sp, maxLines = 2,
