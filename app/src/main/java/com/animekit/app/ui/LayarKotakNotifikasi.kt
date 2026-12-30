@@ -52,13 +52,7 @@ internal fun LayarKotakNotifikasi(
 
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.notifikasi))
-        if (tampil.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(32.dp),
-                Arrangement.Center, Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.NotificationsNone, null, tint = Redup,
-                    modifier = Modifier.size(32.dp))
-            }
-        } else LazyColumn(Modifier.fillMaxSize()) {
+        if (tampil.isNotEmpty()) LazyColumn(Modifier.fillMaxSize()) {
             items(tampil, key = { "${it.first.id}-${it.first.episode}" }) { (n, j) ->
                 Row(Modifier.fillMaxWidth().clickable {
                     KotakNotif.tandaiDibaca(ctx, n.id, n.episode)
