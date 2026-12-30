@@ -491,7 +491,7 @@
     <string name="premium_aktifkan">Activate 30 days</string>
     <string name="premium_tolak">Reject</string>
     <string name="premium_tidak_ada_permintaan">No waiting requests</string>
-    <string name="premium_saweria_cara">Pay Rp9,900 on Saweria, write the order code in the donation message, Premium activates automatically for 30 days</string>
+    <string name="premium_saweria_cara">Scan the Rp9,900 QR with DANA, GoPay, or bank, Premium activates automatically for 30 days</string>
     <string name="premium_saweria_bayar">Pay via Saweria</string>
     <string name="premium_saweria_kode">Order code, write it in the Saweria donation message</string>
     <string name="premium_saweria_buka">Open Saweria</string>

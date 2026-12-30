@@ -51,6 +51,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
@@ -1690,6 +1691,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
     var konfigurasi by remember {
         mutableStateOf<com.animekit.app.data.KonfigurasiSaweria?>(null) }
     var kode by remember { mutableStateOf("") }
+    var qr by remember { mutableStateOf("") }
     var sibuk by remember { mutableStateOf(false) }
     var pesan by remember { mutableIntStateOf(0) }
     val masuk = remember { MasukGoogle.profil(ctx) != null }
@@ -1762,14 +1764,49 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                     !sibuk) {
                     sibuk = true
                     lingkup.launch {
-                        kode = com.animekit.app.data.SaweriaPremium
-                            .buatPesanan() ?: ""
+                        val pesanan = com.animekit.app.data
+                            .SaweriaPremium.buatPesanan()
+                        kode = pesanan?.kode ?: ""
+                        qr = pesanan?.qr ?: ""
                         sibuk = false
                         if (kode.isEmpty())
                             pesan = R.string.premium_gagal
                     }
                 }
                 else -> {
+                    if (qr.isNotEmpty()) {
+                        // QR langsung di halaman Premium.
+                        val gambarQr = remember(qr) {
+                            runCatching {
+                                val matriks = com.google.zxing.qrcode
+                                    .QRCodeWriter().encode(qr,
+                                        com.google.zxing.BarcodeFormat
+                                            .QR_CODE, 720, 720)
+                                val bmp = android.graphics.Bitmap
+                                    .createBitmap(720, 720,
+                                        android.graphics.Bitmap.Config
+                                            .ARGB_8888)
+                                for (x in 0 until 720)
+                                    for (y in 0 until 720)
+                                        bmp.setPixel(x, y,
+                                            if (matriks[x, y])
+                                                android.graphics.Color.BLACK
+                                            else android.graphics.Color.WHITE)
+                                bmp.asImageBitmap()
+                            }.getOrNull()
+                        }
+                        if (gambarQr != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = gambarQr,
+                                contentDescription = "QR",
+                                modifier = Modifier.fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Putih)
+                                    .padding(16.dp))
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
                     Text(stringResource(R.string.premium_saweria_kode),
                         color = TintaLembut, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
@@ -1781,7 +1818,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                             .padding(16.dp),
                         textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    TombolPremium(
+                    if (qr.isEmpty()) TombolPremium(
                         stringResource(R.string.premium_saweria_buka),
                         true) {
                         runCatching {

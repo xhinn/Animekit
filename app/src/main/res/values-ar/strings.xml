@@ -490,7 +490,7 @@
     <string name="premium_aktifkan">تفعيل 30 يومًا</string>
     <string name="premium_tolak">رفض</string>
     <string name="premium_tidak_ada_permintaan">لا طلبات قيد الانتظار</string>
-    <string name="premium_saweria_cara">ادفع Rp9.900 في Saweria واكتب رمز الطلب في الرسالة، يتفعل Premium تلقائيًا 30 يومًا</string>
+    <string name="premium_saweria_cara">امسح QR بقيمة Rp9.900 عبر DANA أو GoPay أو البنك، يتفعل Premium تلقائيًا 30 يومًا</string>
     <string name="premium_saweria_bayar">الدفع عبر Saweria</string>
     <string name="premium_saweria_kode">رمز الطلب، اكتبه في رسالة Saweria</string>
     <string name="premium_saweria_buka">فتح Saweria</string>

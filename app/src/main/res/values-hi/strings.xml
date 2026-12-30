@@ -490,7 +490,7 @@
     <string name="premium_aktifkan">30 दिन सक्रिय करें</string>
     <string name="premium_tolak">अस्वीकार</string>
     <string name="premium_tidak_ada_permintaan">कोई प्रतीक्षारत अनुरोध नहीं</string>
-    <string name="premium_saweria_cara">Saweria पर Rp9.900 दें, संदेश में ऑर्डर कोड लिखें, Premium 30 दिन स्वतः सक्रिय</string>
+    <string name="premium_saweria_cara">DANA, GoPay या बैंक से Rp9.900 QR स्कैन करें, Premium 30 दिन स्वतः सक्रिय</string>
     <string name="premium_saweria_bayar">Saweria से भुगतान</string>
     <string name="premium_saweria_kode">ऑर्डर कोड, Saweria संदेश में लिखें</string>
     <string name="premium_saweria_buka">Saweria खोलें</string>

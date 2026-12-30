@@ -231,6 +231,8 @@ object Premium {
 
 data class KonfigurasiSaweria(val aktif: Boolean, val username: String)
 
+data class PesananSaweria(val kode: String, val qr: String)
+
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
     private const val BASIS = "https://api.animekit.my.id/api/premium"
@@ -255,7 +257,7 @@ object SaweriaPremium {
             j.optBoolean("aktif"), j.optString("username"))
     }
 
-    suspend fun buatPesanan(): String? {
+    suspend fun buatPesanan(): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
         if (!pengguna.isEmailVerified) return null
         return withContext(Dispatchers.IO) {
@@ -275,7 +277,8 @@ object SaweriaPremium {
                 val jawab = JSONObject(
                     k.inputStream.bufferedReader().readText())
                 k.disconnect()
-                jawab.optString("kode").ifBlank { null }
+                jawab.optString("kode").ifBlank { null }?.let {
+                    PesananSaweria(it, jawab.optString("qr")) }
             }.getOrNull()
         }
     }
