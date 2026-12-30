@@ -303,13 +303,25 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             goDiminta = true
             val g = Katalog.gambarCadangan(idJudul)
             if (g != null) {
-                kandidatGo = if (jenisBanner)
+                kandidatGo = (if (jenisBanner)
                     listOf(g.bannerCadangan, g.posterCadangan, g.banner, g.poster)
                 else
-                    listOf(g.posterCadangan, g.bannerCadangan, g.poster, g.banner)
-                        .filter { it.isNotBlank() }
+                    listOf(g.posterCadangan, g.bannerCadangan, g.poster, g.banner))
+                    .filter { it.isNotBlank() }
             }
         }
+    }
+    // Semua alamat gagal (mis. internet putus): coba ulang dari awal
+    // sesudah 5, 15, lalu 30 detik, kemudian berhenti (hemat kuota).
+    var percobaan by remember(rantaiKatalog, idJudul) { mutableStateOf(0) }
+    var habis by remember(rantaiKatalog, idJudul) { mutableStateOf(false) }
+    LaunchedEffect(habis) {
+        if (!habis || percobaan >= 3) return@LaunchedEffect
+        kotlinx.coroutines.delay(longArrayOf(5_000, 15_000, 30_000)[percobaan])
+        percobaan++
+        tahap = 0
+        goDiminta = false
+        habis = false
     }
     val aktif = rantai.getOrNull(tahap) ?: rantai.lastOrNull() ?: ""
     val permintaan = remember(aktif, gambarVersi, lebarPx, tinggiPx) {
@@ -342,9 +354,12 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             }
     }
     val dasar = buram ?: ColorPainter(warnaDasar)
+    // key: percobaan baru memuat ulang walau alamatnya sama.
+    androidx.compose.runtime.key(percobaan) {
     AsyncImage(permintaan, deskripsi, modifier, placeholder = dasar, error = dasar,
         fallback = dasar, contentScale = contentScale,
         onSuccess = { hasil ->
+            habis = false
             // Ukuran asli gambar: hero/detail memakainya untuk
             // menolak banner ultra-lebar yang pasti buram di-crop.
             val gambar = hasil.result.image
@@ -355,8 +370,12 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             // Maju satu tahap rantai; tahap terakhir gagal =
             // placeholder warna katalog tetap tampil.
             if (tahap < rantai.size - 1) tahap++
-            else if (idJudul > 0 && !goDiminta) tahap = rantai.size
+            else {
+                if (idJudul > 0 && !goDiminta) tahap = rantai.size
+                if (rantai.isNotEmpty()) habis = true
+            }
         })
+    }
 }
 
 val POLA_MUSIM = listOf(
