@@ -68,6 +68,21 @@ fun vonisPremium(
 fun bolehPremium(uid: String, emailTerverifikasi: Boolean): Boolean =
     emailTerverifikasi || uid.startsWith("discord-")
 
+/**
+ * Email untuk pesanan QR. Login Discord bisa tanpa email di sesi
+ * Firebase; Saweria menolak QR dengan email kosong/tidak sah,
+ * jadi diganti email sah Animekit. Email asli tetap dipakai
+ * bila bentuknya sah.
+ */
+fun emailQrPremium(email: String?): String {
+    val bersih = email?.trim().orEmpty()
+    val sah = bersih.count { it == '@' } == 1 &&
+        bersih.substringBefore('@').isNotBlank() &&
+        bersih.substringAfter('@').contains('.') &&
+        bersih.none { it.isWhitespace() }
+    return if (sah) bersih else "noreply@animekit.my.id"
+}
+
 object Premium {
     const val HARGA = 15_000
     const val HARGA_PROMO = 9_900
@@ -305,6 +320,10 @@ object SaweriaPremium {
             paket: PaketPremium = PaketPremium.PROMO_30): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
         if (!bolehPremium(pengguna.uid, pengguna.isEmailVerified)) return null
+        val email = emailQrPremium(pengguna.email)
+        // Cadangan username bila balasan pesanan tidak membawanya.
+        val usernameCadangan = runCatching { konfigurasi().username }
+            .getOrDefault("")
         return withContext(Dispatchers.IO) {
             runCatching {
                 val k = URL("$BASIS/pesanan").openConnection()
@@ -316,7 +335,7 @@ object SaweriaPremium {
                 k.setRequestProperty("Content-Type", "application/json")
                 val isi = JSONObject()
                     .put("uid", pengguna.uid)
-                    .put("email", pengguna.email ?: "")
+                    .put("email", email)
                     .put("paket", paket.id)
                     .toString()
                 k.outputStream.use { it.write(isi.toByteArray()) }
@@ -333,9 +352,20 @@ object SaweriaPremium {
                     // HP mengambil QR langsung, kode tetap dari server
                     // supaya webhook mengaktifkan akun yang benar.
                     val qrServer = jawab.optString("qr")
+                    val usernameJawab = jawab.optString("username")
                     val qr = qrServer.ifBlank {
-                        buatQrSaweria(jawab.optString("username"),
-                            kode, pengguna.email ?: "", paket.harga) }
+                        buatQrSaweria(
+                            usernameJawab.ifBlank { usernameCadangan },
+                            kode, email, paket.harga)
+                    }.ifBlank {
+                        // Coba ulang sekali dengan username konfigurasi
+                        // bila username balasan pesanan yang bermasalah.
+                        if (usernameCadangan.isNotBlank() &&
+                            usernameCadangan != usernameJawab)
+                            buatQrSaweria(usernameCadangan, kode,
+                                email, paket.harga)
+                        else ""
+                    }
                     PesananSaweria(kode, qr).also { p ->
                         // Hanya QR promo yang disimpan untuk dibuka cepat.
                         if (p.qr.isNotEmpty() &&
@@ -387,7 +417,8 @@ object SaweriaPremium {
                     .put("currency", "IDR")
                     .put("customer_info", JSONObject()
                         .put("first_name", nama)
-                        .put("email", email).put("phone", ""))
+                        .put("email", emailQrPremium(email))
+                        .put("phone", ""))
                     .toString()
                 val k = URL("https://backend.saweria.co/donations/" + id)
                     .openConnection() as HttpURLConnection

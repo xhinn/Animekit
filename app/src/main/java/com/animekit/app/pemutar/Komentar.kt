@@ -95,11 +95,6 @@ private fun FotoProfilKomentar() {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
-    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
-        contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.Person, null, tint = TintaLembut, modifier = Modifier.size(24.dp))
-        val foto = profil?.avatar.orEmpty()
-        if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
-            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-    }
+    // Avatar bawaan bila tanpa foto; foto akun asli tetap tampil.
+    com.animekit.app.ui.AvatarSaya(40, profil?.avatar.orEmpty())
 }

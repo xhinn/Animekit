@@ -1,7 +1,9 @@
 package com.animekit.app
 
 import com.animekit.app.data.StatusPremium
+import com.animekit.app.data.PaketPremium
 import com.animekit.app.data.bolehPremium
+import com.animekit.app.data.emailQrPremium
 import com.animekit.app.data.vonisPremium
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +32,22 @@ class UjiPremiumTest {
         assertTrue(bolehPremium("discord-123", false))
         assertTrue(bolehPremium("uid-biasa", true))
         assertFalse(bolehPremium("uid-biasa", false))
+    }
+
+    @Test fun emailKosongDiscordDigantiEmailSahUntukQr() {
+        // Login Discord bisa tanpa email: QR tidak boleh ditolak
+        // Saweria hanya karena email kosong/tidak sah.
+        assertEquals("noreply@animekit.my.id", emailQrPremium(null))
+        assertEquals("noreply@animekit.my.id", emailQrPremium(""))
+        assertEquals("noreply@animekit.my.id", emailQrPremium("bukan-email"))
+        assertEquals("penonton@contoh.id",
+            emailQrPremium(" penonton@contoh.id "))
+    }
+
+    @Test fun nominalTigaPaketTetap() {
+        assertEquals(9900, PaketPremium.PROMO_30.harga)
+        assertEquals(15000, PaketPremium.REGULER_30.harga)
+        assertEquals(30000, PaketPremium.DUA_BULAN.harga)
     }
 
     @Test fun kedaluwarsaKembaliGratis() {

@@ -20,6 +20,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
@@ -886,19 +887,24 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     if (halaman == "premium") {
         LayarPremium(onKembali = { halaman = "" },
             onMasuk = { halaman = "masuk" }); return }
+    if (halaman == "tampilan") {
+        LayarTampilan({ halaman = "" }) { halaman = "premium" }; return }
     LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
+            // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
+            var premiumAktif by remember { mutableStateOf(
+                com.animekit.app.data.Premium.cacheAktif(ctx)) }
+            LaunchedEffect(profil?.email) {
+                premiumAktif = com.animekit.app.data.SaweriaPremium
+                    .muat(ctx).aktif }
             val akun = profil
             if (akun == null) {
                 Row(Modifier.fillMaxWidth().clickable { halaman = "masuk" }
                     .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                            modifier = Modifier.size(32.dp))
-                    }
+                    Image(painterResource(R.drawable.avatar_bawaan), null,
+                        Modifier.size(52.dp).clip(CircleShape))
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.masuk), color = Putih,
                         fontWeight = FontWeight.Bold,
@@ -909,17 +915,11 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF505050)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Person, null, tint = TintaLembut,
-                            modifier = Modifier.size(32.dp))
-                        if (akun.avatar.isNotBlank()) AsyncImage(
-                            model = akun.avatar,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize(),
-                        )
-                    }
+                    // Bingkai premium mengelilingi foto akun asli;
+                    // tanpa foto memakai avatar bawaan.
+                    AvatarBingkai(
+                        if (premiumAktif) bingkaiTerpilih(ctx) else -1,
+                        akun.avatar)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -930,11 +930,9 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             fontSize = 18.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (akun.email.isNotBlank()) Text(
-                            akun.email, color = TintaLembut,
-                            fontSize = 13.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (tampilkanEmail(ctx) && akun.email.isNotBlank()) Text(
+                            akun.email, color = TintaLembut, fontSize = 13.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // Keluar di kanan atas; tetap lewat dialog konfirmasi.
                     Text(stringResource(R.string.keluar_akun), color = Color(0xFFFF6B6B),
@@ -946,12 +944,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 }
             }
             Spacer(Modifier.height(16.dp))
-            // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
-            var premiumAktif by remember { mutableStateOf(
-                com.animekit.app.data.Premium.cacheAktif(ctx)) }
-            LaunchedEffect(profil?.email) {
-                premiumAktif = com.animekit.app.data.SaweriaPremium
-                    .muat(ctx).aktif }
             KartuLangganan(vip = premiumAktif) { halaman = "premium" }
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
@@ -959,6 +951,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             Spacer(Modifier.height(8.dp))
         }
         item {
+            BarisAkun("Tampilan") { halaman = "tampilan" }
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
             BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
             val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
@@ -1867,6 +1860,9 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                 Text(kode, color = Putih, fontWeight = FontWeight.Bold,
                     fontSize = 28.sp)
                 Spacer(Modifier.height(16.dp))
+                TombolPremium(stringResource(R.string.coba_lagi), true) {
+                    pilih(terpilih) }
+                Spacer(Modifier.height(12.dp))
                 TombolPremium(stringResource(R.string.premium_saweria_buka),
                     true) {
                     runCatching {
