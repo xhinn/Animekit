@@ -17,8 +17,12 @@ class UjiDiscordKanalTest {
 
     @Test
     fun undanganDiscordTetap() {
-        assertEquals("https://discord.gg/ecyngPjEDh",
-            DiscordKanal.UNDANGAN)
+        // Tautan per kanal: bantuan dan laporan beda,
+        // jangan kembali ke satu tautan server.
+        assertEquals("https://discord.gg/kncPeHSb2b",
+            DiscordKanal.UNDANGAN_BANTUAN)
+        assertEquals("https://discord.gg/xEw3yR94qx",
+            DiscordKanal.UNDANGAN_LAPORAN)
     }
 
     @Test
@@ -27,10 +31,12 @@ class UjiDiscordKanalTest {
         assertTrue(lain.contains("DiscordKanal.buka"))
         assertTrue(lain.contains("R.string.pesan_discord_bantuan"))
         assertTrue(lain.contains("R.string.pesan_bantuan"))
+        assertTrue(lain.contains("UNDANGAN_BANTUAN"))
         val putar = cari("pemutar/LayarPutar.kt").readText()
         assertTrue(putar.contains("DiscordKanal.buka"))
         assertTrue(putar.contains("R.string.pesan_discord_laporan"))
         assertTrue(putar.contains("R.string.pesan_lapor"))
+        assertTrue(putar.contains("UNDANGAN_LAPORAN"))
         // Telegram tidak boleh kembali di dua jalur ini.
         assertFalse(lain.contains("t.me/"))
         assertFalse(putar.contains("t.me/"))
@@ -48,3 +54,4 @@ class UjiDiscordKanalTest {
         throw AssertionError("$relatif tidak ditemukan")
     }
 }
+
