@@ -430,6 +430,21 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         return
     }
     DialogLaporan()
+    // Selain pemutar, semua halaman tegak. Diminta ulang tiap pemutar
+    // ditutup dan tiap kembali ke aplikasi.
+    val pemilikLayar = ctx as? androidx.activity.ComponentActivity
+    DisposableEffect(pemilikLayar, putar == null) {
+        fun tegakkan() {
+            if (putar == null) pemilikLayar?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        val pengamat = androidx.lifecycle.LifecycleEventObserver { _, peristiwa ->
+            if (peristiwa == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tegakkan()
+        }
+        tegakkan()
+        pemilikLayar?.lifecycle?.addObserver(pengamat)
+        onDispose { pemilikLayar?.lifecycle?.removeObserver(pengamat) }
+    }
     val daftar = katalog
     // Ikon notifikasi Beranda hanya untuk yang sudah masuk; sesi
     // diamati supaya masuk/keluar langsung terasa.

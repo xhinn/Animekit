@@ -957,6 +957,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 }
             }
             Spacer(Modifier.height(16.dp))
+            // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
             var premiumAktif by remember { mutableStateOf(
                 com.animekit.app.data.Premium.cacheAktif(ctx)) }
             LaunchedEffect(profil?.email) {
@@ -965,7 +966,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             KartuLangganan(vip = premiumAktif) { halaman = "premium" }
             if (!premiumAktif) {
                 Spacer(Modifier.height(12.dp))
-                // Slot iklan akun Gratis; Premium bebas iklan.
                 Column(Modifier.fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(8.dp))

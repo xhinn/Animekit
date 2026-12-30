@@ -224,24 +224,26 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     }
 }
 
-/** Poster episode seragam di seluruh aplikasi, semua
- *  judul dan semua daftar episode: poster seri yang sama
- *  untuk tiap episode. Banner atas tetap beda dan tidak
- *  dipakai di sini; cuplikan per episode dan ubin nomor
- *  tidak dipakai, jadi gagal muat tidak mencampur gambar. */
+/** Ubin episode seragam di seluruh aplikasi, semua judul
+ *  dan semua daftar episode: thumbnail cuplikan asli bila
+ *  ada, selain itu nomor episode besar di latar sama.
+ *  Banner/poster seri tidak pernah dipakai di sini, jadi
+ *  gagal muat tidak mencampur banner dan poster. */
 @Composable
 fun UbinEpisode(judul: Judul, episode: Int,
                 modifier: Modifier = Modifier,
                 ukuranNomor: Int = 22) {
-    Box(modifier.background(KremGelap)) {
-        Gambar(judul.posterEpisode(), judul.judul,
-            Modifier.matchParentSize(),
-            contentScale = ContentScale.Crop,
-            cadangan = judul.posterCadangan,
-            idJudul = judul.id, gambarVersi = judul.gambarVersi,
-            warnaPlaceholder = judul.warna,
-            placeholderBuram = judul.placeholder,
-            tanpaBanner = true)
+    Box(modifier.background(KremGelap),
+        contentAlignment = Alignment.Center) {
+        val gambar = judul.gambarEpisodeAsli(episode)
+        if (gambar.isNotBlank()) {
+            Gambar(gambar, judul.judul, Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop)
+        } else {
+            Text(episode.toString(), color = Putih,
+                fontWeight = FontWeight.Bold,
+                fontSize = ukuranNomor.sp)
+        }
     }
 }
 
@@ -277,9 +279,6 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            // placeholder warna di bawah yang tampil.
            placeholderBuram: String = "",
            jenisBanner: Boolean = false,
-           // Daftar episode: poster seri saja, banner tidak
-           // boleh masuk rantai cadangan saat poster gagal.
-           tanpaBanner: Boolean = false,
            // Ukuran decode tepat kartu bila pemanggil tahu
            // ukurannya; 0 = Coil mengikuti ukuran layout.
            lebarPx: Int = 0, tinggiPx: Int = 0) {
@@ -309,16 +308,11 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
             goDiminta = true
             val g = Katalog.gambarCadangan(idJudul)
             if (g != null) {
-                kandidatGo = when {
-                    tanpaBanner ->
-                        listOf(g.posterCadangan, g.poster)
-                    jenisBanner ->
-                        listOf(g.bannerCadangan, g.posterCadangan,
-                            g.banner, g.poster)
-                    else ->
-                        listOf(g.posterCadangan, g.bannerCadangan,
-                            g.poster, g.banner)
-                }.filter { it.isNotBlank() }
+                kandidatGo = if (jenisBanner)
+                    listOf(g.bannerCadangan, g.posterCadangan, g.banner, g.poster)
+                else
+                    listOf(g.posterCadangan, g.bannerCadangan, g.poster, g.banner)
+                        .filter { it.isNotBlank() }
             }
         }
     }

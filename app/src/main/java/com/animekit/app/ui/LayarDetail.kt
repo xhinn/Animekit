@@ -119,11 +119,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         com.animekit.app.data.Katalog.detailJudul(judul.id)
             ?.let { terapkan(it) }
     }
-    // Daftar episode memakai poster seri yang sama;
-    // banner atas tetap beda. Tanpa ambil cuplikan.
-    val judulEfektif = remember(judul, infoTayang) {
-        infoTayang?.let {
-            judul.terapkanInfoTayang(it) } ?: judul }
+    // Thumbnail cuplikan asli diambil malas per judul;
+    // sebelum/saat gagal, ubin nomor seragam tampil.
+    var thumbnailEp by remember(judul.id) {
+        mutableStateOf<Map<Int, String>>(emptyMap()) }
+    LaunchedEffect(judul.id) {
+        if (judul.gambarEpisode.isEmpty())
+            thumbnailEp = com.animekit.app.data.AniList
+                .thumbnailEpisode(judul.id)
+    }
+    val judulEfektif = remember(judul, infoTayang, thumbnailEp) {
+        val dasar = infoTayang?.let {
+            judul.terapkanInfoTayang(it) } ?: judul
+        if (thumbnailEp.isEmpty() ||
+            dasar.gambarEpisode.isNotEmpty()) dasar
+        else dasar.copy(gambarEpisode = thumbnailEp) }
     // Pra-ambil calon + segmen pertama selagi penonton membaca
     // detail, hanya bila ada episode terbukti bisa ditonton.
     LaunchedEffect(judul.id, judul.bisaDitonton) {
@@ -555,9 +565,10 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
                 // Daftar episode bawah seragam semua judul:
-                // poster seri yang sama tiap episode.
-                // Banner atas tetap beda, cuplikan dan
-                // ubin nomor tidak dipakai di sini.
+                // thumbnail asli bila ada, selain itu ubin
+                // nomor episode. Banner atas tetap beda;
+                // banner/poster seri tidak dipakai di sini,
+                // jadi gagal muat tidak mencampur gambar.
                 Box(Modifier.width(120.dp).height(68.dp)
                     .clip(RoundedCornerShape(12.dp))) {
                     UbinEpisode(judul, ep, Modifier.matchParentSize())
