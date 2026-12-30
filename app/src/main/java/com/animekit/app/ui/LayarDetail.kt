@@ -566,11 +566,8 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 .let { if (terbalik) it.reversed() else it }).forEach { ep ->
             Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
                 verticalAlignment = Alignment.CenterVertically) {
-                // Daftar episode bawah seragam semua judul:
-                // thumbnail asli bila ada, selain itu ubin
-                // nomor episode. Banner atas tetap beda;
-                // banner/poster seri tidak dipakai di sini,
-                // jadi gagal muat tidak mencampur gambar.
+                // Daftar episode bawah: poster seri sama
+                // seragam semua judul. Banner atas tetap HD.
                 Box(Modifier.width(120.dp).height(68.dp)
                     .clip(RoundedCornerShape(12.dp))) {
                     UbinEpisode(judul, ep, Modifier.matchParentSize())
