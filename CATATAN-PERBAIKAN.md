@@ -6,6 +6,15 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Saringan Cari macet dan label musim kembar (nomor disesuaikan saat digabung)
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: periksa bug lalu perbaiki
+- Perubahan: urutan "Baru diperbarui" tanpa data (mis. offline) tidak lagi membuat genre/pencarian macet; label musim selalu unik sehingga pilihan tidak membuka judul yang salah
+- File: ui/LayarLain.kt, ui/LayarDetail.kt
+- Cara memeriksa: hapus data aplikasi atau pakai HP tanpa daftar tersimpan, matikan jalur ke sumber episode, pilih Baru diperbarui, lalu ganti genre
+
 ## Perbaikan bug Beranda (nomor disesuaikan saat digabung)
 - Tanggal: 2026-12-30
 - Oleh: Claude
@@ -41,6 +50,8 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 - Perubahan: pilihan Urutkan tidak lagi dialog tengah, sekarang meluncur dari bawah (ModalBottomSheet); bisa ditutup dengan geser ke bawah, ketuk luar, atau Batal; tampilan mengikuti contoh pengguna (tanpa judul dan pegangan, centang di kiri, garis, Batal berikon X, latar belakang lebih gelap)
 - File: ui/Komponen.kt, ui/LayarLain.kt
 - Sengaja tidak diubah: dialog lain (LembarDialog)
+- Koreksi 2026-12-30 (menggantikan uraian tampilan di atas): yang benar TANPA garis dan TANPA tombol Batal; centang di kanan seperti kode sekarang. Tutup dengan geser ke bawah atau ketuk luar
+- Jangan dibalik: jangan menambahkan garis atau Batal
 
 ## Perbaikan bug unduhan, notifikasi, sinopsis (nomor disesuaikan saat digabung)
 - Tanggal: 2026-12-29

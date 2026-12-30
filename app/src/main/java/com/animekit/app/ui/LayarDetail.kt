@@ -467,6 +467,8 @@ private fun PilihMusim(judul: Judul, semua: List<Judul>, onPindah: (Judul) -> Un
         if (bagian != null && bagian > 1) teks += " Part $bagian"
         // Label harus unik karena dipakai memilih di lembar.
         if (teks in label.values) teks += " (${m.tahun.takeIf { it > 0 } ?: m.id})"
+        // Tahun juga bisa sama: id menjamin label benar-benar unik.
+        if (teks in label.values) teks += " #${m.id}"
         label[m.id] = teks
     }
     var buka by remember { mutableStateOf(false) }

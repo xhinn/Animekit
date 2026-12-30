@@ -408,8 +408,8 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 }
 
 
-/** Lembar bawah pilihan (Urutan): meluncur dari bawah, pilihan
- *  aktif diberi centang di kiri, lalu garis dan Batal. */
+/** Lembar bawah pilihan (Urutan, musim): meluncur dari bawah,
+ *  pilihan aktif diberi centang di kanan, tanpa garis dan Batal. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LembarPilihan(pilihan: List<String>, terpilih: String,

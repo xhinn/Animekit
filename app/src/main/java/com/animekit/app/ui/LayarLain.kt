@@ -261,8 +261,12 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
             val baru = if (simpanan?.first == kunci) simpanan.second
             else {
                 // Urutan "diperbarui" belum tiba: tahan hasil lama.
+                // Hanya bila bagian lain kunci sama: saringan/pencarian
+                // yang berubah tetap dihitung walau id tidak pernah tiba.
                 if (urut == "diperbarui" && idDiperbarui.isEmpty() &&
-                    simpanan != null && simpanan.first[2] == urut) return@LaunchedEffect
+                    simpanan != null &&
+                    simpanan.first.filterIndexed { i, _ -> i != 3 } ==
+                        kunci.filterIndexed { i, _ -> i != 3 }) return@LaunchedEffect
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     val daftar = daftarMentah.filter { !it.sembunyi }
                     val terurut = when (urut) {
