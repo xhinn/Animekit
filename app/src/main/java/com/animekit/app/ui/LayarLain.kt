@@ -1542,7 +1542,7 @@ private fun BarisSaklarAkun(teks: String, nilai: Boolean,
 @Composable
 internal fun LayarNotifikasi(onKembali: () -> Unit) {
     val ctx = LocalContext.current
-    var notif by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notif", false)) }
+    var notif by remember { mutableStateOf(Simpanan.pengaturan(ctx, "notif", true)) }
     fun atur(nilai: Boolean) {
         notif = nilai; Simpanan.ubahPengaturan(ctx, "notif", nilai)
         // Pengingat tetap dicek walau "Episode baru" mati.

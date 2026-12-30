@@ -455,6 +455,30 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         return
     }
     DialogLaporan()
+    // Notifikasi bawaan aktif: izin diminta sekali tepat saat
+    // Beranda tampil (sesudah sambutan), bukan di layar lain.
+    val izinNotifBeranda = androidx.activity.compose
+        .rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts
+                .RequestPermission()) { diberikan ->
+            if (diberikan) com.animekit.app.CekEpisode.atur(ctx, true)
+        }
+    LaunchedEffect(tab, putar, detail) {
+        if (tab == 0 && putar == null && detail == null &&
+            Simpanan.pengaturan(ctx, "notif", true)) {
+            com.animekit.app.CekEpisode.atur(ctx, true)
+            val diizinkan = ctx.getSystemService(
+                android.app.NotificationManager::class.java)
+                .areNotificationsEnabled()
+            val sudah = Simpanan.pengaturan(ctx, "izin_notif_diminta", false)
+            if (com.animekit.app.perluMintaIzinNotif(
+                    android.os.Build.VERSION.SDK_INT, diizinkan, sudah, true)) {
+                Simpanan.ubahPengaturan(ctx, "izin_notif_diminta", true)
+                izinNotifBeranda.launch(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
     // Selain pemutar, semua halaman tegak. Diminta ulang tiap pemutar
     // ditutup dan tiap kembali ke aplikasi.
     val pemilikLayar = ctx as? androidx.activity.ComponentActivity

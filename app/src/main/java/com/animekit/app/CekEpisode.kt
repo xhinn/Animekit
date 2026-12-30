@@ -13,6 +13,11 @@ import com.animekit.app.data.Simpanan
 import com.animekit.app.data.perluKabariEpisode
 import java.util.concurrent.TimeUnit
 
+/** Izin notifikasi diminta sekali, tepat saat Beranda tampil. */
+fun perluMintaIzinNotif(sdk: Int, diizinkan: Boolean,
+        sudahDiminta: Boolean, diBeranda: Boolean): Boolean =
+    sdk >= 33 && !diizinkan && !sudahDiminta && diBeranda
+
 /** Cek berkala: episode bersub Indonesia baru untuk judul di Daftar Saya. */
 class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result {
@@ -24,7 +29,7 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
         val favorit = Simpanan.favorit(ctx)
         val pengingat = Simpanan.pengingat(ctx)
         val nm = NotificationManagerCompat.from(ctx)
-        val episodeAktif = Simpanan.pengaturan(ctx, "notif", false)
+        val episodeAktif = Simpanan.pengaturan(ctx, "notif", true)
         nm.createNotificationChannel(
             NotificationChannel("episode", ctx.getString(R.string.kanal_episode_baru), NotificationManager.IMPORTANCE_DEFAULT))
         katalog.filter { !it.sembunyi && (it.id in favorit || it.id in pengingat) }
