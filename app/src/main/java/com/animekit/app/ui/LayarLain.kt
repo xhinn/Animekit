@@ -1557,6 +1557,19 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
         // Pengingat tetap dicek walau "Episode baru" mati.
         CekEpisode.atur(ctx, nilai || Simpanan.pengingat(ctx).isNotEmpty())
     }
+    // Izin HP dibaca ulang tiap kembali ke layar: saklar tidak boleh
+    // tampak menyala bila notifikasi diblokir sistem.
+    fun cekIzin() = ctx.getSystemService(
+        android.app.NotificationManager::class.java).areNotificationsEnabled()
+    var diizinkan by remember { mutableStateOf(cekIzin()) }
+    val pemilik = ctx as LifecycleOwner
+    DisposableEffect(pemilik) {
+        val pengamat = LifecycleEventObserver { _, peristiwa ->
+            if (peristiwa == Lifecycle.Event.ON_RESUME) diizinkan = cekIzin()
+        }
+        pemilik.lifecycle.addObserver(pengamat)
+        onDispose { pemilik.lifecycle.removeObserver(pengamat) }
+    }
     fun bukaPengaturan() {
         runCatching {
             ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -1565,15 +1578,22 @@ internal fun LayarNotifikasi(onKembali: () -> Unit) {
     }
     // Izin ditolak (termasuk permanen): arahkan ke pengaturan sistem.
     val izin = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { atur(it); if (!it) bukaPengaturan() }
+        ActivityResultContracts.RequestPermission()) {
+            atur(it); diizinkan = cekIzin()
+            if (!diizinkan) bukaPengaturan()
+        }
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
         KepalaHalaman(stringResource(R.string.pengaturan_notifikasi))
         Column {
             Spacer(Modifier.height(8.dp))
-            BarisNotif(stringResource(R.string.notif_episode), notif) {
+            BarisNotif(stringResource(R.string.notif_episode),
+                notif && diizinkan) {
                 if (it && Build.VERSION.SDK_INT >= 33)
                     izin.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else atur(it)
+                else {
+                    atur(it)
+                    if (it && !cekIzin()) bukaPengaturan()
+                }
             }
         }
     }
