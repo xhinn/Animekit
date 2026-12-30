@@ -571,8 +571,6 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 Box(Modifier.width(120.dp).height(68.dp)
                     .clip(RoundedCornerShape(12.dp))) {
                     UbinEpisode(judul, ep, Modifier.matchParentSize())
-                    if (ep == aktif) Lencana(stringResource(R.string.terakhir),
-                        Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
