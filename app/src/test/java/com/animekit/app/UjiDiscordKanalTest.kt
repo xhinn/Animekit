@@ -19,11 +19,12 @@ class UjiDiscordKanalTest {
 
     @Test
     fun undanganDiscordTetap() {
-        // Tautan per kanal: bantuan dan laporan beda,
+        // Tautan langsung per kanal (bukan undang, anggota lama
+        // diarahkan ke kanal terakhir): bantuan dan laporan beda,
         // jangan kembali ke satu tautan server.
-        assertEquals("https://discord.gg/kncPeHSb2b",
+        assertEquals("https://discord.com/channels/1587774122870575233/1587774149588422818",
             DiscordKanal.UNDANGAN_BANTUAN)
-        assertEquals("https://discord.gg/xEw3yR94qx",
+        assertEquals("https://discord.com/channels/1587774122870575233/1587774175874125886",
             DiscordKanal.UNDANGAN_LAPORAN)
     }
 
@@ -79,5 +80,6 @@ class UjiDiscordKanalTest {
         throw AssertionError("$relatif tidak ditemukan")
     }
 }
+
 
 
