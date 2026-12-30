@@ -19,14 +19,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.FacebookAuthProvider
 import com.animekit.app.R
-import androidx.activity.result.ActivityResultRegistryOwner
-import com.facebook.CallbackManager
-import com.facebook.FacebookCallback
-import com.facebook.FacebookException
-import com.facebook.login.LoginManager
-import com.facebook.login.LoginResult
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -128,8 +121,8 @@ object MasukGoogle {
         )
         return dasar.copy(
             emailTerverifikasi = u.isEmailVerified,
-            penyedia = u.providerData.map { it.providerId }
-                .firstOrNull { it == "password" || it == "google.com" || it == "facebook.com" }
+            penyedia = if (u.uid.startsWith("discord-")) "discord" else u.providerData.map { it.providerId }
+                .firstOrNull { it == "password" || it == "google.com" }
                 ?: u.providerData.firstOrNull()?.providerId.orEmpty(),
         )
     }
@@ -285,62 +278,72 @@ object MasukGoogle {
     suspend fun gantiAkun(ctx: Context): ProfilAkun =
         tukarToken(ctx, ambilKredensialCadangan(ctx))
 
-    /** Token Facebook native resmi; alur Activity Result SDK. */
-    private suspend fun tokenFacebook(ctx: Context): String =
-        suspendCancellableCoroutine { lanjut ->
-            val kegiatan = aktivitas(ctx)
-            val pemilik = kegiatan as? ActivityResultRegistryOwner
-                ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
-            val manajerCallback = CallbackManager.Factory.create()
-            val manajer = LoginManager.getInstance()
-            manajer.registerCallback(
-                manajerCallback,
-                object : FacebookCallback<LoginResult> {
-                    override fun onSuccess(hasil: LoginResult) {
-                        manajer.unregisterCallback(manajerCallback)
-                        val token = hasil.accessToken?.token.orEmpty()
-                        if (token.isBlank()) {
-                            if (lanjut.isActive) lanjut.resumeWithException(
-                                MasukGoogleException(GalatMasukGoogle.UMUM))
-                        } else if (lanjut.isActive) {
-                            lanjut.resume(token)
-                        }
-                    }
+    // Penunggu hasil Discord: deep link animekit://discord dari api utama.
+    @Volatile private var penungguDiscord: ((android.net.Uri?) -> Unit)? = null
+    @Volatile private var negaraDiscord: String = ""
 
-                    override fun onCancel() {
-                        manajer.unregisterCallback(manajerCallback)
-                        if (lanjut.isActive) lanjut.resumeWithException(
-                            MasukGoogleException(GalatMasukGoogle.BATAL))
-                    }
+    /** Dipanggil MainActivity saat deep link Discord kembali. */
+    fun terimaDiscord(uri: android.net.Uri?) {
+        if (uri == null || uri.scheme != "animekit" || uri.host != "discord") return
+        val penunggu = penungguDiscord ?: return
+        penungguDiscord = null
+        penunggu(uri)
+    }
 
-                    override fun onError(sebab: FacebookException) {
-                        manajer.unregisterCallback(manajerCallback)
-                        if (lanjut.isActive) lanjut.resumeWithException(
-                            MasukGoogleException(
-                                galatMasukDariNamaKelas(sebab.javaClass.name),
-                                sebab,
-                            ))
-                    }
-                },
-            )
-            lanjut.invokeOnCancellation {
-                manajer.unregisterCallback(manajerCallback)
+    /** Masuk Discord: ketuk -> Lanjutkan di Discord -> kembali masuk. */
+    suspend fun masukDiscord(ctx: Context): ProfilAkun {
+        val negara = nonce()
+        negaraDiscord = negara
+        val uri = suspendCancellableCoroutine<android.net.Uri> { lanjut ->
+            penungguDiscord = { hasil ->
+                if (hasil == null) {
+                    if (lanjut.isActive) lanjut.resumeWithException(
+                        MasukGoogleException(GalatMasukGoogle.BATAL))
+                } else if (lanjut.isActive) lanjut.resume(hasil)
             }
-            manajer.logIn(
-                pemilik,
-                manajerCallback,
-                listOf("email", "public_profile"),
-            )
+            lanjut.invokeOnCancellation { penungguDiscord = null }
+            val mulai = android.net.Uri.parse(
+                "https://api.animekit.my.id/api/discord/mulai")
+                .buildUpon().appendQueryParameter("state", negara).build()
+            try {
+                aktivitas(ctx).startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, mulai))
+            } catch (e: Exception) {
+                penungguDiscord = null
+                if (lanjut.isActive) lanjut.resumeWithException(
+                    MasukGoogleException(GalatMasukGoogle.UMUM, e))
+            }
         }
-
-    /** Masuk Facebook native, token ditukar menjadi sesi Firebase. */
-    suspend fun masukFacebook(ctx: Context): ProfilAkun {
+        if (uri.getQueryParameter("state") != negara) {
+            throw MasukGoogleException(GalatMasukGoogle.UMUM)
+        }
+        val token = uri.getQueryParameter("token").orEmpty()
+        if (token.isBlank()) throw MasukGoogleException(GalatMasukGoogle.UMUM)
         val auth = auth(ctx)
-        val hasil = auth.signInWithCredential(
-            FacebookAuthProvider.getCredential(tokenFacebook(ctx)),
-        ).tungguHasil()
-        return profilDari(hasil.user ?: auth.currentUser)
+        val hasil = auth.signInWithCustomToken(token).tungguHasil()
+        val pengguna = hasil.user ?: auth.currentUser
             ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
+        val nama = uri.getQueryParameter("nama").orEmpty()
+        val avatar = uri.getQueryParameter("avatar").orEmpty()
+        if (nama.isNotBlank() || avatar.isNotBlank()) {
+            runCatching {
+                pengguna.updateProfile(
+                    com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                        .setDisplayName(nama.ifBlank { pengguna.displayName })
+                        .setPhotoUri(avatar.takeIf { it.isNotBlank() }
+                            ?.let { android.net.Uri.parse(it) }
+                            ?: pengguna.photoUrl)
+                        .build()).tungguHasil()
+            }
+        }
+        val dasar = profilDari(pengguna)
+            ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
+        return dasar.copy(
+            nama = dasar.nama.ifBlank { nama },
+            email = dasar.email.ifBlank { uri.getQueryParameter("email").orEmpty() },
+            avatar = dasar.avatar.ifBlank { avatar },
+            penyedia = "discord",
+        )
     }
 
     /**
@@ -363,9 +366,7 @@ object MasukGoogle {
                 GoogleAuthProvider.getCredential(
                     ambilKredensialCadangan(ctx).idToken, null))
                 .tungguHasil()
-            "facebook.com" in penyedia -> pengguna.reauthenticate(
-                FacebookAuthProvider.getCredential(tokenFacebook(ctx)))
-                .tungguHasil()
+            pengguna.uid.startsWith("discord-") -> masukDiscord(ctx)
         }
         // Kiriman tertunda dibatalkan supaya dokumen tidak dibuat lagi.
         SinkronAkun.batal()
@@ -398,7 +399,6 @@ object MasukGoogle {
     }
 
     suspend fun keluar(ctx: Context) {
-        runCatching { LoginManager.getInstance().logOut() }
         runCatching { auth(ctx).signOut() }
         runCatching {
             CredentialManager.create(ctx)

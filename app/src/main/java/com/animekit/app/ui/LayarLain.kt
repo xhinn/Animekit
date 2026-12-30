@@ -717,7 +717,7 @@ private fun KartuPustaka(j: Judul, nilai: Int? = null, onKlik: () -> Unit) {
 @Composable
 private fun aksiMasukGoogle(
     pilihAkun: Boolean = false,
-    facebook: Boolean = false,
+    discord: Boolean = false,
     onBerhasil: (ProfilAkun) -> Unit,
 ): Pair<Boolean, () -> Unit> {
     val ctx = LocalContext.current
@@ -726,7 +726,7 @@ private fun aksiMasukGoogle(
     var galatRes by remember { mutableStateOf(0) }
     if (galatRes != 0) LembarDialog(
         onDismissRequest = { galatRes = 0 },
-        title = { Text(stringResource(if (facebook) R.string.lanjut_facebook else R.string.lanjut_google)) },
+        title = { Text(stringResource(if (discord) R.string.lanjut_discord else R.string.lanjut_google)) },
         text = { Text(stringResource(galatRes)) },
         confirmButton = {
             TextButton({ galatRes = 0 }) {
@@ -737,7 +737,7 @@ private fun aksiMasukGoogle(
         if (!sibuk) lingkup.launch {
             sibuk = true
             try {
-                onBerhasil(if (facebook) MasukGoogle.masukFacebook(ctx) else MasukGoogle.masuk(ctx, pilihAkun))
+                onBerhasil(if (discord) MasukGoogle.masukDiscord(ctx) else MasukGoogle.masuk(ctx, pilihAkun))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: MasukGoogleException) {
@@ -1331,7 +1331,7 @@ internal var masukDiPustaka by mutableStateOf(false)
 internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
     var segera by remember { mutableStateOf(false) }
     val (sibukGoogle, masukGoogle) = aksiMasukGoogle { onTutup() }
-    val (sibukFacebook, masukFacebook) = aksiMasukGoogle(facebook = true) { onTutup() }
+    val (sibukDiscord, masukDiscord) = aksiMasukGoogle(discord = true) { onTutup() }
     if (segera) LembarDialog(
         onDismissRequest = { segera = false },
         title = { Text(stringResource(R.string.segera_hadir)) },
@@ -1356,8 +1356,8 @@ internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
                 onSegera = { segera = true },
                 onGoogle = masukGoogle,
                 sibukGoogle = sibukGoogle,
-                onFacebook = masukFacebook,
-                sibukFacebook = sibukFacebook,
+                onDiscord = masukDiscord,
+                sibukDiscord = sibukDiscord,
                 penuh = true,
                 videoAktif = tampil,
             )
@@ -1371,8 +1371,8 @@ private fun LayarMasuk(
     onSegera: () -> Unit,
     onGoogle: () -> Unit,
     sibukGoogle: Boolean = false,
-    onFacebook: () -> Unit = {},
-    sibukFacebook: Boolean = false,
+    onDiscord: () -> Unit = {},
+    sibukDiscord: Boolean = false,
     penuh: Boolean = false,
     latar: List<Judul>? = null,
     videoAktif: Boolean = true,
@@ -1425,9 +1425,9 @@ private fun LayarMasuk(
                 sibuk = sibukGoogle,
             )
             Spacer(Modifier.height(15.dp))
-            TombolMasuk(stringResource(R.string.lanjut_facebook), Color(0xFF2E2E2E), Putih, onFacebook, sibuk = sibukFacebook,
+            TombolMasuk(stringResource(R.string.lanjut_discord), Color(0xFF2E2E2E), Putih, onDiscord, sibuk = sibukDiscord,
                 ikon = { androidx.compose.foundation.Image(
-                    painterResource(R.drawable.logo_facebook), null, Modifier.size(24.dp)) })
+                    painterResource(R.drawable.logo_discord), null, Modifier.size(24.dp)) })
             Spacer(Modifier.height(20.dp))
             val garis = androidx.compose.ui.text.SpanStyle(
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
@@ -1467,14 +1467,14 @@ fun LayarSambutan(katalog: List<Judul>?, onTutup: () -> Unit) {
         text = { Text(stringResource(R.string.fitur_disiapkan)) },
         confirmButton = { TextButton({ segera = false }) { Text(stringResource(R.string.tutup)) } })
     val (sibukGoogle, masukGoogle) = aksiMasukGoogle { onTutup() }
-    val (sibukFacebook, masukFacebook) = aksiMasukGoogle(facebook = true) { onTutup() }
+    val (sibukDiscord, masukDiscord) = aksiMasukGoogle(discord = true) { onTutup() }
     LayarMasuk(
         onTutup = onTutup,
         onSegera = { segera = true },
         onGoogle = masukGoogle,
         sibukGoogle = sibukGoogle,
-        onFacebook = masukFacebook,
-        sibukFacebook = sibukFacebook,
+        onDiscord = masukDiscord,
+        sibukDiscord = sibukDiscord,
         penuh = true,
         latar = katalog,
     )

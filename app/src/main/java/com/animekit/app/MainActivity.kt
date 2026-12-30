@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
         konfigurasi = baru
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.animekit.app.data.MasukGoogle.terimaDiscord(intent.data)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         terapkanBahasa()
@@ -59,6 +65,7 @@ class MainActivity : ComponentActivity() {
             (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
         val bukaId = if (baru) intent.getIntExtra("bukaId", 0) else 0
         val episode = intent?.getIntExtra("episode", 1) ?: 1
+        com.animekit.app.data.MasukGoogle.terimaDiscord(intent?.data)
         konfigurasi = Configuration(resources.configuration)
         setContent {
             val kini = konfigurasi ?: LocalConfiguration.current
