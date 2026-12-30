@@ -19,6 +19,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.animekit.app.R
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
@@ -122,7 +123,7 @@ object MasukGoogle {
         return dasar.copy(
             emailTerverifikasi = u.isEmailVerified,
             penyedia = u.providerData.map { it.providerId }
-                .firstOrNull { it == "password" || it == "google.com" }
+                .firstOrNull { it == "password" || it == "google.com" || it == "facebook.com" }
                 ?: u.providerData.firstOrNull()?.providerId.orEmpty(),
         )
     }
@@ -277,6 +278,31 @@ object MasukGoogle {
      */
     suspend fun gantiAkun(ctx: Context): ProfilAkun =
         tukarToken(ctx, ambilKredensialCadangan(ctx))
+
+    /** Masuk Facebook lewat penyedia OAuth Firebase. */
+    suspend fun masukFacebook(ctx: Context): ProfilAkun =
+        suspendCancellableCoroutine { lanjut ->
+            val auth = auth(ctx)
+            val penyedia = OAuthProvider.newBuilder("facebook.com")
+                .setScopes(listOf("email", "public_profile")).build()
+            val tugas = auth.startActivityForSignInWithProvider(
+                aktivitas(ctx), penyedia)
+            tugas.addOnSuccessListener { hasil ->
+                val profil = profilDari(hasil.user ?: auth.currentUser)
+                if (profil == null) lanjut.resumeWithException(
+                    MasukGoogleException(GalatMasukGoogle.UMUM))
+                else lanjut.resume(profil)
+            }
+            tugas.addOnFailureListener { sebab ->
+                val kode = (sebab as? FirebaseAuthException)?.errorCode.orEmpty()
+                lanjut.resumeWithException(MasukGoogleException(
+                    galatMasukDariNamaKelas(sebab.javaClass.name, kode), sebab))
+            }
+            tugas.addOnCanceledListener {
+                lanjut.resumeWithException(
+                    MasukGoogleException(GalatMasukGoogle.BATAL))
+            }
+        }
 
     /**
      * Hapus akun permanen. Masuk ulang dulu (sandi untuk email,
