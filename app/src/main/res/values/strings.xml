@@ -360,7 +360,6 @@
     <string name="selesai_folder_aplikasi">Selesai terverifikasi %1$s, audio %2$s di folder aplikasi: %3$s</string>
     <string name="episode_jumlah">%1$d Episode</string>
     <string name="galat_kualitas_pilih_lain_detail">%1$dp tidak tersedia. Pilih kualitas lain. (%2$s)</string>
-    <string name="masuk_google_sibuk">Memproses…</string>
     <string name="masuk_google_batal">Masuk dibatalkan</string>
     <string name="masuk_google_tidak_ada">Tambahkan akun Google di pengaturan HP</string>
     <string name="masuk_google_gagal">Gagal masuk. Coba lagi</string>
@@ -497,6 +496,6 @@
     <string name="premium_saweria_buka">Buka Saweria</string>
     <string name="premium_saweria_cek">Cek Status</string>
     <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
-    <string name="pesan_lapor">Laporan Episode\n\n%1$s\nEpisode: %2$d\nKendala: \nMenit ke: \n\nID: %3$d | Versi: %4$s</string>
-    <string name="pesan_bantuan">Halo Admin, saya butuh bantuan\n\nVersi: %1$s</string>
+    <string name="pesan_lapor">Halo Admin, saya butuh bantuan.\n\n%1$s\nEpisode: %2$d\nKendala: \n\nID: %3$d</string>
+    <string name="pesan_bantuan">Halo Admin, saya butuh bantuan.\n\nKendala: </string>
 </resources>
