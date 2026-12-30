@@ -10,14 +10,19 @@ import android.widget.Toast
 /**
  * Server Discord Animekit: Hubungi Kami ke kanal #bantuan
  * (chat admin), Laporkan episode ke kanal #laporan.
- * Tiap kanal punya tautan undang sendiri agar langsung
- * mendarat di kanal itu, bukan kanal bawaan server.
+ * Tautan langsung ke kanal, bukan tautan undang: tautan
+ * undang hanya mendarat di kanal tujuan untuk anggota baru,
+ * anggota lama diarahkan ke kanal terakhir yang dibuka
+ * (Laporkan malah masuk #bantuan). Tautan kanal selalu
+ * mendarat persis di kanal tujuan.
  * Discord tidak mendukung pesan terisi lewat tautan, jadi
  * pesan disalin ke papan klip agar ditempel di kanal tujuan.
  */
 object DiscordKanal {
-    const val UNDANGAN_BANTUAN = "https://discord.gg/kncPeHSb2b"
-    const val UNDANGAN_LAPORAN = "https://discord.gg/xEw3yR94qx"
+    const val UNDANGAN_BANTUAN =
+        "https://discord.com/channels/1587774122870575233/1587774149588422818"
+    const val UNDANGAN_LAPORAN =
+        "https://discord.com/channels/1587774122870575233/1587774175874125886"
 
     /** Salin pesan, beri tahu kanal tujuan, buka Discord. */
     fun buka(ctx: Context, pesan: String, pemberitahuan: Int,
@@ -34,4 +39,5 @@ object DiscordKanal {
         }.isSuccess
     }
 }
+
 
