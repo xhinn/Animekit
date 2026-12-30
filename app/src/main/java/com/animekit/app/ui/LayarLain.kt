@@ -950,22 +950,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 premiumAktif = com.animekit.app.data.SaweriaPremium
                     .muat(ctx).aktif }
             KartuLangganan(vip = premiumAktif) { halaman = "premium" }
-            if (!premiumAktif) {
-                Spacer(Modifier.height(12.dp))
-                Column(Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF1C1C1C))
-                    .clickable(role = Role.Button) {
-                        halaman = "premium" }
-                    .padding(12.dp)) {
-                    Text(stringResource(R.string.premium_iklan),
-                        color = TintaLembut, fontSize = 11.sp)
-                    Text(stringResource(R.string.premium_iklan_isi),
-                        color = Putih, fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold)
-                }
-            }
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.pengaturan), color = Color(0xFF8A8A8A), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp))
@@ -1750,18 +1734,14 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                         .padding(12.dp))
                 Spacer(Modifier.height(12.dp))
             }
-            Text(stringResource(R.string.premium_saweria_cara),
+            // Cara bayar hanya perlu sesudah masuk.
+            if (masuk) Text(stringResource(R.string.premium_saweria_cara),
                 color = TintaLembut, fontSize = 14.sp)
             Spacer(Modifier.height(20.dp))
             val konfig = konfigurasi
             when {
-                !masuk -> {
-                    Text(stringResource(R.string.premium_masuk_dulu),
-                        color = Putih, fontSize = 14.sp)
-                    Spacer(Modifier.height(12.dp))
-                    TombolPremium(stringResource(R.string.masuk), true) {
-                        onMasuk() }
-                }
+                !masuk -> TombolPremium(stringResource(R.string.masuk), true) {
+                    onMasuk() }
                 konfig == null -> Text(
                     stringResource(R.string.premium_status_menunggu),
                     color = TintaLembut, fontSize = 14.sp)
@@ -1828,12 +1808,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
 
 @Composable
 private fun TombolPremium(teks: String, bisa: Boolean, onKlik: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .background(if (bisa) Putih else Color(0xFF505050))
-        .clickable(enabled = bisa, role = Role.Button) { onKlik() },
-        Alignment.Center) {
-        Text(teks, color = if (bisa) Hitam else TintaLembut,
-            fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    }
+    // Gaya sama dengan tombol di layar Masuk.
+    TombolMasuk(teks, if (bisa) Kuning else Color(0xFF505050),
+        if (bisa) Hitam else TintaLembut, onKlik, aktif = bisa)
 }
