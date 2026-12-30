@@ -873,15 +873,18 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         title = { Text(stringResource(R.string.segera_hadir)) },
         text = { Text(stringResource(R.string.fitur_disiapkan)) },
         confirmButton = { TextButton({ segera = false }) { Text(stringResource(R.string.tutup)) } })
-    if (halaman == "notifikasi") { LayarNotifikasi { halaman = "" }; return }
-    if (halaman == "putar") { LayarPutarAkun { halaman = "" }; return }
-    if (halaman == "unduhan") {
-        LayarUnduhanAkun(onKembali = { halaman = "" }); return }
-    if (halaman == "bahasa") { LayarBahasaAkun { halaman = "" }; return }
-    if (halaman == "premium") {
-        LayarPremium(onKembali = { halaman = "" },
-            onMasuk = { halaman = "masuk" }); return }
-    LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
+    // Layar Masuk berupa lapisan di atas daftar ini, jadi isinya tetap.
+    androidx.compose.animation.AnimatedContent(
+        if (halaman == "masuk") "" else halaman,
+        transitionSpec = { gantiHalaman() }, label = "akun") { sub ->
+    when (sub) {
+    "notifikasi" -> LayarNotifikasi { halaman = "" }
+    "putar" -> LayarPutarAkun { halaman = "" }
+    "unduhan" -> LayarUnduhanAkun(onKembali = { halaman = "" })
+    "bahasa" -> LayarBahasaAkun { halaman = "" }
+    "premium" -> LayarPremium(onKembali = { halaman = "" },
+        onMasuk = { halaman = "masuk" })
+    else -> LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
             // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
@@ -986,6 +989,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
             }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }
+    }
+    }
     }
 }
 
@@ -1323,10 +1328,7 @@ internal fun LapisanMasuk(tampil: Boolean, onTutup: () -> Unit) {
             TextButton({ segera = false }) {
                 Text(stringResource(R.string.tutup)) } })
     androidx.compose.animation.AnimatedVisibility(tampil,
-        enter = androidx.compose.animation.fadeIn(
-            androidx.compose.animation.core.tween(150)),
-        exit = androidx.compose.animation.fadeOut(
-            androidx.compose.animation.core.tween(150))) {
+        enter = masukZoom(), exit = keluarZoom()) {
         // Dipasang sebelum isi: penangan kembali milik isi menang.
         BackHandler(tampil) { onTutup() }
         Box(Modifier.fillMaxSize()

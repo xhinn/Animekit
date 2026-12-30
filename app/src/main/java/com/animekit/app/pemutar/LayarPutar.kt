@@ -6,9 +6,9 @@ import com.animekit.app.data.AniList
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
 
 import androidx.compose.animation.EnterTransition
+import com.animekit.app.ui.keluarZoom
+import com.animekit.app.ui.masukZoom
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,7 +19,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.material.icons.filled.HighQuality
@@ -109,10 +108,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.foundation.layout.width
@@ -3421,10 +3416,10 @@ private fun LayarGalat(uk: UkPutar, layarPenuh: Boolean, judulBar: String,
 }
 
 /**
- * Wadah panel pola REA (PlayerFadeInPresence 200 ms linear):
- * - pengaturan: panel kanan lebar 296 latar hitam 80%, geser dari kanan;
+ * Wadah panel pola REA (transisi seragam, lihat Transisi.kt):
+ * - pengaturan: panel kanan lebar 296 latar hitam 80%, muncul dengan fade + zoom;
  *   sisa layar transparan (video samar terlihat), ketuk untuk menutup.
- * - episode/audio: latar hitam 60%, isi geser dari bawah + pudar.
+ * - episode/audio: latar hitam 60%, isi muncul dengan fade + zoom.
  * Potret: susunan sama, panel pengaturan selebar kotak video.
  */
 @Composable
@@ -3433,7 +3428,7 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
                        kanan: Boolean = false,
                        isi: @Composable BoxScope.((() -> Unit) -> Unit) -> Unit) {
     val status = remember { MutableTransitionState(false).apply { targetState = true } }
-    // Tutup zip30: panel geser keluar dulu, baru aksinya
+    // Tutup zip30: panel memudar keluar dulu, baru aksinya
     // dijalankan, supaya panel berikutnya tidak tumpang tindih.
     var lanjut by remember { mutableStateOf<(() -> Unit)?>(null) }
     val tutup: (() -> Unit) -> Unit = { aksi ->
@@ -3444,7 +3439,7 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
             lanjut?.invoke()
     }
     BackHandler { tutup(onTutup) }
-    // Latar gelap diam, hanya isi panel yang bergeser.
+    // Latar gelap diam, hanya isi panel yang beranimasi.
     Box(modifier.clipToBounds().background(when {
             kanan -> Color.Transparent // REA: video samar
             else -> Color(0x99000000) // hitam 60%
@@ -3452,12 +3447,7 @@ private fun WadahPanel(layarPenuh: Boolean, onTutup: () -> Unit,
         .clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null) { tutup(onTutup) }) {
         AnimatedVisibility(visibleState = status,
-            enter = fadeIn(tween(200, easing = LinearEasing)) +
-                if (kanan) slideInHorizontally(tween(200, easing = LinearEasing)) { it }
-                else slideInVertically(tween(200, easing = LinearEasing)) { it / 4 },
-            exit = fadeOut(tween(200, easing = LinearEasing)) +
-                if (kanan) slideOutHorizontally(tween(200, easing = LinearEasing)) { it }
-                else slideOutVertically(tween(200, easing = LinearEasing)) { it / 4 }) {
+            enter = masukZoom(), exit = keluarZoom()) {
             Box(Modifier.fillMaxSize()
                 .then(if (layarPenuh) Modifier.displayCutoutPadding() else Modifier)) {
                 isi(tutup)

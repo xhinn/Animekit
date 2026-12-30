@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.outlined.CloudOff
@@ -253,19 +254,12 @@ private val TAB = listOf(
 internal val LocalTertutup =
     androidx.compose.runtime.compositionLocalOf { false }
 
-// Transisi pindah halaman: semua memudar singkat (tab, halaman
-// Akun, kotak notifikasi, Detail, Pemutar).
+// Pemutar hanya memudar masuk: permukaan video tidak diskalakan.
 @Composable
-private fun Modifier.masukHalaman(geserX: Float = 0f, geserY: Float = 0f,
-                                  durasi: Int = 160,
-                                  kunci: Any = Unit): Modifier {
-    val jalan = remember(kunci) { Animatable(0f) }
-    LaunchedEffect(jalan) { jalan.animateTo(1f, tween(durasi)) }
-    return graphicsLayer {
-        alpha = jalan.value
-        translationX = geserX * (1f - jalan.value)
-        translationY = geserY * (1f - jalan.value)
-    }
+private fun Modifier.masukPemutar(): Modifier {
+    val jalan = remember { Animatable(0f) }
+    LaunchedEffect(jalan) { jalan.animateTo(1f, tween(DURASI_MASUK)) }
+    return graphicsLayer { alpha = jalan.value }
 }
 
 @Composable
@@ -306,9 +300,9 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     LaunchedEffect(detail != null) {
         if (detail != null) {
             fokusAktif.clearFocus()
-            majuDetail.animateTo(1f, tween(150))
+            majuDetail.animateTo(1f, tween(DURASI_MASUK))
         } else if (detailLapis != null) {
-            majuDetail.animateTo(0f, tween(150))
+            majuDetail.animateTo(0f, tween(DURASI_KELUAR))
             // Dipanggil selagi Detail masih terpasang, supaya
             // posisinya tidak tersimpan lagi saat dilepas.
             simpan.removeState("detail")
@@ -507,7 +501,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
-            .masukHalaman(durasi = 200)) { // pemutar memudar singkat
+            .masukPemutar()) {
             LayarPutar(putar!!.first, putar!!.second,
                 onKembali = { putar = null; putarLokal = null },
                 onEpisode = { ep ->
@@ -541,9 +535,12 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     else Modifier)) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalTertutup provides tertutup) {
-                if (bukaNotif && profil != null && tab == 0) {
-                    BackHandler { bukaNotif = false }
-                    Box(Modifier.fillMaxSize().masukHalaman(durasi = 150)) {
+                AnimatedContent(bukaNotif && profil != null && tab == 0,
+                    transitionSpec = { gantiHalaman() },
+                    label = "notifikasi") { diNotif ->
+                if (diNotif) {
+                    BackHandler(bukaNotif) { bukaNotif = false }
+                    Box(Modifier.fillMaxSize()) {
                         LayarKotakNotifikasi(daftar.orEmpty(),
                             onPutar = { j, ep -> putarLokal = null; putar = j to ep })
                     }
@@ -554,8 +551,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                             if (it == 4 && tab == 4) halamanAkun.value = ""
                             tab = it } }) { pad ->
                     Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-                        key(tab) { Box(Modifier.fillMaxSize().masukHalaman(durasi = 150,
-                            kunci = if (tab == 4) halamanAkun.value else "")) {
+                        // Pindah tab bawah langsung, tanpa transisi.
+                        key(tab) { Box(Modifier.fillMaxSize()) {
                         simpan.SaveableStateProvider("tab$tab") { when {
                             daftar == null -> KerangkaBeranda()
                             daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
@@ -581,6 +578,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     }
                 }
                 }
+                }
             }
             LapisanMasuk(diMasuk) {
                 if (tab == 4) halamanAkun.value = ""
@@ -591,7 +589,12 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 // kembali di bawahnya.
                 BackHandler(tertutup) { tutupDetail() }
                 Box(Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = majuDetail.value }
+                    .graphicsLayer {
+                        alpha = majuDetail.value
+                        val skala = SKALA_AWAL + (1f - SKALA_AWAL) * majuDetail.value
+                        scaleX = skala
+                        scaleY = skala
+                    }
                     .background(Hitam)
                     // Sentuhan tidak tembus ke halaman di bawah.
                     .pointerInput(Unit) {
