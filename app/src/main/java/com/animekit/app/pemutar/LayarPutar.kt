@@ -2752,9 +2752,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 val pesan = ctx.getString(com.animekit.app.R.string.pesan_lapor,
                     judul.judul, episode, judul.id)
                 if (!com.animekit.app.data.DiscordKanal.buka(ctx, pesan,
-                        com.animekit.app.R.string.pesan_discord_laporan))
+                        com.animekit.app.R.string.pesan_discord_laporan,
+                        com.animekit.app.data.DiscordKanal.UNDANGAN_LAPORAN))
                     android.widget.Toast.makeText(ctx,
-                        com.animekit.app.data.DiscordKanal.UNDANGAN,
+                        com.animekit.app.data.DiscordKanal.UNDANGAN_LAPORAN,
                         android.widget.Toast.LENGTH_LONG).show()
             }
             if (!offline) AksiPutar(Icons.Outlined.FileDownload,
@@ -3854,3 +3855,4 @@ private fun bukaCastTv(ctx: android.content.Context) {
         com.animekit.app.R.string.cast_tidak_tersedia,
         android.widget.Toast.LENGTH_LONG).show()
 }
+
