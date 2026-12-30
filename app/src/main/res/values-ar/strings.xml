@@ -496,4 +496,6 @@
     <string name="premium_saweria_buka">فتح Saweria</string>
     <string name="premium_saweria_cek">فحص الحالة</string>
     <string name="premium_saweria_belum">دفع Saweria غير نشط بعد</string>
+    <string name="pesan_lapor">الإبلاغ عن حلقة\n\n%1$s\nالحلقة: %2$d\nالمشكلة: \nالدقيقة: \n\nID: %3$d | الإصدار: %4$s</string>
+    <string name="pesan_bantuan">مرحبًا أيها المشرف، أحتاج إلى مساعدة\n\nالإصدار: %1$s</string>
 </resources>

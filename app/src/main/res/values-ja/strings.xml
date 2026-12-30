@@ -496,4 +496,6 @@
     <string name="premium_saweria_buka">Saweriaを開く</string>
     <string name="premium_saweria_cek">状態を確認</string>
     <string name="premium_saweria_belum">Saweria支払いはまだ有効ではありません</string>
+    <string name="pesan_lapor">エピソードの報告\n\n%1$s\nエピソード: %2$d\n問題: \n何分: \n\nID: %3$d | バージョン: %4$s</string>
+    <string name="pesan_bantuan">管理者さん、サポートをお願いします\n\nバージョン: %1$s</string>
 </resources>

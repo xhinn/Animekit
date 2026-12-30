@@ -496,4 +496,6 @@
     <string name="premium_saweria_buka">Saweria खोलें</string>
     <string name="premium_saweria_cek">स्थिति देखें</string>
     <string name="premium_saweria_belum">Saweria भुगतान अभी सक्रिय नहीं</string>
+    <string name="pesan_lapor">एपिसोड रिपोर्ट\n\n%1$s\nएपिसोड: %2$d\nसमस्या: \nमिनट: \n\nID: %3$d | संस्करण: %4$s</string>
+    <string name="pesan_bantuan">नमस्ते एडमिन, मुझे मदद चाहिए\n\nसंस्करण: %1$s</string>
 </resources>

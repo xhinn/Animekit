@@ -496,4 +496,6 @@
     <string name="premium_saweria_buka">Saweria öffnen</string>
     <string name="premium_saweria_cek">Status prüfen</string>
     <string name="premium_saweria_belum">Saweria-Zahlung noch nicht aktiv</string>
+    <string name="pesan_lapor">Episode melden\n\n%1$s\nFolge: %2$d\nProblem: \nMinute: \n\nID: %3$d | Version: %4$s</string>
+    <string name="pesan_bantuan">Hallo Admin, ich brauche Hilfe\n\nVersion: %1$s</string>
 </resources>

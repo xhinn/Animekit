@@ -496,4 +496,6 @@
     <string name="premium_saweria_buka">打开Saweria</string>
     <string name="premium_saweria_cek">查看状态</string>
     <string name="premium_saweria_belum">Saweria付款尚未开通</string>
+    <string name="pesan_lapor">剧集问题报告\n\n%1$s\n集数: %2$d\n问题: \n第几分钟: \n\nID: %3$d | 版本: %4$s</string>
+    <string name="pesan_bantuan">管理员你好，我需要帮助\n\n版本: %1$s</string>
 </resources>

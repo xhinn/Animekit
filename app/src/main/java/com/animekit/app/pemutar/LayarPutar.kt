@@ -2746,12 +2746,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             }
             AksiPutar(Icons.Outlined.Flag, com.animekit.app.R.string.laporkan) {
                 // Langsung ke Telegram pemilik, pesan sudah terisi.
-                val pesan = "Laporan Episode\n\n" +
-                    "${judul.judul}\n" +
-                    "Episode: $episode\n" +
-                    "Kendala: \n" +
-                    "Menit ke: \n\n" +
-                    "ID: ${judul.id} | Versi: ${com.animekit.app.BuildConfig.VERSION_NAME}"
+                val pesan = ctx.getString(com.animekit.app.R.string.pesan_lapor,
+                    judul.judul, episode, judul.id,
+                    com.animekit.app.BuildConfig.VERSION_NAME)
                 runCatching {
                     ctx.startActivity(android.content.Intent(
                         android.content.Intent.ACTION_VIEW,

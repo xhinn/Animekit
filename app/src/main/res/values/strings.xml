@@ -497,4 +497,6 @@
     <string name="premium_saweria_buka">Buka Saweria</string>
     <string name="premium_saweria_cek">Cek Status</string>
     <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
+    <string name="pesan_lapor">Laporan Episode\n\n%1$s\nEpisode: %2$d\nKendala: \nMenit ke: \n\nID: %3$d | Versi: %4$s</string>
+    <string name="pesan_bantuan">Halo Admin, saya butuh bantuan\n\nVersi: %1$s</string>
 </resources>

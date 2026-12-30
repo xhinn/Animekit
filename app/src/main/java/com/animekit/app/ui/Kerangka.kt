@@ -19,6 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.animekit.app.data.Simpanan
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 
 // Skeleton pola REA Laftel: seukuran kartu asli supaya tata letak
 // tidak melompat saat data datang. Poster 124x176 radius 4,
@@ -29,27 +36,42 @@ private fun Modifier.denyut(sudut: Int = 12): Modifier =
 
 @Composable
 fun KerangkaBeranda() {
-    Column(Modifier.fillMaxSize().background(Hitam)) {
-        // Hero Unggulan rasio sama layar asli.
-        Box(Modifier.fillMaxWidth().height(530.dp).denyut(0)) // hero REA 530
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.padding(start = 16.dp).width(150.dp).height(20.dp).denyut())
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(2) { Box(Modifier.size(196.dp, 110.dp).denyut()) }
+    val ctx = LocalContext.current
+    // Baris Lanjut Menonton hanya bila memang ada riwayat tonton.
+    val adaLanjut = remember { Simpanan.progres(ctx).isNotEmpty() }
+    // Ukuran poster sama dengan KartuPoster (dasar layar 360).
+    val lebar = (124 * LocalConfiguration.current.screenWidthDp / 360f).dp
+    val tinggi = lebar * (176f / 124f)
+
+    // Tinggi judul bagian sama dengan JudulBagian (baris 30sp).
+    val tinggiJudul = with(LocalDensity.current) { 30.sp.toDp() }
+    @Composable
+    fun Judul(panjang: Int) {
+        Box(Modifier.padding(start = 16.dp).height(tinggiJudul),
+            contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.width(panjang.dp).height(20.dp).denyut())
         }
-        repeat(2) {
-            Spacer(Modifier.height(26.dp))
-            Box(Modifier.padding(start = 16.dp).width(170.dp).height(20.dp).denyut())
+        Spacer(Modifier.height(12.dp))
+    }
+
+    Column(Modifier.fillMaxSize().background(Hitam)) {
+        Box(Modifier.fillMaxWidth().height(530.dp).denyut(0))
+        if (adaLanjut) {
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(3) {
-                    Column {
-                        Box(Modifier.size(124.dp, 176.dp).denyut())
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.width(100.dp).height(15.dp).denyut())
-                    }
-                }
+            Judul(170)
+            Row(Modifier.padding(start = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(2) { Box(Modifier.size(196.dp, 110.dp).denyut()) }
+            }
+        }
+        // Sedang Tren: ruang angka peringkat di kiri tiap poster.
+        Spacer(Modifier.height(32.dp))
+        Judul(130)
+        Row(Modifier.padding(start = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(34, 47).forEach { ruangAngka ->
+                Box(Modifier.padding(start = ruangAngka.dp)
+                    .size(lebar, tinggi).denyut())
             }
         }
     }
@@ -57,14 +79,20 @@ fun KerangkaBeranda() {
 
 @Composable
 fun KerangkaJadwal() {
-    Column(Modifier.padding(16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Sama dengan kartu jadwal asli: tepi 20, kartu sudut 16, isi 12.
+    Column(Modifier.padding(20.dp, 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(5) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(52.dp, 74.dp).denyut())
-                Column(Modifier.weight(1f).padding(top = 12.dp),
+            Row(Modifier.fillMaxWidth().denyut(16).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp, 74.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(Color(0xFF2E2E2E)))
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.fillMaxWidth(0.8f).height(14.dp).denyut())
-                    Box(Modifier.width(80.dp).height(12.dp).denyut())
+                    Box(Modifier.fillMaxWidth(0.8f).height(14.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF2E2E2E)))
+                    Box(Modifier.width(80.dp).height(12.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF2E2E2E)))
                 }
             }
         }
