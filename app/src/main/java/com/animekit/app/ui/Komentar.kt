@@ -428,8 +428,10 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                     .clickable { terbuka = if (k.id in terbuka) terbuka - k.id else terbuka + k.id }
                     .padding(vertical = 6.dp))
         }}
-        if (!habis && !daftar.isNullOrEmpty()) {
-            TextButton({ muatLanjut() }, enabled = !memuat,
+        if (memuat) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
+            Pemuatan()
+        } else if (!habis && !daftar.isNullOrEmpty()) {
+            TextButton({ muatLanjut() },
                 modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.genre_lainnya) + " +30", color = Putih)
             }
@@ -448,10 +450,13 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
     var mintaMasuk by remember { mutableStateOf(false) }
     var mintaVerifikasi by remember { mutableStateOf(false) }
+    var sedangMasuk by remember { mutableStateOf(false) }
     // Tamu melihat kolom yang sama (foto + isian); ketuk = dialog masuk.
     if (profil == null) Box(bawah) {
         KolomKomentar(draf, onKirim = {}, onSpoiler = {})
-        Box(Modifier.matchParentSize().clickable { mintaMasuk = true })
+        Box(Modifier.matchParentSize()
+            .clickable(enabled = !sedangMasuk) { mintaMasuk = true })
+        if (sedangMasuk) Pemuatan(Modifier.align(Alignment.Center))
     }
     // Email belum terverifikasi: kolom tertutup sampai verifikasi.
     if (profil != null && profil?.emailTerverifikasi == false)
@@ -490,6 +495,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         confirmButton = {
             TextButton(onClick = {
                 mintaMasuk = false
+                sedangMasuk = true
                 lingkup.launch {
                     try {
                         profil = MasukGoogle.masuk(ctx)
@@ -500,6 +506,8 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                         // Batal oleh pengguna bukan kegagalan.
                         if ((e as? MasukGoogleException)?.galat != GalatMasukGoogle.BATAL)
                             galat = teksGagalMasuk
+                    } finally {
+                        sedangMasuk = false
                     }
                 }
             }) { Text(stringResource(R.string.masuk), fontWeight = FontWeight.Bold) }
