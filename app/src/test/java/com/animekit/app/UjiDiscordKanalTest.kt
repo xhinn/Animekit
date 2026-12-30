@@ -59,6 +59,9 @@ class UjiDiscordKanalTest {
         assertTrue(akun.contains("simpanDiscord(ctx, hasil)"))
         assertTrue(akun.contains("gabungDiscord(ctx, profilDari"))
         assertFalse(akun.contains("api.animekit.my.id/api/discord/mulai"))
+        // Discord tidak boleh kena label email belum terverifikasi.
+        assertTrue(akun.contains("u.isEmailVerified ||"))
+        assertTrue(akun.contains("u.uid.startsWith(\"discord-\")"))
     }
 
     private fun cari(relatif: String): File {
