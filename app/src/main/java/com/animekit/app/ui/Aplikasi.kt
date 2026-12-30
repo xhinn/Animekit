@@ -847,7 +847,7 @@ private fun gambarUnggulan(url: String): String =
  *  Episode Terbaru urutan episode paling baru diperbarui di sumber,
  *  Donghua hanya animasi asal Tiongkok (CN), tema hanya genre
  *  temanya. Tidak ada Film/Semua Judul di Beranda; film tetap bisa
- *  disaring di Cari. Judul Lanjut Menonton tidak diulang. */
+ *  disaring di Cari. Judul di [lanjutId] tidak diulang. */
 internal fun susunBeranda(
     daftar: List<Judul>, lanjutId: Set<Int>,
     episodeIds: List<Pair<Int, Int>>, donghuaIds: List<Int>,
@@ -1073,16 +1073,11 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             emptyList(), emptyList()))
     }
     var dataSiap by remember { mutableStateOf(dataTersimpan != null) }
-    LaunchedEffect(daftar, lanjut, barisTambahan, entriBaru) {
+    LaunchedEffect(daftar, barisTambahan, entriBaru) {
         data = withContext(Dispatchers.Default) {
-            // Hanya yang benar tampil di Lanjut Menonton yang
-            // dikeluarkan dari baris lain; yang tamat tetap tampil.
-            val perId = daftar.associateBy { it.id }
-            val diRel = lanjut.filter { p ->
-                perId[p.id]?.let {
-                    com.animekit.app.data.targetLanjut(it, p) } != null
-            }.map { it.id }.toSet()
-            susunBeranda(daftar, diRel,
+            // Riwayat tontonan tidak mengubah susunan poster: judul
+            // di Lanjut Menonton boleh tampil juga di baris lain.
+            susunBeranda(daftar, emptySet(),
                 barisTambahan.first, barisTambahan.second, entriBaru)
         }
         dataTersimpan = data
