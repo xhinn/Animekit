@@ -59,6 +59,15 @@ fun vonisPremium(
     else -> KeadaanPremium(StatusPremium.TIDAK_ADA, aktifSampai)
 }
 
+/**
+ * Boleh memakai Premium: email terverifikasi, atau login Discord
+ * (email sudah terverifikasi di Discord; sesi token khusus
+ * Firebase selalu isEmailVerified=false, jadi tanpa ini pesanan
+ * QR login Discord selalu gagal mengirim).
+ */
+fun bolehPremium(uid: String, emailTerverifikasi: Boolean): Boolean =
+    emailTerverifikasi || uid.startsWith("discord-")
+
 object Premium {
     const val HARGA = 15_000
     const val HARGA_PROMO = 9_900
@@ -83,7 +92,7 @@ object Premium {
     suspend fun muat(ctx: Context): KeadaanPremium {
         val pengguna = FirebaseAuth.getInstance().currentUser
             ?: return KeadaanPremium()
-        if (!pengguna.isEmailVerified) return KeadaanPremium()
+        if (!bolehPremium(pengguna.uid, pengguna.isEmailVerified)) return KeadaanPremium()
         return try {
             val status = db().collection("premiumStatus")
                 .document(pengguna.uid).get().tungguHasil()
@@ -114,7 +123,7 @@ object Premium {
         catatan: String,
     ): Boolean {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return false
-        if (!pengguna.isEmailVerified) return false
+        if (!bolehPremium(pengguna.uid, pengguna.isEmailVerified)) return false
         val nama = namaPengirim.trim().take(60)
         val digit = digitTerakhir.filter { it.isDigit() }.takeLast(4)
         val cara = if (metode == "gopay") "gopay" else "dana"
@@ -295,7 +304,7 @@ object SaweriaPremium {
     suspend fun buatPesanan(ctx: Context? = null,
             paket: PaketPremium = PaketPremium.PROMO_30): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
-        if (!pengguna.isEmailVerified) return null
+        if (!bolehPremium(pengguna.uid, pengguna.isEmailVerified)) return null
         return withContext(Dispatchers.IO) {
             runCatching {
                 val k = URL("$BASIS/pesanan").openConnection()
