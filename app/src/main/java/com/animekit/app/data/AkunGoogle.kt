@@ -133,7 +133,11 @@ object MasukGoogle {
             avatarKredensial = kredensial?.profilePictureUri?.toString(),
         )
         return dasar.copy(
-            emailTerverifikasi = u.isEmailVerified,
+            // Discord: email sudah terverifikasi di Discord,
+            // sesi token khusus Firebase selalu false, jadi
+            // label "email belum terverifikasi" tidak tampil.
+            emailTerverifikasi = u.isEmailVerified ||
+                u.uid.startsWith("discord-"),
             penyedia = if (u.uid.startsWith("discord-")) "discord" else u.providerData.map { it.providerId }
                 .firstOrNull { it == "password" || it == "google.com" }
                 ?: u.providerData.firstOrNull()?.providerId.orEmpty(),
