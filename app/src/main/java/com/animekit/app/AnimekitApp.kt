@@ -8,6 +8,7 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import kotlinx.coroutines.launch
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
@@ -19,6 +20,13 @@ class AnimekitApp : Application(), SingletonImageLoader.Factory {
         runCatching { com.animekit.app.data.MasukGoogle.pastikan(this) }
         // Sinkron progres akun: login = gabung lokal+akun.
         runCatching { com.animekit.app.data.SinkronAkun.mulai(this) }
+        // QR Premium disiapkan sejak aplikasi dibuka.
+        runCatching {
+            kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.Dispatchers.IO).launch {
+                com.animekit.app.data.SaweriaPremium.praAmbil(this@AnimekitApp)
+            }
+        }
         // App Check Play Integrity: mode pantau sampai konsol
         // menegakkan; tanpa penegakan tidak memblokir apa pun.
         runCatching {
