@@ -504,7 +504,4 @@
     <string name="pesan_discord_laporan">Message copied. Paste it in the #laporan Discord channel</string>
     <string name="kelola_akun">Manage account</string>
     <string name="ganti_akun">Switch account</string>
-    <string name="pengaturan_akun">Account Settings</string>
-    <string name="keluar_semua">Sign out of all devices</string>
-    <string name="kembali">Back</string>
 </resources>

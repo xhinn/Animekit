@@ -1,6 +1,5 @@
 package com.animekit.app.ui
 
-import androidx.compose.ui.graphics.drawscope.scale
 import android.content.Context
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -42,15 +41,15 @@ fun AvatarSaya(ukuran: Int, foto: String = "") {
 
 /** bingkai -1 berarti polos. */
 @Composable
-fun AvatarBingkai(bingkai: Int, foto: String = "", skala: Float = 1f) {
+fun AvatarBingkai(bingkai: Int, foto: String = "") {
     val ctx = LocalContext.current
-    Box(Modifier.size((64 * skala).dp), contentAlignment = Alignment.Center) {
-        AvatarSaya((52 * skala).toInt(), foto)
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        AvatarSaya(52, foto)
         if (bingkai >= 0) {
             val gerak by rememberInfiniteTransition(label = "bingkai").animateFloat(0f, 1f,
                 infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "putar")
             val diam = !simpanan(ctx).getBoolean("animasi", true)
-            Canvas(Modifier.fillMaxSize()) { scale(skala) { gambar(bingkai, if (diam) 0.12f else gerak) } }
+            Canvas(Modifier.fillMaxSize()) { gambar(bingkai, if (diam) 0.12f else gerak) }
         }
     }
 }
