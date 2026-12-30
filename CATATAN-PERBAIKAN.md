@@ -6,12 +6,21 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Layar Masuk tidak lagi mental
+- Tanggal: 2026-12-30
+- Oleh: Claude
+- Status: selesai (belum di-build, belum dicoba di HP)
+- Permintaan pengguna: masuk ke layar Masuk terasa mental, perbaiki
+- Perubahan: Masuk dari Akun dan Pustaka jadi lapisan pudar 150 ms di atas tab; bar navigasi tidak dicabut; video latar disiapkan sesudah pudar selesai
+- File: ui/Aplikasi.kt, ui/LayarLain.kt
+- Cara memeriksa: Akun > Masuk, tutup; ulangi dari Pustaka; tombol kembali dari Masuk, form email, dan Ketentuan; masuk dengan Google lalu layar menutup
+
 ## Pindah halaman lebih ringan: Beranda tetap hidup di bawah Detail
 - Tanggal: 2026-12-30
 - Oleh: Claude
 - Status: selesai (belum di-build, tes belum dijalankan)
 - Permintaan pengguna: perbaiki perpindahan halaman, Muse yang build APK
-- Perubahan: Detail jadi lapisan di atas halaman tab, geser masuk dan keluar; halaman di bawahnya diam (video Cuplikan, geser hero, pra-ambil Beranda berhenti); Daftar Saya dan Dinilai dibaca ulang sepulang dari Detail; profil awal baseline-prof.txt
+- Perubahan: Detail jadi lapisan di atas halaman tab, pudar masuk dan keluar 150 ms (permintaan pengguna, bukan geser); halaman di bawahnya diam (video Cuplikan, geser hero, pra-ambil Beranda berhenti); Daftar Saya dan Dinilai dibaca ulang sepulang dari Detail; profil awal baseline-prof.txt
 - File: ui/Aplikasi.kt, ui/LayarLain.kt, app/src/main/baseline-prof.txt
 - Cara memeriksa: build release; gulir Beranda, buka Detail, kembali (posisi tetap, tanpa kedip); buka Detail dari Cuplikan (tidak ada suara); ubah Daftar Saya di Detail lalu kembali; putar episode lalu kembali
 
