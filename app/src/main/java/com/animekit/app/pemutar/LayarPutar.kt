@@ -81,6 +81,7 @@ import androidx.compose.material.icons.rounded.Replay as IkonPanahLompat
 import androidx.compose.ui.graphics.graphicsLayer as lapisanGrafis
 import androidx.compose.material.icons.rounded.Forward10 as IkonMaju
 import androidx.compose.material.icons.rounded.SkipNext as IkonBerikut
+import androidx.compose.material.icons.rounded.SkipPrevious as IkonSebelum
 import androidx.compose.material.icons.rounded.Fullscreen as IkonPenuh
 import androidx.compose.material.icons.rounded.FullscreenExit as IkonKecil
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -2448,6 +2449,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 terbuffer = terbuffer,
                 gambarPratinjau = judul.banner.ifBlank { judul.poster },
                 adaBerikut = judul.episodeSesudah(episode) != null,
+                adaSebelum = judul.episodeSebelum(episode) != null,
                 onTutup = onKembali,
                 onMenu = { panel = true; ketukan++ },
                 lompatArah = seekArah, lompatTotal = seekTotal,
@@ -2491,6 +2493,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onAudio = { panelBawah = "audio"; ketukan++ },
                 onDaftarEpisode = { panelBawah = "episode"; ketukan++ },
                 onBerikut = { judul.episodeSesudah(episode)?.let { onEpisode(it) } },
+                onSebelum = { judul.episodeSebelum(episode)?.let { onEpisode(it) } },
                 onKunci = { terkunci = true; tampil = false },
                 modeLayar = modeLayar,
                 onModeLayar = {
@@ -3201,7 +3204,7 @@ private fun MenuBawahPutar(ikon: androidx.compose.ui.graphics.vector.ImageVector
  *  atas   : tutup + judul di kiri, menu ⋮ di kanan
  *  tengah : mundur 10 - jeda/putar - maju 10
  *  bawah  : waktu - seek bar - durasi - layar penuh, lalu baris menu
- *           (Audio & Subtitel, Episode, Kunci) di tengah; Berikutnya hanya di lanskap
+ *           (Audio & Subtitel, Episode, Kunci) di tengah; Sebelumnya/Berikutnya hanya di lanskap
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -3209,11 +3212,13 @@ private fun KontrolPutar(
     uk: UkPutar, layarPenuh: Boolean, judulBar: String, tengah: Boolean,
     sibuk: Boolean = false,
     main: Boolean, posisi: Long, durasi: Long, adaBerikut: Boolean,
+    adaSebelum: Boolean = false,
     terbuffer: Long = 0L, gambarPratinjau: String = "",
     onTutup: () -> Unit, onMenu: () -> Unit,
     onMundur: () -> Unit, onMaju: () -> Unit, onJeda: () -> Unit,
     onSeek: (Float) -> Unit, onSentuh: () -> Unit, onLayarPenuh: () -> Unit,
     onAudio: () -> Unit, onDaftarEpisode: () -> Unit, onBerikut: () -> Unit,
+    onSebelum: () -> Unit = {},
     onKunci: () -> Unit, modifier: Modifier = Modifier,
     modeLayar: ModeLayarVideo = ModeLayarVideo.PAS,
     onModeLayar: () -> Unit = {},
@@ -3273,9 +3278,15 @@ private fun KontrolPutar(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(bottom = uk.padBawah),
                 horizontalAlignment = Alignment.End) {
-                if (layarPenuh && adaBerikut) Row(Modifier.padding(end = uk.pad - 4.dp)) {
-                    MenuBawahPutar(Icons.Rounded.IkonBerikut, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), uk) { onBerikut() }
-                }
+                // Lanskap: Episode Sebelumnya di kiri, Episode
+                // Berikutnya di kanan, sama-sama di atas seek bar.
+                if (layarPenuh && (adaSebelum || adaBerikut))
+                    Row(Modifier.fillMaxWidth()
+                        .padding(start = uk.pad - 4.dp, end = uk.pad - 4.dp)) {
+                        if (adaSebelum) MenuBawahPutar(Icons.Rounded.IkonSebelum, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_sebelumnya), uk) { onSebelum() }
+                        Spacer(Modifier.weight(1f))
+                        if (adaBerikut) MenuBawahPutar(Icons.Rounded.IkonBerikut, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode_berikutnya), uk) { onBerikut() }
+                    }
                 Row(Modifier.fillMaxWidth()
                     // Kotak ikon di baris ini 48 dp; +4 dp menjaga glif
                     // paling kanan tetap di dekat posisi lama.
