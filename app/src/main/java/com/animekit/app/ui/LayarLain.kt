@@ -1131,7 +1131,7 @@ private fun LayarBahasaAkun(onKembali: () -> Unit) {
 /** Kepala halaman seragam: judul di kiri atas, tanpa tombol
  *  panah. Kembali lewat tombol/geser kembali HP (BackHandler). */
 @Composable
-private fun KepalaHalaman(judul: String) {
+internal fun KepalaHalaman(judul: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp)
         .padding(horizontal = 16.dp), Alignment.CenterStart) {
         Text(judul, color = Putih, fontWeight = FontWeight.Bold,
