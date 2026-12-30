@@ -236,6 +236,29 @@ data class PesananSaweria(val kode: String, val qr: String)
 /** Checkout Saweria lewat ServerGO: pesanan, status, webhook di server. */
 object SaweriaPremium {
     private const val BASIS = "https://api.animekit.my.id/api/premium"
+    @Volatile var pesananCache: PesananSaweria? = null
+    @Volatile private var praAmbilJalan = false
+
+    fun pesananTersimpan(ctx: Context): PesananSaweria? {
+        pesananCache?.let { return it }
+        val uid = runCatching {
+            com.google.firebase.auth.FirebaseAuth.getInstance()
+                .currentUser?.uid }.getOrNull() ?: return null
+        val sp = ctx.getSharedPreferences("premium", Context.MODE_PRIVATE)
+        val kode = sp.getString("kode_$uid", "") ?: ""
+        val qr = sp.getString("qr_$uid", "") ?: ""
+        if (kode.isEmpty() || qr.isEmpty()) return null
+        return PesananSaweria(kode, qr).also { pesananCache = it }
+    }
+
+    /** Pra-ambil QR sejak aplikasi dibuka, sesudah sesi login diketahui. */
+    suspend fun praAmbil(ctx: Context) {
+        if (praAmbilJalan || pesananTersimpan(ctx) != null) return
+        praAmbilJalan = true
+        try {
+            if (konfigurasi().aktif) buatPesanan(ctx)
+        } finally { praAmbilJalan = false }
+    }
 
     private suspend fun ambil(path: String): JSONObject? =
         withContext(Dispatchers.IO) {
@@ -257,7 +280,7 @@ object SaweriaPremium {
             j.optBoolean("aktif"), j.optString("username"))
     }
 
-    suspend fun buatPesanan(): PesananSaweria? {
+    suspend fun buatPesanan(ctx: Context? = null): PesananSaweria? {
         val pengguna = FirebaseAuth.getInstance().currentUser ?: return null
         if (!pengguna.isEmailVerified) return null
         return withContext(Dispatchers.IO) {
@@ -278,7 +301,16 @@ object SaweriaPremium {
                     k.inputStream.bufferedReader().readText())
                 k.disconnect()
                 jawab.optString("kode").ifBlank { null }?.let {
-                    PesananSaweria(it, jawab.optString("qr")) }
+                    PesananSaweria(it, jawab.optString("qr")).also { p ->
+                        if (p.qr.isNotEmpty()) {
+                            pesananCache = p
+                            ctx?.getSharedPreferences(
+                                "premium", Context.MODE_PRIVATE)?.edit()
+                                ?.putString("kode_${pengguna.uid}", p.kode)
+                                ?.putString("qr_${pengguna.uid}", p.qr)
+                                ?.apply()
+                        }
+                    } }
             }.getOrNull()
         }
     }
