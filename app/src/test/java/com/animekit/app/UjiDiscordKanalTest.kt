@@ -1,6 +1,7 @@
 package com.animekit.app
 
 import com.animekit.app.data.DiscordKanal
+import com.animekit.app.data.urlMasukDiscord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,6 +43,24 @@ class UjiDiscordKanalTest {
         assertFalse(putar.contains("t.me/"))
     }
 
+    @Test
+    fun masukDiscordLangsungTanpaApiDulu() {
+        // Ketuk Discord langsung membuka discord.com, bukan
+        // singgah halaman api dulu (keluhan HP 30 Des 2026).
+        val url = urlMasukDiscord("negara-uji_123456")
+        assertTrue(url.startsWith("https://discord.com/oauth2/authorize?"))
+        assertTrue(url.contains("client_id=1587748430015500464"))
+        assertTrue(url.contains("scope=identify+email"))
+        assertTrue(url.contains("state=negara-uji_123456"))
+        assertFalse(url.contains("/api/discord/mulai"))
+        // Nama/foto Discord wajib disimpan lokal per uid supaya
+        // Akun tidak tampil kosong sesudah masuk.
+        val akun = cari("data/AkunGoogle.kt").readText()
+        assertTrue(akun.contains("simpanDiscord(ctx, hasil)"))
+        assertTrue(akun.contains("gabungDiscord(ctx, profilDari"))
+        assertFalse(akun.contains("api.animekit.my.id/api/discord/mulai"))
+    }
+
     private fun cari(relatif: String): File {
         var dir: File? = File(System.getProperty("user.dir"))
         while (dir != null) {
@@ -54,4 +73,5 @@ class UjiDiscordKanalTest {
         throw AssertionError("$relatif tidak ditemukan")
     }
 }
+
 
