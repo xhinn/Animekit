@@ -198,12 +198,12 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                 modifier = Modifier.clickable {
                     judulKatalog?.let(onDetail)
                 })
-            // Satu baris: episode, resolusi, lalu dub atau bahasa sub.
+            // Satu baris: episode, resolusi, lalu label dub bila ada.
             val resolusi = if (item.tinggiAktual > 0) item.tinggiAktual
                 else item.kualitas
             val bahasa = if (item.audio == "en")
                 androidx.compose.ui.res.stringResource(R.string.dub_inggris)
-            else item.subBahasa.joinToString(", ") { namaBahasaSub(ctx, it) }
+            else ""
             Text(listOf(androidx.compose.ui.res.stringResource(
                     R.string.episode) + " ${item.episode}",
                     "${resolusi}p", bahasa)
@@ -356,9 +356,10 @@ fun BarisFolderUnduhan() {
                 Text(nama, color = TintaLembut, fontSize = 12.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(androidx.compose.ui.res.stringResource(R.string.pilih),
-            color = Putih, fontSize = 14.sp,
-            modifier = Modifier.padding(start = 12.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            androidx.compose.ui.res.stringResource(R.string.pilih),
+            tint = androidx.compose.ui.graphics.Color(0xFFABABAB),
+            modifier = Modifier.padding(start = 12.dp).size(16.dp))
     }
 }
 
@@ -424,9 +425,9 @@ fun DialogUnduhEpisode(judul: Judul, episodeList: List<Int>,
     var audio by remember { mutableStateOf(audioDiminta) }
     var wifiSaja by remember {
         mutableStateOf(Simpanan.wifiSajaUnduhan(ctx)) }
-    val subDiminta = remember { subTonton ?: Simpanan.bahasaSub(ctx) }
-    // Dub Inggris diunduh tanpa subtitel; selain itu ikut yang ditonton.
-    val pilihanSub = if (audio == "en") "off" else subDiminta
+    // Unduhan selalu tanpa subtitel: galeri dan media sosial
+    // tidak menampilkan trek subtitel tertanam.
+    val pilihanSub = "off"
     val izinNotif = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()) { }
 
