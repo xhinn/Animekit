@@ -1732,12 +1732,24 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
         keadaan = com.animekit.app.data.SaweriaPremium.muat(ctx)
         siap = true
         // QR langsung tampil tanpa ketuk tombol dulu.
-        if (masuk && konfigurasi?.aktif == true && kode.isEmpty()) {
+        if (masuk && konfigurasi?.aktif == true && kode.isEmpty() &&
+            !keadaan.aktif) {
             sibuk = true
             val pesanan = com.animekit.app.data.SaweriaPremium.buatPesanan(ctx)
             kode = pesanan?.kode ?: ""
             qr = pesanan?.qr ?: ""
             sibuk = false
+        }
+    }
+    // Status diperiksa sendiri tiap 10 detik selama menunggu,
+    // jadi Premium aktif tanpa harus menekan Cek Status.
+    LaunchedEffect(kode, keadaan.status) {
+        while (kode.isNotEmpty() && !keadaan.aktif) {
+            kotlinx.coroutines.delay(10_000)
+            val hasil = com.animekit.app.data.SaweriaPremium
+                .cekStatus(ctx, kode) ?: continue
+            keadaan = hasil
+            if (hasil.aktif) { kode = ""; qr = "" }
         }
     }
     Column(Modifier.fillMaxSize().background(Hitam)
@@ -1805,6 +1817,7 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                     !konfig.aktif -> Text(
                         stringResource(R.string.premium_saweria_belum),
                         color = Putih, fontSize = 14.sp)
+                    keadaan.aktif -> Spacer(Modifier.height(4.dp))
                     kode.isEmpty() -> TombolPremium(
                         stringResource(R.string.premium_saweria_bayar),
                         !sibuk, sibuk) {
@@ -1879,9 +1892,27 @@ private fun LayarPremium(onKembali: () -> Unit, onMasuk: () -> Unit) {
                             !sibuk, sibuk) {
                             sibuk = true
                             lingkup.launch {
-                                keadaan = com.animekit.app.data
-                                    .SaweriaPremium.muat(ctx)
+                                val mulai = System.currentTimeMillis()
+                                val hasil = com.animekit.app.data
+                                    .SaweriaPremium.cekStatus(ctx, kode)
+                                // Putaran tombol terlihat jelas.
+                                val sisa = 700 -
+                                    (System.currentTimeMillis() - mulai)
+                                if (sisa > 0)
+                                    kotlinx.coroutines.delay(sisa)
                                 sibuk = false
+                                if (hasil == null) {
+                                    pesan = R.string.premium_cek_gagal
+                                } else {
+                                    keadaan = hasil
+                                    if (hasil.aktif) {
+                                        kode = ""; qr = ""
+                                        pesan = R.string.premium_cek_aktif
+                                    } else {
+                                        pesan =
+                                            R.string.premium_cek_menunggu
+                                    }
+                                }
                             }
                         }
                     }

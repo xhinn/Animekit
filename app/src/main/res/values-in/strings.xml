@@ -56,5 +56,8 @@
     <string name="premium_saweria_kode">Kode pesanan, tulis di pesan donasi Saweria</string>
     <string name="premium_saweria_buka">Buka Saweria</string>
     <string name="premium_saweria_cek">Cek Status</string>
+    <string name="premium_cek_menunggu">Pembayaran belum diterima. Selesaikan pembayaran QR, lalu cek lagi</string>
+    <string name="premium_cek_gagal">Gagal memeriksa status. Periksa jaringan, coba lagi</string>
+    <string name="premium_cek_aktif">Pembayaran diterima. Premium aktif 30 hari</string>
     <string name="premium_saweria_belum">Pembayaran Saweria belum aktif</string>
 </resources>

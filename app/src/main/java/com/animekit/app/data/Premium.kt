@@ -267,9 +267,14 @@ object SaweriaPremium {
                     as HttpURLConnection
                 k.connectTimeout = 10_000
                 k.readTimeout = 10_000
-                val isi = k.inputStream.bufferedReader().readText()
+                k.useCaches = false
+                k.setRequestProperty("Cache-Control", "no-cache")
+                val kodeHttp = k.responseCode
+                val isi = (if (kodeHttp in 200..299) k.inputStream
+                    else k.errorStream)?.bufferedReader()?.readText()
                 k.disconnect()
-                JSONObject(isi)
+                if (kodeHttp !in 200..299 || isi.isNullOrBlank()) null
+                else JSONObject(isi)
             }.getOrNull()
         }
 
@@ -381,11 +386,55 @@ object SaweriaPremium {
     }
 
 
+    /**
+     * Cek status pesanan tertentu; null bila jaringan/server gagal
+     * supaya UI bisa memberi tahu, bukan diam seolah tombol mati.
+     * Tiga percobaan dengan jeda singkat.
+     */
+    suspend fun cekStatus(ctx: Context, kode: String): KeadaanPremium? {
+        val pengguna = FirebaseAuth.getInstance().currentUser
+            ?: return null
+        repeat(3) { percobaan ->
+            val j = ambil("/status?uid=" +
+                java.net.URLEncoder.encode(pengguna.uid, "UTF-8") +
+                "&kode=" + java.net.URLEncoder.encode(kode, "UTF-8") +
+                "&t=" + System.currentTimeMillis())
+            if (j != null) {
+                val sampai = j.optLong("aktifSampai")
+                ctx.getSharedPreferences("premium", Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong("aktifSampai_${pengguna.uid}", sampai)
+                    .apply()
+                val status = when {
+                    j.optString("status") == "aktif" ||
+                        j.optBoolean("lunas") ->
+                        StatusPremium.AKTIF
+                    j.optString("status") == "menunggu" ->
+                        StatusPremium.MENUNGGU
+                    else -> StatusPremium.TIDAK_ADA
+                }
+                if (status == StatusPremium.AKTIF) {
+                    // Pesanan lunas: QR lama tidak ditampilkan lagi.
+                    pesananCache = null
+                    ctx.getSharedPreferences(
+                        "premium", Context.MODE_PRIVATE).edit()
+                        .remove("kode_${pengguna.uid}")
+                        .remove("qr_${pengguna.uid}").apply()
+                }
+                return KeadaanPremium(status, sampai)
+            }
+            if (percobaan < 2)
+                kotlinx.coroutines.delay(1200)
+        }
+        return null
+    }
+
     suspend fun muat(ctx: Context): KeadaanPremium {
         val pengguna = FirebaseAuth.getInstance().currentUser
             ?: return KeadaanPremium()
         val j = ambil("/status?uid=" +
-            java.net.URLEncoder.encode(pengguna.uid, "UTF-8"))
+            java.net.URLEncoder.encode(pengguna.uid, "UTF-8") +
+            "&t=" + System.currentTimeMillis())
         if (j == null) {
             val sampai = ctx.getSharedPreferences(
                 "premium", Context.MODE_PRIVATE)

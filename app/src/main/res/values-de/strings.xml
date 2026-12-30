@@ -494,6 +494,9 @@
     <string name="premium_saweria_kode">Bestellcode, in die Saweria-Nachricht schreiben</string>
     <string name="premium_saweria_buka">Saweria öffnen</string>
     <string name="premium_saweria_cek">Status prüfen</string>
+    <string name="premium_cek_menunggu">Zahlung noch nicht erhalten. QR-Zahlung abschließen und erneut prüfen</string>
+    <string name="premium_cek_gagal">Status konnte nicht geprüft werden. Verbindung prüfen und erneut versuchen</string>
+    <string name="premium_cek_aktif">Zahlung erhalten. Premium ist 30 Tage aktiv</string>
     <string name="premium_saweria_belum">Saweria-Zahlung noch nicht aktiv</string>
     <string name="pesan_lapor">Hallo Admin, ich brauche Hilfe.\n\n%1$s\nFolge: %2$d\nProblem: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Hallo Admin, ich brauche Hilfe.\n\nProblem: </string>

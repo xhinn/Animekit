@@ -495,6 +495,9 @@
     <string name="premium_saweria_kode">Order code, write it in the Saweria donation message</string>
     <string name="premium_saweria_buka">Open Saweria</string>
     <string name="premium_saweria_cek">Check Status</string>
+    <string name="premium_cek_menunggu">Payment not received yet. Complete the QR payment, then check again</string>
+    <string name="premium_cek_gagal">Could not check status. Check your connection and try again</string>
+    <string name="premium_cek_aktif">Payment received. Premium is active for 30 days</string>
     <string name="premium_saweria_belum">Saweria payment is not active yet</string>
     <string name="pesan_lapor">Hello Admin, I need help.\n\n%1$s\nEpisode: %2$d\nProblem: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Hello Admin, I need help.\n\nProblem: </string>

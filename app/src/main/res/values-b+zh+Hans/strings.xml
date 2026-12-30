@@ -494,6 +494,9 @@
     <string name="premium_saweria_kode">订单代码，写在Saweria留言中</string>
     <string name="premium_saweria_buka">打开Saweria</string>
     <string name="premium_saweria_cek">查看状态</string>
+    <string name="premium_cek_menunggu">尚未收到付款。请完成二维码付款后再检查</string>
+    <string name="premium_cek_gagal">无法检查状态。请检查网络后重试</string>
+    <string name="premium_cek_aktif">付款已收到。Premium 已开通 30 天</string>
     <string name="premium_saweria_belum">Saweria付款尚未开通</string>
     <string name="pesan_lapor">管理员您好，我需要帮助。\n\n%1$s\n集数: %2$d\n问题: \n\nID: %3$d</string>
     <string name="pesan_bantuan">管理员您好，我需要帮助。\n\n问题: </string>

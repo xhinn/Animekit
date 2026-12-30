@@ -494,6 +494,9 @@
     <string name="premium_saweria_kode">Código de pedido, escríbelo en el mensaje de Saweria</string>
     <string name="premium_saweria_buka">Abrir Saweria</string>
     <string name="premium_saweria_cek">Ver estado</string>
+    <string name="premium_cek_menunggu">Pago aún no recibido. Completa el pago QR y vuelve a comprobar</string>
+    <string name="premium_cek_gagal">No se pudo comprobar el estado. Revisa tu conexión e inténtalo de nuevo</string>
+    <string name="premium_cek_aktif">Pago recibido. Premium activo durante 30 días</string>
     <string name="premium_saweria_belum">El pago Saweria aún no está activo</string>
     <string name="pesan_lapor">Hola Admin, necesito ayuda.\n\n%1$s\nEpisodio: %2$d\nProblema: \n\nID: %3$d</string>
     <string name="pesan_bantuan">Hola Admin, necesito ayuda.\n\nProblema: </string>

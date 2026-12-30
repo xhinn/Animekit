@@ -494,6 +494,9 @@
     <string name="premium_saweria_kode">주문 코드, Saweria 메시지에 입력</string>
     <string name="premium_saweria_buka">Saweria 열기</string>
     <string name="premium_saweria_cek">상태 확인</string>
+    <string name="premium_cek_menunggu">아직 결제가 확인되지 않았습니다. QR 결제를 완료한 뒤 다시 확인하세요</string>
+    <string name="premium_cek_gagal">상태를 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요</string>
+    <string name="premium_cek_aktif">결제가 확인되었습니다. Premium이 30일간 활성화됩니다</string>
     <string name="premium_saweria_belum">Saweria 결제가 아직 활성화되지 않았습니다</string>
     <string name="pesan_lapor">관리자님, 도움이 필요합니다.\n\n%1$s\n에피소드: %2$d\n문제: \n\nID: %3$d</string>
     <string name="pesan_bantuan">관리자님, 도움이 필요합니다.\n\n문제: </string>
