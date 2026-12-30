@@ -154,6 +154,8 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    // Login Facebook native resmi; token ditukar sesi Firebase.
+    implementation("com.facebook.android:facebook-login:19.0.1")
 
     val media3 = "1.11.2"
     implementation("androidx.media3:media3-exoplayer:$media3")

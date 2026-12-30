@@ -19,8 +19,14 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.OAuthProvider
+import com.google.firebase.auth.FacebookAuthProvider
 import com.animekit.app.R
+import androidx.activity.result.ActivityResultRegistryOwner
+import com.facebook.CallbackManager
+import com.facebook.FacebookCallback
+import com.facebook.FacebookException
+import com.facebook.login.LoginManager
+import com.facebook.login.LoginResult
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -279,30 +285,63 @@ object MasukGoogle {
     suspend fun gantiAkun(ctx: Context): ProfilAkun =
         tukarToken(ctx, ambilKredensialCadangan(ctx))
 
-    /** Masuk Facebook lewat penyedia OAuth Firebase. */
-    suspend fun masukFacebook(ctx: Context): ProfilAkun =
+    /** Token Facebook native resmi; alur Activity Result SDK. */
+    private suspend fun tokenFacebook(ctx: Context): String =
         suspendCancellableCoroutine { lanjut ->
-            val auth = auth(ctx)
-            val penyedia = OAuthProvider.newBuilder("facebook.com")
-                .setScopes(listOf("email", "public_profile")).build()
-            val tugas = auth.startActivityForSignInWithProvider(
-                aktivitas(ctx), penyedia)
-            tugas.addOnSuccessListener { hasil ->
-                val profil = profilDari(hasil.user ?: auth.currentUser)
-                if (profil == null) lanjut.resumeWithException(
-                    MasukGoogleException(GalatMasukGoogle.UMUM))
-                else lanjut.resume(profil)
+            val kegiatan = aktivitas(ctx)
+            val pemilik = kegiatan as? ActivityResultRegistryOwner
+                ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
+            val manajerCallback = CallbackManager.Factory.create()
+            val manajer = LoginManager.getInstance()
+            manajer.registerCallback(
+                manajerCallback,
+                object : FacebookCallback<LoginResult> {
+                    override fun onSuccess(hasil: LoginResult) {
+                        manajer.unregisterCallback(manajerCallback)
+                        val token = hasil.accessToken?.token.orEmpty()
+                        if (token.isBlank()) {
+                            if (lanjut.isActive) lanjut.resumeWithException(
+                                MasukGoogleException(GalatMasukGoogle.UMUM))
+                        } else if (lanjut.isActive) {
+                            lanjut.resume(token)
+                        }
+                    }
+
+                    override fun onCancel() {
+                        manajer.unregisterCallback(manajerCallback)
+                        if (lanjut.isActive) lanjut.resumeWithException(
+                            MasukGoogleException(GalatMasukGoogle.BATAL))
+                    }
+
+                    override fun onError(sebab: FacebookException) {
+                        manajer.unregisterCallback(manajerCallback)
+                        if (lanjut.isActive) lanjut.resumeWithException(
+                            MasukGoogleException(
+                                galatMasukDariNamaKelas(sebab.javaClass.name),
+                                sebab,
+                            ))
+                    }
+                },
+            )
+            lanjut.invokeOnCancellation {
+                manajer.unregisterCallback(manajerCallback)
             }
-            tugas.addOnFailureListener { sebab ->
-                val kode = (sebab as? FirebaseAuthException)?.errorCode.orEmpty()
-                lanjut.resumeWithException(MasukGoogleException(
-                    galatMasukDariNamaKelas(sebab.javaClass.name, kode), sebab))
-            }
-            tugas.addOnCanceledListener {
-                lanjut.resumeWithException(
-                    MasukGoogleException(GalatMasukGoogle.BATAL))
-            }
+            manajer.logIn(
+                pemilik,
+                manajerCallback,
+                listOf("email", "public_profile"),
+            )
         }
+
+    /** Masuk Facebook native, token ditukar menjadi sesi Firebase. */
+    suspend fun masukFacebook(ctx: Context): ProfilAkun {
+        val auth = auth(ctx)
+        val hasil = auth.signInWithCredential(
+            FacebookAuthProvider.getCredential(tokenFacebook(ctx)),
+        ).tungguHasil()
+        return profilDari(hasil.user ?: auth.currentUser)
+            ?: throw MasukGoogleException(GalatMasukGoogle.UMUM)
+    }
 
     /**
      * Hapus akun permanen. Masuk ulang dulu (sandi untuk email,
@@ -323,6 +362,9 @@ object MasukGoogle {
             "google.com" in penyedia -> pengguna.reauthenticate(
                 GoogleAuthProvider.getCredential(
                     ambilKredensialCadangan(ctx).idToken, null))
+                .tungguHasil()
+            "facebook.com" in penyedia -> pengguna.reauthenticate(
+                FacebookAuthProvider.getCredential(tokenFacebook(ctx)))
                 .tungguHasil()
         }
         // Kiriman tertunda dibatalkan supaya dokumen tidak dibuat lagi.
@@ -356,6 +398,7 @@ object MasukGoogle {
     }
 
     suspend fun keluar(ctx: Context) {
+        runCatching { LoginManager.getInstance().logOut() }
         runCatching { auth(ctx).signOut() }
         runCatching {
             CredentialManager.create(ctx)
