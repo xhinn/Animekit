@@ -129,7 +129,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
@@ -2141,8 +2140,7 @@ private fun VideoIntip(j: Judul, aktif: Boolean, siap: Boolean, onKetuk: () -> U
             Box(Modifier.matchParentSize().background(Color(0x4D000000)))
         }
         if (aktif && !bingkai && !gagal) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center).size(20.dp),
-                color = Putih, strokeWidth = 2.dp)
+            Pemuatan(Modifier.align(Alignment.Center))
         }
         if (!bingkai && gagal) {
             Text(stringResource(R.string.cuplikan_gagal), color = Putih, fontSize = 13.sp,
