@@ -1,6 +1,7 @@
 package com.animekit.app
 
 import com.animekit.app.data.DiscordKanal
+import com.animekit.app.data.avatarBawaanDiscord
 import com.animekit.app.data.urlMasukDiscord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +63,8 @@ class UjiDiscordKanalTest {
         // Discord tidak boleh kena label email belum terverifikasi.
         assertTrue(akun.contains("u.isEmailVerified ||"))
         assertTrue(akun.contains("u.uid.startsWith(\"discord-\")"))
+        assertTrue(avatarBawaanDiscord("discord-1587774122870575233")
+            .startsWith("https://cdn.discordapp.com/embed/avatars/"))
     }
 
     private fun cari(relatif: String): File {
