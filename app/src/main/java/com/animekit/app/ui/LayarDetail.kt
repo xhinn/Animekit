@@ -41,6 +41,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Notifications
 import androidx.core.content.ContextCompat
 import com.animekit.app.CekEpisode
@@ -126,14 +127,26 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         com.animekit.app.data.Katalog.detailJudul(judul.id)
             ?.let { terapkan(it) }
     }
-    // Thumbnail cuplikan asli diambil malas per judul;
-    // sebelum/saat gagal, ubin nomor seragam tampil.
+    // Thumbnail cuplikan + judul asli per episode diambil
+    // malas per judul (satu permintaan); sebelum/saat
+    // gagal, poster seri seragam + teks Episode nomor.
     var thumbnailEp by remember(judul.id) {
         mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var namaEp by remember(judul.id) {
+        mutableStateOf<Map<Int, String>>(emptyMap()) }
+    // Jumlah ditonton per episode dari server utama;
+    // kosong/gagal = ikon mata tidak tampil, bukan angka
+    // karangan.
+    var ditontonEp by remember(judul.id) {
+        mutableStateOf<Map<Int, Long>>(emptyMap()) }
     LaunchedEffect(judul.id) {
+        val info = com.animekit.app.data.AniList
+            .infoEpisode(judul.id)
         if (judul.gambarEpisode.isEmpty())
-            thumbnailEp = com.animekit.app.data.AniList
-                .thumbnailEpisode(judul.id)
+            thumbnailEp = info.gambar
+        namaEp = info.nama
+        ditontonEp = com.animekit.app.data.Ditonton
+            .ambil(judul.id)
     }
     val judulEfektif = remember(judul, infoTayang, thumbnailEp) {
         val dasar = infoTayang?.let {
@@ -433,7 +446,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                 val musim = muatMusim(judul, semua)
                 if (musim != null) {
                     PilihMusim(judul, musim, onPindah)
-                    DaftarEpisode(judulEfektif, epAktif, { unduhEpisode = it },
+                    DaftarEpisode(judulEfektif, epAktif, namaEp,
+                        ditontonEp, { unduhEpisode = it },
                         { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 }
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
@@ -550,6 +564,8 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun DaftarEpisode(judul: Judul, aktif: Int,
+                          namaEp: Map<Int, String> = emptyMap(),
+                          ditontonEp: Map<Int, Long> = emptyMap(),
                           onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
     val ctx = LocalContext.current
@@ -621,8 +637,18 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
+                        // Judul asli episode di kanan poster;
+                        // metadata tanpa nama = teks Episode
+                        // nomor, tidak dikarang.
+                        Text(namaEp[ep]
+                            ?: stringResource(
+                                R.string.episode_nomor, ep),
+                            color = Putih, fontSize = 15.sp,
+                            lineHeight = 20.sp, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
                         // Durasi asli bila episode pernah diputar,
-                        // selain itu perkiraan durasi dari katalog.
+                        // selain itu perkiraan durasi dari katalog,
+                        // lalu ikon mata + jumlah ditonton server.
                         val asli = remember(judul.id, ep, Simpanan.versiProgres) {
                             Simpanan.progresEpisode(ctx, judul.id, ep)?.durasi ?: 0L
                         }
@@ -633,8 +659,30 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                                 R.string.menit_jumlah, judul.durasiDetik / 60)
                             else -> ""
                         }
-                        if (durasi.isNotEmpty()) Text(durasi,
-                            color = TintaLembut, fontSize = 13.sp)
+                        val ditonton = ditontonEp[ep]
+                        if (durasi.isNotEmpty() || ditonton != null) {
+                            Spacer(Modifier.height(2.dp))
+                            Row(verticalAlignment =
+                                Alignment.CenterVertically) {
+                                if (durasi.isNotEmpty()) Text(durasi,
+                                    color = TintaLembut,
+                                    fontSize = 13.sp)
+                                if (ditonton != null) {
+                                    if (durasi.isNotEmpty())
+                                        Spacer(Modifier.width(10.dp))
+                                    Icon(Icons.Filled.Visibility,
+                                        stringResource(
+                                            R.string.ditonton_label),
+                                        tint = TintaLembut,
+                                        modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(com.animekit.app.data
+                                        .formatDitonton(ditonton),
+                                        color = TintaLembut,
+                                        fontSize = 13.sp)
+                                }
+                            }
+                        }
                     }
                     val itemEp = unduhan.filter {
                         it.id == judul.id && it.episode == ep }
