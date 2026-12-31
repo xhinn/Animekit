@@ -1,6 +1,8 @@
 package com.animekit.app.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -174,10 +176,9 @@ object AniList {
             while (berikut < halaman) {
                 val rentang = berikut until
                     minOf(halaman, berikut + 5)
-                val petaHalaman =
-                    kotlinx.coroutines.coroutineScope {
+                val petaHalaman = coroutineScope {
                         rentang.map { h ->
-                            kotlinx.coroutines.async {
+                            async {
                                 cobaBatal {
                                     uraiNamaKitsu(
                                         ambil(urlHalaman(h * 20))
