@@ -214,6 +214,7 @@
     <string name="urut_episode">एपिसोड क्रमबद्ध करें</string>
     <string name="unduh_semua">सभी डाउनलोड करें</string>
     <string name="menit_jumlah">%1$d मिनट</string>
+    <string name="ditonton_label">देखने की संख्या</string>
     <string name="sudah_diunduh">डाउनलोड हो गया</string>
     <string name="unduh_episode_label">एपिसोड डाउनलोड करें</string>
     <string name="terakhir">आखिरी</string>
