@@ -103,7 +103,7 @@ object AniList {
      *  seragam dan teks Episode nomor. */
     suspend fun infoEpisode(id: Int): InfoEpisode {
         cacheInfoEpisode[id]?.let { return it }
-        val hasil = withContext(Dispatchers.IO) {
+        val dasar = withContext(Dispatchers.IO) {
             cobaBatal {
                 val media = tanya(
                     "query(\$i:Int){Media(id:\$i){" +
@@ -115,10 +115,82 @@ object AniList {
                     gambar = uraiThumbnailStreaming(daftar),
                     nama = uraiNamaEpisode(daftar))
             }.getOrNull()
-        } ?: return InfoEpisode()
+        } ?: InfoEpisode()
+        // Judul musim baru sering belum punya
+        // streamingEpisodes (akar Black Clover Season 2
+        // 2026-12-31: daftar tampil Episode nomor semua
+        // walau judul asli episodenya ada). Nama kosong
+        // dilengkapi metadata episode Kitsu lewat pemetaan
+        // id AniList yang sama; nama AniList tetap menang.
+        val hasil = if (dasar.nama.isNotEmpty()) dasar
+        else dasar.copy(nama = namaEpisodeKitsu(id))
         if (hasil.gambar.isNotEmpty() || hasil.nama.isNotEmpty())
             cacheInfoEpisode[id] = hasil
         return hasil
+    }
+
+    /** Judul asli per episode dari Kitsu (cadangan saat
+     *  streamingEpisodes AniList kosong/gagal), diambil
+     *  malas per judul saat Detail dibuka. Pemetaan id
+     *  AniList -> id Kitsu, lalu episode per halaman 20
+     *  (batas API), maks 50 halaman sejajar bertahap.
+     *  Gagal = peta kosong, UI teks Episode nomor. */
+    private suspend fun namaEpisodeKitsu(id: Int):
+        Map<Int, String> = withContext(Dispatchers.IO) {
+        cobaBatal {
+            suspend fun ambil(url: String): JSONObject =
+                klien.newCall(Request.Builder().url(url)
+                    .header("Accept",
+                        "application/vnd.api+json").build())
+                    .batalBisa { r ->
+                        check(r.isSuccessful)
+                        JSONObject(r.body!!.string())
+                    }
+            val peta = ambil(
+                "https://kitsu.app/api/edge/mappings" +
+                    "?filter%5BexternalSite%5D=anilist%2Fanime" +
+                    "&filter%5BexternalId%5D=$id")
+            val kitsuId = peta.optJSONArray("data")
+                ?.optJSONObject(0)
+                ?.optJSONObject("relationships")
+                ?.optJSONObject("item")
+                ?.optJSONObject("data")
+                ?.optString("id")?.takeIf { it.isNotBlank() }
+                ?: return@cobaBatal emptyMap()
+            fun urlHalaman(offset: Int) =
+                "https://kitsu.app/api/edge/anime/$kitsuId" +
+                    "/episodes?page%5Blimit%5D=20" +
+                    "&page%5Boffset%5D=$offset" +
+                    "&fields%5Bepisodes%5D=number" +
+                    ",canonicalTitle,titles"
+            val pertama = ambil(urlHalaman(0))
+            val hasil = LinkedHashMap(
+                uraiNamaKitsu(pertama.optJSONArray("data")))
+            val total = pertama.optJSONObject("meta")
+                ?.optInt("count", 0) ?: 0
+            val halaman = minOf(50,
+                (total + 19) / 20)
+            var berikut = 1
+            while (berikut < halaman) {
+                val rentang = berikut until
+                    minOf(halaman, berikut + 5)
+                val petaHalaman =
+                    kotlinx.coroutines.coroutineScope {
+                        rentang.map { h ->
+                            kotlinx.coroutines.async {
+                                cobaBatal {
+                                    uraiNamaKitsu(
+                                        ambil(urlHalaman(h * 20))
+                                            .optJSONArray("data"))
+                                }.getOrElse { emptyMap() }
+                            }
+                        }.map { it.await() }
+                    }
+                petaHalaman.forEach { hasil.putAll(it) }
+                berikut += 5
+            }
+            hasil
+        }.getOrElse { emptyMap() }
     }
 
     /** Thumbnail saja (kompatibilitas pemanggil lama). */
@@ -175,6 +247,29 @@ internal fun uraiNamaEpisode(a: JSONArray?):
         val nama = sisa.dropWhile { it.isDigit() }.trim()
             .removePrefix("-").removePrefix(":")
             .removePrefix("–").trim()
+        if (nama.isNotBlank() &&
+            !nama.equals("Episode $angka", ignoreCase = true))
+            hasil[angka] = nama
+    }
+    return hasil
+}
+
+/** Urai judul episode Kitsu: nomor + titles.en, cadangan
+ *  canonicalTitle. Tanpa nama asli (kosong / hanya
+ *  "Episode nomor") tidak dikarang. */
+internal fun uraiNamaKitsu(a: JSONArray?):
+    Map<Int, String> {
+    if (a == null) return emptyMap()
+    val hasil = LinkedHashMap<Int, String>()
+    for (n in 0 until a.length()) {
+        val at = a.optJSONObject(n)
+            ?.optJSONObject("attributes") ?: continue
+        val angka = at.optInt("number", 0)
+        if (angka <= 0 || angka in hasil) continue
+        val nama = at.optJSONObject("titles")
+            ?.optString("en")?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: at.optString("canonicalTitle").trim()
         if (nama.isNotBlank() &&
             !nama.equals("Episode $angka", ignoreCase = true))
             hasil[angka] = nama
