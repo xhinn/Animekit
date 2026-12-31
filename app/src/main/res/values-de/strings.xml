@@ -431,7 +431,6 @@
     <string name="layar_regang">Strecken</string>
     <string name="galat_sub_tidak_tersedia">Untertitel %1$s ist für diese Episode nicht verfügbar</string>
     <string name="galat_durasi_hasil">Die Ergebnisdauer von %1$s Sekunden entspricht nicht der Episode mit %2$s Sekunden</string>
-    <string name="masuk_email_judul">Mit E-Mail anmelden</string>
     <string name="buat_akun">Konto erstellen</string>
     <string name="daftar_akun">Registrieren</string>
     <string name="isian_email">E-Mail</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">Nachricht kopiert, füge sie im Discord-Kanal #laporan ein</string>
     <string name="kelola_akun">Konto verwalten</string>
     <string name="hapus_akun_gagal">Konto konnte nicht gelöscht werden. Bitte erneut versuchen</string>
-    <string name="kembali">Zurück</string>
     <string name="riwayat_akun">Kontoverlauf</string>
-    <string name="riwayat_akun_kosong">Noch keine anderen Konten</string>
 </resources>

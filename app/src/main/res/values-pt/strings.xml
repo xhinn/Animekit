@@ -431,7 +431,6 @@
     <string name="layar_regang">Esticar</string>
     <string name="galat_sub_tidak_tersedia">A legenda %1$s não está disponível para este episódio</string>
     <string name="galat_durasi_hasil">A duração do resultado de %1$s segundos não corresponde ao episódio de %2$s segundos</string>
-    <string name="masuk_email_judul">Entrar com e-mail</string>
     <string name="buat_akun">Criar conta</string>
     <string name="daftar_akun">Cadastrar</string>
     <string name="isian_email">E-mail</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">Mensagem copiada, cole no canal #laporan do Discord</string>
     <string name="kelola_akun">Gerenciar conta</string>
     <string name="hapus_akun_gagal">Não foi possível excluir a conta. Tente novamente</string>
-    <string name="kembali">Voltar</string>
     <string name="riwayat_akun">Histórico de contas</string>
-    <string name="riwayat_akun_kosong">Nenhuma outra conta</string>
 </resources>

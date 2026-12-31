@@ -431,7 +431,6 @@
     <string name="layar_regang">拉伸</string>
     <string name="galat_sub_tidak_tersedia">本集没有 %1$s 字幕</string>
     <string name="galat_durasi_hasil">结果时长 %1$s 秒与本集 %2$s 秒不一致</string>
-    <string name="masuk_email_judul">使用邮箱登录</string>
     <string name="buat_akun">创建账号</string>
     <string name="daftar_akun">注册</string>
     <string name="isian_email">邮箱</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
     <string name="kelola_akun">管理账号</string>
     <string name="hapus_akun_gagal">无法删除账号，请重试</string>
-    <string name="kembali">返回</string>
     <string name="riwayat_akun">账号记录</string>
-    <string name="riwayat_akun_kosong">暂无其他账号</string>
 </resources>

@@ -431,15 +431,14 @@
     <string name="layar_regang">ストレッチ</string>
     <string name="galat_sub_tidak_tersedia">字幕 %1$s はこのエピソードでは利用できません</string>
     <string name="galat_durasi_hasil">結果の長さ %1$s 秒がエピソードの %2$s 秒と一致しません</string>
-    <string name="masuk_email_judul">メールでログイン</string>
     <string name="buat_akun">アカウント作成</string>
     <string name="daftar_akun">登録</string>
     <string name="isian_email">メール</string>
     <string name="isian_sandi">パスワード</string>
     <string name="lihat_sandi">パスワードを表示</string>
     <string name="lupa_sandi">パスワードをお忘れですか？</string>
-    <string name="belum_punya_akun">アカウントがない場合は登録</string>
-    <string name="sudah_punya_akun">登録済みの場合はログイン</string>
+    <string name="belum_punya_akun">アカウントがありませんか？登録</string>
+    <string name="sudah_punya_akun">登録済みですか？ログイン</string>
     <string name="email_tidak_valid">メールアドレスを確認してください</string>
     <string name="sandi_kosong">パスワードを入力してください</string>
     <string name="sandi_pendek">パスワードは6文字以上です</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">メッセージをコピーしました。Discordの#laporanチャンネルに貼り付けてください</string>
     <string name="kelola_akun">アカウント管理</string>
     <string name="hapus_akun_gagal">アカウントを削除できませんでした。もう一度お試しください</string>
-    <string name="kembali">戻る</string>
     <string name="riwayat_akun">アカウント履歴</string>
-    <string name="riwayat_akun_kosong">他のアカウントはありません</string>
 </resources>

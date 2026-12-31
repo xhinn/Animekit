@@ -431,7 +431,6 @@
     <string name="layar_regang">Estirar</string>
     <string name="galat_sub_tidak_tersedia">El subtítulo %1$s no está disponible para este episodio</string>
     <string name="galat_durasi_hasil">La duración del resultado de %1$s segundos no coincide con el episodio de %2$s segundos</string>
-    <string name="masuk_email_judul">Iniciar sesión con correo</string>
     <string name="buat_akun">Crear cuenta</string>
     <string name="daftar_akun">Registrarse</string>
     <string name="isian_email">Correo</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">Mensaje copiado, pégalo en el canal #laporan de Discord</string>
     <string name="kelola_akun">Administrar cuenta</string>
     <string name="hapus_akun_gagal">No se pudo eliminar la cuenta. Inténtalo de nuevo</string>
-    <string name="kembali">Atrás</string>
     <string name="riwayat_akun">Historial de cuentas</string>
-    <string name="riwayat_akun_kosong">No hay otras cuentas</string>
 </resources>

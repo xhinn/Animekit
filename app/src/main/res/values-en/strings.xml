@@ -432,7 +432,6 @@
     <string name="layar_regang">Stretch</string>
     <string name="galat_sub_tidak_tersedia">%1$s subtitles are not available for this episode</string>
     <string name="galat_durasi_hasil">Result duration %1$s seconds does not match the %2$s second episode</string>
-    <string name="masuk_email_judul">Sign in with Email</string>
     <string name="buat_akun">Create Account</string>
     <string name="daftar_akun">Sign up</string>
     <string name="isian_email">Email</string>
@@ -504,7 +503,5 @@
     <string name="pesan_discord_laporan">Message copied. Paste it in the #laporan Discord channel</string>
     <string name="kelola_akun">Manage account</string>
     <string name="hapus_akun_gagal">Couldn’t delete the account. Please try again</string>
-    <string name="kembali">Back</string>
     <string name="riwayat_akun">Account history</string>
-    <string name="riwayat_akun_kosong">No other accounts yet</string>
 </resources>

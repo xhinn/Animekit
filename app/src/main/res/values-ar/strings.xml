@@ -431,7 +431,6 @@
     <string name="layar_regang">تمديد</string>
     <string name="galat_sub_tidak_tersedia">الترجمة %1$s غير متوفرة لهذه الحلقة</string>
     <string name="galat_durasi_hasil">مدة النتيجة %1$s ثانية لا تطابق مدة الحلقة %2$s ثانية</string>
-    <string name="masuk_email_judul">تسجيل الدخول بالبريد</string>
     <string name="buat_akun">إنشاء حساب</string>
     <string name="daftar_akun">إنشاء حساب</string>
     <string name="isian_email">البريد الإلكتروني</string>
@@ -503,7 +502,5 @@
     <string name="pesan_discord_laporan">تم نسخ الرسالة، الصقها في قناة #laporan على Discord</string>
     <string name="kelola_akun">إدارة الحساب</string>
     <string name="hapus_akun_gagal">تعذّر حذف الحساب. حاول مرة أخرى</string>
-    <string name="kembali">رجوع</string>
     <string name="riwayat_akun">سجل الحسابات</string>
-    <string name="riwayat_akun_kosong">لا توجد حسابات أخرى</string>
 </resources>

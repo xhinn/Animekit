@@ -95,17 +95,19 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Hitam)) {
-        // Mulai dari atas; bisa digulir saat keyboard terbuka.
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        // Di tengah layar; bisa digulir saat keyboard terbuka.
+        Column(Modifier.align(Alignment.Center).fillMaxWidth()
             .statusBarsPadding().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(
-                if (daftar) R.string.buat_akun else R.string.masuk_email_judul),
-                color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(24.dp))
+            // Judul hanya untuk Daftar; layar Masuk langsung ke isian.
+            if (daftar) {
+                Text(stringResource(R.string.buat_akun),
+                    color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(24.dp))
+            }
             if (daftar) {
                 Isian(nama, { nama = it; pesan = null },
                     stringResource(R.string.isian_nama),
@@ -160,9 +162,16 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 else -> R.string.masuk
             }), Kuning, Hitam, { jalankan() }, sibuk = sibuk)
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(
+            // Pertanyaan abu-abu, kata aksi sesudah tanda tanya putih tebal.
+            val ajakan = stringResource(
                 if (daftar) R.string.sudah_punya_akun
-                else R.string.belum_punya_akun),
+                else R.string.belum_punya_akun)
+            val batas = ajakan.indexOfLast { it in "?？؟" } + 1
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                append(ajakan)
+                addStyle(androidx.compose.ui.text.SpanStyle(color = Putih,
+                    fontWeight = FontWeight.Bold), batas, ajakan.length)
+            },
                 color = TintaLembut, fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.clickable(enabled = !sibuk) {

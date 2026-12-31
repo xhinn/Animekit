@@ -767,34 +767,15 @@ private fun aksiMasukGoogle(
     return sibuk to aksi
 }
 
-/** Konfirmasi keluar akun. */
+/** Konfirmasi keluar ringkas: judul dan dua tombol. */
 @Composable
-private fun LembarKeluar(nama: String, email: String, foto: String,
-                         onTutup: () -> Unit, onKeluar: () -> Unit) {
-    val judul = stringResource(R.string.keluar_akun_judul)
+private fun LembarKeluar(onTutup: () -> Unit, onKeluar: () -> Unit) {
     LembarDialog(
         onDismissRequest = onTutup,
-        title = { Text(judul) },
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF505050)),
-                    contentAlignment = Alignment.Center) {
-                    Text(nama.take(1).uppercase(), color = Putih, fontWeight = FontWeight.Bold)
-                    if (foto.isNotBlank()) AsyncImage(model = foto, contentDescription = null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(nama.ifBlank { stringResource(R.string.nama_pengguna) }, color = Putih,
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    if (email.isNotBlank()) Text(email, color = TintaLembut, fontSize = 12.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        },
+        title = { Text(stringResource(R.string.keluar_akun_judul)) },
+        text = {},
         confirmButton = {
-            TextButton(onKeluar) { Text(judul.trimEnd('?', '？', '؟')) }
+            TextButton(onKeluar) { Text(stringResource(R.string.keluar_akun)) }
         },
         dismissButton = {
             TextButton(onTutup) { Text(stringResource(R.string.batal)) }
@@ -830,8 +811,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         profil = MasukGoogle.profil(ctx)
     }
     if (konfirmasiKeluar) LembarKeluar(
-        nama = profil?.nama.orEmpty(), email = profil?.email.orEmpty(),
-        foto = profil?.avatar.orEmpty(),
         onTutup = { konfirmasiKeluar = false },
         onKeluar = {
             konfirmasiKeluar = false
@@ -902,7 +881,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     "bahasa" -> LayarBahasaAkun { halaman = "" }
     "kelola" -> LayarKelolaAkun(
         profil = profil,
-        onKembali = { halaman = "" },
         onKeluar = { konfirmasiKeluar = true },
         onHapus = { konfirmasiHapus = true })
     "premium" -> LayarPremium(onKembali = { halaman = "" },
@@ -949,7 +927,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                             fontSize = 18.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (tampilkanEmail(ctx) && akun.email.isNotBlank()) Text(
+                        if (tampilkanEmail(ctx) && akun.penyedia != "discord" &&
+                            akun.email.isNotBlank()) Text(
                             akun.email, color = TintaLembut, fontSize = 13.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1015,62 +994,45 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
 
 /** Kelola akun: email sesi, Keluar, dan Hapus akun di dasar layar. */
 @Composable
-private fun LayarKelolaAkun(profil: ProfilAkun?, onKembali: () -> Unit,
+private fun LayarKelolaAkun(profil: ProfilAkun?,
                             onKeluar: () -> Unit, onHapus: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
         .padding(bottom = ruangBawah())) {
-        // Ukuran kepala sama dengan KepalaHalaman, ditambah tombol kembali.
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp)
-            .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onKembali() },
-                Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali),
-                    tint = Putih, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.kelola_akun), color = Putih,
-                fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        KepalaHalaman(stringResource(R.string.kelola_akun))
         val ctx = LocalContext.current
         val lain = remember(profil) {
             com.animekit.app.data.RiwayatAkun.daftar(ctx).filter { it.uid != profil?.uid }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
+        // Satu baris ringkas, ukuran sama dengan baris riwayat.
+        Row(Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(profil?.nama.orEmpty().ifBlank { stringResource(R.string.nama_pengguna) },
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
-            val discord = profil?.penyedia == "discord"
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IkonPenyedia(profil?.penyedia.orEmpty(), 28)
-                Spacer(Modifier.width(8.dp))
-                Text("Email", color = TintaLembut, fontSize = 13.sp)
+            IkonPenyedia(profil?.penyedia.orEmpty(), 20)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(profil?.nama.orEmpty().ifBlank { stringResource(R.string.nama_pengguna) },
+                    color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (profil?.penyedia != "discord" &&
+                    profil?.email.orEmpty().isNotBlank()) Text(profil?.email.orEmpty(),
+                    color = TintaLembut, fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(6.dp))
-            // Akun Discord bisa tanpa email: tampilkan nama.
-            Text(profil?.email.orEmpty().ifBlank { if (discord) profil?.nama.orEmpty() else "-" },
-                color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Garis))
-        Spacer(Modifier.height(8.dp))
-        BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.riwayat_akun), color = Color(0xFF8A8A8A), fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(8.dp))
-        if (lain.isEmpty()) Text(stringResource(R.string.riwayat_akun_kosong),
-            color = TintaLembut, fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar,
+            warna = Color(0xFFD93A3F))
+        if (lain.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.riwayat_akun), color = Color(0xFF8A8A8A),
+                fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(8.dp))
+        }
         lain.forEach { akun ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                IkonPenyedia(akun.penyedia, 28)
-                Spacer(Modifier.width(12.dp))
+                IkonPenyedia(akun.penyedia, 20)
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(akun.nama.ifBlank { stringResource(R.string.nama_pengguna) },
                         color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -1083,19 +1045,18 @@ private fun LayarKelolaAkun(profil: ProfilAkun?, onKembali: () -> Unit,
         }
         Box(Modifier.align(Alignment.CenterHorizontally).clickable { onHapus() }
             .heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
-            Text(stringResource(R.string.hapus_akun), color = Color(0xFFD93A3F), fontSize = 14.sp,
+            Text(stringResource(R.string.hapus_akun), color = Color(0xFFD93A3F), fontSize = 12.sp,
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
         }
         Spacer(Modifier.height(16.dp))
     }
 }
 
-/** Ikon cara masuk (Google, Discord, atau email) dalam lingkaran. */
+/** Ikon cara masuk (Google, Discord, atau email) tanpa latar. */
 @Composable
 private fun IkonPenyedia(penyedia: String, ukuran: Int) {
-    Box(Modifier.size(ukuran.dp).clip(CircleShape).background(Color(0xFF1F1F1F)),
-        Alignment.Center) {
-        val isi = Modifier.size((ukuran / 2).dp)
+    Box(Modifier.size(ukuran.dp), Alignment.Center) {
+        val isi = Modifier.size(ukuran.dp)
         when (penyedia) {
             "google.com" -> Image(IkonGoogle, "Google", isi)
             "discord" -> Image(painterResource(R.drawable.logo_discord), "Discord", isi)
@@ -1661,13 +1622,13 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
 
 @Composable
 private fun BarisAkun(teks: String, kanan: String? = null,
-                      onKlik: (() -> Unit)? = null) {
+                      onKlik: (() -> Unit)? = null, warna: Color = Putih) {
     // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
     Row(Modifier.fillMaxWidth()
         .then(if (onKlik != null) Modifier.clickable { onKlik() } else Modifier)
         .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(teks, color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+        Text(teks, color = warna, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.weight(1f))
         if (kanan != null) Text(kanan, color = Color(0xFFABABAB), fontSize = 14.sp)
         if (onKlik != null) {

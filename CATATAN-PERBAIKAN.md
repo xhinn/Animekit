@@ -6,6 +6,98 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Kata Daftar dibedakan
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: bedakan tulisan Daftar supaya tidak bingung
+- Perubahan: kata aksi (Daftar/Masuk) putih tebal, pertanyaan tetap abu-abu; teks Jepang diberi tanda tanya
+- File: ui/LayarMasukEmail.kt, res/values-ja/strings.xml
+- Cara memeriksa: build; buka masuk email, pindah ke Daftar
+
+## Judul Masuk dengan Email dihapus
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: hapus tulisan Masuk dengan Email
+- Perubahan: judul di layar masuk email dihapus beserta teksnya; judul Buat akun di tampilan Daftar tetap ada
+- File: ui/LayarMasukEmail.kt, res/values*/strings.xml
+- Cara memeriksa: build; buka masuk email, pindah ke Daftar
+
+## Halaman masuk email di tengah
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: posisikan halaman masuk dengan email di tengah
+- Perubahan: judul dan formulir di tengah layar (juga tampilan Daftar); tetap bisa digulir saat keyboard terbuka
+- File: ui/LayarMasukEmail.kt
+- Cara memeriksa: build; buka Masuk dengan Email, buka keyboard, pindah ke Daftar
+
+## Dialog Keluar diringkas
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: dialog keluar diringkas, tombol Keluar, konsisten di aplikasi
+- Perubahan: foto, nama, dan email di dialog dihapus; tombol menjadi Keluar
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; Kelola akun, tekan Keluar
+
+## Ikon cara masuk tanpa latar
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: ikon Discord, email, Google tanpa latar
+- Perubahan: lingkaran latar dihapus; ikon 20 dp di akun aktif dan riwayat
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun
+
+## Tombol kembali di Kelola akun dihapus
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: hapus tombol < supaya konsisten dengan aplikasi
+- Perubahan: kepala halaman memakai KepalaHalaman; kembali lewat tombol/gestur HP
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Cara memeriksa: build; buka Kelola akun lalu geser kembali
+- Jangan dibalik: jangan tambah tombol kembali lagi
+
+## Garis di bawah nama akun dihapus
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: hapus garis di bawah nama lalu rapikan
+- Perubahan: garis pemisah di bawah akun aktif dihapus; Keluar dirapatkan ke nama
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun
+
+## Login Discord tanpa email
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: login Discord tanpa menampilkan email
+- Perubahan: email akun Discord tidak tampil di tab Akun, Kelola akun, riwayat, dan dialog Keluar
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; masuk Discord, buka tab Akun, Kelola akun, dan tekan Keluar
+- Jangan dibalik: akun Google dan email tetap menampilkan email
+
+## Keluar merah dan Hapus akun lebih kecil
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: Hapus akun lebih kecil, Keluar juga merah
+- Perubahan: teks Keluar di Kelola akun merah D93A3F; Hapus akun 14 sp menjadi 12 sp
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun
+
+## Kelola akun diringkas
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: buat lebih ringkas dan rapi
+- Perubahan: ikon, nama, dan email jadi satu baris; label Email dihapus; Riwayat akun disembunyikan bila kosong
+- File: ui/LayarLain.kt, res/values*/strings.xml
+- Cara memeriksa: build; buka Kelola akun dengan dan tanpa riwayat
+
 ## Hapus akun berwarna merah
 - Tanggal: 2026-12-31
 - Oleh: Claude
