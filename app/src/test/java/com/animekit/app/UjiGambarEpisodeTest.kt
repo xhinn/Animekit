@@ -5,6 +5,7 @@ import com.animekit.app.data.uraiGambarEpisode
 import com.animekit.app.data.formatDitonton
 import com.animekit.app.data.uraiDitonton
 import com.animekit.app.data.uraiNamaEpisode
+import com.animekit.app.data.uraiNamaKitsu
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,6 +54,27 @@ class UjiGambarEpisodeTest {
             mapOf(4 to "Sisa Vive", 6 to "Wajah",
                 7 to "Bukti - Bagian 2"),
             uraiNamaEpisode(a))
+    }
+
+    @Test
+    fun judulEpisodeCadanganKitsu() {
+        // Pola Black Clover Season 2: streamingEpisodes
+        // kosong, judul asli ada di metadata Kitsu.
+        val a = JSONArray(
+            """[{"attributes":{"number":1,
+              "canonicalTitle":"The Battle Begins",
+              "titles":{"en":"The Battle Begins"}}},
+            {"attributes":{"number":2,
+              "canonicalTitle":"The Door to Hell",
+              "titles":{}}},
+            {"attributes":{"number":3,
+              "canonicalTitle":"Episode 3","titles":{}}},
+            {"attributes":{"number":4,
+              "canonicalTitle":"","titles":{}}}]""")
+        assertEquals(
+            mapOf(1 to "The Battle Begins",
+                2 to "The Door to Hell"),
+            uraiNamaKitsu(a))
     }
 
     @Test
