@@ -2,6 +2,9 @@ package com.animekit.app
 
 import com.animekit.app.data.Judul
 import com.animekit.app.data.uraiGambarEpisode
+import com.animekit.app.data.formatDitonton
+import com.animekit.app.data.uraiDitonton
+import com.animekit.app.data.uraiNamaEpisode
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,6 +40,30 @@ class UjiGambarEpisodeTest {
             {"title":"Episode 3 - C","thumbnail":"https://x/2.jpg"}]""")
         assertEquals(mapOf(1 to "https://x/1.jpg"),
             uraiThumbnailStreaming(a))
+    }
+
+    @Test
+    fun judulEpisodeAsliDariStreaming() {
+        val a = JSONArray(
+            """[{"title":"Episode 4 - Sisa Vive","thumbnail":"https://x/4.jpg"},
+            {"title":"Episode 5","thumbnail":"https://x/5.jpg"},
+            {"title":"6: Wajah","thumbnail":"https://x/6.jpg"},
+            {"title":"Episode 7 - Bukti - Bagian 2","thumbnail":"https://x/7.jpg"}]""")
+        assertEquals(
+            mapOf(4 to "Sisa Vive", 6 to "Wajah",
+                7 to "Bukti - Bagian 2"),
+            uraiNamaEpisode(a))
+    }
+
+    @Test
+    fun hitunganDitontonDanFormatMata() {
+        val o = JSONObject(
+            """{"ok":true,"episode":{"4":16,"5":0,"x":9,"6":-1}}""")
+        assertEquals(mapOf(4 to 16L, 5 to 0L), uraiDitonton(o))
+        assertEquals("16", formatDitonton(16))
+        assertEquals("1,2 rb", formatDitonton(1234))
+        assertEquals("2 rb", formatDitonton(2000))
+        assertEquals("3,4 jt", formatDitonton(3_400_000))
     }
 
     @Test
