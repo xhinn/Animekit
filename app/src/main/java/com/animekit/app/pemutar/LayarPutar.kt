@@ -396,6 +396,17 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             gagal = true; memuat = false
         }
     }
+    // Jumlah ditonton (ikon mata Detail): dicatat sekali
+    // per episode sesudah pemutar terbukti siap (tidak
+    // memuat, tidak gagal), bukan saat episode gagal
+    // dibuka. Offline tidak dicatat. Gagal kirim diam.
+    var ditontonDicatat by remember { mutableStateOf(false) }
+    LaunchedEffect(memuat, gagal) {
+        if (!memuat && !gagal && !offline && !ditontonDicatat) {
+            ditontonDicatat = true
+            com.animekit.app.data.Ditonton.catat(judul.id, episode)
+        }
+    }
     var subId by remember { mutableStateOf<String?>(null) }
     // Pilihan bahasa persisten: sub bawaan Bahasa Indonesia,
     // audio bawaan Jepang. Diingat lintas episode dan judul.
