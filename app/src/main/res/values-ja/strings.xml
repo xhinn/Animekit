@@ -234,7 +234,6 @@
     <string name="tingkat_tinggi">高</string>
     <string name="tingkat_sedang">中</string>
     <string name="komentar_jumlah">コメント</string>
-    <string name="belum_ada_komentar">まだコメントがありません</string>
     <string name="tulis_komentar">コメントを書く</string>
     <string name="kirim">送信</string>
     <string name="lewati_intro">OPをスキップ</string>

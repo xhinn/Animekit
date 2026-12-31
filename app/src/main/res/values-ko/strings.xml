@@ -234,7 +234,6 @@
     <string name="tingkat_tinggi">높음</string>
     <string name="tingkat_sedang">보통</string>
     <string name="komentar_jumlah">댓글</string>
-    <string name="belum_ada_komentar">아직 댓글이 없습니다</string>
     <string name="tulis_komentar">댓글 쓰기</string>
     <string name="kirim">보내기</string>
     <string name="lewati_intro">오프닝 건너뛰기</string>

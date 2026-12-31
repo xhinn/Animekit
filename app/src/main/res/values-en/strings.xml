@@ -235,7 +235,6 @@
     <string name="tingkat_tinggi">HIGH</string>
     <string name="tingkat_sedang">MEDIUM</string>
     <string name="komentar_jumlah">Comments</string>
-    <string name="belum_ada_komentar">No comments yet</string>
     <string name="tulis_komentar">Write a comment</string>
     <string name="kirim">Send</string>
     <string name="lewati_intro">Skip Opening</string>

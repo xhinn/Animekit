@@ -4,8 +4,6 @@ package com.animekit.app.ui
 
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import android.content.Context
@@ -203,7 +201,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
             .orderBy("waktu", Query.Direction.DESCENDING).limit(UKURAN_HALAMAN)
             .addSnapshotListener { hasil, e ->
                 if (e != null) { galat = teksGagalMuat; gagalMuat = true }
-                // Cache kosong saat offline bukan berarti belum ada komentar.
+                // Cache kosong saat offline belum tentu kosong di server.
                 if (hasil == null || (hasil.isEmpty && hasil.metadata.isFromCache))
                     return@addSnapshotListener
                 // Berhasil dimuat: pesan gagal yang lama dihapus.
@@ -310,10 +308,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     // Kolom tulis melayang di atas daftar, tanpa latar hitam di belakangnya.
     var tinggiBawah by remember { mutableStateOf(0) }
     val kepadatan = androidx.compose.ui.platform.LocalDensity.current
-    // Untuk menaruh "Belum ada komentar" di tengah sisa ruang bawah.
-    var tinggiArea by remember { mutableStateOf(0) }
-    var atasKosong by remember(ruang) { mutableStateOf(0) }
-    Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { tinggiArea = it.height }) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
     Column(Modifier.fillMaxSize().verticalScroll(gulir)
         .padding(horizontal = 16.dp, vertical = 16.dp)) {
         atas()
@@ -321,20 +316,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         Text("${stringResource(R.string.komentar_jumlah)} ($jumlah)", color = Putih,
             fontWeight = FontWeight.Bold, fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 4.dp))
-        if (daftar != null && urut.isEmpty()) {
-            // Sisa layar sampai kolom tulis; 40 dp = jarak bawah daftar.
-            val sisa = with(kepadatan) {
-                (tinggiArea - atasKosong - tinggiBawah).toDp() } - 40.dp
-            Box(Modifier.fillMaxWidth()
-                // Ditambah gulir supaya posisi tidak berubah saat digeser.
-                .onGloballyPositioned {
-                    atasKosong = it.positionInParent().y.toInt() + gulir.value }
-                .height(sisa.coerceAtLeast(64.dp)),
-                contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.belum_ada_komentar),
-                    color = Abu, fontSize = 13.sp, textAlign = TextAlign.Center)
-            }
-        }
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
             var menu by remember { mutableStateOf(false) }
