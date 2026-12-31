@@ -214,6 +214,7 @@
     <string name="urut_episode">剧集排序</string>
     <string name="unduh_semua">全部下载</string>
     <string name="menit_jumlah">%1$d 分钟</string>
+    <string name="ditonton_label">观看次数</string>
     <string name="sudah_diunduh">已下载</string>
     <string name="unduh_episode_label">下载剧集</string>
     <string name="terakhir">上次</string>
