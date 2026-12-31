@@ -214,6 +214,7 @@
     <string name="urut_episode">에피소드 정렬</string>
     <string name="unduh_semua">모두 다운로드</string>
     <string name="menit_jumlah">%1$d분</string>
+    <string name="ditonton_label">조회수</string>
     <string name="sudah_diunduh">다운로드됨</string>
     <string name="unduh_episode_label">에피소드 다운로드</string>
     <string name="terakhir">마지막</string>
