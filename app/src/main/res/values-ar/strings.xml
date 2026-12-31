@@ -214,6 +214,7 @@
     <string name="urut_episode">ترتيب الحلقات</string>
     <string name="unduh_semua">تنزيل الكل</string>
     <string name="menit_jumlah">%1$d دقيقة</string>
+    <string name="ditonton_label">عدد المشاهدات</string>
     <string name="sudah_diunduh">تم التنزيل</string>
     <string name="unduh_episode_label">تنزيل الحلقة</string>
     <string name="terakhir">الأخير</string>
