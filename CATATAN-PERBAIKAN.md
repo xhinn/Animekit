@@ -6,6 +6,15 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Judul Masuk di kiri atas
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: judul Masuk, konsisten dengan halaman lain
+- Perubahan: kepala halaman Masuk (tampilan daftar: Buat akun) dengan garis bawah; formulir tetap di tengah
+- File: ui/LayarMasukEmail.kt
+- Cara memeriksa: build; buka masuk email, buka keyboard, pindah ke Daftar
+
 ## Kata Daftar dibedakan
 - Tanggal: 2026-12-31
 - Oleh: Claude

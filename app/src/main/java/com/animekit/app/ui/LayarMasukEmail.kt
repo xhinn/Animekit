@@ -94,20 +94,16 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Hitam)) {
+    Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()) {
+      // Kepala sama dengan halaman lain; formulir di tengah sisa layar.
+      KepalaHalaman(stringResource(if (daftar) R.string.buat_akun else R.string.masuk))
+      Box(Modifier.weight(1f).fillMaxWidth()) {
         // Di tengah layar; bisa digulir saat keyboard terbuka.
         Column(Modifier.align(Alignment.Center).fillMaxWidth()
-            .statusBarsPadding().imePadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            // Judul hanya untuk Daftar; layar Masuk langsung ke isian.
-            if (daftar) {
-                Text(stringResource(R.string.buat_akun),
-                    color = Putih, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(24.dp))
-            }
             if (daftar) {
                 Isian(nama, { nama = it; pesan = null },
                     stringResource(R.string.isian_nama),
@@ -177,6 +173,7 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                 modifier = Modifier.clickable(enabled = !sibuk) {
                     daftar = !daftar; pesan = null }.padding(8.dp))
         }
+      }
     }
 }
 
