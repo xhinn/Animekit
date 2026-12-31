@@ -592,12 +592,12 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
         verticalAlignment = Alignment.Top) {
         // Tombol urut (garis tiga) di paling kiri; digeser agar rata tepi.
         Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
-            modifier = Modifier.offset(x = (-12).dp).size(48.dp)
+            modifier = Modifier.offset(x = (-12).dp, y = 5.dp).size(48.dp)
                 .clickable { terbalik = !terbalik }.padding(12.dp))
         // Season di samping tombol urut.
         Box(Modifier.offset(x = (-12).dp)) { tombolMusim() }
         Spacer(Modifier.weight(1f))
-        // Unduh Semua segaris dengan Season; jumlah episode di bawahnya.
+        // Unduh Semua; jumlah episode di bawahnya dengan gaya yang sama.
         Column(Modifier.clickable { onUnduh(eps) },
             horizontalAlignment = Alignment.End) {
             Row(Modifier.height(48.dp),
@@ -605,13 +605,16 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 Text(stringResource(R.string.unduh_semua), color = Putih, fontSize = 13.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Filled.Download, null, tint = Putih, modifier = Modifier.size(24.dp))
+                // Ukuran sama dengan ikon episode; diturunkan supaya berada di
+                // tengah antara Unduh Semua dan jumlah episode.
+                Icon(Icons.Filled.Download, null, tint = Putih,
+                    modifier = Modifier.offset(y = 5.dp).size(24.dp))
             }
             // Rata kanan dengan teks di atasnya (ikon 24 + jarak 8).
             Text(stringResource(R.string.episode_jumlah, eps.size),
-                color = Color(0xFFABABAB), fontSize = 11.sp, lineHeight = 14.sp,
-                maxLines = 1,
-                modifier = Modifier.offset(y = (-10).dp).padding(end = 32.dp))
+                color = Putih, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                lineHeight = 16.sp, maxLines = 1,
+                modifier = Modifier.offset(y = (-15).dp).padding(end = 32.dp))
         }
     }
     if (rentang.size > 1) {
