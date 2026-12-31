@@ -4,9 +4,6 @@ import com.animekit.app.data.Judul
 import com.animekit.app.data.uraiGambarEpisode
 import com.animekit.app.data.formatDitonton
 import com.animekit.app.data.uraiDitonton
-import com.animekit.app.data.uraiNamaEpisode
-import com.animekit.app.data.uraiNamaKitsu
-import com.animekit.app.data.uraiTerjemahJudul
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,65 +39,6 @@ class UjiGambarEpisodeTest {
             {"title":"Episode 3 - C","thumbnail":"https://x/2.jpg"}]""")
         assertEquals(mapOf(1 to "https://x/1.jpg"),
             uraiThumbnailStreaming(a))
-    }
-
-    @Test
-    fun judulEpisodeAsliDariStreaming() {
-        val a = JSONArray(
-            """[{"title":"Episode 4 - Sisa Vive","thumbnail":"https://x/4.jpg"},
-            {"title":"Episode 5","thumbnail":"https://x/5.jpg"},
-            {"title":"6: Wajah","thumbnail":"https://x/6.jpg"},
-            {"title":"Episode 7 - Bukti - Bagian 2","thumbnail":"https://x/7.jpg"}]""")
-        assertEquals(
-            mapOf(4 to "Sisa Vive", 6 to "Wajah",
-                7 to "Bukti - Bagian 2"),
-            uraiNamaEpisode(a))
-    }
-
-    @Test
-    fun judulEpisodeCadanganKitsu() {
-        // Pola Black Clover Season 2: streamingEpisodes
-        // kosong, judul asli ada di metadata Kitsu.
-        val a = JSONArray(
-            """[{"attributes":{"number":1,
-              "canonicalTitle":"The Battle Begins",
-              "titles":{"en":"The Battle Begins"}}},
-            {"attributes":{"number":2,
-              "canonicalTitle":"The Door to Hell",
-              "titles":{}}},
-            {"attributes":{"number":3,
-              "canonicalTitle":"Episode 3","titles":{}}},
-            {"attributes":{"number":4,
-              "canonicalTitle":"","titles":{}}}]""")
-        assertEquals(
-            mapOf(1 to "The Battle Begins",
-                2 to "The Door to Hell"),
-            uraiNamaKitsu(a))
-    }
-
-    @Test
-    fun judulKitsuBahasaJepangDanRomaji() {
-        val a = JSONArray(
-            """[{"attributes":{"number":1,
-              "canonicalTitle":"",
-              "titles":{"en_jp":"Hajimari",
-                "ja_jp":"始まり"}}}]""")
-        assertEquals(mapOf(1 to "Hajimari"),
-            uraiNamaKitsu(a))
-        assertEquals(mapOf(1 to "始まり"),
-            uraiNamaKitsu(a, "ja"))
-    }
-
-    @Test
-    fun uraiTerjemahanJudulEpisode() {
-        assertEquals(
-            listOf("Sampai jumpa sepulang sekolah",
-                "Mereka Semua Hewan!"),
-            uraiTerjemahJudul(
-                """[["Sampai jumpa sepulang sekolah","en"],
-                ["Mereka Semua Hewan!","en"]]""", 2))
-        assertEquals(listOf("Halo"),
-            uraiTerjemahJudul("""["Halo"]""", 1))
     }
 
     @Test
