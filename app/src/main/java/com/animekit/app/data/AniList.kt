@@ -228,7 +228,7 @@ object AniList {
         }
         if (tl == "en" || nama.isEmpty()) return nama
         val belum = nama.values.distinct()
-            .filter { "$tl\u0000$it" !in cacheTerjemahJudul }
+            .filter { !cacheTerjemahJudul.containsKey("$tl\u0000$it") }
         if (belum.isNotEmpty()) withContext(Dispatchers.IO) {
             for (batch in belum.chunked(50)) cobaBatal {
                 val q = batch.joinToString("&") {
