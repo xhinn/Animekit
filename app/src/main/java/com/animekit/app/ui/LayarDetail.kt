@@ -625,25 +625,38 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     Box(Modifier.width(120.dp).height(68.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
-                        Text(stringResource(R.string.ep_nomor, ep), color = Putih,
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                        val ditonton = ditontonEp[ep]
+                        val gayaLencana = androidx.compose.ui.text.TextStyle(
+                                lineHeight = 11.sp,
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                                    includeFontPadding = false),
+                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.align(Alignment.BottomStart)
+                                .clip(RoundedCornerShape(topEnd = 8.dp))
                                 .background(Color.Black.copy(alpha = 0.7f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp))
+                                .padding(start = 8.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)) {
+                            Text(stringResource(R.string.ep_nomor, ep), color = Putih,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                style = gayaLencana)
+                            if (ditonton != null) {
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Filled.Visibility,
+                                    stringResource(R.string.ditonton_label),
+                                    tint = Putih, modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(com.animekit.app.data.formatDitonton(ditonton),
+                                    color = Putih, fontSize = 11.sp, style = gayaLencana)
+                            }
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        // Teks Episode nomor di kanan poster;
-                        // judul episode tidak ditampilkan.
-                        Text(stringResource(
-                                R.string.episode_nomor, ep),
-                            color = Putih, fontSize = 15.sp,
-                            lineHeight = 20.sp, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis)
                         // Durasi asli bila episode pernah diputar,
                         // selain itu perkiraan durasi dari katalog,
-                        // lalu ikon mata + jumlah ditonton server.
+                        // mata + jumlah ditonton ada di lencana poster.
                         val asli = remember(judul.id, ep, Simpanan.versiProgres) {
                             Simpanan.progresEpisode(ctx, judul.id, ep)?.durasi ?: 0L
                         }
@@ -654,28 +667,12 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                                 R.string.menit_jumlah, judul.durasiDetik / 60)
                             else -> ""
                         }
-                        val ditonton = ditontonEp[ep]
-                        if (durasi.isNotEmpty() || ditonton != null) {
-                            Spacer(Modifier.height(2.dp))
+                        if (durasi.isNotEmpty()) {
                             Row(verticalAlignment =
                                 Alignment.CenterVertically) {
-                                if (durasi.isNotEmpty()) Text(durasi,
+                                Text(durasi,
                                     color = TintaLembut,
                                     fontSize = 13.sp)
-                                if (ditonton != null) {
-                                    if (durasi.isNotEmpty())
-                                        Spacer(Modifier.width(10.dp))
-                                    Icon(Icons.Filled.Visibility,
-                                        stringResource(
-                                            R.string.ditonton_label),
-                                        tint = TintaLembut,
-                                        modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(com.animekit.app.data
-                                        .formatDitonton(ditonton),
-                                        color = TintaLembut,
-                                        fontSize = 13.sp)
-                                }
                             }
                         }
                     }
