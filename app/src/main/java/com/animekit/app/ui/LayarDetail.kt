@@ -448,8 +448,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                 // Season tidak menyisip lalu mendorongnya ke bawah.
                 val musim = muatMusim(judul, semua)
                 if (musim != null) {
-                    PilihMusim(judul, musim, onPindah)
                     DaftarEpisode(judulEfektif, epAktif,
+                        { PilihMusim(judul, musim, onPindah) },
                         ditontonEp, { unduhEpisode = it },
                         { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 }
@@ -520,23 +520,20 @@ private fun PilihMusim(judul: Judul, musim: List<Judul>, onPindah: (Judul) -> Un
         label[m.id] = teks
     }
     var buka by remember { mutableStateOf(false) }
-    // Gaya tombol aplikasi: pil, tinggi 36, teks 12 tebal.
-    Row(Modifier.clip(CircleShape)
-        .background(Color(0xFF1F1F1F))
+    // Tanpa latar: tinggi sentuh 48 seperti tombol lain di baris, teks 13 tebal.
+    Row(Modifier.padding(end = 12.dp).clip(CircleShape)
         .clickable { buka = true }
-        .heightIn(min = 36.dp)
-        .padding(horizontal = 12.dp),
+        .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Judul sudah ada di atas: tombol cukup "Season N".
         Text(label[judul.id] ?: judul.judul,
             Modifier.weight(1f, fill = false), color = Putih,
-            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(4.dp))
         Icon(Icons.Filled.KeyboardArrowDown, null, tint = Putih,
             modifier = Modifier.size(16.dp))
     }
-    Spacer(Modifier.height(12.dp))
     if (buka) LembarPilihan(musim.map { label.getValue(it.id) },
         label[judul.id].orEmpty(),
         onPilih = { nama ->
@@ -567,6 +564,7 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun DaftarEpisode(judul: Judul, aktif: Int,
+                          tombolMusim: @Composable () -> Unit,
                           ditontonEp: Map<Int, Long> = emptyMap(),
                           onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
@@ -586,23 +584,34 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
     // ditampilkan dan tidak mengarang episode 1. Semua
     // remember di atas tetap jalan supaya transisi
     // kosong -> terbukti tidak merusak komposisi.
-    if (eps.isEmpty()) return
+    if (eps.isEmpty()) {
+        tombolMusim()
+        return
+    }
     Row(Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically) {
+        verticalAlignment = Alignment.Top) {
         // Tombol urut (garis tiga) di paling kiri; digeser agar rata tepi.
         Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
             modifier = Modifier.offset(x = (-12).dp).size(48.dp)
                 .clickable { terbalik = !terbalik }.padding(12.dp))
-        Text(stringResource(R.string.episode_jumlah, eps.size), color = Putih, fontSize = 13.sp,
-            lineHeight = 19.5.sp, modifier = Modifier.offset(x = (-12).dp))
+        // Season di samping tombol urut.
+        Box(Modifier.offset(x = (-12).dp)) { tombolMusim() }
         Spacer(Modifier.weight(1f))
-        // Ikon unduh berlabel agar jelas mengunduh semua episode.
-        Row(Modifier.heightIn(min = 48.dp).clickable { onUnduh(eps) },
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.unduh_semua), color = Putih, fontSize = 13.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Filled.Download, null, tint = Putih, modifier = Modifier.size(24.dp))
+        // Unduh Semua segaris dengan Season; jumlah episode di bawahnya.
+        Column(Modifier.clickable { onUnduh(eps) },
+            horizontalAlignment = Alignment.End) {
+            Row(Modifier.height(48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.unduh_semua), color = Putih, fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.Download, null, tint = Putih, modifier = Modifier.size(24.dp))
+            }
+            // Rata kanan dengan teks di atasnya (ikon 24 + jarak 8).
+            Text(stringResource(R.string.episode_jumlah, eps.size),
+                color = Color(0xFFABABAB), fontSize = 11.sp, lineHeight = 14.sp,
+                maxLines = 1,
+                modifier = Modifier.offset(y = (-10).dp).padding(end = 32.dp))
         }
     }
     if (rentang.size > 1) {
