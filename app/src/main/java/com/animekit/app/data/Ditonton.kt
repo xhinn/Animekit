@@ -18,8 +18,24 @@ import java.net.URL
  */
 object Ditonton {
 
-    /** Hitungan per episode satu judul; kosong bila gagal. */
-    suspend fun ambil(id: Int): Map<Int, Long> =
+    private fun simpanan(ctx: android.content.Context) =
+        ctx.getSharedPreferences("info_episode", android.content.Context.MODE_PRIVATE)
+
+    /** Hitungan terakhir di HP, tanpa jaringan; null = belum pernah ada. */
+    fun tersimpan(ctx: android.content.Context, id: Int): Map<Int, Long>? =
+        simpanan(ctx).getString("tonton_$id", null)?.let {
+            runCatching { uraiDitonton(JSONObject(it)) }.getOrNull()
+        }
+
+    fun durasiTersimpan(ctx: android.content.Context, id: Int): Int =
+        simpanan(ctx).getInt("durasi_$id", 0)
+
+    fun simpanDurasi(ctx: android.content.Context, id: Int, detik: Int) {
+        simpanan(ctx).edit().putInt("durasi_$id", detik).apply()
+    }
+
+    /** Hitungan per episode satu judul; null bila gagal. */
+    suspend fun ambil(ctx: android.content.Context, id: Int): Map<Int, Long>? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val sambungan = URL(
@@ -29,16 +45,21 @@ object Ditonton {
                     sambungan.connectTimeout = 4_000
                     sambungan.readTimeout = 4_000
                     if (sambungan.responseCode != 200) {
-                        return@runCatching emptyMap()
+                        return@runCatching null
                     }
                     val o = JSONObject(
                         sambungan.inputStream.bufferedReader()
                             .readText())
+                    // Jawaban tanpa "episode" bukan hitungan sah.
+                    val isi = o.optJSONObject("episode")
+                        ?: return@runCatching null
+                    simpanan(ctx).edit().putString("tonton_$id",
+                        JSONObject().put("episode", isi).toString()).apply()
                     uraiDitonton(o)
                 } finally {
                     sambungan.disconnect()
                 }
-            }.getOrDefault(emptyMap())
+            }.getOrNull()
         }
 
     /** Catat satu tontonan episode yang mulai diputar. */

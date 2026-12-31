@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
@@ -134,23 +135,34 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
     var thumbnailEp by remember(judul.id) {
         mutableStateOf<Map<Int, String>>(emptyMap()) }
     // Jumlah ditonton per episode dari server utama;
-    // kosong/gagal = ikon mata tidak tampil, bukan angka
+    // gagal tanpa simpanan = ikon mata tidak tampil, bukan angka
     // karangan.
+    // null = belum ada jawaban server; peta kosong = sah,
+    // semua episode 0. Simpanan HP tampil seketika.
     var ditontonEp by remember(judul.id) {
-        mutableStateOf<Map<Int, Long>>(emptyMap()) }
+        mutableStateOf(com.animekit.app.data.Ditonton
+            .tersimpan(ctx, judul.id)) }
     // Katalog ringan (ringkas=2) tidak membawa durasi:
     // diisi dari AniList bila katalog kosong.
     var durasiAniList by remember(judul.id) {
-        mutableStateOf(com.animekit.app.data.AniList
-            .durasiTersimpan(judul.id)) }
+        mutableStateOf(com.animekit.app.data.Ditonton
+            .durasiTersimpan(ctx, judul.id)) }
     LaunchedEffect(judul.id) {
+        // Berjalan sendiri: ikon mata tidak menunggu AniList.
+        launch {
+            com.animekit.app.data.Ditonton.ambil(ctx, judul.id)
+                ?.let { ditontonEp = it }
+        }
         val info = com.animekit.app.data.AniList
             .infoEpisode(judul.id)
         if (judul.gambarEpisode.isEmpty())
             thumbnailEp = info.gambar
-        durasiAniList = info.durasiDetik
-        ditontonEp = com.animekit.app.data.Ditonton
-            .ambil(judul.id)
+        // Gagal (0) tidak menghapus durasi tersimpan.
+        if (info.durasiDetik > 0) {
+            durasiAniList = info.durasiDetik
+            com.animekit.app.data.Ditonton
+                .simpanDurasi(ctx, judul.id, info.durasiDetik)
+        }
     }
     val judulEfektif = remember(judul, infoTayang, thumbnailEp,
         durasiAniList) {
@@ -565,7 +577,7 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 @Composable
 private fun DaftarEpisode(judul: Judul, aktif: Int,
                           tombolMusim: @Composable () -> Unit,
-                          ditontonEp: Map<Int, Long> = emptyMap(),
+                          ditontonEp: Map<Int, Long>? = null,
                           onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
     val ctx = LocalContext.current
@@ -642,7 +654,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     Box(Modifier.width(120.dp).height(68.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
-                        val ditonton = ditontonEp[ep]
+                        val ditonton = ditontonEp?.let { it[ep] ?: 0L }
                         // Durasi asli bila pernah diputar, selain itu
                         // perkiraan dari katalog.
                         val asli = remember(judul.id, ep, Simpanan.versiProgres) {
