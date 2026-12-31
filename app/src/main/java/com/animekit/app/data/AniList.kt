@@ -11,6 +11,13 @@ import java.util.concurrent.TimeUnit
 
 data class Tayang(val id: Int, val episode: Int, val waktu: Long)
 
+/** Gambar cuplikan + judul asli per episode (nomor -> isi);
+ *  kosong berarti metadata tidak membawanya. */
+data class InfoEpisode(
+    val gambar: Map<Int, String> = emptyMap(),
+    val nama: Map<Int, String> = emptyMap(),
+)
+
 /** Jadwal tayang dari AniList dan waktu pembuka dari AniSkip. */
 object AniList {
     /** Batas total per panggilan supaya jadwal dan tombol
@@ -85,28 +92,38 @@ object AniList {
             }.getOrElse { null to null }
         }
 
-    private val cacheThumbnail =
-        java.util.concurrent.ConcurrentHashMap<Int, Map<Int, String>>()
+    private val cacheInfoEpisode =
+        java.util.concurrent.ConcurrentHashMap<Int, InfoEpisode>()
 
-    /** Thumbnail cuplikan asli per episode dari metadata
-     *  streamingEpisodes AniList, diambil malas per judul
-     *  saat Detail dibuka (bukan bulk, bukan frame video).
-     *  Gagal/kosong = peta kosong, UI memakai ubin nomor. */
-    suspend fun thumbnailEpisode(id: Int): Map<Int, String> {
-        cacheThumbnail[id]?.let { return it }
+    /** Thumbnail cuplikan + judul asli per episode dari
+     *  metadata streamingEpisodes AniList, diambil malas
+     *  per judul saat Detail dibuka (bukan bulk, bukan
+     *  frame video). Satu permintaan untuk keduanya.
+     *  Gagal/kosong = peta kosong, UI memakai poster seri
+     *  seragam dan teks Episode nomor. */
+    suspend fun infoEpisode(id: Int): InfoEpisode {
+        cacheInfoEpisode[id]?.let { return it }
         val hasil = withContext(Dispatchers.IO) {
             cobaBatal {
                 val media = tanya(
                     "query(\$i:Int){Media(id:\$i){" +
                         "streamingEpisodes{title thumbnail}}}",
                     JSONObject().put("i", id)).getJSONObject("Media")
-                uraiThumbnailStreaming(
-                    media.optJSONArray("streamingEpisodes"))
+                val daftar =
+                    media.optJSONArray("streamingEpisodes")
+                InfoEpisode(
+                    gambar = uraiThumbnailStreaming(daftar),
+                    nama = uraiNamaEpisode(daftar))
             }.getOrNull()
-        } ?: return emptyMap()
-        if (hasil.isNotEmpty()) cacheThumbnail[id] = hasil
+        } ?: return InfoEpisode()
+        if (hasil.gambar.isNotEmpty() || hasil.nama.isNotEmpty())
+            cacheInfoEpisode[id] = hasil
         return hasil
     }
+
+    /** Thumbnail saja (kompatibilitas pemanggil lama). */
+    suspend fun thumbnailEpisode(id: Int): Map<Int, String> =
+        infoEpisode(id).gambar
 
     /** Rentang pembuka saja (kompatibilitas pemanggil lama). */
     suspend fun pembuka(id: Int, episode: Int, durasiMs: Long): LongRange? =
@@ -136,4 +153,31 @@ internal fun uraiThumbnailStreaming(a: JSONArray?):
         it.substringBefore('?').lowercase() }.eachCount()
     return mentah.filterValues {
         (hitung[it.substringBefore('?').lowercase()] ?: 0) == 1 }
+}
+
+/** Urai judul episode dari streamingEpisodes: nama sesudah
+ *  nomor, mis. "Episode 12 - Nama" / "12 - Nama" /
+ *  "Episode 12: Nama". Tanpa nama asli (hanya "Episode 12")
+ *  tidak dikarang: episode itu absen dari peta dan UI
+ *  menampilkan teks Episode nomor. Nama bahasa metadata
+ *  apa adanya (umumnya Inggris), tidak diterjemahkan. */
+internal fun uraiNamaEpisode(a: JSONArray?):
+    Map<Int, String> {
+    if (a == null) return emptyMap()
+    val hasil = LinkedHashMap<Int, String>()
+    for (n in 0 until a.length()) {
+        val o = a.optJSONObject(n) ?: continue
+        val judul = o.optString("title").trim()
+        val sisa = judul.removePrefix("Episode").trim()
+        val angka = sisa.takeWhile { it.isDigit() }
+            .toIntOrNull() ?: continue
+        if (angka <= 0 || angka in hasil) continue
+        val nama = sisa.dropWhile { it.isDigit() }.trim()
+            .removePrefix("-").removePrefix(":")
+            .removePrefix("–").trim()
+        if (nama.isNotBlank() &&
+            !nama.equals("Episode $angka", ignoreCase = true))
+            hasil[angka] = nama
+    }
+    return hasil
 }
