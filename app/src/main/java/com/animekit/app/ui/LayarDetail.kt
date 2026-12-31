@@ -138,20 +138,29 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
     // karangan.
     var ditontonEp by remember(judul.id) {
         mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    // Katalog ringan (ringkas=2) tidak membawa durasi:
+    // diisi dari AniList bila katalog kosong.
+    var durasiAniList by remember(judul.id) {
+        mutableStateOf(com.animekit.app.data.AniList
+            .durasiTersimpan(judul.id)) }
     LaunchedEffect(judul.id) {
         val info = com.animekit.app.data.AniList
             .infoEpisode(judul.id)
         if (judul.gambarEpisode.isEmpty())
             thumbnailEp = info.gambar
+        durasiAniList = info.durasiDetik
         ditontonEp = com.animekit.app.data.Ditonton
             .ambil(judul.id)
     }
-    val judulEfektif = remember(judul, infoTayang, thumbnailEp) {
+    val judulEfektif = remember(judul, infoTayang, thumbnailEp,
+        durasiAniList) {
         val dasar = infoTayang?.let {
             judul.terapkanInfoTayang(it) } ?: judul
-        if (thumbnailEp.isEmpty() ||
+        val bergambar = if (thumbnailEp.isEmpty() ||
             dasar.gambarEpisode.isNotEmpty()) dasar
-        else dasar.copy(gambarEpisode = thumbnailEp) }
+        else dasar.copy(gambarEpisode = thumbnailEp)
+        if (bergambar.durasiDetik > 0) bergambar
+        else bergambar.copy(durasiDetik = durasiAniList) }
     // Pra-ambil calon + segmen pertama selagi penonton membaca
     // detail, hanya bila ada episode terbukti bisa ditonton.
     LaunchedEffect(judul.id, judul.bisaDitonton) {

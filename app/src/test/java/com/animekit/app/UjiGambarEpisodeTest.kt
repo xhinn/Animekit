@@ -4,6 +4,7 @@ import com.animekit.app.data.Judul
 import com.animekit.app.data.uraiGambarEpisode
 import com.animekit.app.data.formatDitonton
 import com.animekit.app.data.uraiDitonton
+import com.animekit.app.data.uraiDurasiDetik
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,5 +65,11 @@ class UjiGambarEpisodeTest {
             posterCadangan = "pc")
         assertEquals("pc", tanpaPoster.gambarUbinEpisode())
     }
-}
 
+    @Test
+    fun durasiAniListMenitJadiDetik() {
+        assertEquals(1200, uraiDurasiDetik(JSONObject("""{"duration":20}""")))
+        assertEquals(0, uraiDurasiDetik(JSONObject("""{"duration":null}""")))
+        assertEquals(0, uraiDurasiDetik(JSONObject("{}")))
+    }
+}

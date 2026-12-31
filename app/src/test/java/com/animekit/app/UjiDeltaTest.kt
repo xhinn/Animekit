@@ -376,4 +376,16 @@ class UjiDeltaTest {
             wifi = false, terukur = false, dataSaver = false,
             hematBaterai = false, turunKbps = 50_000).hemat)
     }
+
+    @Test
+    fun durasiServerMenitCacheTetapDetik() {
+        val o = org.json.JSONObject(
+            """{"id":1,"judul":"A","poster":"p","episode":1,"durasi":3}""")
+        val j = com.animekit.app.data.uraiJudul(o, bahasaBawaan = "en")
+        assertEquals(180, j.durasiDetik)
+        // Tulis-baca cache tidak boleh mengalikan dua kali.
+        val ulang = com.animekit.app.data.uraiJudul(
+            com.animekit.app.data.judulKeJson(j), bahasaBawaan = "en")
+        assertEquals(180, ulang.durasiDetik)
+    }
 }

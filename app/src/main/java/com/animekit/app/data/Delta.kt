@@ -271,7 +271,10 @@ internal fun uraiJudul(o: JSONObject, bahasaBawaan: String? = null): Judul {
                 (1..o.optInt("episode")).toList()
             else -> emptyList()
         },
-        durasiDetik = o.optInt("durasi"),
+        // Server mengirim "durasi" dalam MENIT; cache tulisan
+        // aplikasi (judulKeJson) memakai "durasiDetik".
+        durasiDetik = if (o.has("durasiDetik")) o.optInt("durasiDetik")
+            else o.optInt("durasi").coerceIn(0, 600) * 60,
         cadanganId = o.optInt("cadanganId"),
         cadanganRute = o.optString("cadanganRute"),
         bersihTambahan = daftarString("bersihTambahan"),
@@ -382,7 +385,7 @@ internal fun judulKeJson(j: Judul): JSONObject = JSONObject()
             .put("bahasaDasar", j.bahasaDasar)
             .put("baris", JSONArray(j.baris))
             .put("subEpisode", JSONArray(j.subEpisode))
-            .put("durasi", j.durasiDetik)
+            .put("durasiDetik", j.durasiDetik)
             .put("cadanganId", j.cadanganId)
             .put("cadanganRute", j.cadanganRute)
             .put("bersihTambahan", JSONArray(j.bersihTambahan))

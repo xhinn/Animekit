@@ -15,6 +15,8 @@ data class Tayang(val id: Int, val episode: Int, val waktu: Long)
  *  kosong berarti metadata tidak membawanya. */
 data class InfoEpisode(
     val gambar: Map<Int, String> = emptyMap(),
+    /** Durasi umum per episode (detik); 0 = tidak diketahui. */
+    val durasiDetik: Int = 0,
 )
 
 /** Jadwal tayang dari AniList dan waktu pembuka dari AniSkip. */
@@ -107,16 +109,21 @@ object AniList {
             cobaBatal {
                 val media = tanya(
                     "query(\$i:Int){Media(id:\$i){" +
-                        "streamingEpisodes{title thumbnail}}}",
+                        "duration streamingEpisodes{title thumbnail}}}",
                     JSONObject().put("i", id)).getJSONObject("Media")
                 InfoEpisode(gambar = uraiThumbnailStreaming(
-                    media.optJSONArray("streamingEpisodes")))
+                    media.optJSONArray("streamingEpisodes")),
+                    durasiDetik = uraiDurasiDetik(media))
             }.getOrNull()
         } ?: InfoEpisode()
-        if (hasil.gambar.isNotEmpty())
+        if (hasil.gambar.isNotEmpty() || hasil.durasiDetik > 0)
             cacheInfoEpisode[id] = hasil
         return hasil
     }
+
+    /** Durasi yang sudah pernah diambil, tanpa jaringan. */
+    fun durasiTersimpan(id: Int): Int =
+        cacheInfoEpisode[id]?.durasiDetik ?: 0
 
     /** Thumbnail saja (kompatibilitas pemanggil lama). */
     suspend fun thumbnailEpisode(id: Int): Map<Int, String> =
@@ -129,6 +136,10 @@ object AniList {
 
 
 
+
+/** Media.duration AniList dalam menit; null/absen = 0. */
+internal fun uraiDurasiDetik(media: JSONObject): Int =
+    media.optInt("duration", 0).coerceIn(0, 600) * 60
 
 /** Urai streamingEpisodes: nomor dari awal judul
  *  "Episode 12 - ..." / "12 - ...", thumbnail unik saja.
