@@ -141,7 +141,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         mutableStateOf<Map<Int, Long>>(emptyMap()) }
     LaunchedEffect(judul.id) {
         val info = com.animekit.app.data.AniList
-            .infoEpisode(judul.id)
+            .infoEpisode(judul.id,
+                jumlahEpisode = judul.subEpisode
+                    .maxOrNull() ?: judul.episode,
+                bahasa = Simpanan.bahasaAplikasi(ctx))
         if (judul.gambarEpisode.isEmpty())
             thumbnailEp = info.gambar
         namaEp = info.nama
@@ -718,6 +721,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
 // (AK-1230-042543), bukan Regex baru per panggilan.
 private fun bersihkanSinopsis(s: String): String =
     com.animekit.app.data.bersihkanTeksSinopsis(s)
+
 
 
 

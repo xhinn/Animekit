@@ -6,6 +6,7 @@ import com.animekit.app.data.formatDitonton
 import com.animekit.app.data.uraiDitonton
 import com.animekit.app.data.uraiNamaEpisode
 import com.animekit.app.data.uraiNamaKitsu
+import com.animekit.app.data.uraiTerjemahJudul
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -78,6 +79,31 @@ class UjiGambarEpisodeTest {
     }
 
     @Test
+    fun judulKitsuBahasaJepangDanRomaji() {
+        val a = JSONArray(
+            """[{"attributes":{"number":1,
+              "canonicalTitle":"",
+              "titles":{"en_jp":"Hajimari",
+                "ja_jp":"始まり"}}}]""")
+        assertEquals(mapOf(1 to "Hajimari"),
+            uraiNamaKitsu(a))
+        assertEquals(mapOf(1 to "始まり"),
+            uraiNamaKitsu(a, "ja"))
+    }
+
+    @Test
+    fun uraiTerjemahanJudulEpisode() {
+        assertEquals(
+            listOf("Sampai jumpa sepulang sekolah",
+                "Mereka Semua Hewan!"),
+            uraiTerjemahJudul(
+                """[["Sampai jumpa sepulang sekolah","en"],
+                ["Mereka Semua Hewan!","en"]]""", 2))
+        assertEquals(listOf("Halo"),
+            uraiTerjemahJudul("""["Halo"]""", 1))
+    }
+
+    @Test
     fun hitunganDitontonDanFormatMata() {
         val o = JSONObject(
             """{"ok":true,"episode":{"4":16,"5":0,"x":9,"6":-1}}""")
@@ -101,3 +127,4 @@ class UjiGambarEpisodeTest {
         assertEquals("pc", tanpaPoster.gambarUbinEpisode())
     }
 }
+
