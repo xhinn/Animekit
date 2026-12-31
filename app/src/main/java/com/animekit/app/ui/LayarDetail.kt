@@ -289,9 +289,10 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(bottom = 4.dp)) {
                     if (judul.skor > 0) LencanaDetail("★ %.1f".format(judul.skor))
+                    if (judul.tahun > 0) LencanaDetail(judul.tahun.toString())
                     if (judul.format.isNotBlank())
                         LencanaDetail(labelFormat(ctx, judul.format))
-                    // Urutan chip: nilai, tipe, status.
+                    // Urutan chip: nilai, tahun, tipe, status.
                     // Status tidak terbukti = tanpa chip.
                     val labelSt = labelStatus(ctx, judulEfektif.status)
                     if (labelSt.isNotBlank()) LencanaDetail(labelSt)
@@ -300,13 +301,6 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                     fontSize = 24.sp, lineHeight = 36.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 8.dp))
-                if (judul.tahun > 0) Text(judul.tahun.toString(),
-                    color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp)
-                if (judul.genre.isNotEmpty()) {
-                    Text(judul.genre.take(2).joinToString(" · ") { labelGenre(ctx, it) },
-                        color = Putih, fontSize = 13.sp, lineHeight = 19.5.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
                 // Sedang tayang: episode berikutnya + tanggal
                 // terbukti, zona perangkat, bahasa aplikasi.
                 judulEfektif.episodeBerikutnya(
