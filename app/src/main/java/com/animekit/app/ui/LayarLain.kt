@@ -1022,8 +1022,8 @@ private fun LayarKelolaAkun(profil: ProfilAkun?,
                 Text(profil?.nama.orEmpty().ifBlank { stringResource(R.string.nama_pengguna) },
                     color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (profil?.penyedia != "discord" &&
-                    profil?.email.orEmpty().isNotBlank()) Text(profil?.email.orEmpty(),
+                // Email Google, email, maupun akun Discord ditampilkan di sini.
+                if (profil?.email.orEmpty().isNotBlank()) Text(profil?.email.orEmpty(),
                     color = TintaLembut, fontSize = 12.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -1045,7 +1045,7 @@ private fun LayarKelolaAkun(profil: ProfilAkun?,
                     Text(akun.nama.ifBlank { stringResource(R.string.nama_pengguna) },
                         color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (akun.penyedia != "discord" && akun.email.isNotBlank()) Text(akun.email, color = TintaLembut,
+                    if (akun.email.isNotBlank()) Text(akun.email, color = TintaLembut,
                         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

@@ -18,9 +18,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
@@ -133,7 +139,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     val teksTunggu = stringResource(R.string.komentar_tunggu)
     val teksTautanDilarang = stringResource(R.string.komentar_tautan_dilarang)
     val teksGagalKirim = stringResource(R.string.komentar_gagal_kirim)
-    val teksLaporanTerkirim = stringResource(R.string.komentar_laporan_terkirim)
     val teksLaporanGagal = stringResource(R.string.komentar_laporan_gagal)
     fun petakan(dokumen: List<DocumentSnapshot>) = dokumen.map { d ->
         Komen(d.id, d.getString("uid").orEmpty(),
@@ -318,6 +323,16 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
             var menu by remember { mutableStateOf(false) }
+            // Laporan terkirim cukup ditandai centang di tombolnya.
+            var terlapor by remember { mutableStateOf(false) }
+            LaunchedEffect(terlapor) {
+                if (terlapor) { delay(1_200); menu = false; terlapor = false }
+            }
+            // Komentar baru disembunyikan sesudah centang sempat terlihat.
+            var terblokir by remember { mutableStateOf(false) }
+            LaunchedEffect(terblokir) {
+                if (terblokir) { delay(800); menu = false; blokir = blokir + k.uid }
+            }
             var tanyaHapus by remember { mutableStateOf(false) }
             if (tanyaHapus) LembarDialog(
                 onDismissRequest = { tanyaHapus = false },
@@ -398,46 +413,56 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                             balas = if (k.induk.isEmpty()) k
                             else utama.firstOrNull { it.id == k.induk }
                         }.padding(vertical = 10.dp, horizontal = 4.dp))
-                    Spacer(Modifier.weight(1f))
-                    if (uid != null) Box {
-                        Icon(Icons.Filled.MoreVert, null, tint = Abu,
-                            modifier = Modifier.clip(CircleShape).clickable { menu = true }
-                                .padding(8.dp).size(18.dp))
-                        // Menu memakai kartu yang sama dengan LembarDialog.
-                        androidx.compose.material3.MaterialTheme(
-                            colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(
-                                surface = KartuLembar, surfaceContainer = KartuLembar,
-                                surfaceTint = KartuLembar, onSurface = androidx.compose.ui.graphics.Color.White),
-                            shapes = androidx.compose.material3.MaterialTheme.shapes.copy(
-                                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
-                            DropdownMenu(menu, { menu = false },
-                                Modifier.border(1.dp, TepiLembar,
-                                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
-                                if (uid == k.uid) DropdownMenuItem({ Text(stringResource(R.string.hapus)) }, {
-                                    menu = false; tanyaHapus = true })
-                                else {
-                                    DropdownMenuItem({ Text(stringResource(R.string.laporkan)) }, {
-                                        menu = false
-                                        val kunciLapor = "$ruang/${k.id}/$uid"
-                                        val sudah = prefs.getStringSet("lapor", emptySet())
-                                            .orEmpty()
-                                        if (kunciLapor in sudah) galat = teksLaporanTerkirim
-                                        else db.collection("laporan")
-                                            .document("${ruang}_${k.id}_$uid")
-                                            .set(mapOf("uid" to uid,
-                                                "ruang" to ruang, "komentar" to k.id,
-                                                "waktu" to FieldValue.serverTimestamp()))
-                                            .addOnSuccessListener {
-                                                prefs.edit().putStringSet("lapor",
-                                                    sudah + kunciLapor).apply()
-                                                galat = teksLaporanTerkirim }
-                                            .addOnFailureListener { galat = teksLaporanGagal }
-                                    })
-                                    DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
-                                        menu = false; blokir = blokir + k.uid
-                                        prefs.edit().putStringSet("blokir", blokir).apply()
-                                    })
-                                }
+                }
+            }
+            // Titik tiga sejajar nama, rapat ke tepi kanan.
+            if (uid != null) Box(Modifier.offset(x = 12.dp, y = (-8).dp)) {
+                Icon(Icons.Filled.MoreVert, null, tint = Abu,
+                    modifier = Modifier.clip(CircleShape).clickable { menu = true }
+                        .padding(8.dp).size(18.dp))
+                // Menu berupa pil ikon putih di samping titik tiga.
+                if (menu) androidx.compose.ui.window.Popup(
+                    alignment = Alignment.CenterEnd,
+                    offset = androidx.compose.ui.unit.IntOffset(
+                        -with(kepadatan) { 34.dp.roundToPx() }, 0),
+                    onDismissRequest = { menu = false },
+                    properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+                    // Pil putih setinggi titik tiga; area ketuk tetap 34 dp.
+                    Row(Modifier.drawBehind {
+                        val tinggi = 18.dp.toPx()
+                        drawRoundRect(Color.White,
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - tinggi) / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width, tinggi),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(tinggi / 2))
+                    }.padding(horizontal = 2.dp)) {
+                        if (uid == k.uid) ItemMenuKomentar(Icons.Outlined.Delete,
+                            stringResource(R.string.hapus)) {
+                            menu = false; tanyaHapus = true }
+                        else {
+                            ItemMenuKomentar(
+                                if (terlapor) Icons.Filled.Check else Icons.Outlined.Flag,
+                                stringResource(R.string.laporkan)) {
+                                val kunciLapor = "$ruang/${k.id}/$uid"
+                                val sudah = prefs.getStringSet("lapor", emptySet())
+                                    .orEmpty()
+                                if (kunciLapor in sudah) terlapor = true
+                                else db.collection("laporan")
+                                    .document("${ruang}_${k.id}_$uid")
+                                    .set(mapOf("uid" to uid,
+                                        "ruang" to ruang, "komentar" to k.id,
+                                        "waktu" to FieldValue.serverTimestamp()))
+                                    .addOnSuccessListener {
+                                        prefs.edit().putStringSet("lapor",
+                                            sudah + kunciLapor).apply()
+                                        terlapor = true }
+                                    .addOnFailureListener { menu = false; galat = teksLaporanGagal }
+                            }
+                            ItemMenuKomentar(
+                                if (terblokir) Icons.Filled.Check else Icons.Outlined.Block,
+                                stringResource(R.string.komentar_blokir)) {
+                                terblokir = true
+                                // Disimpan langsung agar tetap berlaku bila layar ditutup.
+                                prefs.edit().putStringSet("blokir", blokir + k.uid).apply()
                             }
                         }
                     }
@@ -467,10 +492,38 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         .onSizeChanged { tinggiBawah = it.height }) {
     val bawah = Modifier.imePadding().navigationBarsPadding()
-    if (galat.isNotEmpty() && galat != teksGagalMuat) Text(galat, color = Putih, fontSize = 12.sp,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-            .clip(CircleShape).background(Color(0xFF1F1F1F))
-            .padding(horizontal = 12.dp, vertical = 4.dp))
+    // Pemberitahuan hilang sendiri; galat muat dibiarkan untuk tombol coba lagi.
+    LaunchedEffect(galat) {
+        if (galat.isNotEmpty() && galat != teksGagalMuat) {
+            delay(2_500)
+            galat = ""
+        }
+    }
+    // Pemberitahuan tampil di tengah layar lalu hilang sendiri.
+    val posisiTengah = remember {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize
+            ) = androidx.compose.ui.unit.IntOffset(
+                (windowSize.width - popupContentSize.width) / 2,
+                (windowSize.height - popupContentSize.height) / 2)
+        }
+    }
+    if (galat.isNotEmpty() && galat != teksGagalMuat) androidx.compose.ui.window.Popup(posisiTengah) {
+    Row(
+        Modifier.padding(horizontal = 16.dp)
+            .clip(CircleShape).background(Color.White)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Info,
+            null, tint = Color.Black, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(galat, color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    }
+    }
     val lingkup = rememberCoroutineScope()
     val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
     var mintaMasuk by remember { mutableStateOf(false) }
@@ -598,6 +651,16 @@ private fun Pil(teks: String, aktif: Boolean, onKlik: () -> Unit) {
         modifier = Modifier.clip(CircleShape)
             .background(if (aktif) Putih else Color(0xFF1F1F1F))
             .clickable(onClick = onKlik).padding(horizontal = 14.dp, vertical = 7.dp))
+}
+
+/** Tombol ikon di pil menu komentar; [teks] dibacakan pembaca layar. */
+@Composable
+private fun ItemMenuKomentar(ikon: androidx.compose.ui.graphics.vector.ImageVector,
+                             teks: String, aksi: () -> Unit) {
+    Box(Modifier.size(width = 30.dp, height = 34.dp).clickable(onClick = aksi),
+        contentAlignment = Alignment.Center) {
+        Icon(ikon, teks, tint = Color.Black, modifier = Modifier.size(13.dp))
+    }
 }
 
 /** Foto profil bulat; huruf awal nama bila tanpa foto atau gagal dimuat. */

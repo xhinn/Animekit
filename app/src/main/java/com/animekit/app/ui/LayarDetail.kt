@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
@@ -570,14 +571,21 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
     if (eps.isEmpty()) return
     Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.episode_jumlah, eps.size), color = Putih, fontSize = 13.sp,
-            lineHeight = 19.5.sp, modifier = Modifier.weight(1f))
-        // Ikon urut + unduh REA 14 jarak 4 di kepala episode.
+        // Tombol urut (garis tiga) di paling kiri; digeser agar rata tepi.
         Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
-            modifier = Modifier.size(48.dp).clickable { terbalik = !terbalik }.padding(12.dp))
-        Spacer(Modifier.width(4.dp))
-        Icon(Icons.Filled.Download, stringResource(R.string.unduh_semua), tint = Putih,
-            modifier = Modifier.size(48.dp).clickable { onUnduh(eps) }.padding(12.dp))
+            modifier = Modifier.offset(x = (-12).dp).size(48.dp)
+                .clickable { terbalik = !terbalik }.padding(12.dp))
+        Text(stringResource(R.string.episode_jumlah, eps.size), color = Putih, fontSize = 13.sp,
+            lineHeight = 19.5.sp, modifier = Modifier.offset(x = (-12).dp))
+        Spacer(Modifier.weight(1f))
+        // Ikon unduh berlabel agar jelas mengunduh semua episode.
+        Row(Modifier.heightIn(min = 48.dp).clickable { onUnduh(eps) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.unduh_semua), color = Putih, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Filled.Download, null, tint = Putih, modifier = Modifier.size(24.dp))
+        }
     }
     if (rentang.size > 1) {
         Spacer(Modifier.height(12.dp))
@@ -604,15 +612,29 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     Box(Modifier.width(120.dp).height(68.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
+                        Text(stringResource(R.string.ep_nomor, ep), color = Putih,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.7f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.episode_nomor, ep), color = Putih,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (judul.durasiDetik > 0) Text(
-                            stringResource(R.string.menit_jumlah, judul.durasiDetik / 60),
-                            color = TintaLembut, fontSize = 12.sp)
+                        // Durasi asli bila episode pernah diputar,
+                        // selain itu perkiraan durasi dari katalog.
+                        val asli = remember(judul.id, ep, Simpanan.versiProgres) {
+                            Simpanan.progresEpisode(ctx, judul.id, ep)?.durasi ?: 0L
+                        }
+                        val detik = asli / 1000
+                        val durasi = when {
+                            detik > 0 -> "%d:%02d".format(detik / 60, detik % 60)
+                            judul.durasiDetik > 0 -> stringResource(
+                                R.string.menit_jumlah, judul.durasiDetik / 60)
+                            else -> ""
+                        }
+                        if (durasi.isNotEmpty()) Text(durasi,
+                            color = TintaLembut, fontSize = 13.sp)
                     }
                     val itemEp = unduhan.filter {
                         it.id == judul.id && it.episode == ep }

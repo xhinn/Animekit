@@ -1373,6 +1373,18 @@ internal fun bolehGeserOtomatisHero(
     jumlah: Int, ditarik: Boolean, gambarTermuat: Boolean,
 ): Boolean = jumlah >= 2 && !ditarik && gambarTermuat
 
+// Akhir kalimat: . ! ? (boleh diikuti tanda kutip), kecuali
+// singkatan umum dan inisial seperti "Dr." atau "D.".
+private val polaAkhirKalimat =
+    Regex("(?<!\\b(?:Mr|Mrs|Ms|Dr|St|Jr|[A-Z]))[.!?][\"”']?(?=\\s)")
+
+/** Kalimat pertama sinopsis, utuh beserta tanda bacanya. */
+internal fun kalimatPertama(teks: String): String {
+    val bersih = teks.trim()
+    val akhir = polaAkhirKalimat.find(bersih) ?: return bersih
+    return bersih.substring(0, akhir.range.last + 1)
+}
+
 @Composable
 private fun HeroAnimekit(unggulan: List<Judul>,
                          lanjut: List<com.animekit.app.data.Progres>,
@@ -1491,11 +1503,11 @@ private fun HeroAnimekit(unggulan: List<Judul>,
                 siapHero) {
                 (com.animekit.app.data.sinopsisEnglish(sekarang)
                     ?: siapHero ?: "")
-                    .substringBefore(". ").trim() }
+                    .let(::kalimatPertama) }
             if (kutip.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(kutip, color = Color(0xFFE2E2E2), textAlign = TextAlign.Center,
-                    fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 1,
+                    fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(16.dp))
