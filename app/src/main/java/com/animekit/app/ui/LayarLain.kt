@@ -1622,7 +1622,7 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
 
 @Composable
 private fun BarisAkun(teks: String, kanan: String? = null,
-                      onKlik: (() -> Unit)? = null, warna: Color = Putih) {
+                      warna: Color = Putih, onKlik: (() -> Unit)? = null) {
     // Tanpa onKlik baris hanya informasi: tidak bisa diklik, tanpa panah.
     Row(Modifier.fillMaxWidth()
         .then(if (onKlik != null) Modifier.clickable { onKlik() } else Modifier)
