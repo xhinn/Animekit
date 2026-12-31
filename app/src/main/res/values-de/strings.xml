@@ -214,6 +214,7 @@
     <string name="urut_episode">Episoden sortieren</string>
     <string name="unduh_semua">Alle herunterladen</string>
     <string name="menit_jumlah">%1$d Minuten</string>
+    <string name="ditonton_label">Aufrufe</string>
     <string name="sudah_diunduh">Heruntergeladen</string>
     <string name="unduh_episode_label">Episode herunterladen</string>
     <string name="terakhir">LETZTE</string>
