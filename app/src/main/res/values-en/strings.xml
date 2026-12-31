@@ -215,6 +215,7 @@
     <string name="urut_episode">Sort episodes</string>
     <string name="unduh_semua">Download all</string>
     <string name="menit_jumlah">%1$d minutes</string>
+    <string name="ditonton_label">View count</string>
     <string name="sudah_diunduh">Downloaded</string>
     <string name="unduh_episode_label">Download episode</string>
     <string name="terakhir">LAST</string>
