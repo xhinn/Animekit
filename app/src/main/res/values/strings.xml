@@ -214,7 +214,7 @@
     <string name="sinopsis_menyiapkan">Menyiapkan sinopsis…</string>
     <string name="urut_episode">Urut Episode</string>
     <string name="unduh_semua">Unduh Semua</string>
-    <string name="menit_jumlah">%1$d menit</string>
+    <string name="menit_jumlah">%1$d mnt</string>
     <string name="ditonton_label">Jumlah ditonton</string>
     <string name="sudah_diunduh">Sudah diunduh</string>
     <string name="unduh_episode_label">Unduh Episode</string>

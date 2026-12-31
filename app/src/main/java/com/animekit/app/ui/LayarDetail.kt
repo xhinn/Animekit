@@ -651,7 +651,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     verticalAlignment = Alignment.CenterVertically) {
                     // Daftar episode bawah: poster seri sama
                     // seragam semua judul. Banner atas tetap HD.
-                    Box(Modifier.width(120.dp).height(68.dp)
+                    Box(Modifier.width(160.dp).height(90.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
                         val ditonton = ditontonEp?.let { it[ep] ?: 0L }
@@ -661,10 +661,18 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                             Simpanan.progresEpisode(ctx, judul.id, ep)?.durasi ?: 0L
                         }
                         val detik = asli / 1000
+                        // Katalog/AniList kosong: pakai durasi episode
+                        // lain judul ini yang pernah diputar.
+                        val serupa = remember(judul.id, Simpanan.versiProgres) {
+                            Simpanan.progresJudul(ctx, judul.id)?.durasi ?: 0L
+                        } / 1000
+                        val perkiraan = if (judul.durasiDetik > 0)
+                            judul.durasiDetik.toLong() else serupa
                         val durasi = when {
                             detik > 0 -> "%d:%02d".format(detik / 60, detik % 60)
-                            judul.durasiDetik > 0 -> stringResource(
-                                R.string.menit_jumlah, judul.durasiDetik / 60)
+                            perkiraan > 0 -> stringResource(
+                                R.string.menit_jumlah,
+                                ((perkiraan + 30) / 60).toInt().coerceAtLeast(1))
                             else -> ""
                         }
                         val gayaLencana = androidx.compose.ui.text.TextStyle(
@@ -674,33 +682,41 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                                 lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                                     alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
                                     trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.align(Alignment.BottomStart)
-                                .clip(RoundedCornerShape(topEnd = 8.dp))
-                                .background(Color.Black.copy(alpha = 0.7f))
-                                .padding(start = 8.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)) {
-                            Text(stringResource(R.string.ep_nomor, ep), color = Putih,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                style = gayaLencana)
-                            if (ditonton != null) {
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.Filled.Visibility,
-                                    stringResource(R.string.ditonton_label),
-                                    tint = Putih, modifier = Modifier.size(12.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text(com.animekit.app.data.formatDitonton(ditonton),
-                                    color = Putih, fontSize = 11.sp, style = gayaLencana)
+                        // Satu baris: durasi diukur dulu, lencana memakai
+                        // sisa lebar sehingga keduanya tidak bertumpuk.
+                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom) {
+                            Box(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(topEnd = 8.dp))
+                                        .background(Color.Black.copy(alpha = 0.7f))
+                                        .padding(start = 8.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)) {
+                                    Text(stringResource(R.string.ep_nomor, ep), color = Putih,
+                                        fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                        style = gayaLencana)
+                                    if (ditonton != null) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(Icons.Filled.Visibility,
+                                            stringResource(R.string.ditonton_label),
+                                            tint = Putih, modifier = Modifier.size(12.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(com.animekit.app.data.formatDitonton(ditonton),
+                                            color = Putih, fontSize = 11.sp, maxLines = 1,
+                                            softWrap = false, style = gayaLencana)
+                                    }
+                                }
                             }
+                            // Durasi tanpa latar; bayangan menjaga keterbacaan.
+                            if (durasi.isNotEmpty()) Text(durasi,
+                                color = Putih, fontSize = 11.sp, maxLines = 1,
+                                softWrap = false,
+                                style = gayaLencana.copy(shadow =
+                                    androidx.compose.ui.graphics.Shadow(
+                                        color = Color.Black, blurRadius = 6f)),
+                                modifier = Modifier.padding(
+                                    start = 4.dp, end = 6.dp, bottom = 3.dp))
                         }
-                        // Durasi terpisah di pojok kanan bawah, tanpa latar;
-                        // bayangan teks menjaga keterbacaan di gambar terang.
-                        if (durasi.isNotEmpty()) Text(durasi,
-                            color = Putih, fontSize = 11.sp, maxLines = 1,
-                            style = gayaLencana.copy(shadow =
-                                androidx.compose.ui.graphics.Shadow(
-                                    color = Color.Black, blurRadius = 6f)),
-                            modifier = Modifier.align(Alignment.BottomEnd)
-                                .padding(end = 8.dp, bottom = 3.dp))
                     }
                     Spacer(Modifier.weight(1f))
                     val itemEp = unduhan.filter {

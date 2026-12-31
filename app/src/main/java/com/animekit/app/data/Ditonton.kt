@@ -108,6 +108,8 @@ internal fun uraiDitonton(o: JSONObject): Map<Int, Long> {
 /** Angka mata ringkas Indonesia: 999, 1,2 rb, 3,4 jt. */
 internal fun formatDitonton(n: Long): String = when {
     n < 1_000 -> n.coerceAtLeast(0).toString()
+    // Ratusan ribu tanpa desimal agar muat: 250 rb.
+    n in 100_000..999_999 -> "${n / 1_000} rb"
     n < 1_000_000 -> ringkasSatuDesimal(n / 1_000.0) + " rb"
     else -> ringkasSatuDesimal(n / 1_000_000.0) + " jt"
 }
