@@ -134,7 +134,11 @@ object MasukGoogle {
             uid = u.uid,
             namaSesi = u.displayName,
             emailSesi = u.email,
-            avatarSesi = u.photoUrl?.toString(),
+            // Foto di akun Firebase tidak ikut berganti saat foto
+            // Google diganti; data penyedia Google diperbarui tiap masuk.
+            avatarSesi = u.providerData
+                .firstOrNull { it.providerId == "google.com" }
+                ?.photoUrl?.toString() ?: u.photoUrl?.toString(),
             namaKredensial = kredensial?.displayName,
             emailKredensial = kredensial?.id,
             avatarKredensial = kredensial?.profilePictureUri?.toString(),
@@ -184,6 +188,11 @@ object MasukGoogle {
             .apply()
     }
 
+    // Pendengar sesi Firebase hanya menyala saat masuk/keluar, tidak
+    // saat nama/foto berubah: layar yang tampil dikabari lewat ini.
+    private val pengamatProfil =
+        java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
     /** Amati perubahan sesi; nilai balik melepas pendengar. */
     fun amati(ctx: Context, onUbah: (ProfilAkun?) -> Unit): () -> Unit {
         val a = runCatching { auth(ctx) }.getOrNull()
@@ -191,7 +200,13 @@ object MasukGoogle {
         val pendengar = FirebaseAuth.AuthStateListener {
             onUbah(gabungDiscord(ctx, profilDari(it.currentUser))) }
         a.addAuthStateListener(pendengar)
-        return { a.removeAuthStateListener(pendengar) }
+        val segarkan: () -> Unit = {
+            onUbah(gabungDiscord(ctx, profilDari(a.currentUser))) }
+        pengamatProfil.add(segarkan)
+        return {
+            a.removeAuthStateListener(pendengar)
+            pengamatProfil.remove(segarkan)
+        }
     }
 
     private fun aktivitas(ctx: Context): Activity {
@@ -389,11 +404,13 @@ object MasukGoogle {
         val profilDiscord = dasar.copy(
             nama = dasar.nama.ifBlank { nama },
             email = dasar.email.ifBlank { uri.getQueryParameter("email").orEmpty() },
-            avatar = dasar.avatar.ifBlank { avatar }
+            // Foto yang baru dikirim Discord menang atas foto sesi lama.
+            avatar = avatar.ifBlank { dasar.avatar }
                 .ifBlank { avatarBawaanDiscord(dasar.uid) },
             penyedia = "discord",
         )
         simpanDiscord(ctx, profilDiscord)
+        pengamatProfil.forEach { it() }
         // Sesi menyala sebelum nama/email terisi: catat lagi yang lengkap.
         RiwayatAkun.catat(ctx, profilDiscord)
         return profilDiscord

@@ -55,9 +55,18 @@ class LayananUnduhan : Service() {
     private fun mulaiPantau() {
         if (pantau?.isActive == true) return
         mulaiDepan(notifikasiAwal())
+        // Status terakhir tiap item, untuk mengabari yang gagal.
+        // Kabar selesai sudah dikirim PengelolaUnduhan.
+        val statusLama = PengelolaUnduhan.daftar.value
+            .associate { it.kunci to it.status }.toMutableMap()
         pantau = lingkup.launch {
             while (true) {
                 val daftar = PengelolaUnduhan.daftar.value
+                daftar.forEach { item ->
+                    val lama = statusLama.put(item.kunci, item.status)
+                    if (lama != null && lama != item.status &&
+                        item.status == StatusUnduhan.GAGAL) kabariGagal(item)
+                }
                 val aktif = daftar.firstOrNull {
                     it.status == StatusUnduhan.JALAN
                 } ?: daftar.firstOrNull {
@@ -72,6 +81,15 @@ class LayananUnduhan : Service() {
                     break
                 }
                 val nm2 = getSystemService(NotificationManager::class.java)
+                // Tinggal yang dijeda: tidak ada yang dikerjakan.
+                // Lepas dari latar depan supaya notifikasinya bisa
+                // digeser, tombol Lanjut/Batal tetap ada.
+                if (aktif.status == StatusUnduhan.JEDA) {
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                    nm2?.notify(ID_NOTIF, notifikasi(aktif, daftar))
+                    stopSelf()
+                    break
+                }
                 nm2?.notify(ID_NOTIF, notifikasi(aktif, daftar))
                 delay(1000)
             }
@@ -117,6 +135,25 @@ class LayananUnduhan : Service() {
         }
     }
 
+    private fun maksudBuka(): PendingIntent = PendingIntent.getActivity(
+        this, 0, Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun kabariGagal(item: ItemUnduhan) {
+        getSystemService(NotificationManager::class.java)?.notify(
+            TAG_HASIL, item.kunci.hashCode(),
+            NotificationCompat.Builder(this, KANAL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(item.judul)
+                .setContentText(getString(R.string.unduhan_gagal) + " · " +
+                    getString(R.string.notif_episode_kualitas,
+                        item.episode, item.kualitas))
+                .setContentIntent(maksudBuka())
+                .setAutoCancel(true)
+                .build())
+    }
+
     private fun maksudAksi(aksi: String, kunci: String): PendingIntent {
         val intent = Intent(this, LayananUnduhan::class.java)
             .putExtra("aksi", aksi).putExtra("kunci", kunci)
@@ -155,11 +192,7 @@ class LayananUnduhan : Service() {
                 }
             }
         }
-        val buka = PendingIntent.getActivity(this, 0,
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                PendingIntent.FLAG_IMMUTABLE)
+        val buka = maksudBuka()
         val pembangun = NotificationCompat.Builder(this, KANAL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(item.judul)
@@ -167,7 +200,7 @@ class LayananUnduhan : Service() {
             .setSubText(if (antre > 0)
                 getString(R.string.notif_antre_jumlah, antre) else null)
             .setContentIntent(buka)
-            .setOngoing(true)
+            .setOngoing(item.status != StatusUnduhan.JEDA)
             .setOnlyAlertOnce(true)
             // Saat dijeda bar tetap di posisinya, tidak berputar.
             .setProgress(100, persen,
@@ -187,6 +220,13 @@ class LayananUnduhan : Service() {
     companion object {
         private const val KANAL = "unduhan"
         private const val ID_NOTIF = 7101
+        private const val TAG_HASIL = "unduhan-hasil"
+
+        /** Buang notifikasi jeda yang sudah dilepas dari layanan. */
+        fun hapusNotifikasi(ctx: Context) {
+            ctx.getSystemService(NotificationManager::class.java)
+                ?.cancel(ID_NOTIF)
+        }
 
         fun mulai(ctx: Context) {
             runCatching {

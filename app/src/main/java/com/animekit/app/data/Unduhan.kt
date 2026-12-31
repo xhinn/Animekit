@@ -833,6 +833,12 @@ object PengelolaUnduhan {
     /** Hapus item beserta video, sub pendamping, dan posternya. */
     fun hapus(ctx: Context, kunci: String) {
         val app = ctx.applicationContext
+        // Tidak ada lagi yang berjalan: notifikasi jeda ikut hilang.
+        if (_daftar.value.none { it.kunci != kunci && (
+                it.status == StatusUnduhan.JALAN ||
+                it.status == StatusUnduhan.ANTRE ||
+                it.status == StatusUnduhan.TUNGGU_WIFI) })
+            LayananUnduhan.hapusNotifikasi(app)
         if (kunciJalan == kunci) {
             // Hilang dari daftar seketika; berkas dibersihkan
             // pekerja sesudah berhenti menulis.
@@ -1124,7 +1130,10 @@ object PengelolaUnduhan {
                     if (itemSegar.kualitas in cocok) {
                         terpilih = c
                         val perkiraan = cocok[itemSegar.kualitas] ?: 0L
+                        // Lanjutan unduhan sudah punya total dari
+                        // ukuran nyata: jangan ditimpa tebakan.
                         if (perkiraan > 0) ubah(ctx, kunci) {
+                            if (it.byteSelesai > 0) it else
                             it.copy(bytePerkiraan = perkiraan)
                         }
                         break

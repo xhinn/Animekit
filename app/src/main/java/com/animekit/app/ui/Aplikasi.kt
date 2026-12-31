@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -499,6 +500,11 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         onDispose { lepas() }
     }
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
+    var intipPernah by remember { mutableStateOf(false) }
+    // Pemutar penuh/kotak notifikasi membongkar tab. Sepulangnya,
+    // Cuplikan tidak dibuat ulang diam-diam selagi tab lain tampil.
+    androidx.compose.runtime.SideEffect {
+        if (tab != 2 && (putar != null || bukaNotif)) intipPernah = false }
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukPemutar()) {
@@ -549,10 +555,44 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                     bottomBar = {
                         NavigasiBawah(tab) {
                             if (it == 4 && tab == 4) halamanAkun.value = ""
+                            // Layar Masuk tidak ikut terbawa ke tab lain.
+                            if (it != tab) {
+                                masukDiPustaka = false
+                                if (halamanAkun.value == "masuk") halamanAkun.value = ""
+                            }
                             tab = it } }) { pad ->
                     Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+                        // Cuplikan tetap terpasang sesudah pertama dibuka,
+                        // supaya pindah tab tidak membuang pemutar dan
+                        // memuat video dari awal. Selagi tab lain tampil
+                        // ia digeser ke luar layar dan videonya dijeda.
+                        val intipHidup = (intipPernah || tab == 2) &&
+                            !daftar.isNullOrEmpty()
+                        androidx.compose.runtime.SideEffect {
+                            if (tab == 2) intipPernah = true }
+                        if (intipHidup) {
+                            val tampak = tab == 2
+                            Box(Modifier.fillMaxSize()
+                                .layout { isi, batas ->
+                                    val p = isi.measure(batas)
+                                    layout(p.width, p.height) {
+                                        p.place(if (tampak) 0 else p.width * 2, 0) }
+                                }
+                                .then(if (tampak) Modifier
+                                    else Modifier.clearAndSetSemantics { })) {
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    LocalTertutup provides (tertutup || !tampak)) {
+                                    simpan.SaveableStateProvider("tab2") {
+                                        LayarIntip(daftarTampil, tampak = tampak,
+                                            onDetail = { detail = it },
+                                            onPutar = { j, ep ->
+                                                putarLokal = null; putar = j to ep })
+                                    }
+                                }
+                            }
+                        }
                         // Pindah tab bawah langsung, tanpa transisi.
-                        key(tab) { Box(Modifier.fillMaxSize()) {
+                        if (!(tab == 2 && intipHidup)) key(tab) { Box(Modifier.fillMaxSize()) {
                         simpan.SaveableStateProvider("tab$tab") { when {
                             daftar == null -> KerangkaBeranda()
                             daftar.isEmpty() && tab < 3 -> LayarGagalMuat(
@@ -563,8 +603,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                                 onNotifikasi = if (profil != null) {
                                     { bukaNotif = true } } else null)
                             tab == 1 -> LayarJelajah(daftarTampil, false) { detail = it }
-                            tab == 2 -> LayarIntip(daftarTampil, onDetail = { detail = it },
-                                onPutar = { j, ep -> putarLokal = null; putar = j to ep })
+                            tab == 2 -> Unit // ditangani di atas
                             tab == 3 -> LayarDaftarSaya(daftar, subPustaka, { subPustaka = it },
                                 onDetail = { detail = it },
                                 onPutar = { j, ep -> putarLokal = null; putar = j to ep },
@@ -1522,7 +1561,8 @@ private fun episodeLanjut(ctx: Context, j: Judul): Int =
 // Warna aktif tetap kuning Animekit, tanpa titik navbar.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
+private fun LayarIntip(daftarMentah: List<Judul>, tampak: Boolean,
+                       onDetail: (Judul) -> Unit,
                        onPutar: (Judul, Int) -> Unit) {
     val ctx = LocalContext.current
     // Saringan katalog penuh + dedupe di latar, bukan thread
@@ -1596,7 +1636,8 @@ private fun LayarIntip(daftarMentah: List<Judul>, onDetail: (Judul) -> Unit,
     // pegas redaman 30 kekakuan 250 massa 1. Di Compose redaman
     // dinyatakan rasio: 30 / (2 x akar(250 x 1)) = 0,949.
     VerticalPager(status, Modifier.fillMaxSize().background(Hitam),
-        beyondViewportPageCount = 1,
+        // Tab lain tampil: cukup simpan pemutar halaman aktif.
+        beyondViewportPageCount = if (tampak) 1 else 0,
         key = { isiTampil.getOrNull(it)?.id ?: (-it - 1) },
         flingBehavior = PagerDefaults.flingBehavior(
             state = status,

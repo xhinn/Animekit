@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import com.animekit.app.data.AniList
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.animation.EnterTransition
 import com.animekit.app.ui.keluarZoom
 import com.animekit.app.ui.masukZoom
@@ -306,6 +308,13 @@ internal fun tamat(posisi: Long, durasi: Long): Boolean =
 private fun tanpaJaringan(ctx: Context): Boolean =
     ctx.getSystemService(android.net.ConnectivityManager::class.java)
         ?.let { it.activeNetwork == null } ?: false
+
+/** Simpan berkala di luar thread utama: mengurai dan menulis ulang
+ *  sampai 100 riwayat tiap 5 detik bisa membuat gambar tersendat. */
+private suspend fun simpanProgresLatar(ctx: Context, p: Progres) =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        Simpanan.simpanProgres(ctx, p)
+    }
 
 private fun Context.cariActivity(): Activity? {
     var c: Context? = this
@@ -2157,7 +2166,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (player.duration > 0) durasi = player.duration
             tikSimpan += 500
             if (player.mediaItemCount > 0 && posisi > 3000 && tikSimpan >= 5000) { tikSimpan = 0
-                Simpanan.simpanProgres(ctx,
+                simpanProgresLatar(ctx,
                     Progres(judul.id, episode, posisi, durasi, judul.judul, judul.poster))
                 unduhanLokal?.let {
                     PengelolaUnduhan.catatPosisi(ctx, it.kunci, posisi) } }
@@ -2320,7 +2329,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 modifier = m)
     }
     val pipAktif = remember { Simpanan.pengaturan(ctx, "pip", false) }
-    val pip = modePip(pipAktif && ingin && !gagal)
+    // Kotak gambar 16:9 di layar, untuk animasi masuk jendela kecil.
+    var kotakVideo by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    val pip = modePip(pipAktif && ingin && !gagal, kotakVideo)
     // Menu dan dialog tidak boleh ikut masuk jendela kecil.
     LaunchedEffect(pip) {
         if (pip) {
@@ -2334,7 +2345,21 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         Box(Modifier.fillMaxWidth()
             .then(if (layarPenuh || pip) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
             .clipToBounds()
-            .background(Color.Black)) {
+            .background(Color.Black)
+            .onGloballyPositioned { letak ->
+                // Ukuran di dalam jendela kecil tidak dicatat.
+                if (ctx.cariActivity()?.isInPictureInPictureMode == true)
+                    return@onGloballyPositioned
+                val k = letak.boundsInWindow()
+                // Lanskap lebih lebar dari 16:9: ambil bagian tengah
+                // tempat video benar-benar tampil.
+                val lebar = minOf(k.width, k.height * 16f / 9f)
+                val tinggi = lebar * 9f / 16f
+                val kiri = k.center.x - lebar / 2
+                val atas = k.center.y - tinggi / 2
+                kotakVideo = android.graphics.Rect(kiri.toInt(), atas.toInt(),
+                    (kiri + lebar).toInt(), (atas + tinggi).toInt())
+            }) {
             // Gambar langsung tampil: banner/poster dari cache selagi video
             // disiapkan, hilang begitu frame pertama ter-render.
             if (!bingkai) Gambar(judul.banner.ifBlank { judul.poster }, judul.judul,
@@ -2516,7 +2541,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     player = player, cues = cues,
                     geserMs = if (pilihanSub == "id")
                         (calon.getOrNull(indeks)?.geserSubMs ?: 0L) else 0L,
-                    layarPenuh = layarPenuh, kontrol = kontrolTampil,
+                    layarPenuh = layarPenuh, kontrol = kontrolTampil && !pip,
                     latarPekat = calon.getOrNull(indeks)?.bersih == false,
                     modifier = Modifier.align(Alignment.BottomCenter))
             }

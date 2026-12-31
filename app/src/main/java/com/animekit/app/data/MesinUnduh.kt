@@ -704,12 +704,15 @@ object MesinUnduh {
             daftar.durasiTotal, kualitas)
         fun lapor() {
             val byteSelesai = byteVideo + byteAudio
-            if (indeksVideo + indeksAudio > 0 &&
-                totalVideo + totalAudio > 0) {
-                val rata = byteSelesai /
-                    (indeksVideo + indeksAudio).coerceAtLeast(1)
-                perkiraan = maxOf(perkiraan, byteSelesai,
-                    rata * (totalVideo + totalAudio))
+            // Total diproyeksikan dari ukuran segmen yang nyata,
+            // boleh turun dari tebakan bandwidth (bandwidth puncak
+            // membuat total jauh di atas hasil akhir). Video dan
+            // audio dihitung terpisah karena ukurannya jauh beda.
+            if (indeksVideo > 0 && totalVideo > 0) {
+                val video = byteVideo * totalVideo / indeksVideo
+                val audio = if (indeksAudio > 0 && totalAudio > 0)
+                    byteAudio * totalAudio / indeksAudio else byteAudio
+                perkiraan = maxOf(video + audio, byteSelesai)
             }
             val detik = (System.currentTimeMillis() - mulaiWaktu)
                 .coerceAtLeast(1) / 1000.0

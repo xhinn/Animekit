@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.outlined.Email
@@ -788,6 +789,8 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
               onDaftar: (Int) -> Unit) {
     val ctx = LocalContext.current
     var halaman by halamanState
+    // Di luar AnimatedContent: posisi gulir bertahan sepulang submenu.
+    val gulirAkun = androidx.compose.foundation.lazy.rememberLazyListState()
     var tentang by remember { mutableStateOf(false) }
     var segera by remember { mutableStateOf(false) }
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
@@ -886,6 +889,7 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     "premium" -> LayarPremium(onKembali = { halaman = "" },
         onMasuk = { halaman = "masuk" })
     else -> LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
+        state = gulirAkun,
         contentPadding = PaddingValues(top = 32.dp, bottom = ruangBawah())) { // +inset status = 56 REA
         item {
             // Belum ada pembayaran: semua akun Gratis, Upgrade memberi tahu "segera".
@@ -947,7 +951,11 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
         item {
             BarisAkun(stringResource(R.string.notifikasi)) { halaman = "notifikasi" }
             BarisAkun(stringResource(R.string.pemutaran)) { halaman = "putar" }
-            val terpakai = com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx)
+            // Dihitung ulang tiap daftar unduhan berubah.
+            val unduhan by com.animekit.app.data.PengelolaUnduhan.daftar
+                .collectAsState()
+            val terpakai = remember(unduhan) {
+                com.animekit.app.data.PengelolaUnduhan.totalTerpakai(ctx) }
             // Ukuran hanya tampil kalau sudah ada unduhan (tanpa "0 B").
             BarisAkun(stringResource(R.string.unduhan),
                 if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)

@@ -64,7 +64,9 @@ class CekEpisode(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
                     Simpanan.ubahPengingat(ctx, j.id, false)
                 } catch (_: SecurityException) { }
             }
-            catatan.edit().putInt(j.id.toString(), kini).apply()
+            // Hanya naik: katalog yang sempat mundur tidak boleh
+            // membuat episode yang sama dikabarkan dua kali.
+            if (kini > lama) catatan.edit().putInt(j.id.toString(), kini).apply()
         }
         return Result.success()
     }

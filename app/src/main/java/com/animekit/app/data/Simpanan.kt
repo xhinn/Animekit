@@ -104,6 +104,7 @@ object Simpanan {
             .put("waktu", p.waktu)
 
     /** Simpan progres satu episode; pangkas 100 terbaru. */
+    @Synchronized
     fun simpanProgres(ctx: Context, p: Progres) {
         val kini = p.copy(waktu = System.currentTimeMillis())
         val semua = (semuaProgres(ctx).filter {
@@ -146,6 +147,7 @@ object Simpanan {
             it.id == id && it.episode == episode }
 
     /** Reset progres satu episode (posisi kembali 0). */
+    @Synchronized
     fun resetProgresEpisode(ctx: Context, id: Int, episode: Int) {
         val sisa = semuaProgres(ctx).filter {
             !(it.id == id && it.episode == episode) }
