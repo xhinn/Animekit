@@ -201,7 +201,7 @@
     <string name="syarat_awal">Mit dem Fortfahren stimmst du den</string>
     <string name="ketentuan">Bedingungen</string>
     <string name="kebijakan_privasi">Datenschutzerklärung</string>
-    <string name="pengaturan_notifikasi">Benachrichtigungseinstellungen</string>
+    <string name="pengaturan_notifikasi">Benachrichtigungen</string>
     <string name="pembaruan_konten">Inhaltsupdates</string>
     <string name="acara_manfaat">Events und Vorteile</string>
     <string name="mengerti">Verstanden</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">Konto verwalten</string>
     <string name="hapus_akun_gagal">Konto konnte nicht gelöscht werden. Bitte erneut versuchen</string>
     <string name="riwayat_akun">Kontoverlauf</string>
+    <string name="hapus_komentar_judul">Kommentar löschen?</string>
 </resources>

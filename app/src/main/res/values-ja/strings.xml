@@ -201,7 +201,7 @@
     <string name="syarat_awal">続けることで、以下に同意したものとみなされます</string>
     <string name="ketentuan">利用規約</string>
     <string name="kebijakan_privasi">プライバシーポリシー</string>
-    <string name="pengaturan_notifikasi">通知設定</string>
+    <string name="pengaturan_notifikasi">通知</string>
     <string name="pembaruan_konten">コンテンツ更新</string>
     <string name="acara_manfaat">イベントと特典</string>
     <string name="mengerti">了解</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">アカウント管理</string>
     <string name="hapus_akun_gagal">アカウントを削除できませんでした。もう一度お試しください</string>
     <string name="riwayat_akun">アカウント履歴</string>
+    <string name="hapus_komentar_judul">コメントを削除しますか？</string>
 </resources>

@@ -2,6 +2,7 @@
 
 package com.animekit.app.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
@@ -317,6 +318,25 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         urut.filter { it.induk.isEmpty() || it.induk in terbuka }.forEach { k -> key(k.id) {
             var lihat by remember { mutableStateOf(false) }
             var menu by remember { mutableStateOf(false) }
+            var tanyaHapus by remember { mutableStateOf(false) }
+            if (tanyaHapus) LembarDialog(
+                onDismissRequest = { tanyaHapus = false },
+                title = { Text(stringResource(R.string.hapus_komentar_judul)) },
+                text = {},
+                confirmButton = {
+                    TextButton({
+                        tanyaHapus = false
+                        val sebelum = daftar
+                        daftar = daftar.orEmpty().filterNot { it.id == k.id }
+                        simpanCache()
+                        koleksi.document(k.id).delete()
+                        .addOnFailureListener { daftar = sebelum; simpanCache() }
+                    }) { Text(stringResource(R.string.hapus)) }
+                },
+                dismissButton = {
+                    TextButton({ tanyaHapus = false }) { Text(stringResource(R.string.batal)) }
+                },
+                bahaya = true)
             val uid = profil?.uid
             Row(Modifier.fillMaxWidth().padding(
                 start = if (k.induk.isEmpty()) 0.dp else 46.dp, top = 16.dp)) {
@@ -383,36 +403,41 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                         Icon(Icons.Filled.MoreVert, null, tint = Abu,
                             modifier = Modifier.clip(CircleShape).clickable { menu = true }
                                 .padding(8.dp).size(18.dp))
-                        DropdownMenu(menu, { menu = false }) {
-                            if (uid == k.uid) DropdownMenuItem({ Text(stringResource(R.string.hapus)) }, {
-                                menu = false
-                                val sebelum = daftar
-                                daftar = daftar.orEmpty().filterNot { it.id == k.id }
-                                simpanCache()
-                                koleksi.document(k.id).delete()
-                                    .addOnFailureListener { daftar = sebelum; simpanCache() } })
-                            else {
-                                DropdownMenuItem({ Text(stringResource(R.string.laporkan)) }, {
-                                    menu = false
-                                    val kunciLapor = "$ruang/${k.id}/$uid"
-                                    val sudah = prefs.getStringSet("lapor", emptySet())
-                                        .orEmpty()
-                                    if (kunciLapor in sudah) galat = teksLaporanTerkirim
-                                    else db.collection("laporan")
-                                        .document("${ruang}_${k.id}_$uid")
-                                        .set(mapOf("uid" to uid,
-                                            "ruang" to ruang, "komentar" to k.id,
-                                            "waktu" to FieldValue.serverTimestamp()))
-                                        .addOnSuccessListener {
-                                            prefs.edit().putStringSet("lapor",
-                                                sudah + kunciLapor).apply()
-                                            galat = teksLaporanTerkirim }
-                                        .addOnFailureListener { galat = teksLaporanGagal }
-                                })
-                                DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
-                                    menu = false; blokir = blokir + k.uid
-                                    prefs.edit().putStringSet("blokir", blokir).apply()
-                                })
+                        // Menu memakai kartu yang sama dengan LembarDialog.
+                        androidx.compose.material3.MaterialTheme(
+                            colorScheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(
+                                surface = KartuLembar, surfaceContainer = KartuLembar,
+                                surfaceTint = KartuLembar, onSurface = androidx.compose.ui.graphics.Color.White),
+                            shapes = androidx.compose.material3.MaterialTheme.shapes.copy(
+                                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+                            DropdownMenu(menu, { menu = false },
+                                Modifier.border(1.dp, TepiLembar,
+                                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+                                if (uid == k.uid) DropdownMenuItem({ Text(stringResource(R.string.hapus)) }, {
+                                    menu = false; tanyaHapus = true })
+                                else {
+                                    DropdownMenuItem({ Text(stringResource(R.string.laporkan)) }, {
+                                        menu = false
+                                        val kunciLapor = "$ruang/${k.id}/$uid"
+                                        val sudah = prefs.getStringSet("lapor", emptySet())
+                                            .orEmpty()
+                                        if (kunciLapor in sudah) galat = teksLaporanTerkirim
+                                        else db.collection("laporan")
+                                            .document("${ruang}_${k.id}_$uid")
+                                            .set(mapOf("uid" to uid,
+                                                "ruang" to ruang, "komentar" to k.id,
+                                                "waktu" to FieldValue.serverTimestamp()))
+                                            .addOnSuccessListener {
+                                                prefs.edit().putStringSet("lapor",
+                                                    sudah + kunciLapor).apply()
+                                                galat = teksLaporanTerkirim }
+                                            .addOnFailureListener { galat = teksLaporanGagal }
+                                    })
+                                    DropdownMenuItem({ Text(stringResource(R.string.komentar_blokir)) }, {
+                                        menu = false; blokir = blokir + k.uid
+                                        prefs.edit().putStringSet("blokir", blokir).apply()
+                                    })
+                                }
                             }
                         }
                     }

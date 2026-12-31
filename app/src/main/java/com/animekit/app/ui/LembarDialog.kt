@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val KartuLembar = Color(0xFF121212)
-private val TepiLembar = Color(0xFF262626)
+internal val KartuLembar = Color(0xFF121212)
+internal val TepiLembar = Color(0xFF262626)
 private val TombolKedua = Color(0xFF262626)
 private val TombolBahaya = Color(0xFFD93A3F)
 

@@ -201,7 +201,7 @@
     <string name="syarat_awal">Al continuar, aceptas los</string>
     <string name="ketentuan">Términos</string>
     <string name="kebijakan_privasi">Política de privacidad</string>
-    <string name="pengaturan_notifikasi">Ajustes de notificaciones</string>
+    <string name="pengaturan_notifikasi">Notificaciones</string>
     <string name="pembaruan_konten">Actualizaciones de contenido</string>
     <string name="acara_manfaat">Eventos y beneficios</string>
     <string name="mengerti">Entendido</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">Administrar cuenta</string>
     <string name="hapus_akun_gagal">No se pudo eliminar la cuenta. Inténtalo de nuevo</string>
     <string name="riwayat_akun">Historial de cuentas</string>
+    <string name="hapus_komentar_judul">¿Eliminar comentario?</string>
 </resources>

@@ -202,7 +202,7 @@
     <string name="syarat_awal">By continuing, you agree to the</string>
     <string name="ketentuan">Terms</string>
     <string name="kebijakan_privasi">Privacy Policy</string>
-    <string name="pengaturan_notifikasi">Notification Settings</string>
+    <string name="pengaturan_notifikasi">Notifications</string>
     <string name="pembaruan_konten">Content Updates</string>
     <string name="acara_manfaat">Events and benefits</string>
     <string name="mengerti">Got it</string>
@@ -504,4 +504,5 @@
     <string name="kelola_akun">Manage account</string>
     <string name="hapus_akun_gagal">Couldn’t delete the account. Please try again</string>
     <string name="riwayat_akun">Account history</string>
+    <string name="hapus_komentar_judul">Delete comment?</string>
 </resources>

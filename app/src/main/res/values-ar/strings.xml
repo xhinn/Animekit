@@ -201,7 +201,7 @@
     <string name="syarat_awal">بالمتابعة، فأنت توافق على</string>
     <string name="ketentuan">الشروط</string>
     <string name="kebijakan_privasi">سياسة الخصوصية</string>
-    <string name="pengaturan_notifikasi">إعدادات الإشعارات</string>
+    <string name="pengaturan_notifikasi">الإشعارات</string>
     <string name="pembaruan_konten">تحديثات المحتوى</string>
     <string name="acara_manfaat">الفعاليات والمزايا</string>
     <string name="mengerti">فهمت</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">إدارة الحساب</string>
     <string name="hapus_akun_gagal">تعذّر حذف الحساب. حاول مرة أخرى</string>
     <string name="riwayat_akun">سجل الحسابات</string>
+    <string name="hapus_komentar_judul">حذف التعليق؟</string>
 </resources>

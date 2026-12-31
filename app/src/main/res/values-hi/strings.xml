@@ -201,7 +201,7 @@
     <string name="syarat_awal">जारी रखने पर आप सहमत हैं</string>
     <string name="ketentuan">शर्तें</string>
     <string name="kebijakan_privasi">गोपनीयता नीति</string>
-    <string name="pengaturan_notifikasi">सूचना सेटिंग्स</string>
+    <string name="pengaturan_notifikasi">सूचनाएँ</string>
     <string name="pembaruan_konten">सामग्री अपडेट</string>
     <string name="acara_manfaat">इवेंट और लाभ</string>
     <string name="mengerti">समझ गया</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">खाता प्रबंधन</string>
     <string name="hapus_akun_gagal">खाता हटाया नहीं जा सका। फिर से कोशिश करें</string>
     <string name="riwayat_akun">खाता इतिहास</string>
+    <string name="hapus_komentar_judul">टिप्पणी हटाएँ?</string>
 </resources>

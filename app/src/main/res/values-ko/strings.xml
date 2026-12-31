@@ -201,7 +201,7 @@
     <string name="syarat_awal">계속하면 다음에 동의하는 것으로 간주됩니다</string>
     <string name="ketentuan">약관</string>
     <string name="kebijakan_privasi">개인정보 처리방침</string>
-    <string name="pengaturan_notifikasi">알림 설정</string>
+    <string name="pengaturan_notifikasi">알림</string>
     <string name="pembaruan_konten">콘텐츠 업데이트</string>
     <string name="acara_manfaat">이벤트 및 혜택</string>
     <string name="mengerti">확인</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">계정 관리</string>
     <string name="hapus_akun_gagal">계정을 삭제하지 못했습니다. 다시 시도해 주세요</string>
     <string name="riwayat_akun">계정 기록</string>
+    <string name="hapus_komentar_judul">댓글을 삭제할까요?</string>
 </resources>

@@ -201,7 +201,7 @@
     <string name="syarat_awal">继续即表示你同意</string>
     <string name="ketentuan">条款</string>
     <string name="kebijakan_privasi">隐私政策</string>
-    <string name="pengaturan_notifikasi">通知设置</string>
+    <string name="pengaturan_notifikasi">通知</string>
     <string name="pembaruan_konten">内容更新</string>
     <string name="acara_manfaat">活动与福利</string>
     <string name="mengerti">知道了</string>
@@ -503,4 +503,5 @@
     <string name="kelola_akun">管理账号</string>
     <string name="hapus_akun_gagal">无法删除账号，请重试</string>
     <string name="riwayat_akun">账号记录</string>
+    <string name="hapus_komentar_judul">删除评论？</string>
 </resources>

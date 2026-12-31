@@ -202,7 +202,7 @@
     <string name="syarat_awal">Dengan melanjutkan, Anda menyetujui</string>
     <string name="ketentuan">Ketentuan</string>
     <string name="kebijakan_privasi">Kebijakan Privasi</string>
-    <string name="pengaturan_notifikasi">Pengaturan Notifikasi</string>
+    <string name="pengaturan_notifikasi">Notifikasi</string>
     <string name="pembaruan_konten">Pembaruan Konten</string>
     <string name="acara_manfaat">Acara dan Manfaat</string>
     <string name="mengerti">Mengerti</string>
@@ -263,7 +263,7 @@
     <string name="menit_singkat">%1$d mnt</string>
     <string name="otomatis">Otomatis</string>
     <string name="otomatis_kualitas">Otomatis • %1$dp</string>
-    <string name="sumber_belum_ditemukan">Video belum tersedia. Silakan coba lagi</string>
+    <string name="sumber_belum_ditemukan">Video belum tersedia, silakan coba lagi</string>
     <string name="antre_satu">Ditambahkan ke unduhan</string>
     <string name="antre_banyak">%1$d episode ditambahkan ke unduhan</string>
     <string name="antre_campur">%1$d ditambahkan, %2$d sudah ada</string>
@@ -504,4 +504,5 @@
     <string name="kelola_akun">Kelola akun</string>
     <string name="hapus_akun_gagal">Gagal menghapus akun. Silakan coba lagi</string>
     <string name="riwayat_akun">Riwayat akun</string>
+    <string name="hapus_komentar_judul">Hapus komentar?</string>
 </resources>
