@@ -1,5 +1,8 @@
 package com.animekit.app.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.shape.CircleShape
 import com.animekit.app.R
 import androidx.compose.ui.res.stringResource
@@ -401,7 +404,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                                         .Constraints(maxWidth = lebar))
                                     .hasVisualOverflow
                             }
-                            Column(Modifier.clickable { buka = !buka }) {
+                            Column(Modifier.animateContentSize(tween(250))
+                                .clickable { buka = !buka }) {
                                 Text(sinopsis,
                                     color = Color(0xFFE2E2E2),
                                     fontSize = 12.sp, lineHeight = 18.sp,
@@ -587,49 +591,53 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
         }
     }
     Spacer(Modifier.height(16.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        (rentang[pilih.coerceIn(0, rentang.lastIndex)]
-                .let { if (terbalik) it.reversed() else it }).forEach { ep ->
-            Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
-                verticalAlignment = Alignment.CenterVertically) {
-                // Daftar episode bawah: poster seri sama
-                // seragam semua judul. Banner atas tetap HD.
-                Box(Modifier.width(120.dp).height(68.dp)
-                    .clip(RoundedCornerShape(12.dp))) {
-                    UbinEpisode(judul, ep, Modifier.matchParentSize())
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.episode_nomor, ep), color = Putih,
-                        fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (judul.durasiDetik > 0) Text(
-                        stringResource(R.string.menit_jumlah, judul.durasiDetik / 60),
-                        color = TintaLembut, fontSize = 12.sp)
-                }
-                val itemEp = unduhan.filter {
-                    it.id == judul.id && it.episode == ep }
-                val selesaiEp = itemEp.any {
-                    it.status ==
-                        com.animekit.app.data.StatusUnduhan.SELESAI }
-                val jalanEp = itemEp.firstOrNull {
-                    it.status == com.animekit.app.data.StatusUnduhan.JALAN ||
-                        it.status == com.animekit.app.data.StatusUnduhan.ANTRE ||
+    AnimatedContent(pilih to terbalik,
+        transitionSpec = { gantiHalaman() },
+        label = "episode") { (bagian, balik) ->
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            (rentang[bagian.coerceIn(0, rentang.lastIndex)]
+                    .let { if (balik) it.reversed() else it }).forEach { ep ->
+                Row(Modifier.fillMaxWidth().clickable { onPutar(ep) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    // Daftar episode bawah: poster seri sama
+                    // seragam semua judul. Banner atas tetap HD.
+                    Box(Modifier.width(120.dp).height(68.dp)
+                        .clip(RoundedCornerShape(12.dp))) {
+                        UbinEpisode(judul, ep, Modifier.matchParentSize())
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.episode_nomor, ep), color = Putih,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (judul.durasiDetik > 0) Text(
+                            stringResource(R.string.menit_jumlah, judul.durasiDetik / 60),
+                            color = TintaLembut, fontSize = 12.sp)
+                    }
+                    val itemEp = unduhan.filter {
+                        it.id == judul.id && it.episode == ep }
+                    val selesaiEp = itemEp.any {
                         it.status ==
-                            com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
-                // Selebar ikon kepala (48) supaya lurus satu kolom.
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.size(48.dp)
-                        .clickable { onUnduh(listOf(ep)) }) {
-                    Icon(if (selesaiEp) Icons.Filled.Check
-                        else Icons.Filled.Download,
-                        stringResource(if (selesaiEp) R.string.sudah_diunduh
-                        else R.string.unduh_episode_label),
-                        tint = Putih, modifier = Modifier.size(24.dp))
-                    if (jalanEp != null) Text(
-                        "${(jalanEp.progres * 100).toInt()}%",
-                        color = TintaLembut, fontSize = 10.sp)
+                            com.animekit.app.data.StatusUnduhan.SELESAI }
+                    val jalanEp = itemEp.firstOrNull {
+                        it.status == com.animekit.app.data.StatusUnduhan.JALAN ||
+                            it.status == com.animekit.app.data.StatusUnduhan.ANTRE ||
+                            it.status ==
+                                com.animekit.app.data.StatusUnduhan.TUNGGU_WIFI }
+                    // Selebar ikon kepala (48) supaya lurus satu kolom.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.size(48.dp)
+                            .clickable { onUnduh(listOf(ep)) }) {
+                        Icon(if (selesaiEp) Icons.Filled.Check
+                            else Icons.Filled.Download,
+                            stringResource(if (selesaiEp) R.string.sudah_diunduh
+                            else R.string.unduh_episode_label),
+                            tint = Putih, modifier = Modifier.size(24.dp))
+                        if (jalanEp != null) Text(
+                            "${(jalanEp.progres * 100).toInt()}%",
+                            color = TintaLembut, fontSize = 10.sp)
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.animation.animateContentSize
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -124,11 +125,14 @@ private fun KartuLaporan(e: LaporanGalat.Entri) {
                 Text(stringResource(if (terbuka) R.string.tutup_detail else R.string.detail), color = Kuning, fontSize = 12.sp)
             }
         }
-        if (terbuka) {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF111113)).padding(8.dp)) {
-                Text(e.isi.take(3000), fontFamily = FontFamily.Monospace, fontSize = 10.sp,
-                    lineHeight = 13.sp, color = Putih)
+        Column(Modifier.animateContentSize(
+            androidx.compose.animation.core.tween(250))) {
+            if (terbuka) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF111113)).padding(8.dp)) {
+                    Text(e.isi.take(3000), fontFamily = FontFamily.Monospace, fontSize = 10.sp,
+                        lineHeight = 13.sp, color = Putih)
+                }
             }
         }
     }

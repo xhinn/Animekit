@@ -641,8 +641,13 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                             while (true) awaitPointerEvent() } }) {
                     simpan.SaveableStateProvider("detail") {
                         // key: pindah musim memulai layar Detail baru.
-                        key(lapis.id) {
-                            LayarDetail(lapis,
+                        AnimatedContent(
+                            targetState = lapis,
+                            contentKey = { it.id },
+                            transitionSpec = { gantiHalaman() },
+                            label = "musim"
+                        ) { j ->
+                            LayarDetail(j,
                                 onKembali = { tutupDetail() },
                                 onPutar = { ep ->
                                     detail?.let {

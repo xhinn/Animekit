@@ -3597,85 +3597,89 @@ private fun PanelPengaturan(kualitasAda: List<Int>, kualitasJalan: Int,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                if (halaman.isEmpty()) {
-                    // Menu bawah kontrol pindah ke panel (zip28);
-                    // Episode ikut supaya daftar episode tetap terjangkau.
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio_subtitel), "", uk) { tutup(onAudio) }
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode), "", uk) { tutup(onEpisode) }
-                    BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kunci), "", uk) { tutup(onKunci) }
-                }
-                when (halaman) {
-                    "kualitas" -> {
-                        BarisPilihan(
-                            Kualitas.labelMode(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), Kualitas.OTOMATIS, kualitasEfektif),
-                            kualitasPilih == Kualitas.OTOMATIS, uk,
-                            androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mengikuti_jaringan)) {
-                            tutup { onKualitas(Kualitas.OTOMATIS) } }
-                        // Hanya varian nyata episode ini yang tampil;
-                        // pilihan manual lama yang tidak ada di sini
-                        // tidak dikarang jadi baris panel.
-                        (kualitasAda + kualitasEfektif)
-                            .filter { it in Kualitas.EMBER }.distinct()
-                            .sortedDescending()
-                            .forEach { h -> BarisPilihan("${h}p",
-                                kualitasPilih == h, uk,
-                                when (h) { 1080 -> "Full HD"; 720 -> "HD"
-                                    else -> null }) {
-                                tutup { onKualitas(h) } } }
+            androidx.compose.animation.AnimatedContent(halaman,
+                transitionSpec = { com.animekit.app.ui.gantiHalaman() },
+                label = "submenu") { sub ->
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    if (sub.isEmpty()) {
+                        // Menu bawah kontrol pindah ke panel (zip28);
+                        // Episode ikut supaya daftar episode tetap terjangkau.
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.audio_subtitel), "", uk) { tutup(onAudio) }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.episode), "", uk) { tutup(onEpisode) }
+                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kunci), "", uk) { tutup(onKunci) }
                     }
-                    "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
-                        BarisPilihan(if (k == 1f) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.normal) else "x $k", kecepatan == k, uk) {
-                            onKecepatan(k); halaman = "" } }
-                    "lewati" -> listOf(true, false).forEach { v ->
-                        BarisPilihan(if (v) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.nyala) else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), lewati == v, uk) {
-                            onLewati(v); halaman = "" } }
-                    "otomatis" -> listOf(true, false).forEach { v ->
-                        BarisPilihan(if (v) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.nyala) else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), otomatis == v, uk) {
-                            onOtomatis(v); halaman = "" } }
-                    "masukan" -> {
-                        // Jenis laporan sub pola REA; dicatat ke laporan
-                        // masalah aplikasi (tidak terkirim otomatis).
-                        // Kode jenis stabil; label tampil resource.
-                        listOf("terjemahan" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_terjemahan_salah),
-                            "ketik" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_salah_ketik),
-                            "sinkron" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_sub_tidak_sinkron),
-                            "minta" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_minta_sub)).forEach { (jenis, labelJenis) ->
-                            BarisPilihan(labelJenis, masukanTerkirim == jenis, uk) {
-                                masukanTerkirim = jenis
-                                com.animekit.app.data.LaporanGalat.kejadian(
-                                    "Masukan subtitel: $jenis", "dari panel pemutar")
-                            } }
-                        if (masukanTerkirim.isNotEmpty()) Text(
-                            androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_terima_kasih),
-                            Modifier.padding(horizontal = uk.padSisi, vertical = 12.dp),
-                            color = AbuPutar, fontSize = uk.baris)
-                    }
-                    else -> {
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(
-                            com.animekit.app.R.string.kualitas),
-                            Kualitas.labelMode(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), kualitasPilih, kualitasEfektif), uk) {
-                            halaman = "kualitas" }
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar),
-                            if (kecepatan == 1f) androidx.compose.ui.res.stringResource(
-                                com.animekit.app.R.string.normal)
-                            else "x $kecepatan", uk) {
-                            halaman = "kecepatan" }
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(
-                            com.animekit.app.R.string.lewati_intro_outro),
-                            if (lewati) androidx.compose.ui.res.stringResource(
-                                com.animekit.app.R.string.nyala)
-                            else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
-                            uk) { halaman = "lewati" }
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(
-                            com.animekit.app.R.string.putar_episode_berikut),
-                            if (otomatis) androidx.compose.ui.res.stringResource(
-                                com.animekit.app.R.string.nyala)
-                            else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
-                            uk) { halaman = "otomatis" }
-                        BarisPengaturan(androidx.compose.ui.res.stringResource(
-                            com.animekit.app.R.string.kirim_masukan),
-                            "", uk) { halaman = "masukan" }
+                    when (sub) {
+                        "kualitas" -> {
+                            BarisPilihan(
+                                Kualitas.labelMode(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), Kualitas.OTOMATIS, kualitasEfektif),
+                                kualitasPilih == Kualitas.OTOMATIS, uk,
+                                androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mengikuti_jaringan)) {
+                                tutup { onKualitas(Kualitas.OTOMATIS) } }
+                            // Hanya varian nyata episode ini yang tampil;
+                            // pilihan manual lama yang tidak ada di sini
+                            // tidak dikarang jadi baris panel.
+                            (kualitasAda + kualitasEfektif)
+                                .filter { it in Kualitas.EMBER }.distinct()
+                                .sortedDescending()
+                                .forEach { h -> BarisPilihan("${h}p",
+                                    kualitasPilih == h, uk,
+                                    when (h) { 1080 -> "Full HD"; 720 -> "HD"
+                                        else -> null }) {
+                                    tutup { onKualitas(h) } } }
+                        }
+                        "kecepatan" -> listOf(0.5f, 1f, 1.2f, 1.5f, 2f).forEach { k ->
+                            BarisPilihan(if (k == 1f) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.normal) else "x $k", kecepatan == k, uk) {
+                                onKecepatan(k); halaman = "" } }
+                        "lewati" -> listOf(true, false).forEach { v ->
+                            BarisPilihan(if (v) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.nyala) else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), lewati == v, uk) {
+                                onLewati(v); halaman = "" } }
+                        "otomatis" -> listOf(true, false).forEach { v ->
+                            BarisPilihan(if (v) androidx.compose.ui.res.stringResource(com.animekit.app.R.string.nyala) else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati), otomatis == v, uk) {
+                                onOtomatis(v); halaman = "" } }
+                        "masukan" -> {
+                            // Jenis laporan sub pola REA; dicatat ke laporan
+                            // masalah aplikasi (tidak terkirim otomatis).
+                            // Kode jenis stabil; label tampil resource.
+                            listOf("terjemahan" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_terjemahan_salah),
+                                "ketik" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_salah_ketik),
+                                "sinkron" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_sub_tidak_sinkron),
+                                "minta" to androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_minta_sub)).forEach { (jenis, labelJenis) ->
+                                BarisPilihan(labelJenis, masukanTerkirim == jenis, uk) {
+                                    masukanTerkirim = jenis
+                                    com.animekit.app.data.LaporanGalat.kejadian(
+                                        "Masukan subtitel: $jenis", "dari panel pemutar")
+                                } }
+                            if (masukanTerkirim.isNotEmpty()) Text(
+                                androidx.compose.ui.res.stringResource(com.animekit.app.R.string.masukan_terima_kasih),
+                                Modifier.padding(horizontal = uk.padSisi, vertical = 12.dp),
+                                color = AbuPutar, fontSize = uk.baris)
+                        }
+                        else -> {
+                            BarisPengaturan(androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.kualitas),
+                                Kualitas.labelMode(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.otomatis), kualitasPilih, kualitasEfektif), uk) {
+                                halaman = "kualitas" }
+                            BarisPengaturan(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kecepatan_putar),
+                                if (kecepatan == 1f) androidx.compose.ui.res.stringResource(
+                                    com.animekit.app.R.string.normal)
+                                else "x $kecepatan", uk) {
+                                halaman = "kecepatan" }
+                            BarisPengaturan(androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.lewati_intro_outro),
+                                if (lewati) androidx.compose.ui.res.stringResource(
+                                    com.animekit.app.R.string.nyala)
+                                else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
+                                uk) { halaman = "lewati" }
+                            BarisPengaturan(androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.putar_episode_berikut),
+                                if (otomatis) androidx.compose.ui.res.stringResource(
+                                    com.animekit.app.R.string.nyala)
+                                else androidx.compose.ui.res.stringResource(com.animekit.app.R.string.mati),
+                                uk) { halaman = "otomatis" }
+                            BarisPengaturan(androidx.compose.ui.res.stringResource(
+                                com.animekit.app.R.string.kirim_masukan),
+                                "", uk) { halaman = "masukan" }
+                        }
                     }
                 }
             }

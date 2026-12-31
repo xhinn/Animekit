@@ -454,9 +454,9 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
     val lembar = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val lingkup = rememberCoroutineScope()
     // Tutup dengan animasi turun dulu, baru lepas dari komposisi.
-    val tutup: () -> Unit = {
+    val tutup: (String) -> Unit = { p ->
         lingkup.launch { lembar.hide() }.invokeOnCompletion {
-            if (!lembar.isVisible) onTutup()
+            if (!lembar.isVisible) { onTutup(); onPilih(p) }
         }
     }
     ModalBottomSheet(
@@ -473,7 +473,7 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
                 val on = p == terpilih
                 BarisLembar(p, if (on) Icons.Filled.Check else null,
                     Modifier.selectable(selected = on, role = Role.RadioButton) {
-                        onPilih(p); tutup()
+                        tutup(p)
                     })
             }
         }
