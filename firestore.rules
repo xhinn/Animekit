@@ -1,9 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Hanya provider aplikasi + email terverifikasi (Google
-    // otomatis terverifikasi). Anonim/custom ditolak.
+    // Provider aplikasi + email terverifikasi (Google otomatis
+    // terverifikasi), atau Discord lewat token khusus server
+    // (provider custom, uid discord-<id angka>). Anonim ditolak.
     function masuk() {
+      return request.auth != null
+        && ((request.auth.token.firebase.sign_in_provider
+               in ['google.com', 'password', 'facebook.com']
+             && request.auth.token.email_verified == true)
+            || (request.auth.token.firebase.sign_in_provider
+                  == 'custom'
+                && request.auth.uid.matches('discord-[0-9]+')));
+    }
+    // Pemilik hanya email terverifikasi, bukan klaim Discord.
+    function masukTerverifikasi() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider
              in ['google.com', 'password', 'facebook.com']
@@ -24,6 +35,12 @@ service cloud.firestore {
              && request.auth.token.name.size() > 0)
             && (nama == request.auth.token.name
                 || (request.auth.token.name.size() > 60
+                    && nama.size() == 60)))
+        || (('nama' in request.auth.token
+             && request.auth.token.nama is string
+             && request.auth.token.nama.size() > 0)
+            && (nama == request.auth.token.nama
+                || (request.auth.token.nama.size() > 60
                     && nama.size() == 60)));
     }
     match /komentar/{ruang}/isi/{id} {
@@ -43,8 +60,12 @@ service cloud.firestore {
         && (!('foto' in request.resource.data)
             || (request.resource.data.foto is string
                 && request.resource.data.foto.size() <= 500
-                && 'picture' in request.auth.token
-                && request.resource.data.foto == request.auth.token.picture))
+                && (('picture' in request.auth.token
+                     && request.resource.data.foto
+                          == request.auth.token.picture)
+                    || ('avatar' in request.auth.token
+                        && request.resource.data.foto
+                             == request.auth.token.avatar))))
         && request.resource.data.teks is string
         && request.resource.data.teks.size() > 0
         && request.resource.data.teks.size() <= 500
@@ -96,7 +117,7 @@ service cloud.firestore {
     // membaca statusnya sendiri. Hanya pemilik yang membaca
     // semua permintaan dan menulis status (panel pemilik).
     function pemilik() {
-      return masuk()
+      return masukTerverifikasi()
         && request.auth.token.email == 'adiyth.arpansa@gmail.com';
     }
     match /premiumPermintaan/{uid} {
@@ -148,6 +169,31 @@ service cloud.firestore {
         && request.resource.data.favorit is map
         && request.resource.data.favorit.size() <= 500
         && request.resource.data.diperbarui is int;
+    }
+
+    // Profil pengguna (aturan live lama, dipertahankan).
+    match /pengguna/{uid} {
+      allow read: if masuk() && request.auth.uid == uid;
+      allow create: if masuk() && tidakDiblokir(database)
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['nama', 'foto', 'dibuat', 'bio'])
+        && namaSah(request.resource.data.nama)
+        && request.resource.data.foto is string
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 150;
+      allow update: if masuk() && tidakDiblokir(database)
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['nama', 'foto', 'bio'])
+        && namaSah(request.resource.data.nama)
+        && request.resource.data.foto is string
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 150;
+      allow delete: if false;
+    }
+    match /blokir/{uid} {
+      allow read, write: if false;
     }
   }
 }
