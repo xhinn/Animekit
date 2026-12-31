@@ -127,12 +127,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         com.animekit.app.data.Katalog.detailJudul(judul.id)
             ?.let { terapkan(it) }
     }
-    // Thumbnail cuplikan + judul asli per episode diambil
-    // malas per judul (satu permintaan); sebelum/saat
-    // gagal, poster seri seragam + teks Episode nomor.
+    // Thumbnail cuplikan per episode diambil malas per
+    // judul (satu permintaan); sebelum/saat gagal, poster
+    // seri seragam + teks Episode nomor. Judul episode
+    // tidak ditampilkan (keputusan pengguna 2026-12-31).
     var thumbnailEp by remember(judul.id) {
-        mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var namaEp by remember(judul.id) {
         mutableStateOf<Map<Int, String>>(emptyMap()) }
     // Jumlah ditonton per episode dari server utama;
     // kosong/gagal = ikon mata tidak tampil, bukan angka
@@ -141,13 +140,9 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         mutableStateOf<Map<Int, Long>>(emptyMap()) }
     LaunchedEffect(judul.id) {
         val info = com.animekit.app.data.AniList
-            .infoEpisode(judul.id,
-                jumlahEpisode = judul.subEpisode
-                    .maxOrNull() ?: judul.episode,
-                bahasa = Simpanan.bahasaAplikasi(ctx))
+            .infoEpisode(judul.id)
         if (judul.gambarEpisode.isEmpty())
             thumbnailEp = info.gambar
-        namaEp = info.nama
         ditontonEp = com.animekit.app.data.Ditonton
             .ambil(judul.id)
     }
@@ -449,7 +444,7 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                 val musim = muatMusim(judul, semua)
                 if (musim != null) {
                     PilihMusim(judul, musim, onPindah)
-                    DaftarEpisode(judulEfektif, epAktif, namaEp,
+                    DaftarEpisode(judulEfektif, epAktif,
                         ditontonEp, { unduhEpisode = it },
                         { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 }
@@ -567,7 +562,6 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun DaftarEpisode(judul: Judul, aktif: Int,
-                          namaEp: Map<Int, String> = emptyMap(),
                           ditontonEp: Map<Int, Long> = emptyMap(),
                           onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
@@ -640,11 +634,9 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        // Judul asli episode di kanan poster;
-                        // metadata tanpa nama = teks Episode
-                        // nomor, tidak dikarang.
-                        Text(namaEp[ep]
-                            ?: stringResource(
+                        // Teks Episode nomor di kanan poster;
+                        // judul episode tidak ditampilkan.
+                        Text(stringResource(
                                 R.string.episode_nomor, ep),
                             color = Putih, fontSize = 15.sp,
                             lineHeight = 20.sp, maxLines = 2,
