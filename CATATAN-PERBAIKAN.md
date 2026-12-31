@@ -6,6 +6,92 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Hapus akun berwarna merah
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: Hapus akun merah
+- Perubahan: teks Hapus akun dari abu-abu menjadi merah D93A3F, sama dengan tombol bahaya di dialog
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun
+
+## Riwayat Discord hanya nama
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: riwayat Discord hanya nama, tanpa email
+- Perubahan: baris riwayat akun Discord tidak menampilkan email
+- File: ui/LayarLain.kt
+- Cara memeriksa: masuk Discord, Keluar, masuk akun lain, buka Kelola akun
+- Sengaja tidak diubah: bagian akun aktif di atas tetap menampilkan email
+
+## Riwayat akun Discord menyimpan nama dan email
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: menanyakan tampilan riwayat akun Discord
+- Perubahan: akun Discord dicatat ulang sesudah nama dan email terisi, supaya baris riwayat tidak kosong
+- File: data/AkunGoogle.kt
+- Cara memeriksa: masuk Discord, Keluar, masuk akun lain, buka Kelola akun
+
+## Ikon riwayat akun disamakan
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: ikon riwayat jangan besar, samakan
+- Perubahan: ikon riwayat 36 dp menjadi 28 dp, sama dengan ikon di label Email
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun dengan riwayat akun
+
+## Ikon besar di Kelola akun dihapus
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: tidak perlu ikon besar
+- Perubahan: ikon besar di samping nama dihapus; ikon cara masuk kini kecil di samping label Email
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun
+
+## Ikon cara masuk menggantikan foto di Kelola akun
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: tidak usah foto, cukup ikon sesuai cara masuk
+- Perubahan: akun aktif dan riwayat memakai ikon Google, Discord, atau email
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; buka Kelola akun dengan akun Google dan email
+- Jangan dibalik: foto di tab Akun tetap ada
+
+## Foto dan riwayat akun di Kelola akun
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: tampilkan ikon/akun dan riwayat akun yang pernah login
+- Perubahan: foto dan nama akun aktif; daftar maksimal 4 akun sebelumnya di perangkat ini (tanpa sandi/token); akun yang dihapus keluar dari riwayat
+- File: data/RiwayatAkun.kt, data/AkunGoogle.kt, ui/LayarLain.kt, res/values*/strings.xml
+- Cara memeriksa: masuk akun A, buka tab Akun, Keluar, masuk akun B, buka Kelola akun
+- Sengaja tidak diubah: baris riwayat hanya tampilan, belum bisa diketuk
+
+## Desain ulang Kelola akun
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: desain seperti contoh, konsisten dengan aplikasi
+- Perubahan: tombol kembali, email sesi, baris Keluar, Hapus akun di dasar layar (dengan konfirmasi; akun email isi sandi); teks ganti_akun dihapus; hapusAkun menolak bila masuk ulang memakai akun lain
+- File: ui/LayarLain.kt, data/AkunGoogle.kt, res/values*/strings.xml
+- Cara memeriksa: build; uji Keluar, batal hapus, dan hapus dengan akun percobaan (Google, email, Discord)
+- Sengaja tidak diubah: "Keluar dari semua perangkat" tidak dibuat karena butuh endpoint server
+
+## Halaman Kelola akun dikosongkan
+- Tanggal: 2026-12-31
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: kosongkan halaman Kelola akun, mau desain ulang
+- Perubahan: baris Ganti akun dan Keluar dihapus, tinggal judul; SEMENTARA tidak ada tombol keluar akun di aplikasi
+- File: ui/LayarLain.kt
+- Cara memeriksa: build; masuk, buka tab Akun, ketuk nama
+- Sengaja tidak diubah: parameter onGanti/onKeluar, LembarKeluar, dan teks ganti_akun/keluar_akun tetap ada untuk desain baru
+
 ## Sinopsis Detail siap saat judul diklik
 - Tanggal: 2026-12-31
 - Oleh: Claude

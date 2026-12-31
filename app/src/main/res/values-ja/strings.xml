@@ -502,5 +502,8 @@
     <string name="pesan_discord_bantuan">メッセージをコピーしました。Discordの#bantuanチャンネルに貼り付けてください</string>
     <string name="pesan_discord_laporan">メッセージをコピーしました。Discordの#laporanチャンネルに貼り付けてください</string>
     <string name="kelola_akun">アカウント管理</string>
-    <string name="ganti_akun">アカウントを切り替える</string>
+    <string name="hapus_akun_gagal">アカウントを削除できませんでした。もう一度お試しください</string>
+    <string name="kembali">戻る</string>
+    <string name="riwayat_akun">アカウント履歴</string>
+    <string name="riwayat_akun_kosong">他のアカウントはありません</string>
 </resources>

@@ -502,5 +502,8 @@
     <string name="pesan_discord_bantuan">消息已复制，请粘贴到 Discord #bantuan 频道</string>
     <string name="pesan_discord_laporan">消息已复制，请粘贴到 Discord #laporan 频道</string>
     <string name="kelola_akun">管理账号</string>
-    <string name="ganti_akun">切换账号</string>
+    <string name="hapus_akun_gagal">无法删除账号，请重试</string>
+    <string name="kembali">返回</string>
+    <string name="riwayat_akun">账号记录</string>
+    <string name="riwayat_akun_kosong">暂无其他账号</string>
 </resources>

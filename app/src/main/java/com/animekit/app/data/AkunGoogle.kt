@@ -394,6 +394,8 @@ object MasukGoogle {
             penyedia = "discord",
         )
         simpanDiscord(ctx, profilDiscord)
+        // Sesi menyala sebelum nama/email terisi: catat lagi yang lengkap.
+        RiwayatAkun.catat(ctx, profilDiscord)
         return profilDiscord
     }
 
@@ -419,6 +421,9 @@ object MasukGoogle {
                 .tungguHasil()
             pengguna.uid.startsWith("discord-") -> masukDiscord(ctx)
         }
+        // Masuk ulang dengan akun lain tidak boleh menghapus data apa pun.
+        if (auth.currentUser?.uid != pengguna.uid)
+            throw MasukGoogleException(GalatMasukGoogle.UMUM)
         // Kiriman tertunda dibatalkan supaya dokumen tidak dibuat lagi.
         SinkronAkun.batal()
         val db = runCatching {
@@ -443,6 +448,7 @@ object MasukGoogle {
         val uid = pengguna.uid
         pengguna.delete().tungguHasil()
         PisahAkun.lupakan(ctx.applicationContext, uid)
+        RiwayatAkun.hapus(ctx.applicationContext, uid)
         runCatching {
             CredentialManager.create(ctx)
                 .clearCredentialState(ClearCredentialStateRequest())

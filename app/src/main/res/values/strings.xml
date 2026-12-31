@@ -503,5 +503,8 @@
     <string name="pesan_discord_bantuan">Pesan telah disalin. Tempelkan di kanal #bantuan Discord</string>
     <string name="pesan_discord_laporan">Pesan telah disalin. Tempelkan di kanal #laporan Discord</string>
     <string name="kelola_akun">Kelola akun</string>
-    <string name="ganti_akun">Ganti akun</string>
+    <string name="hapus_akun_gagal">Gagal menghapus akun. Silakan coba lagi</string>
+    <string name="kembali">Kembali</string>
+    <string name="riwayat_akun">Riwayat akun</string>
+    <string name="riwayat_akun_kosong">Belum ada akun lain</string>
 </resources>

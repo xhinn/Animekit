@@ -502,5 +502,8 @@
     <string name="pesan_discord_bantuan">Mensagem copiada, cole no canal #bantuan do Discord</string>
     <string name="pesan_discord_laporan">Mensagem copiada, cole no canal #laporan do Discord</string>
     <string name="kelola_akun">Gerenciar conta</string>
-    <string name="ganti_akun">Trocar de conta</string>
+    <string name="hapus_akun_gagal">Não foi possível excluir a conta. Tente novamente</string>
+    <string name="kembali">Voltar</string>
+    <string name="riwayat_akun">Histórico de contas</string>
+    <string name="riwayat_akun_kosong">Nenhuma outra conta</string>
 </resources>

@@ -502,5 +502,8 @@
     <string name="pesan_discord_bantuan">Message copié, collez-le dans le canal #bantuan Discord</string>
     <string name="pesan_discord_laporan">Message copié, collez-le dans le canal #laporan Discord</string>
     <string name="kelola_akun">Gérer le compte</string>
-    <string name="ganti_akun">Changer de compte</string>
+    <string name="hapus_akun_gagal">Impossible de supprimer le compte. Veuillez réessayer</string>
+    <string name="kembali">Retour</string>
+    <string name="riwayat_akun">Historique des comptes</string>
+    <string name="riwayat_akun_kosong">Aucun autre compte</string>
 </resources>

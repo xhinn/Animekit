@@ -502,5 +502,8 @@
     <string name="pesan_discord_bantuan">संदेश कॉपी हो गया, Discord #bantuan चैनल में चिपकाएँ</string>
     <string name="pesan_discord_laporan">संदेश कॉपी हो गया, Discord #laporan चैनल में चिपकाएँ</string>
     <string name="kelola_akun">खाता प्रबंधन</string>
-    <string name="ganti_akun">खाता बदलें</string>
+    <string name="hapus_akun_gagal">खाता हटाया नहीं जा सका। फिर से कोशिश करें</string>
+    <string name="kembali">वापस</string>
+    <string name="riwayat_akun">खाता इतिहास</string>
+    <string name="riwayat_akun_kosong">कोई अन्य खाता नहीं</string>
 </resources>

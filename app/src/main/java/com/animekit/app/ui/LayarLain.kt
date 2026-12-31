@@ -812,11 +812,17 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     var profil by remember { mutableStateOf(MasukGoogle.profil(ctx)) }
     var konfirmasiKeluar by remember { mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
+    var konfirmasiHapus by remember { mutableStateOf(false) }
+    var sedangHapus by remember { mutableStateOf(false) }
     var pesanAkun by remember { mutableStateOf(0) }
     val lingkupAkun = rememberCoroutineScope()
     DisposableEffect(Unit) {
         val lepas = MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
+    }
+    // Semua akun yang masuk masuk riwayat, sebelum sempat Keluar.
+    LaunchedEffect(profil) {
+        profil?.let { com.animekit.app.data.RiwayatAkun.catat(ctx, it) }
     }
     // Segarkan keadaan verifikasi saat tab Akun dibuka.
     LaunchedEffect(Unit) {
@@ -834,9 +840,32 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 profil = null
             }
         })
+    if (konfirmasiHapus) LembarHapusAkun(
+        perluSandi = profil?.penyedia == "password",
+        onTutup = { konfirmasiHapus = false },
+        onHapus = { sandi ->
+            konfirmasiHapus = false
+            if (!sedangHapus) lingkupAkun.launch {
+                sedangHapus = true
+                try {
+                    MasukGoogle.hapusAkun(ctx, sandi)
+                    profil = null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Batal memilih akun bukan galat: akun tetap utuh.
+                    if ((e as? MasukGoogleException)?.galat != GalatMasukGoogle.BATAL)
+                        pesanAkun = R.string.hapus_akun_gagal
+                } finally {
+                    sedangHapus = false
+                }
+            }
+        })
     if (pesanAkun != 0) LembarDialog(
         onDismissRequest = { pesanAkun = 0 },
-        title = { Text(stringResource(R.string.masuk)) },
+        title = { Text(stringResource(
+            if (pesanAkun == R.string.hapus_akun_gagal) R.string.hapus_akun
+            else R.string.masuk)) },
         text = { Text(stringResource(pesanAkun)) },
         confirmButton = {
             TextButton({ pesanAkun = 0 }) {
@@ -872,14 +901,10 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     "unduhan" -> LayarUnduhanAkun(onKembali = { halaman = "" })
     "bahasa" -> LayarBahasaAkun { halaman = "" }
     "kelola" -> LayarKelolaAkun(
-        onGanti = {
-            lingkupAkun.launch {
-                MasukGoogle.keluar(ctx)
-                profil = null
-                halaman = "masuk"
-            }
-        },
-        onKeluar = { konfirmasiKeluar = true })
+        profil = profil,
+        onKembali = { halaman = "" },
+        onKeluar = { konfirmasiKeluar = true },
+        onHapus = { konfirmasiHapus = true })
     "premium" -> LayarPremium(onKembali = { halaman = "" },
         onMasuk = { halaman = "masuk" })
     else -> LazyColumn(Modifier.fillMaxSize().background(Hitam).statusBarsPadding(),
@@ -988,17 +1013,135 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
     }
 }
 
-/** Ganti atau keluar akun. */
+/** Kelola akun: email sesi, Keluar, dan Hapus akun di dasar layar. */
 @Composable
-private fun LayarKelolaAkun(onGanti: () -> Unit, onKeluar: () -> Unit) {
+private fun LayarKelolaAkun(profil: ProfilAkun?, onKembali: () -> Unit,
+                            onKeluar: () -> Unit, onHapus: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Hitam).statusBarsPadding()
-        .verticalScroll(rememberScrollState())) {
-        KepalaHalaman(stringResource(R.string.kelola_akun))
+        .padding(bottom = ruangBawah())) {
+        // Ukuran kepala sama dengan KepalaHalaman, ditambah tombol kembali.
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp)
+            .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onKembali() },
+                Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.kembali),
+                    tint = Putih, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.kelola_akun), color = Putih,
+                fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Garis))
+        val ctx = LocalContext.current
+        val lain = remember(profil) {
+            com.animekit.app.data.RiwayatAkun.daftar(ctx).filter { it.uid != profil?.uid }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(profil?.nama.orEmpty().ifBlank { stringResource(R.string.nama_pengguna) },
+                color = Putih, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            val discord = profil?.penyedia == "discord"
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IkonPenyedia(profil?.penyedia.orEmpty(), 28)
+                Spacer(Modifier.width(8.dp))
+                Text("Email", color = TintaLembut, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            // Akun Discord bisa tanpa email: tampilkan nama.
+            Text(profil?.email.orEmpty().ifBlank { if (discord) profil?.nama.orEmpty() else "-" },
+                color = Putih, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Garis))
         Spacer(Modifier.height(8.dp))
-        BarisAkun(stringResource(R.string.ganti_akun), onKlik = onGanti)
         BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.riwayat_akun), color = Color(0xFF8A8A8A), fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(8.dp))
+        if (lain.isEmpty()) Text(stringResource(R.string.riwayat_akun_kosong),
+            color = TintaLembut, fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        lain.forEach { akun ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IkonPenyedia(akun.penyedia, 28)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(akun.nama.ifBlank { stringResource(R.string.nama_pengguna) },
+                        color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (akun.penyedia != "discord" && akun.email.isNotBlank()) Text(akun.email, color = TintaLembut,
+                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        }
+        Box(Modifier.align(Alignment.CenterHorizontally).clickable { onHapus() }
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
+            Text(stringResource(R.string.hapus_akun), color = Color(0xFFD93A3F), fontSize = 14.sp,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+        }
+        Spacer(Modifier.height(16.dp))
     }
+}
+
+/** Ikon cara masuk (Google, Discord, atau email) dalam lingkaran. */
+@Composable
+private fun IkonPenyedia(penyedia: String, ukuran: Int) {
+    Box(Modifier.size(ukuran.dp).clip(CircleShape).background(Color(0xFF1F1F1F)),
+        Alignment.Center) {
+        val isi = Modifier.size((ukuran / 2).dp)
+        when (penyedia) {
+            "google.com" -> Image(IkonGoogle, "Google", isi)
+            "discord" -> Image(painterResource(R.drawable.logo_discord), "Discord", isi)
+            else -> Icon(Icons.Outlined.Email, "Email", tint = Putih, modifier = isi)
+        }
+    }
+}
+
+/** Konfirmasi hapus akun; akun email wajib mengisi kata sandi. */
+@Composable
+private fun LembarHapusAkun(perluSandi: Boolean, onTutup: () -> Unit,
+                            onHapus: (String?) -> Unit) {
+    var sandi by remember { mutableStateOf("") }
+    LembarDialog(
+        onDismissRequest = onTutup,
+        title = { Text(stringResource(R.string.hapus_akun_judul)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.hapus_akun_ket))
+                if (perluSandi) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.hapus_akun_sandi))
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        sandi, { sandi = it }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = Putih, fontSize = 14.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Putih),
+                        visualTransformation =
+                            androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                            .border(1.dp, TintaLembut, RoundedCornerShape(8.dp))
+                            .padding(12.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                if (!perluSandi) onHapus(null)
+                else if (sandi.isNotEmpty()) onHapus(sandi)
+            }) { Text(stringResource(R.string.hapus_akun)) }
+        },
+        dismissButton = {
+            TextButton(onTutup) { Text(stringResource(R.string.batal)) }
+        },
+        bahaya = true)
 }
 
 @Composable
