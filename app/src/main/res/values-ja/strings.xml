@@ -214,6 +214,7 @@
     <string name="urut_episode">エピソード順</string>
     <string name="unduh_semua">すべてダウンロード</string>
     <string name="menit_jumlah">%1$d分</string>
+    <string name="ditonton_label">視聴回数</string>
     <string name="sudah_diunduh">ダウンロード済み</string>
     <string name="unduh_episode_label">エピソードをダウンロード</string>
     <string name="terakhir">前回</string>
