@@ -105,4 +105,23 @@ class UjiGambarHDTest {
         assertFalse(GambarHD.terlaluKecil(1280, 900))
         assertFalse(GambarHD.terlaluKecil(225, 0))
     }
+
+    @Test fun ukuranPosterBersamaTetap() {
+        // Pola REA Laftel: rail 124x176 dari layar 360,
+        // A15 384 -> 132,3x187,7. Jangan membesar diam-diam
+        // (tangkapan pengguna 2027-01-01 Sedang Tren).
+        val u = com.animekit.app.ui.UkuranPoster
+        assertEquals(124, u.LEBAR_RAIL)
+        assertEquals(176, u.TINGGI_RAIL)
+        assertEquals(124f, u.lebarRailDp(360), 0.01f)
+        assertEquals(176f, u.tinggiRailDp(360), 0.01f)
+        assertEquals(132.27f, u.lebarRailDp(384), 0.01f)
+        assertEquals(187.73f, u.tinggiRailDp(384), 0.01f)
+        assertEquals(124f / 176f, u.rasioRail(), 0.0001f)
+        // Lanjut Menonton dan poster episode zip 27 tetap.
+        assertEquals(196, u.LEBAR_LANJUT)
+        assertEquals(110, u.TINGGI_LANJUT)
+        assertEquals(136, u.LEBAR_EPISODE)
+        assertEquals(77, u.TINGGI_EPISODE)
+    }
 }

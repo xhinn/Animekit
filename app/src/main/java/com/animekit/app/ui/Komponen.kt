@@ -167,8 +167,37 @@ private fun rememberAngka(nomor: Int, tinggi: Dp): AngkaPeringkat {
     }
 }
 
+/**
+ * Ukuran poster bersama seluruh aplikasi, pola REA Laftel.
+ * Satu sumber angka supaya rail Beranda, pra-ambil, Cari,
+ * dan Pustaka tidak bisa membesar diam-diam sendiri-sendiri
+ * (regresi tangkapan pengguna 2027-01-01: Sedang Tren terasa
+ * besar). Dikunci UjiGambarHDTest.ukuranPosterBersamaTetap.
+ */
+object UkuranPoster {
+    /** Poster rail Beranda dasar, diskalakan dari layar 360. */
+    const val LEBAR_RAIL = 124
+    const val TINGGI_RAIL = 176
+    const val LEBAR_LAYAR_DASAR = 360
+    /** Lanjut Menonton dan kartu mendatar Riwayat. */
+    const val LEBAR_LANJUT = 196
+    const val TINGGI_LANJUT = 110
+    /** Poster episode Detail sejak zip 27. */
+    const val LEBAR_EPISODE = 136
+    const val TINGGI_EPISODE = 77
+
+    fun lebarRailDp(lebarLayarDp: Int): Float =
+        LEBAR_RAIL * lebarLayarDp / LEBAR_LAYAR_DASAR.toFloat()
+
+    fun tinggiRailDp(lebarLayarDp: Int): Float =
+        lebarRailDp(lebarLayarDp) * TINGGI_RAIL / LEBAR_RAIL
+
+    fun rasioRail(): Float = LEBAR_RAIL.toFloat() / TINGGI_RAIL
+}
+
 @Composable
-fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
+fun KartuPoster(judul: Judul, peringkat: Int = 0,
+                lebar: Int = UkuranPoster.LEBAR_RAIL,
                 lencana: String? = null, onKlik: () -> Unit) {
     // Prefetch sinopsis English kartu terlihat (batch maks 20).
     LaunchedEffect(judul.id) {
@@ -177,17 +206,19 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
     // Pola REA Laftel: poster rail dasar 124x176 diskalakan dari
     // lebar layar 360 (layar 384 -> 132x188). Grid lebar lain tetap.
     val lebarLayar = LocalConfiguration.current.screenWidthDp
-    val lebarSkala = if (lebar == 124) lebar * lebarLayar / 360f else lebar.toFloat()
+    val lebarSkala = if (lebar == UkuranPoster.LEBAR_RAIL)
+        UkuranPoster.lebarRailDp(lebarLayar) else lebar.toFloat()
     val kerapatan = LocalDensity.current.density
     // Decode tepat ukuran kartu dalam piksel layar; cara lama
     // menurunkan decode di bawah ukuran tampil (buram saat
     // jaringan terukur) dibuang total.
     val lebarPx = (lebarSkala * kerapatan).toInt().coerceAtLeast(1)
-    val tinggiPx = lebarPx * 176 / 124
+    val tinggiPx = lebarPx * UkuranPoster.TINGGI_RAIL / UkuranPoster.LEBAR_RAIL
     if (peringkat > 0) {
         // Sedang Tren: angka berdiri sejajar dasar poster,
         // terpisah 6dp dari poster, tidak tumpang tindih.
-        val tinggiPoster = (lebarSkala * 176f / 124f).dp
+        val tinggiPoster = (lebarSkala * UkuranPoster.TINGGI_RAIL /
+            UkuranPoster.LEBAR_RAIL).dp
         val angka = rememberAngka(peringkat, 52.dp * (lebarSkala / 132f))
         val geser = angka.lebar + 6.dp
         Box(Modifier.clickable { onKlik() }) {
@@ -196,7 +227,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
             }
             Column(Modifier.padding(start = geser)
                 .width(lebarSkala.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+                Box(Modifier.fillMaxWidth().aspectRatio(UkuranPoster.rasioRail())
                     .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
                     Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                         contentScale = ContentScale.Crop,
@@ -212,7 +243,7 @@ fun KartuPoster(judul: Judul, peringkat: Int = 0, lebar: Int = 124,
         return
     }
     Column(Modifier.width(lebarSkala.dp).clickable { onKlik() }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+        Box(Modifier.fillMaxWidth().aspectRatio(UkuranPoster.rasioRail())
             .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
             Gambar(judul.poster, judul.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
@@ -243,7 +274,8 @@ fun UbinEpisode(judul: Judul, episode: Int,
             placeholderBuram = judul.placeholder,
             // Ubin 136 dp: poster di bawah lebar tampil
             // (mis. 225 px) lanjut ke cadangan, bukan buram.
-            minLebarPx = (136 * LocalDensity.current.density).toInt(),
+            minLebarPx = (UkuranPoster.LEBAR_EPISODE *
+                LocalDensity.current.density).toInt(),
             tahanGambar = true)
     }
 }

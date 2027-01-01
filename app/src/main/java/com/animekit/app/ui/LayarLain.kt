@@ -446,11 +446,12 @@ private fun KartuCari(j: Judul, kueri: String, onKlik: () -> Unit) {
     val lebarPx = ((lebarLayar - 48) / 3f * kerapatan)
         .toInt().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().clickable { onKlik() }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(124f / 176f)
+        Box(Modifier.fillMaxWidth().aspectRatio(UkuranPoster.rasioRail())
             .clip(RoundedCornerShape(12.dp)).background(KremGelap)) {
             Gambar(j.poster, j.judul, Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop, cadangan = j.banner,
-                lebarPx = lebarPx, tinggiPx = lebarPx * 176 / 124)
+                lebarPx = lebarPx, tinggiPx = lebarPx *
+                    UkuranPoster.TINGGI_RAIL / UkuranPoster.LEBAR_RAIL)
         }
         Spacer(Modifier.height(4.dp))
         Text(sorot(j.judul, kueri), color = Color(0xFFF7F7F7), fontSize = 14.sp,

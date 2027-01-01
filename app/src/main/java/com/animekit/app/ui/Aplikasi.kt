@@ -1162,10 +1162,12 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
         // Coil saat kartu benar-benar terlihat.
         val kebijakan = com.animekit.app.data.HematData.kebijakan(ctx)
         // Ukuran sama persis dengan hitungan KartuPoster.
-        val lebarKartu = (124 * ctx.resources.configuration.screenWidthDp /
-            360f * ctx.resources.displayMetrics.density).toInt()
+        val lebarKartu = (UkuranPoster.lebarRailDp(
+            ctx.resources.configuration.screenWidthDp) *
+            ctx.resources.displayMetrics.density).toInt()
             .coerceAtLeast(1)
-        val tinggiKartu = lebarKartu * 176 / 124
+        val tinggiKartu = lebarKartu * UkuranPoster.TINGGI_RAIL /
+            UkuranPoster.LEBAR_RAIL
         (data.tren + data.rilisan + data.episodeTerbaru + data.donghua)
             .distinctBy { it.id }.take(kebijakan.maksPraPoster)
             .forEach { j ->
@@ -1255,7 +1257,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                 LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lanjutTampil, key = { it.first.id }) { (p, j, target) ->
-                        Column(Modifier.width(196.dp)) {
+                        Column(Modifier.width(UkuranPoster.LEBAR_LANJUT.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                 .clip(RoundedCornerShape(12.dp)).background(KremGelap)
                                 .clickable { onPutar(j, target.episode) }) {
@@ -1302,7 +1304,8 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
             }
         }
         fun baris(judul: String, isi: List<Judul>, peringkat: Boolean = false,
-                  lencana: String? = null, lebar: Int = 124,
+                  lencana: String? = null,
+                  lebar: Int = UkuranPoster.LEBAR_RAIL,
                   lencanaPer: ((Judul) -> String?)? = null) {
             if (isi.isEmpty()) return
             item(key = "judul:$judul") { Spacer(Modifier.height(32.dp)); JudulBagian(judul) // bawah rail REA 32,5
