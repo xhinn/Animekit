@@ -17,6 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -96,6 +98,8 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -499,6 +503,15 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
         val lepas = com.animekit.app.data.MasukGoogle.amati(ctx) { profil = it }
         onDispose { lepas() }
     }
+    // Pembaruan aplikasi: diperiksa saat dibuka, pil kecil
+    // tengah atas Beranda saja, tidak mengganggu pemutar.
+    var infoPembaruan by remember {
+        mutableStateOf<com.animekit.app.data.InfoPembaruan?>(null) }
+    var unduhPembaruan by remember { mutableStateOf(false) }
+    var gagalPembaruan by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        infoPembaruan = com.animekit.app.data.Pembaruan.periksa(ctx)
+    }
     var bukaNotif by rememberSaveable { mutableStateOf(false) }
     var intipPernah by remember { mutableStateOf(false) }
     // Pemutar penuh/kotak notifikasi membongkar tab. Sepulangnya,
@@ -681,6 +694,71 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                                 onPindah = { detail = it })
                         }
                     }
+                }
+            }
+            if (infoPembaruan != null && tab == 0 && lapis == null &&
+                !diMasuk && !bukaNotif) {
+                val info = infoPembaruan!!
+                Row(
+                    Modifier.align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 64.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xF21C1C1E))
+                        .border(1.dp, Color(0xFF3A3A3C),
+                            RoundedCornerShape(50))
+                        .padding(start = 8.dp, end = 4.dp,
+                            top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Hitam),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(
+                            if (gagalPembaruan) R.string.pembaruan_gagal
+                            else if (unduhPembaruan)
+                                R.string.mengunduh_pembaruan
+                            else R.string.pembaruan_tersedia),
+                        color = Putih, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(Putih)
+                            .clickable(enabled = !unduhPembaruan) {
+                                gagalPembaruan = false
+                                unduhPembaruan = true
+                                lingkup.launch {
+                                    val ok = com.animekit.app.data
+                                        .Pembaruan.unduhDanPasang(ctx, info)
+                                    unduhPembaruan = false
+                                    if (!ok) gagalPembaruan = true
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(stringResource(R.string.perbarui),
+                            color = Hitam, fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    Icon(
+                        androidx.compose.material.icons.Icons.Rounded.Close,
+                        contentDescription = null, tint = Color(0xFFABABAB),
+                        modifier = Modifier.size(28.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                com.animekit.app.data.Pembaruan.tunda(ctx)
+                                infoPembaruan = null
+                            }
+                            .padding(6.dp),
+                    )
                 }
             }
         }

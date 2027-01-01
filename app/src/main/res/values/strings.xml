@@ -506,4 +506,8 @@
     <string name="hapus_akun_gagal">Gagal menghapus akun. Silakan coba lagi</string>
     <string name="riwayat_akun">Riwayat akun</string>
     <string name="hapus_komentar_judul">Hapus komentar?</string>
+    <string name="pembaruan_tersedia">Pembaruan tersedia</string>
+    <string name="perbarui">Perbarui</string>
+    <string name="mengunduh_pembaruan">Mengunduh pembaruan…</string>
+    <string name="pembaruan_gagal">Pembaruan gagal, coba lagi</string>
 </resources>

@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">Konto konnte nicht gelöscht werden. Bitte erneut versuchen</string>
     <string name="riwayat_akun">Kontoverlauf</string>
     <string name="hapus_komentar_judul">Kommentar löschen?</string>
+    <string name="pembaruan_tersedia">Update verfügbar</string>
+    <string name="perbarui">Aktualisieren</string>
+    <string name="mengunduh_pembaruan">Update wird heruntergeladen…</string>
+    <string name="pembaruan_gagal">Update fehlgeschlagen, erneut versuchen</string>
 </resources>

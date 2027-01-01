@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">アカウントを削除できませんでした。もう一度お試しください</string>
     <string name="riwayat_akun">アカウント履歴</string>
     <string name="hapus_komentar_judul">コメントを削除しますか？</string>
+    <string name="pembaruan_tersedia">アップデートがあります</string>
+    <string name="perbarui">更新</string>
+    <string name="mengunduh_pembaruan">アップデートをダウンロード中…</string>
+    <string name="pembaruan_gagal">アップデートに失敗しました。もう一度お試しください</string>
 </resources>

@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">खाता हटाया नहीं जा सका। फिर से कोशिश करें</string>
     <string name="riwayat_akun">खाता इतिहास</string>
     <string name="hapus_komentar_judul">टिप्पणी हटाएँ?</string>
+    <string name="pembaruan_tersedia">अपडेट उपलब्ध है</string>
+    <string name="perbarui">अपडेट करें</string>
+    <string name="mengunduh_pembaruan">अपडेट डाउनलोड हो रहा है…</string>
+    <string name="pembaruan_gagal">अपडेट विफल रहा, फिर से कोशिश करें</string>
 </resources>

@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">계정을 삭제하지 못했습니다. 다시 시도해 주세요</string>
     <string name="riwayat_akun">계정 기록</string>
     <string name="hapus_komentar_judul">댓글을 삭제할까요?</string>
+    <string name="pembaruan_tersedia">업데이트가 있습니다</string>
+    <string name="perbarui">업데이트</string>
+    <string name="mengunduh_pembaruan">업데이트 다운로드 중…</string>
+    <string name="pembaruan_gagal">업데이트에 실패했습니다. 다시 시도하세요</string>
 </resources>

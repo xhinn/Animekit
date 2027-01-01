@@ -506,4 +506,8 @@
     <string name="hapus_akun_gagal">Couldn’t delete the account. Please try again</string>
     <string name="riwayat_akun">Account history</string>
     <string name="hapus_komentar_judul">Delete comment?</string>
+    <string name="pembaruan_tersedia">Update available</string>
+    <string name="perbarui">Update</string>
+    <string name="mengunduh_pembaruan">Downloading update…</string>
+    <string name="pembaruan_gagal">Update failed, try again</string>
 </resources>

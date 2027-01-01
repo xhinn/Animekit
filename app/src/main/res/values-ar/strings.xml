@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">تعذّر حذف الحساب. حاول مرة أخرى</string>
     <string name="riwayat_akun">سجل الحسابات</string>
     <string name="hapus_komentar_judul">حذف التعليق؟</string>
+    <string name="pembaruan_tersedia">يتوفر تحديث</string>
+    <string name="perbarui">تحديث</string>
+    <string name="mengunduh_pembaruan">جارٍ تنزيل التحديث…</string>
+    <string name="pembaruan_gagal">فشل التحديث، حاول مرة أخرى</string>
 </resources>

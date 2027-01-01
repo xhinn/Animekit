@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">Não foi possível excluir a conta. Tente novamente</string>
     <string name="riwayat_akun">Histórico de contas</string>
     <string name="hapus_komentar_judul">Excluir comentário?</string>
+    <string name="pembaruan_tersedia">Atualização disponível</string>
+    <string name="perbarui">Atualizar</string>
+    <string name="mengunduh_pembaruan">Baixando atualização…</string>
+    <string name="pembaruan_gagal">A atualização falhou, tente novamente</string>
 </resources>

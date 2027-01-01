@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">无法删除账号，请重试</string>
     <string name="riwayat_akun">账号记录</string>
     <string name="hapus_komentar_judul">删除评论？</string>
+    <string name="pembaruan_tersedia">有可用更新</string>
+    <string name="perbarui">更新</string>
+    <string name="mengunduh_pembaruan">正在下载更新…</string>
+    <string name="pembaruan_gagal">更新失败，请重试</string>
 </resources>

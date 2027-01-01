@@ -16,8 +16,8 @@ android {
         applicationId = "com.animekit.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Bahasa aplikasi Indonesia; buang string pustaka bahasa lain.
         // ABI ditentukan splits di bawah saja: abiFilters ndk

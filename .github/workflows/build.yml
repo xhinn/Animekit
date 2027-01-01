@@ -85,21 +85,21 @@ jobs:
       - name: Siapkan APK arm64 dan ringkasan
         run: |
           mkdir -p keluaran
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk keluaran/Animekit-1.0.0.apk
-          UKURAN=$(stat -c%s keluaran/Animekit-1.0.0.apk)
-          SHA=$(sha256sum keluaran/Animekit-1.0.0.apk | cut -d' ' -f1)
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk keluaran/Animekit-1.1.0.apk
+          UKURAN=$(stat -c%s keluaran/Animekit-1.1.0.apk)
+          SHA=$(sha256sum keluaran/Animekit-1.1.0.apk | cut -d' ' -f1)
           {
             echo "### APK DEBUG arm64"
             echo ""
             echo "| Berkas | Ukuran (byte) | SHA-256 |"
             echo "|---|---:|---|"
-            echo "| Animekit-1.0.0.apk | $UKURAN | \`$SHA\` |"
+            echo "| Animekit-1.1.0.apk | $UKURAN | \`$SHA\` |"
           } >> "$GITHUB_STEP_SUMMARY"
           ls -lh keluaran/
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: app-debug
-          path: keluaran/Animekit-1.0.0.apk
+          path: keluaran/Animekit-1.1.0.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0

@@ -505,4 +505,8 @@
     <string name="hapus_akun_gagal">Impossible de supprimer le compte. Veuillez réessayer</string>
     <string name="riwayat_akun">Historique des comptes</string>
     <string name="hapus_komentar_judul">Supprimer le commentaire ?</string>
+    <string name="pembaruan_tersedia">Mise à jour disponible</string>
+    <string name="perbarui">Mettre à jour</string>
+    <string name="mengunduh_pembaruan">Téléchargement de la mise à jour…</string>
+    <string name="pembaruan_gagal">Échec de la mise à jour, réessayez</string>
 </resources>
