@@ -1014,51 +1014,54 @@ private fun LayarKelolaAkun(profil: ProfilAkun?,
             com.animekit.app.data.RiwayatAkun.daftar(ctx).filter { it.uid != profil?.uid }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        // Satu baris ringkas, ukuran sama dengan baris riwayat.
-        Row(Modifier.fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            IkonPenyedia(profil?.penyedia.orEmpty(), 20)
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(profil?.nama.orEmpty().ifBlank { stringResource(R.string.nama_pengguna) },
-                    color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // Email Google, email, maupun akun Discord ditampilkan di sini.
-                if (profil?.email.orEmpty().isNotBlank()) Text(profil?.email.orEmpty(),
-                    color = TintaLembut, fontSize = 12.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-        }
-        BarisAkun(stringResource(R.string.keluar_akun), onKlik = onKeluar,
-            warna = Color(0xFFD93A3F))
-        if (lain.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.riwayat_akun), color = Color(0xFF8A8A8A),
-                fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(8.dp))
+        // Ringkas: satu baris per akun. Centang = akun aktif.
+        val (_, masukGoogle) = aksiMasukGoogle { }
+        val (_, masukDiscord) = aksiMasukGoogle(discord = true) { }
+        BarisAkunRingkas(profil?.penyedia.orEmpty(), profil?.nama.orEmpty()) {
+            Icon(Icons.Rounded.Check, stringResource(R.string.terpilih), tint = Putih,
+                modifier = Modifier.size(20.dp))
         }
         lain.forEach { akun ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IkonPenyedia(akun.penyedia, 20)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(akun.nama.ifBlank { stringResource(R.string.nama_pengguna) },
-                        color = Putih, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (akun.email.isNotBlank()) Text(akun.email, color = TintaLembut,
-                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            // Ketuk untuk masuk lewat penyedia yang sama.
+            val aksi = when (akun.penyedia) {
+                "google.com" -> masukGoogle
+                "discord" -> masukDiscord
+                else -> null
+            }
+            BarisAkunRingkas(akun.penyedia, akun.nama, aksi) {
+                if (aksi != null) Text(stringResource(R.string.masuk),
+                    color = TintaLembut, fontSize = 12.sp)
             }
         }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            .fillMaxWidth().height(1.dp).background(Color(0xFF222222)))
+        Text(stringResource(R.string.keluar_akun), color = Color(0xFFD93A3F),
+            fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().clickable { onKeluar() }
+                .padding(horizontal = 16.dp, vertical = 14.dp))
         }
         Box(Modifier.align(Alignment.CenterHorizontally).clickable { onHapus() }
             .heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
-            Text(stringResource(R.string.hapus_akun), color = Color(0xFFD93A3F), fontSize = 12.sp,
-                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+            Text(stringResource(R.string.hapus_akun), color = Color(0xFFD93A3F), fontSize = 12.sp)
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun BarisAkunRingkas(penyedia: String, nama: String,
+                             onKlik: (() -> Unit)? = null,
+                             ekor: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth()
+        .then(if (onKlik != null) Modifier.clickable { onKlik() } else Modifier)
+        .heightIn(min = 52.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        IkonPenyedia(penyedia, 22)
+        Spacer(Modifier.width(12.dp))
+        Text(nama.ifBlank { stringResource(R.string.nama_pengguna) },
+            color = Putih, fontSize = 14.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        ekor()
     }
 }
 
