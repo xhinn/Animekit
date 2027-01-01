@@ -500,8 +500,8 @@ fun LayarDaftarSaya(daftar: List<Judul>, tab: Int, onTab: (Int) -> Unit,
     val (sibukGoogle, _) = aksiMasukGoogle { profil = it }
     // Sesudah berhasil masuk, tandanya dikosongkan supaya keluar akun
     // tidak membuka layar Masuk lagi.
-    androidx.compose.runtime.LaunchedEffect(profil) {
-        if (profil != null) masukDiPustaka = false }
+    androidx.compose.runtime.LaunchedEffect(profil, tahanMasuk) {
+        if (profil != null && !tahanMasuk) masukDiPustaka = false }
     var segeraPustaka by remember { mutableStateOf(false) }
     if (segeraPustaka) LembarDialog(
         onDismissRequest = { segeraPustaka = false },
@@ -963,24 +963,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                 if (terpakai > 0) com.animekit.app.data.formatUkuran(terpakai)
                 else null) { halaman = "unduhan" }
             BarisAkun(stringResource(R.string.bahasa)) { halaman = "bahasa" }
-            if (profil != null) {
-                if (profil?.emailTerverifikasi == false) {
-                    BarisAkun(
-                        stringResource(R.string.email_belum_terverifikasi),
-                        stringResource(R.string.kirim_ulang_verifikasi)) {
-                        lingkupAkun.launch {
-                            pesanAkun = try {
-                                com.animekit.app.data.MasukEmail
-                                    .kirimVerifikasi(ctx)
-                                R.string.verifikasi_terkirim
-                            } catch (e: Exception) {
-                                com.animekit.app.data.MasukEmail
-                                    .pesanGalat(e)
-                            }
-                        }
-                    }
-                }
-            }
             // Tanpa garis: jarak antarbagian sama dengan di atas "Pengaturan".
             Spacer(Modifier.height(12.dp))
             // Judul bagian, gaya sama dengan "Pengaturan"; bukan tombol.
@@ -1437,6 +1419,10 @@ private fun IsiVideoMasuk() {
 /** Layar Masuk di Pustaka sedang terbuka. Dibaca Aplikasi.kt untuk
  *  menyembunyikan bar navigasi pada bingkai yang sama. */
 internal var masukDiPustaka by mutableStateOf(false)
+
+/** true selama daftar email, sampai pengguna menekan Lanjut: layar Masuk
+ *  tidak tertutup walau Firebase sudah mengisi profil. */
+internal var tahanMasuk by mutableStateOf(false)
 
 /** Layar Masuk sebagai lapisan pudar 150 ms; dipasang Aplikasi.kt. */
 @Composable

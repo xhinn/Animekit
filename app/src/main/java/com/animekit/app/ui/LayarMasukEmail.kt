@@ -57,7 +57,17 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
     var sibuk by remember { mutableStateOf(false) }
     var selesaiDaftar by rememberSaveable { mutableStateOf(false) }
     var pesan by remember { mutableStateOf<Int?>(null) }
-    BackHandler { onKembali() }
+    fun selesai() {
+        tahanMasuk = false
+        onBerhasil()
+    }
+    // Sesudah akun dibuat, kembali sama dengan Lanjut.
+    BackHandler {
+        when {
+            selesaiDaftar -> selesai()
+            !sibuk -> onKembali()
+        }
+    }
 
     fun jalankan(aturUlang: Boolean = false) {
         if (sibuk) return
@@ -78,8 +88,14 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                     MasukEmail.aturUlang(ctx, alamat)
                     pesan = R.string.tautan_terkirim
                 } else if (daftar) {
-                    MasukEmail.daftar(ctx, alamat, sandi, nama)
-                    selesaiDaftar = true
+                    tahanMasuk = true
+                    try {
+                        MasukEmail.daftar(ctx, alamat, sandi, nama)
+                        selesaiDaftar = true
+                    } catch (e: Exception) {
+                        tahanMasuk = false
+                        throw e
+                    }
                 } else {
                     MasukEmail.masuk(ctx, alamat, sandi)
                     onBerhasil()
@@ -152,7 +168,7 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
                     textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 TombolMasuk(stringResource(R.string.lanjut),
-                    Kuning, Hitam, onBerhasil)
+                    Kuning, Hitam, { selesai() })
             } else TombolMasuk(stringResource(when {
                 daftar -> R.string.daftar_akun
                 else -> R.string.masuk
@@ -170,7 +186,7 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
             },
                 color = TintaLembut, fontSize = 13.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.clickable(enabled = !sibuk) {
+                modifier = Modifier.clickable(enabled = !sibuk && !selesaiDaftar) {
                     daftar = !daftar; pesan = null }.padding(8.dp))
         }
       }

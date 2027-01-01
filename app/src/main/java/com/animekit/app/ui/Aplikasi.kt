@@ -534,7 +534,7 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             val lapis = detail ?: detailLapis
             // Layar Masuk dari Akun/Pustaka: lapisan di atas tab,
             // bar navigasi tetap di bawahnya (tinggi tidak melompat).
-            val diMasuk = profil == null &&
+            val diMasuk = (profil == null || tahanMasuk) &&
                 ((tab == 4 && halamanAkun.value == "masuk") ||
                     (tab == 3 && masukDiPustaka))
             // Halaman dasar: tetap terpasang, tidak digambar selagi
