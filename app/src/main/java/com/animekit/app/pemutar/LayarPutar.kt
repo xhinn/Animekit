@@ -703,11 +703,14 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 })
             }
     }
+    val siklus = (ctx.cariActivity() as? ComponentActivity)?.lifecycle
     LaunchedEffect(iklanSelesai) {
         if (!iklanSelesai) player.pause()
+        // Iklan habis saat aplikasi di latar: jangan putar diam-diam.
+        else if (siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false)
+            ingin = false
         else if (ingin) player.play()
     }
-    val siklus = (ctx.cariActivity() as? ComponentActivity)?.lifecycle
 
     /**
      * Simpan posisi PERSIS kini dari player (bukan state
@@ -900,7 +903,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         val mauMain = ingin && iklanSelesai &&
             siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
         player.playWhenReady = mauMain
-        ingin = mauMain
+        // Selama iklan, niat putar disimpan untuk sesudah iklan.
+        if (iklanSelesai) ingin = mauMain
         player.setPlaybackSpeed(kecepatan)
         player.setMediaSource(sumberPutar, posisiAwal)
         DebugWaktu.prepare() // DEBUG-WAKTU
@@ -1732,7 +1736,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         val pendengar = object : Player.Listener {
             override fun onIsPlayingChanged(p: Boolean) { main = p }
             override fun onPlayWhenReadyChanged(p: Boolean, alasan: Int) {
-                ingin = p && player.playbackState != Player.STATE_ENDED
+                if (iklanSelesai)
+                    ingin = p && player.playbackState != Player.STATE_ENDED
             }
             override fun onRenderedFirstFrame() {
                 DebugWaktu.framePertama() // DEBUG-WAKTU
@@ -1860,7 +1865,8 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             override fun onPlaybackStateChanged(state: Int) {
                 // Tamat = bukan lagi "ingin main": ikon Play, layar boleh mati.
                 if (state == Player.STATE_ENDED) ingin = false
-                else if (state == Player.STATE_READY || state == Player.STATE_BUFFERING)
+                else if (iklanSelesai &&
+                    (state == Player.STATE_READY || state == Player.STATE_BUFFERING))
                     ingin = player.playWhenReady
                 // DEBUG-WAKTU
                 if (state == Player.STATE_BUFFERING) DebugWaktu.buffering()
@@ -2350,7 +2356,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     val pipAktif = remember { Simpanan.pengaturan(ctx, "pip", false) }
     // Kotak gambar 16:9 di layar, untuk animasi masuk jendela kecil.
     var kotakVideo by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val pip = modePip(pipAktif && ingin && !gagal, kotakVideo)
+    val pip = modePip(pipAktif && ingin && iklanSelesai && !gagal, kotakVideo)
     // Menu dan dialog tidak boleh ikut masuk jendela kecil.
     LaunchedEffect(pip) {
         if (pip) {

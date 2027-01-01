@@ -6,6 +6,16 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Video langsung mulai sesudah iklan
+- Tanggal: 2027-01-01
+- Oleh: Claude
+- Status: selesai (belum di-build, tes belum dijalankan)
+- Permintaan pengguna: Perbaiki kenapa menekan putar video tidak langsung mulai
+- Perubahan: niat putar tidak lagi dimatikan selama iklan; iklan yang habis saat aplikasi di latar tidak memutar video
+- File: pemutar/LayarPutar.kt
+- Cara memeriksa: akun gratis, putar episode; sesudah iklan selesai atau dilewati video jalan sendiri. Ulangi dengan tekan Home saat iklan
+- Jangan dibalik: "ingin" hanya disalin dari player sesudah iklanSelesai
+
 ## Judul Masuk di kiri atas
 - Tanggal: 2026-12-31
 - Oleh: Claude
