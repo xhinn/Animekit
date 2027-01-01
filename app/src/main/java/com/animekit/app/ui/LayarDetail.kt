@@ -29,29 +29,30 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.filled.Check
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Notifications
 import androidx.core.content.ContextCompat
 import com.animekit.app.CekEpisode
 import com.animekit.app.data.InfoTayang
 import com.animekit.app.data.formatWaktuBerikut
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -81,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.animekit.app.data.DebugWaktu // DEBUG-WAKTU
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import com.animekit.app.data.judulDasar
 import com.animekit.app.data.Judul
 import com.animekit.app.data.Simpanan
@@ -393,13 +393,16 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(12.dp))
+                // Dihitung di sini karena tombol Season ada di baris aksi.
+                val musim = muatMusim(judul, semua)
                 Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    AksiDetail(if (favorit) Icons.Filled.Check else Icons.Filled.Add,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    AksiDetail(if (favorit) Icons.Rounded.Check else Icons.Rounded.Add,
                         androidx.compose.ui.res.stringResource(R.string.daftar_saya)) { favorit = Simpanan.ubahFavorit(ctx, judul.id) }
                     AksiDetail(if (nilai > 0) Icons.Filled.Star
                         else Icons.Outlined.StarBorder, androidx.compose.ui.res.stringResource(R.string.nilai)) { lembarNilai = true }
-                    AksiDetail(Icons.Filled.Share, androidx.compose.ui.res.stringResource(R.string.bagikan)) {
+                    AksiDetail(Icons.Outlined.Share, androidx.compose.ui.res.stringResource(R.string.bagikan)) {
                         val kirim = android.content.Intent(
                             android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -408,6 +411,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         }
                         ctx.startActivity(android.content.Intent.createChooser(
                             kirim, ctx.getString(R.string.bagikan)))
+                    }
+                    // Season di kanan, sejajar tepi tombol Lanjut.
+                    Box(Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterEnd) {
+                        if (musim != null) PilihMusim(judul, musim, onPindah)
                     }
                 }
                 // Sinopsis tetap English saja (perintah
@@ -484,15 +492,9 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         color = Color(0xFFABABAB),
                         fontSize = 12.sp, lineHeight = 18.sp)
                 }
-                // Daftar episode menunggu daftar musim, supaya tombol
-                // Season tidak menyisip lalu mendorongnya ke bawah.
-                val musim = muatMusim(judul, semua)
-                if (musim != null) {
-                    DaftarEpisode(judulEfektif, epAktif,
-                        { PilihMusim(judul, musim, onPindah) },
-                        ditontonEp, { unduhEpisode = it },
-                        { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
-                }
+                DaftarEpisode(judulEfektif, epAktif,
+                    ditontonEp, { unduhEpisode = it },
+                    { DebugWaktu.ketuk(); onPutar(it) }) // DEBUG-WAKTU
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             }
         }
@@ -560,27 +562,23 @@ private fun PilihMusim(judul: Judul, musim: List<Judul>, onPindah: (Judul) -> Un
         label[m.id] = teks
     }
     var buka by remember { mutableStateOf(false) }
-    // Tanpa latar: tinggi sentuh 48 seperti tombol lain di baris, teks 13 tebal.
-    Row(Modifier.padding(end = 12.dp).clip(CircleShape)
-        .clickable { buka = true }
-        .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        // Judul sudah ada di atas: tombol cukup "Season N".
-        Text(label[judul.id] ?: judul.judul,
-            Modifier.weight(1f, fill = false), color = Putih,
-            fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.width(4.dp))
-        Icon(Icons.Filled.KeyboardArrowDown, null, tint = Putih,
-            modifier = Modifier.size(16.dp))
-    }
+    // Komponen yang sama dengan filter di Cari: abu-abu, panah berputar.
+    PilFilter(label[judul.id] ?: judul.judul, aktif = false, buka = buka,
+        modifier = Modifier.heightIn(min = 48.dp)) { buka = true }
     if (buka) LembarPilihan(musim.map { label.getValue(it.id) },
         label[judul.id].orEmpty(),
         onPilih = { nama ->
             musim.firstOrNull { label[it.id] == nama && it.id != judul.id }
                 ?.let(onPindah)
         },
-        onTutup = { buka = false })
+        onTutup = { buka = false },
+        keterangan = musim.associate { m ->
+            label.getValue(m.id) to listOfNotNull(
+                m.tahun.takeIf { it > 0 }?.toString(),
+                m.episodeTampil.size.takeIf { it > 0 }
+                    ?.let { stringResource(R.string.episode_jumlah, it) }
+            ).joinToString(", ")
+        })
 }
 
 @Composable
@@ -604,7 +602,6 @@ private fun AksiDetail(ikon: androidx.compose.ui.graphics.vector.ImageVector,
 
 @Composable
 private fun DaftarEpisode(judul: Judul, aktif: Int,
-                          tombolMusim: @Composable () -> Unit,
                           ditontonEp: Map<Int, Long>? = null,
                           onUnduh: (List<Int>) -> Unit,
                           onPutar: (Int) -> Unit) {
@@ -625,36 +622,25 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
     // remember di atas tetap jalan supaya transisi
     // kosong -> terbukti tidak merusak komposisi.
     if (eps.isEmpty()) {
-        tombolMusim()
         return
     }
-    Row(Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top) {
-        // Tombol urut (garis tiga) di paling kiri; digeser agar rata tepi.
-        Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.urut_episode), tint = Putih,
-            modifier = Modifier.offset(x = (-12).dp, y = 5.dp).size(48.dp)
+    // Satu baris: urut + jumlah di kiri, Unduh Semua di kanan.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.urut_episode), tint = Putih,
+            modifier = Modifier.offset(x = (-12).dp).size(48.dp)
                 .clickable { terbalik = !terbalik }.padding(12.dp))
-        // Season di samping tombol urut.
-        Box(Modifier.offset(x = (-12).dp)) { tombolMusim() }
-        Spacer(Modifier.weight(1f))
-        // Unduh Semua; jumlah episode di bawahnya dengan gaya yang sama.
-        Column(Modifier.clickable { onUnduh(eps) },
-            horizontalAlignment = Alignment.End) {
-            Row(Modifier.height(48.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.unduh_semua), color = Putih, fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.width(8.dp))
-                // Ukuran sama dengan ikon episode; diturunkan supaya berada di
-                // tengah antara Unduh Semua dan jumlah episode.
-                Icon(Icons.Filled.Download, null, tint = Putih,
-                    modifier = Modifier.offset(y = 5.dp).size(24.dp))
+        Text(stringResource(R.string.episode_jumlah, eps.size),
+            Modifier.offset(x = (-8).dp).weight(1f), color = Putih,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(Modifier.clickable { onUnduh(eps) }.height(48.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.unduh_semua), color = Putih,
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.width(24.dp)) {
+                Icon(Icons.Outlined.FileDownload, null, tint = Putih,
+                    modifier = Modifier.size(24.dp))
             }
-            // Rata kanan dengan teks di atasnya (ikon 24 + jarak 8).
-            Text(stringResource(R.string.episode_jumlah, eps.size),
-                color = Putih, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                lineHeight = 16.sp, maxLines = 1,
-                modifier = Modifier.offset(y = (-15).dp).padding(end = 32.dp))
         }
     }
     if (rentang.size > 1) {
@@ -679,74 +665,61 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     verticalAlignment = Alignment.CenterVertically) {
                     // Daftar episode bawah: poster seri sama
                     // seragam semua judul. Banner atas tetap HD.
-                    Box(Modifier.width(160.dp).height(90.dp)
+                    val ditonton = ditontonEp?.let { it[ep] ?: 0L }
+                    // Durasi asli bila pernah diputar, selain itu
+                    // perkiraan dari katalog.
+                    val progres = remember(judul.id, ep, Simpanan.versiProgres) {
+                        Simpanan.progresEpisode(ctx, judul.id, ep)
+                    }
+                    val detik = (progres?.durasi ?: 0L) / 1000
+                    // Katalog/AniList kosong: pakai durasi episode
+                    // lain judul ini yang pernah diputar.
+                    val terakhir = remember(judul.id, Simpanan.versiProgres) {
+                        Simpanan.progresJudul(ctx, judul.id)
+                    }
+                    val perkiraan = if (judul.durasiDetik > 0)
+                        judul.durasiDetik.toLong()
+                        else (terakhir?.durasi ?: 0L) / 1000
+                    val durasi = when {
+                        detik > 0 -> "%d:%02d".format(detik / 60, detik % 60)
+                        perkiraan > 0 -> stringResource(
+                            R.string.menit_jumlah,
+                            ((perkiraan + 30) / 60).toInt().coerceAtLeast(1))
+                        else -> ""
+                    }
+                    Box(Modifier.width(136.dp).height(77.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
-                        val ditonton = ditontonEp?.let { it[ep] ?: 0L }
-                        // Durasi asli bila pernah diputar, selain itu
-                        // perkiraan dari katalog.
-                        val asli = remember(judul.id, ep, Simpanan.versiProgres) {
-                            Simpanan.progresEpisode(ctx, judul.id, ep)?.durasi ?: 0L
-                        }
-                        val detik = asli / 1000
-                        // Katalog/AniList kosong: pakai durasi episode
-                        // lain judul ini yang pernah diputar.
-                        val serupa = remember(judul.id, Simpanan.versiProgres) {
-                            Simpanan.progresJudul(ctx, judul.id)?.durasi ?: 0L
-                        } / 1000
-                        val perkiraan = if (judul.durasiDetik > 0)
-                            judul.durasiDetik.toLong() else serupa
-                        val durasi = when {
-                            detik > 0 -> "%d:%02d".format(detik / 60, detik % 60)
-                            perkiraan > 0 -> stringResource(
-                                R.string.menit_jumlah,
-                                ((perkiraan + 30) / 60).toInt().coerceAtLeast(1))
-                            else -> ""
-                        }
-                        val gayaLencana = androidx.compose.ui.text.TextStyle(
-                                lineHeight = 11.sp,
-                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(
-                                    includeFontPadding = false),
-                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
-                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
-                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
-                        // Satu baris: durasi diukur dulu, lencana memakai
-                        // sisa lebar sehingga keduanya tidak bertumpuk.
-                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                            verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(topEnd = 8.dp))
-                                        .background(Color.Black.copy(alpha = 0.7f))
-                                        .padding(start = 8.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)) {
-                                    Text(stringResource(R.string.ep_nomor, ep), color = Putih,
-                                        fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                        style = gayaLencana)
-                                    if (ditonton != null) {
-                                        Spacer(Modifier.width(6.dp))
-                                        Icon(Icons.Filled.Visibility,
-                                            stringResource(R.string.ditonton_label),
-                                            tint = Putih, modifier = Modifier.size(12.dp))
-                                        Spacer(Modifier.width(3.dp))
-                                        Text(com.animekit.app.data.formatDitonton(ditonton),
-                                            color = Putih, fontSize = 11.sp, maxLines = 1,
-                                            softWrap = false, style = gayaLencana)
-                                    }
-                                }
+                        // Garis progres tonton, putih.
+                        if (progres != null && progres.durasi > 0) {
+                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                .height(3.dp).background(Color.White.copy(alpha = 0.3f))) {
+                                Box(Modifier.fillMaxWidth((progres.posisi.toFloat() /
+                                        progres.durasi).coerceIn(0f, 1f))
+                                    .height(3.dp).background(Putih))
                             }
-                            // Durasi tanpa latar; bayangan menjaga keterbacaan.
-                            if (durasi.isNotEmpty()) Text(durasi,
-                                color = Putih, fontSize = 11.sp, maxLines = 1,
-                                softWrap = false,
-                                style = gayaLencana.copy(shadow =
-                                    androidx.compose.ui.graphics.Shadow(
-                                        color = Color.Black, blurRadius = 6f)),
-                                modifier = Modifier.padding(
-                                    start = 4.dp, end = 6.dp, bottom = 3.dp))
                         }
                     }
-                    Spacer(Modifier.weight(1f))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(stringResource(R.string.episode_nomor, ep), color = Putih,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        if (durasi.isNotEmpty()) Text(durasi,
+                            color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1)
+                        if (terakhir?.episode == ep) Text(
+                            stringResource(R.string.terakhir_ditonton),
+                            color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        if (ditonton != null) Row(
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Visibility,
+                                stringResource(R.string.ditonton_label),
+                                tint = Color(0xFFABABAB), modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text(com.animekit.app.data.formatDitonton(ditonton),
+                                color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
                     val itemEp = unduhan.filter {
                         it.id == judul.id && it.episode == ep }
                     val selesaiEp = itemEp.any {
@@ -762,8 +735,8 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.size(48.dp)
                             .clickable { onUnduh(listOf(ep)) }) {
-                        Icon(if (selesaiEp) Icons.Filled.Check
-                            else Icons.Filled.Download,
+                        Icon(if (selesaiEp) Icons.Rounded.Check
+                            else Icons.Outlined.FileDownload,
                             stringResource(if (selesaiEp) R.string.sudah_diunduh
                             else R.string.unduh_episode_label),
                             tint = Putih, modifier = Modifier.size(24.dp))

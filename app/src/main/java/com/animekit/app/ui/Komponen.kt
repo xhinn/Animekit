@@ -450,7 +450,8 @@ fun ChipApp(teks: String, modifier: Modifier = Modifier, aktif: Boolean = false,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LembarPilihan(pilihan: List<String>, terpilih: String,
-                  onPilih: (String) -> Unit, onTutup: () -> Unit) {
+                  onPilih: (String) -> Unit, onTutup: () -> Unit,
+                  keterangan: Map<String, String> = emptyMap()) {
     val lembar = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val lingkup = rememberCoroutineScope()
     // Tutup dengan animasi turun dulu, baru lepas dari komposisi.
@@ -462,11 +463,13 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
     ModalBottomSheet(
         onDismissRequest = onTutup,
         sheetState = lembar,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = androidx.compose.ui.graphics.RectangleShape,
         containerColor = Hitam,
         contentColor = Tinta,
-        scrimColor = Color(0x99000000),
+        // Latar tidak diredupkan, cukup garis batas di atas.
+        scrimColor = Color.Transparent,
         dragHandle = null) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF333333)))
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(top = 12.dp, bottom = 16.dp)) {
             pilihan.forEach { p ->
@@ -474,7 +477,7 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
                 BarisLembar(p, if (on) Icons.Filled.Check else null,
                     Modifier.selectable(selected = on, role = Role.RadioButton) {
                         tutup(p)
-                    })
+                    }, keterangan[p].orEmpty())
             }
         }
     }
@@ -482,13 +485,17 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
 
 /** Satu baris lembar: ruang ikon 24 dp tetap supaya teks sejajar. */
 @Composable
-private fun BarisLembar(teks: String, ikon: ImageVector?, modifier: Modifier) {
+private fun BarisLembar(teks: String, ikon: ImageVector?, modifier: Modifier,
+                        keterangan: String = "") {
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp)
         .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Teks di kiri, centang di kanan: semua baris sejajar.
-        Text(teks, color = Tinta, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(teks, color = Tinta, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            if (keterangan.isNotEmpty()) Text(keterangan,
+                color = Color(0xFFABABAB), fontSize = 11.sp)
+        }
         Box(Modifier.padding(start = 12.dp).size(20.dp)) {
             if (ikon != null) Icon(ikon, null, tint = Tinta,
                 modifier = Modifier.fillMaxSize())

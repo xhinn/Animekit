@@ -405,11 +405,14 @@ fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul
 
 /** Pil filter ringkas: label + panah (berputar saat menu terbuka), kuning bila aktif. */
 @Composable
-private fun PilFilter(teks: String, aktif: Boolean, buka: Boolean, onKlik: () -> Unit) {
+internal fun PilFilter(teks: String, aktif: Boolean, buka: Boolean,
+                       modifier: Modifier = Modifier, onKlik: () -> Unit) {
     val putar by androidx.compose.animation.core.animateFloatAsState(
         if (buka) 180f else 0f, androidx.compose.animation.core.tween(220), label = "panah")
-    Row(Modifier.clickable { onKlik() }, verticalAlignment = Alignment.CenterVertically) {
-        Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, maxLines = 1)
+    Row(modifier.clickable { onKlik() }, verticalAlignment = Alignment.CenterVertically) {
+        Text(teks, Modifier.weight(1f, fill = false), color = Color(0xFFABABAB),
+            fontSize = 13.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(7.dp))
         Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFABABAB),
             modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = putar })
