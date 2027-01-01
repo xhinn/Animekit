@@ -459,7 +459,7 @@
     <string name="komentar_verifikasi_dulu">Verifikasi email Anda terlebih dahulu untuk berkomentar</string>
     <string name="ketentuan_isi">Dengan memakai Animekit, Anda menyetujui ketentuan ini.\n\nAkun dipakai untuk komentar dan fitur pribadi. Jaga kata sandi Anda; kegiatan dari akun Anda adalah tanggung jawab Anda.\n\nKomentar harus sopan dan tidak melanggar hukum. Komentar yang melanggar dapat dihapus dan akun dapat dibatasi.\n\nJudul, gambar, dan video disediakan apa adanya dan dapat berubah atau hilang sewaktu-waktu.\n\nUntuk menghapus akun beserta komentar, hubungi kami lewat menu Hubungi Kami</string>
     <string name="privasi_isi">Kami mengumpulkan data sesedikit mungkin.\n\nSaat masuk, nama, email, dan foto profil disimpan oleh penyedia layanan akun. Komentar yang Anda tulis tampil publik bersama nama dan foto profil.\n\nRiwayat, daftar, nilai, unduhan, dan pengaturan tersimpan di HP ini.\n\nData tidak dijual dan tidak dipakai untuk iklan. Data hanya dibagikan ke penyedia layanan yang menjalankan akun dan komentar.\n\nUntuk menghapus akun beserta komentar, hubungi kami lewat menu Hubungi Kami</string>
-    <string name="isian_nama">Nama tampilan</string>
+    <string name="isian_nama">Nama</string>
     <string name="nama_pengguna">Pengguna</string>
     <string name="cari_riwayat">Terakhir dicari</string>
     <string name="cast_tidak_tersedia">Buka Smart View atau Screen Cast melalui panel notifikasi</string>

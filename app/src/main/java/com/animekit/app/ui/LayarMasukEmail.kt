@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -123,7 +124,7 @@ internal fun LayarMasukEmail(onKembali: () -> Unit, onBerhasil: () -> Unit) {
             if (daftar) {
                 Isian(nama, { nama = it; pesan = null },
                     stringResource(R.string.isian_nama),
-                    Icons.Outlined.Email,
+                    Icons.Outlined.Person,
                     KeyboardOptions(imeAction = ImeAction.Next),
                     jenisIsi = ContentType.PersonFullName)
                 Spacer(Modifier.height(12.dp))

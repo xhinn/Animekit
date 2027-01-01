@@ -128,7 +128,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.animekit.app.R
 import androidx.compose.ui.res.stringResource
@@ -1405,12 +1404,9 @@ private fun IsiVideoMasuk() {
     }
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { c ->
-            PlayerView(c).also { pv ->
-                pv.useController = false
-                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                pv.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                pv.player = player
-            }
+            (android.view.LayoutInflater.from(c)
+                .inflate(R.layout.video_masuk, null) as PlayerView)
+                .also { it.player = player }
         }, update = { it.player = player },
             modifier = Modifier.matchParentSize()
                 .graphicsLayer { alpha = if (bingkai) 1f else 0f })
