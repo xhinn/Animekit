@@ -77,10 +77,19 @@ android {
             testProguardFiles("test-proguard-rules.pro")
         }
         release {
-            // Release ukur/uji: tanda tangan keystore debug tetap yang
-            // sama agar bisa pasang menimpa APK debug dan data aman.
-            // Ini BUKAN kunci distribusi resmi.
-            signingConfig = signingConfigs.getByName("debug")
+            // Rilis resmi: kunci release dari secret CI bila tersedia
+            // (RELEASE_KEYSTORE berkas hasil decode secret, kata sandi
+            // dari env). Tanpa secret jatuh ke keystore debug tetap
+            // untuk uji lokal/CI biasa.
+            val ksRilis = System.getenv("RELEASE_KEYSTORE")
+            signingConfig = if (!ksRilis.isNullOrBlank()) {
+                signingConfigs.create("rilis") {
+                    storeFile = file(ksRilis)
+                    storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                    keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                    keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                }
+            } else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
