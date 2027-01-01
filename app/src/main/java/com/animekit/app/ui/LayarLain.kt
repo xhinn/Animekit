@@ -988,10 +988,6 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                         com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN))
                     tentang = true
             }
-            BarisAkun(stringResource(R.string.kebijakan_privasi)) {
-                bukaDokumenWeb(ctx, "privasi") }
-            BarisAkun(stringResource(R.string.ketentuan)) {
-                bukaDokumenWeb(ctx, "ketentuan") }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }
     }
@@ -2022,3 +2018,4 @@ private fun TombolPremium(teks: String, bisa: Boolean, sibuk: Boolean = false,
     TombolMasuk(teks, if (bisa || sibuk) Kuning else Color(0xFF505050),
         if (bisa || sibuk) Hitam else TintaLembut, onKlik, aktif = bisa, sibuk = sibuk)
 }
+
