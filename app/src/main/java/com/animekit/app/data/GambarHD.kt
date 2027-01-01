@@ -18,7 +18,7 @@ package com.animekit.app.data
 object GambarHD {
 
     /** Versi kunci cache gambar; naik = cache buram lama mati. */
-    const val VERSI_CACHE = "hd2"
+    const val VERSI_CACHE = "hd3"
 
     // Pola varian dikompilasi sekali: kandidatUkuran dipanggil
     // dari komposisi tiap kartu poster (AK-1230-042543).
@@ -155,6 +155,36 @@ object GambarHD {
         return (listOf(varianPersis(url, lebarPx)) + lama)
             .filter { it.isNotBlank() }.distinct()
     }
+
+    /**
+     * Banner layak header Detail (zona hampir kotak 360 dp):
+     * fanart TVDB 1280x720/1920x1080 menang poster 550 px.
+     * Banner AniList dan cover Kitsu ultra-lebar (rasio >4)
+     * di-crop kotak menyisakan irisan sempit, pasti buram,
+     * jadi poster tetap dipakai. Host lain dicoba, ukuran
+     * hasil tetap diperiksa rantai cadangan.
+     */
+    fun bannerLayakHeader(url: String): Boolean {
+        val bersih = bersihkan(url)
+        if (bersih.isBlank()) return false
+        if ("s4.anilist.co" in bersih && "/banner/" in bersih)
+            return false
+        if ("media.kitsu.app/anime/cover_images/" in bersih)
+            return false
+        return true
+    }
+
+    /** Gambar header Detail: banner layak dulu, poster bila
+     *  banner kosong/ultra-lebar. Bukan poster selalu. */
+    fun pilihHeader(poster: String, banner: String): String =
+        if (bannerLayakHeader(banner)) banner
+        else poster.ifBlank { banner }
+
+    /** Hasil termuat di bawah ambang tampil = terlalu kecil,
+     *  rantai cadangan wajib lanjut ke kandidat berikut,
+     *  bukan diterima hanya karena berhasil dimuat. */
+    fun terlaluKecil(lebarGambar: Int, ambangPx: Int): Boolean =
+        ambangPx > 0 && lebarGambar in 1 until ambangPx
 
     /** Kunci cache memuat versi + ukuran decode: bitmap kecil
      *  lama tidak pernah disajikan untuk permintaan besar. */

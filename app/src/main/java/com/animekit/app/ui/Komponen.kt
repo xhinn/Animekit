@@ -241,6 +241,9 @@ fun UbinEpisode(judul: Judul, episode: Int,
             idJudul = judul.id, gambarVersi = judul.gambarVersi,
             warnaPlaceholder = judul.warna,
             placeholderBuram = judul.placeholder,
+            // Ubin 136 dp: poster di bawah lebar tampil
+            // (mis. 225 px) lanjut ke cadangan, bukan buram.
+            minLebarPx = (136 * LocalDensity.current.density).toInt(),
             tahanGambar = true)
     }
 }
@@ -280,6 +283,9 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
            // Ukuran decode tepat kartu bila pemanggil tahu
            // ukurannya; 0 = Coil mengikuti ukuran layout.
            lebarPx: Int = 0, tinggiPx: Int = 0,
+           // Ambang lebar hasil termuat; di bawahnya rantai
+           // lanjut ke kandidat berikut (bukan hanya gagal).
+           minLebarPx: Int = 0,
            // Ingat gambar yang sudah tampil: halaman yang disusun
            // ulang (kembali dari Pemutar) langsung menggambarnya.
            tahanGambar: Boolean = false) {
@@ -373,13 +379,21 @@ fun Gambar(url: String, deskripsi: String?, modifier: Modifier = Modifier,
         fallback = dasar, contentScale = contentScale,
         onSuccess = { hasil ->
             habis = false
-            // Ukuran asli gambar: hero/detail memakainya untuk
-            // menolak banner ultra-lebar yang pasti buram di-crop.
             val gambar = hasil.result.image
-            if (tahanGambar) gambarTertahan.put(
-                kunciTahan, GambarTertahan(aktif, gambar))
             if (gambar.width > 0 && gambar.height > 0)
                 onUkuran?.invoke(gambar.width, gambar.height)
+            // Berhasil dimuat tetapi terlalu kecil untuk ukuran
+            // tampil: lanjut kandidat berikut/cadangan server.
+            // Kandidat terakhir tetap diterima apa adanya.
+            val ambang = maxOf(minLebarPx, lebarPx)
+            if (com.animekit.app.data.GambarHD.terlaluKecil(
+                    gambar.width, ambang) &&
+                (tahap < rantai.size - 1 ||
+                    (idJudul > 0 && !goDiminta))) {
+                if (tahap < rantai.size - 1) tahap++
+                else tahap = rantai.size
+            } else if (tahanGambar) gambarTertahan.put(
+                kunciTahan, GambarTertahan(aktif, gambar))
         },
         onError = {
             // Maju satu tahap rantai; tahap terakhir gagal =

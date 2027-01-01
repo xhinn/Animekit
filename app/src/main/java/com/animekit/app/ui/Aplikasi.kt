@@ -1366,12 +1366,13 @@ internal fun urlHeroStabil(j: Judul): String =
 
 /**
  * URL header Detail stabil: keputusan sama hero. Zona 360dp
- * hampir kotak; banner ultra-lebar pasti buram di-crop, jadi
- * poster original sejak awal adalah gambar finalnya, bukan
- * pengganti sesudah banner tampil/rasio terbaca.
+ * hampir kotak; banner layak (fanart 1280+) menang poster
+ * 550 px yang dibesarkan 1,96x, banner ultra-lebar AniList/
+ * Kitsu tetap kalah poster sejak awal tanpa kedip ganti.
  */
 internal fun urlDetailStabil(j: Judul): String =
-    gambarUnggulan(j.poster.ifBlank { j.banner })
+    gambarUnggulan(
+        com.animekit.app.data.GambarHD.pilihHeader(j.poster, j.banner))
 
 /** Geser otomatis hanya sesudah gambar halaman aktif termuat. */
 internal fun bolehGeserOtomatisHero(

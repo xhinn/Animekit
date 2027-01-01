@@ -311,13 +311,21 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         // Banner tetap 360; gradasi bawah 171, gradasi atas 71 opacity 0,5.
         Column(Modifier.fillMaxSize().verticalScroll(gulirDetail)) {
             Box(Modifier.fillMaxWidth().height(360.dp).background(KremGelap)) {
+                // Header: banner layak menang poster 550 px;
+                // hasil di bawah 900 px lanjut cadangan server.
+                val headerBanner =
+                    com.animekit.app.data.GambarHD
+                        .bannerLayakHeader(judul.banner)
                 Gambar(urlDetailStabil(judul),
                     judul.judul, Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    cadangan = judul.posterCadangan.ifBlank {
+                    cadangan = if (headerBanner) judul.poster
+                    else judul.posterCadangan.ifBlank {
                         judul.bannerCadangan.ifBlank { judul.banner } },
                     idJudul = judul.id, gambarVersi = judul.gambarVersi,
-                    warnaPlaceholder = judul.warna, jenisBanner = false,
+                    warnaPlaceholder = judul.warna,
+                    jenisBanner = headerBanner,
+                    minLebarPx = 900,
                     tahanGambar = true)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(71.dp)
                     .background(Brush.verticalGradient(

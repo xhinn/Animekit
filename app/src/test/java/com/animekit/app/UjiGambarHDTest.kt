@@ -84,4 +84,25 @@ class UjiGambarHDTest {
         assertEquals(longgar.ukuranPraBanner, hemat.ukuranPraBanner)
         assertTrue(hemat.maksPraPoster < longgar.maksPraPoster)
     }
+
+    @Test fun headerBannerLayakMenangPoster() {
+        val fanart = "https://artworks.thetvdb.com/banners/v4/series/1/backgrounds/a.jpg"
+        val poster = "https://media.kitsu.app/anime/poster_images/1/large.jpg"
+        assertEquals(fanart, GambarHD.pilihHeader(poster, fanart))
+        // Banner ultra-lebar AniList/Kitsu kalah poster.
+        assertEquals(poster, GambarHD.pilihHeader(poster,
+            "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1-a.jpg"))
+        assertEquals(poster, GambarHD.pilihHeader(poster,
+            "https://media.kitsu.app/anime/cover_images/1/large.jpg"))
+        assertEquals(poster, GambarHD.pilihHeader(poster, ""))
+    }
+
+    @Test fun gambarTerlaluKecilLanjutCadangan() {
+        // Huo Wang 225 px di header 900 px dan ubin 374 px.
+        assertTrue(GambarHD.terlaluKecil(225, 900))
+        assertTrue(GambarHD.terlaluKecil(225, 374))
+        assertFalse(GambarHD.terlaluKecil(550, 374))
+        assertFalse(GambarHD.terlaluKecil(1280, 900))
+        assertFalse(GambarHD.terlaluKecil(225, 0))
+    }
 }
