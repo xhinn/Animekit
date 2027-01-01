@@ -136,6 +136,17 @@ private val indeksCari = com.animekit.app.data.IndeksCari()
 private var cariTersimpan: Pair<List<Any>, List<Judul>>? = null
 
 // ---------- Cari ----------
+
+// Privasi dan Ketentuan resmi di web utama.
+private fun bukaDokumenWeb(ctx: android.content.Context, jenis: String) {
+    val alamat = if (jenis == "ketentuan")
+        "https://animekit.my.id/ketentuan"
+    else "https://animekit.my.id/privasi"
+    runCatching {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(alamat)))
+    }
+}
+
 @Composable
 fun LayarJelajah(daftarMentah: List<Judul>, fokusCari: Boolean, onDetail: (Judul) -> Unit) {
     val ctx = LocalContext.current
@@ -977,6 +988,10 @@ fun LayarAkun(halamanState: androidx.compose.runtime.MutableState<String>,
                         com.animekit.app.data.DiscordKanal.UNDANGAN_BANTUAN))
                     tentang = true
             }
+            BarisAkun(stringResource(R.string.kebijakan_privasi)) {
+                bukaDokumenWeb(ctx, "privasi") }
+            BarisAkun(stringResource(R.string.ketentuan)) {
+                bukaDokumenWeb(ctx, "ketentuan") }
             BarisAkun(stringResource(R.string.versi), com.animekit.app.BuildConfig.VERSION_NAME)
         }
     }
@@ -1469,6 +1484,7 @@ private fun LayarMasuk(
     latar: List<Judul>? = null,
     videoAktif: Boolean = true,
 ) {
+    val ctx = LocalContext.current
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
@@ -1549,7 +1565,7 @@ private fun LayarMasuk(
                     lineHeight = 19.sp, textAlign = TextAlign.Center),
             ) { posisi ->
                 teksSyarat.getStringAnnotations("dokumen", posisi, posisi)
-                    .firstOrNull()?.let { dokumen = it.item }
+                    .firstOrNull()?.let { bukaDokumenWeb(ctx, it.item) }
             }
         }
                     }
