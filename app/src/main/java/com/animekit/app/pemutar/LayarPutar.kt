@@ -3814,15 +3814,6 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                          modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val daftar = judul.episodeTampil
-    // Katalog tanpa durasi: pakai yang sudah diambil Detail,
-    // atau ambil sekali (mis. masuk dari Lanjut Tonton).
-    val durasiDetik by androidx.compose.runtime.produceState(
-        judul.durasiDetik.takeIf { it > 0 }
-            ?: com.animekit.app.data.AniList.durasiTersimpan(judul.id),
-        judul.id) {
-        if (value <= 0) value = com.animekit.app.data.AniList
-            .infoEpisode(judul.id).durasiDetik
-    }
     val uk = if (layarPenuh) PanelLanskap else PanelPotret
     val gulir = rememberLazyListState(
         initialFirstVisibleItemIndex = daftar.indexOf(episode).coerceAtLeast(0))
@@ -3863,9 +3854,6 @@ private fun PanelEpisode(judul: Judul, episode: Int, layarPenuh: Boolean,
                             fontSize = uk.teksKartu, fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis)
-                        if (durasiDetik > 0) Text(androidx.compose.ui.res.stringResource(com.animekit.app.R.string.menit_singkat, durasiDetik / 60),
-                            color = Color(0xFF8A8A8A), fontSize = (uk.teksKartu.value - 1).sp,
-                            modifier = Modifier.padding(top = 2.dp))
                     }
                 }
             }

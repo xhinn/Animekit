@@ -681,45 +681,19 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                     // Daftar episode bawah: poster seri sama
                     // seragam semua judul. Banner atas tetap HD.
                     val ditonton = ditontonEp?.let { it[ep] ?: 0L }
-                    // Durasi asli bila pernah diputar, selain itu
-                    // perkiraan dari katalog.
-                    val progres = remember(judul.id, ep, Simpanan.versiProgres) {
-                        Simpanan.progresEpisode(ctx, judul.id, ep)
-                    }
-                    val detik = (progres?.durasi ?: 0L) / 1000
-                    // Katalog/AniList kosong: pakai durasi episode
-                    // lain judul ini yang pernah diputar.
-                    val terakhir = remember(judul.id, Simpanan.versiProgres) {
-                        Simpanan.progresJudul(ctx, judul.id)
-                    }
-                    val perkiraan = if (judul.durasiDetik > 0)
-                        judul.durasiDetik.toLong()
-                        else (terakhir?.durasi ?: 0L) / 1000
-                    val durasi = when {
-                        detik > 0 -> "%d:%02d".format(detik / 60, detik % 60)
-                        perkiraan > 0 -> stringResource(
-                            R.string.menit_jumlah,
-                            ((perkiraan + 30) / 60).toInt().coerceAtLeast(1))
-                        else -> ""
-                    }
                     Box(Modifier.width(136.dp).height(77.dp)
                         .clip(RoundedCornerShape(12.dp))) {
                         UbinEpisode(judul, ep, Modifier.matchParentSize())
-                        // EP, durasi, mata: kiri bawah, di atas garis progres.
+                        // EP dan mata: kiri bawah poster.
+                        // Durasi tidak ditampilkan (batal 2027-01-01).
                         Row(Modifier.align(Alignment.BottomStart)
-                            .padding(start = 6.dp, bottom = 6.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(topEnd = 8.dp))
                             .background(Color.Black.copy(alpha = 0.65f))
-                            .padding(horizontal = 4.dp),
+                            .padding(start = 8.dp, end = 7.dp, top = 2.dp, bottom = 3.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("EP $ep", color = Putih, fontSize = 10.sp,
                                 lineHeight = 14.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1)
-                            if (durasi.isNotEmpty()) {
-                                Spacer(Modifier.width(5.dp))
-                                Text(durasi, color = Putih, fontSize = 10.sp,
-                                    lineHeight = 14.sp, maxLines = 1)
-                            }
                             if (ditonton != null) {
                                 Spacer(Modifier.width(5.dp))
                                 Icon(Icons.Outlined.Visibility,
@@ -729,15 +703,6 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                                 Text(com.animekit.app.data.formatDitonton(ditonton),
                                     color = Putih, fontSize = 10.sp,
                                     lineHeight = 14.sp, maxLines = 1)
-                            }
-                        }
-                        // Garis progres tonton, putih.
-                        if (progres != null && progres.durasi > 0) {
-                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                .height(3.dp).background(Color.White.copy(alpha = 0.3f))) {
-                                Box(Modifier.fillMaxWidth((progres.posisi.toFloat() /
-                                        progres.durasi).coerceIn(0f, 1f))
-                                    .height(3.dp).background(Putih))
                             }
                         }
                     }

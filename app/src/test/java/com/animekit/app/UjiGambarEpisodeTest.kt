@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.File
 
 /** Daftar episode: poster seri sama seragam semua judul,
  *  ubin nomor tidak pernah tampil. */
@@ -81,5 +82,21 @@ class UjiGambarEpisodeTest {
         assertEquals(1201, durasiPlaylistDetik(daftar))
         assertEquals(0, durasiPlaylistDetik("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n720/index.m3u8\n"))
         assertEquals(0, durasiPlaylistDetik(""))
+    }
+
+    @Test
+    fun durasiTidakTampilDiBarisEpisode() {
+        // Batal tampilan durasi 2027-01-01: overlay Detail dan
+        // panel episode pemutar tanpa label menit; EP+mata tetap.
+        val detail = File(
+            "src/main/java/com/animekit/app/ui/LayarDetail.kt")
+            .readText()
+        val putar = File(
+            "src/main/java/com/animekit/app/pemutar/LayarPutar.kt")
+            .readText()
+        assertEquals(false, "menit_jumlah" in detail)
+        assertEquals(false, "menit_singkat" in putar)
+        assertEquals(true, "\"EP \$ep\"" in detail)
+        assertEquals(true, "Icons.Outlined.Visibility" in detail)
     }
 }
