@@ -47,8 +47,8 @@ jobs:
         run: |
           mkdir -p keluaran
           ls -lh app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk keluaran/Animekit-1.1.0-32bit.apk
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.1.0-64bit.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk keluaran/Animekit-1.2.0-32bit.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.2.0-64bit.apk
       - name: Build universal ARM 32bit+64bit
         timeout-minutes: 15
         env:
@@ -59,7 +59,7 @@ jobs:
         run: ./gradlew assembleRelease -PuniversalArm=true --stacktrace
       - name: Siapkan universal, verifikasi ABI tanda tangan paket, ringkasan
         run: |
-          cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.1.0-universal.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.2.0-universal.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           # Sidik jari publik sertifikat kunci rilis resmi (bukan rahasia).
@@ -76,20 +76,20 @@ jobs:
             fi
             badging=$("$AAPT2" dump badging "$berkas" | head -1)
             echo "$badging" | grep -q "name='com.animekit.app'" || { echo "::error::$berkas paket salah: $badging"; exit 1; }
-            echo "$badging" | grep -q "versionName='1.1.0'" || { echo "::error::$berkas versi salah: $badging"; exit 1; }
-            echo "OK $berkas ABI=[$abi] cert=rilis-resmi paket=com.animekit.app versi=1.1.0"
+            echo "$badging" | grep -q "versionName='1.2.0'" || { echo "::error::$berkas versi salah: $badging"; exit 1; }
+            echo "OK $berkas ABI=[$abi] cert=rilis-resmi paket=com.animekit.app versi=1.2.0"
           }
-          cek keluaran/Animekit-1.1.0-32bit.apk "armeabi-v7a"
-          cek keluaran/Animekit-1.1.0-64bit.apk "arm64-v8a"
-          cek keluaran/Animekit-1.1.0-universal.apk "arm64-v8a armeabi-v7a"
-          (cd keluaran && sha256sum Animekit-1.1.0-32bit.apk Animekit-1.1.0-64bit.apk Animekit-1.1.0-universal.apk > SHA256SUMS.txt)
+          cek keluaran/Animekit-1.2.0-32bit.apk "armeabi-v7a"
+          cek keluaran/Animekit-1.2.0-64bit.apk "arm64-v8a"
+          cek keluaran/Animekit-1.2.0-universal.apk "arm64-v8a armeabi-v7a"
+          (cd keluaran && sha256sum Animekit-1.2.0-32bit.apk Animekit-1.2.0-64bit.apk Animekit-1.2.0-universal.apk > SHA256SUMS.txt)
           {
             echo "### APK release (tanda tangan rilis resmi)"
             echo ""
             echo "| Berkas | ABI | Ukuran (byte) | SHA-256 |"
             echo "|---|---|---:|---|"
             for f in 32bit:armeabi-v7a 64bit:arm64-v8a universal:armeabi-v7a+arm64-v8a; do
-              nama="Animekit-1.1.0-${f%%:*}.apk"
+              nama="Animekit-1.2.0-${f%%:*}.apk"
               echo "| $nama | ${f##*:} | $(stat -c%s "keluaran/$nama") | \`$(sha256sum "keluaran/$nama" | cut -d' ' -f1)\` |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
@@ -97,21 +97,21 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: app-release-32bit
-          path: keluaran/Animekit-1.1.0-32bit.apk
+          path: keluaran/Animekit-1.2.0-32bit.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: app-release-64bit
-          path: keluaran/Animekit-1.1.0-64bit.apk
+          path: keluaran/Animekit-1.2.0-64bit.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: app-release-universal
-          path: keluaran/Animekit-1.1.0-universal.apk
+          path: keluaran/Animekit-1.2.0-universal.apk
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -121,14 +121,14 @@ jobs:
           path: keluaran/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 1
-      - name: Unggah aset ke GitHub Release v1.1.0
+      - name: Unggah aset ke GitHub Release v1.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v1.1.0 \
-            keluaran/Animekit-1.1.0-32bit.apk \
-            keluaran/Animekit-1.1.0-64bit.apk \
-            keluaran/Animekit-1.1.0-universal.apk \
+          gh release upload v1.2.0 \
+            keluaran/Animekit-1.2.0-32bit.apk \
+            keluaran/Animekit-1.2.0-64bit.apk \
+            keluaran/Animekit-1.2.0-universal.apk \
             keluaran/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v7.0.2
