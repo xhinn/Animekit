@@ -211,6 +211,7 @@
     <string name="selengkapnya">더 보기</string>
     <string name="sinopsis_coba_lagi">줄거리가 없습니다</string>
     <string name="sinopsis_menyiapkan">줄거리 준비 중…</string>
+    <string name="sinopsis_belum_tersedia">줄거리가 아직 없습니다</string>
     <string name="urut_episode">에피소드 정렬</string>
     <string name="unduh_semua">모두 다운로드</string>
     <string name="menit_jumlah">%1$d분</string>

@@ -1,6 +1,8 @@
 package com.animekit.app
 
 import com.animekit.app.data.Judul
+import com.animekit.app.data.KeadaanSinopsis
+import com.animekit.app.data.keadaanSinopsis
 import com.animekit.app.data.Ringkas
 import com.animekit.app.data.gabungJudulBaru
 import com.animekit.app.data.saringSinopsisDasar
@@ -156,6 +158,30 @@ class UjiSinopsisTest {
         assertNull(sinopsisDetailEnglish("", "en"))
         assertNull(sinopsisDetailEnglish(
             "これはテストのあらすじです。主人公の物語です。", "en"))
+    }
+
+    @Test
+    fun keadaanSelesaiKosongTidakMacetMenyiapkan() {
+        // Sukses: teks tampil apa pun keadaan percobaan,
+        // termasuk teks belakangan sesudah placeholder.
+        assertEquals(KeadaanSinopsis.Siap,
+            keadaanSinopsis(teksEN, percobaanSelesai = false))
+        assertEquals(KeadaanSinopsis.Siap,
+            keadaanSinopsis(teksEN, percobaanSelesai = true))
+        // Masih mengambil: menyiapkan.
+        assertEquals(KeadaanSinopsis.Menyiapkan,
+            keadaanSinopsis(null, percobaanSelesai = false))
+        assertEquals(KeadaanSinopsis.Menyiapkan,
+            keadaanSinopsis("", percobaanSelesai = false))
+        // Selesai kosong/gagal/batas waktu (Dandadan id
+        // 132029 sinopsis server kosong sah): belum
+        // tersedia, bukan menyiapkan selamanya.
+        assertEquals(KeadaanSinopsis.BelumTersedia,
+            keadaanSinopsis(null, percobaanSelesai = true))
+        assertEquals(KeadaanSinopsis.BelumTersedia,
+            keadaanSinopsis("", percobaanSelesai = true))
+        assertEquals(KeadaanSinopsis.BelumTersedia,
+            keadaanSinopsis("  ", percobaanSelesai = true))
     }
 
     @Test

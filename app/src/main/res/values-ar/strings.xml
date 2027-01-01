@@ -211,6 +211,7 @@
     <string name="selengkapnya">اقرأ المزيد</string>
     <string name="sinopsis_coba_lagi">الملخص غير متاح</string>
     <string name="sinopsis_menyiapkan">جارٍ تجهيز الملخص…</string>
+    <string name="sinopsis_belum_tersedia">الملخص غير متوفر بعد</string>
     <string name="urut_episode">ترتيب الحلقات</string>
     <string name="unduh_semua">تنزيل الكل</string>
     <string name="menit_jumlah">%1$d دقيقة</string>

@@ -211,6 +211,7 @@
     <string name="selengkapnya">展开</string>
     <string name="sinopsis_coba_lagi">暂无简介</string>
     <string name="sinopsis_menyiapkan">正在准备简介…</string>
+    <string name="sinopsis_belum_tersedia">简介暂未提供</string>
     <string name="urut_episode">剧集排序</string>
     <string name="unduh_semua">全部下载</string>
     <string name="menit_jumlah">%1$d 分钟</string>

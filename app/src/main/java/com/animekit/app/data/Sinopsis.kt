@@ -168,6 +168,23 @@ fun sinopsisDetailEnglish(teks: String, bahasa: String): String? {
     }
 }
 
+/** Keadaan tampil sinopsis Detail. Teks ada = Siap.
+ *  Percobaan ambil belum selesai = Menyiapkan. Percobaan
+ *  selesai tetapi kosong/gagal/batas waktu = BelumTersedia,
+ *  bukan "Menyiapkan…" selamanya (bug Dandadan 2027-01-01:
+ *  sinopsis server kosong sah, UI macet menyiapkan).
+ *  Teks yang datang belakangan (prefetch/Detail lambat)
+ *  tetap menang atas BelumTersedia karena teks diperiksa
+ *  lebih dulu. */
+enum class KeadaanSinopsis { Siap, Menyiapkan, BelumTersedia }
+
+fun keadaanSinopsis(teks: String?, percobaanSelesai: Boolean):
+    KeadaanSinopsis = when {
+        !teks.isNullOrBlank() -> KeadaanSinopsis.Siap
+        percobaanSelesai -> KeadaanSinopsis.BelumTersedia
+        else -> KeadaanSinopsis.Menyiapkan
+    }
+
 /** Urai jawaban batch prefetch sinopsis: hanya status
  *  benar + penanda "en", tiap teks lolos gerbang isi,
  *  ID di luar permintaan dibuang. Hasil: peta ID->teks

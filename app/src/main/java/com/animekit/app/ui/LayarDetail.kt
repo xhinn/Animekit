@@ -1,6 +1,8 @@
 package com.animekit.app.ui
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
@@ -110,6 +112,11 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                 // Shard katalog di HP: tanpa jaringan.
                 ?: com.animekit.app.data.Statis.detailLokal(judul.id)
                     ?.sinopsis) }
+    // Percobaan ambil sinopsis selesai (kosong sah, gagal,
+    // atau batas tunggu lewat): placeholder "belum tersedia"
+    // menggantikan "Menyiapkan…", tidak macet selamanya.
+    var sinopsisSelesai by remember(judul.id) {
+        mutableStateOf(false) }
     LaunchedEffect(judul.id) {
         com.animekit.app.data.SinopsisPrefetch.antre(judul)
         fun terapkan(d: com.animekit.app.data.Katalog.DetailJudul) {
@@ -125,8 +132,24 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
         // Cache HP tampil seketika, lalu disegarkan.
         com.animekit.app.data.Katalog.detailCache(judul.id)
             ?.let { terapkan(it) }
-        com.animekit.app.data.Katalog.detailJudul(judul.id)
-            ?.let { terapkan(it) }
+        // Batas tunggu sinopsis 12 detik: failover 5 server
+        // bisa 8 detik per server, tulisan menyiapkan tidak
+        // boleh menggantung selama itu. Permintaan Detail
+        // tetap jalan di belakang untuk info tayang dan teks
+        // belakangan tetap menggantikan placeholder.
+        val tugasDetail = async {
+            com.animekit.app.data.Katalog.detailJudul(judul.id) }
+        val tepatWaktu = withTimeoutOrNull(12_000L) {
+            tugasDetail.await() }
+        if (tepatWaktu != null) {
+            terapkan(tepatWaktu)
+        } else if (!tugasDetail.isCompleted) {
+            sinopsisSelesai = true
+            tugasDetail.await()?.let { terapkan(it) }
+        }
+        // Selesai kosong/gagal pun ditandai: placeholder
+        // bersih, bukan menyiapkan tanpa batas.
+        sinopsisSelesai = true
     }
     // Thumbnail cuplikan per episode diambil malas per
     // judul (satu permintaan); sebelum/saat gagal, poster
@@ -452,7 +475,12 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                         }
                     } else Text(
                         stringResource(
-                            R.string.sinopsis_menyiapkan),
+                            if (com.animekit.app.data.keadaanSinopsis(
+                                    sinopsis, sinopsisSelesai) ==
+                                com.animekit.app.data
+                                    .KeadaanSinopsis.BelumTersedia)
+                                R.string.sinopsis_belum_tersedia
+                            else R.string.sinopsis_menyiapkan),
                         color = Color(0xFFABABAB),
                         fontSize = 12.sp, lineHeight = 18.sp)
                 }

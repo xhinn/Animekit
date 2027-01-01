@@ -211,6 +211,7 @@
     <string name="selengkapnya">Lire la suite</string>
     <string name="sinopsis_coba_lagi">Synopsis indisponible</string>
     <string name="sinopsis_menyiapkan">Préparation du synopsis…</string>
+    <string name="sinopsis_belum_tersedia">Synopsis pas encore disponible</string>
     <string name="urut_episode">Trier les épisodes</string>
     <string name="unduh_semua">Tout télécharger</string>
     <string name="menit_jumlah">%1$d minutes</string>

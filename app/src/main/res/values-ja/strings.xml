@@ -211,6 +211,7 @@
     <string name="selengkapnya">続きを読む</string>
     <string name="sinopsis_coba_lagi">あらすじがありません</string>
     <string name="sinopsis_menyiapkan">あらすじを準備中…</string>
+    <string name="sinopsis_belum_tersedia">あらすじはまだありません</string>
     <string name="urut_episode">エピソード順</string>
     <string name="unduh_semua">すべてダウンロード</string>
     <string name="menit_jumlah">%1$d分</string>

@@ -211,6 +211,7 @@
     <string name="selengkapnya">और पढ़ें</string>
     <string name="sinopsis_coba_lagi">सारांश उपलब्ध नहीं</string>
     <string name="sinopsis_menyiapkan">सारांश तैयार हो रहा है…</string>
+    <string name="sinopsis_belum_tersedia">सारांश अभी उपलब्ध नहीं है</string>
     <string name="urut_episode">एपिसोड क्रमबद्ध करें</string>
     <string name="unduh_semua">सभी डाउनलोड करें</string>
     <string name="menit_jumlah">%1$d मिनट</string>
