@@ -2,7 +2,7 @@ name: Build release app
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 # Semua artifact retention-days: 1 (minimum GitHub) agar otomatis terhapus
 # sesudah 1 hari. Tautan unduhan di luar repo punya kedaluwarsa terpisah.
 # Release manual tidak pernah dibatalkan run berikutnya; antre saja.
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -28,7 +28,19 @@ jobs:
         with:
           # Release manual membaca cache dari push main, tidak menulis cache.
           cache-read-only: true
+      - name: Siapkan kunci rilis resmi dari secret
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          test -n "$KS_B64"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rilis.keystore"
+          chmod 600 "$RUNNER_TEMP/rilis.keystore"
       - name: Audit, tes unit, build release 32bit dan 64bit
+        env:
+          RELEASE_KEYSTORE: ${{ runner.temp }}/rilis.keystore
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         timeout-minutes: 20
         run: ./gradlew auditBahasa testDebugUnitTest assembleRelease --stacktrace
       - name: Siapkan APK release 32bit dan 64bit
@@ -39,15 +51,19 @@ jobs:
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk keluaran/Animekit-1.0.0-64bit.apk
       - name: Build universal ARM 32bit+64bit
         timeout-minutes: 15
+        env:
+          RELEASE_KEYSTORE: ${{ runner.temp }}/rilis.keystore
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleRelease -PuniversalArm=true --stacktrace
       - name: Siapkan universal, verifikasi ABI tanda tangan paket, ringkasan
         run: |
           cp app/build/outputs/apk/release/app-universal-release.apk keluaran/Animekit-1.0.0-universal.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          # Sidik jari publik sertifikat keystore debug tetap (bukan rahasia):
-          # release uji ini memang bertanda tangan debug agar pasang menimpa.
-          CERT_HARAP=362a8d326ec00b8023b1e7716840a012220e3b98a0a24a643d495ea3e349ccec
+          # Sidik jari publik sertifikat kunci rilis resmi (bukan rahasia).
+          CERT_HARAP=1924b589697fd0949fc768645722f6546b3477caf38c5e4afee2ec5e899bcc97
           cek() {
             berkas="$1"; abi_harap="$2"
             abi=$(unzip -Z1 "$berkas" | grep '^lib/' | cut -d/ -f2 | sort -u | paste -sd' ' -)
@@ -56,19 +72,19 @@ jobs:
             fi
             cert=$("$APKSIGNER" verify --print-certs "$berkas" | grep -i 'SHA-256 digest' | head -1 | grep -oE '[0-9a-fA-F]{64}' | tr 'A-F' 'a-f')
             if [ "$cert" != "$CERT_HARAP" ]; then
-              echo "::error::$berkas sertifikat $cert != keystore debug tetap"; exit 1
+              echo "::error::$berkas sertifikat $cert != kunci rilis resmi"; exit 1
             fi
             badging=$("$AAPT2" dump badging "$berkas" | head -1)
             echo "$badging" | grep -q "name='com.animekit.app'" || { echo "::error::$berkas paket salah: $badging"; exit 1; }
             echo "$badging" | grep -q "versionName='1.0.0'" || { echo "::error::$berkas versi salah: $badging"; exit 1; }
-            echo "OK $berkas ABI=[$abi] cert=debug-tetap paket=com.animekit.app versi=1.0.0"
+            echo "OK $berkas ABI=[$abi] cert=rilis-resmi paket=com.animekit.app versi=1.0.0"
           }
           cek keluaran/Animekit-1.0.0-32bit.apk "armeabi-v7a"
           cek keluaran/Animekit-1.0.0-64bit.apk "arm64-v8a"
           cek keluaran/Animekit-1.0.0-universal.apk "arm64-v8a armeabi-v7a"
           (cd keluaran && sha256sum Animekit-1.0.0-32bit.apk Animekit-1.0.0-64bit.apk Animekit-1.0.0-universal.apk > SHA256SUMS.txt)
           {
-            echo "### APK release (tanda tangan debug tetap, artifact saja)"
+            echo "### APK release (tanda tangan rilis resmi)"
             echo ""
             echo "| Berkas | ABI | Ukuran (byte) | SHA-256 |"
             echo "|---|---|---:|---|"
@@ -105,6 +121,16 @@ jobs:
           path: keluaran/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 1
+      - name: Unggah aset ke GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.0.0 \
+            keluaran/Animekit-1.0.0-32bit.apk \
+            keluaran/Animekit-1.0.0-64bit.apk \
+            keluaran/Animekit-1.0.0-universal.apk \
+            keluaran/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
