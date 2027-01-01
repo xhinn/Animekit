@@ -520,7 +520,7 @@ fun SaklarApp(nilai: Boolean, onUbah: (Boolean) -> Unit, modifier: Modifier = Mo
 
 /** Ikon unduh tunggal aplikasi: panah dengan wadah, bergaris, ujung bulat. */
 val IkonUnduh: ImageVector by lazy {
-    ImageVector.Builder("Unduh", 24.dp, 24.dp, 24f, 24f).apply {
+    ImageVector.Builder("ikon-unduh", 24.dp, 24.dp, 24f, 24f).apply {
         addPath(
             pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
                 "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5l5-5M12 4v12"
