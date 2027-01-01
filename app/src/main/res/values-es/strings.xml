@@ -509,4 +509,7 @@
     <string name="perbarui">Actualizar</string>
     <string name="mengunduh_pembaruan">Descargando actualización…</string>
     <string name="pembaruan_gagal">La actualización falló, inténtalo de nuevo</string>
+    <string name="iklan_label">Anuncio</string>
+    <string name="iklan_lewati">Saltar</string>
+    <string name="iklan_lewati_dalam">Saltar en %1$d</string>
 </resources>

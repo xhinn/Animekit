@@ -462,6 +462,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
     // Niat putar (bukan hasil buffering): ikon play/pause dan auto-sembunyi
     // tidak berkedip saat video tersendat.
     var ingin by remember { mutableStateOf(true) }
+    // Iklan awal episode: Premium dan offline bebas iklan.
+    // Satu episode satu iklan (state baru tiap episode).
+    var iklanSelesai by remember { mutableStateOf(
+        offline || com.animekit.app.data.Premium.cacheAktif(ctx)) }
     var posisi by remember { mutableStateOf(0L) }
     var durasi by remember { mutableStateOf(0L) }
     var layarPenuh by layarPenuhState
@@ -699,6 +703,10 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 })
             }
     }
+    LaunchedEffect(iklanSelesai) {
+        if (!iklanSelesai) player.pause()
+        else if (ingin) player.play()
+    }
     val siklus = (ctx.cariActivity() as? ComponentActivity)?.lifecycle
 
     /**
@@ -889,7 +897,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
         // Niat putar dipasang SEBELUM prepare(): prepare langsung memicu
         // BUFFERING, dan pendengar menyalin playWhenReady ke "ingin".
         // Bila masih false (pemutar baru), video mulai dalam keadaan jeda.
-        val mauMain = ingin &&
+        val mauMain = ingin && iklanSelesai &&
             siklus?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
         player.playWhenReady = mauMain
         ingin = mauMain
@@ -2399,12 +2407,13 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                             AspectRatioFrameLayout.RESIZE_MODE_FILL
                     }
                 })
+            if (!iklanSelesai) LapisanIklan { iklanSelesai = true }
             // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
             // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
             // berakumulasi, cubit membesar cover / mengecil contain.
             // Mati saat terkunci (ketuk hanya memunculkan buka kunci),
             // panel terbuka, galat, atau layar episode berikut.
-            val gesturHidup = !terkunci && !panel && panelBawah.isEmpty() &&
+            val gesturHidup = iklanSelesai && !terkunci && !panel && panelBawah.isEmpty() &&
                 !gagal && !layarBerikut
             Box(Modifier.fillMaxSize()
                 .pointerInput(gesturHidup) {

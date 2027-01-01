@@ -62,4 +62,7 @@
     <string name="premium_saweria_belum">Pembayaran melalui Saweria belum tersedia</string>
     <string name="premium_bebas_iklan_2_bulan">Bebas iklan 2 bulan</string>
     <string name="premium_pindai_qr">Pindai kode QR untuk membayar</string>
+    <string name="iklan_label">Iklan</string>
+    <string name="iklan_lewati">Lewati</string>
+    <string name="iklan_lewati_dalam">Lewati dalam %1$d</string>
 </resources>

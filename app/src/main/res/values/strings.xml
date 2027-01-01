@@ -510,4 +510,7 @@
     <string name="perbarui">Perbarui</string>
     <string name="mengunduh_pembaruan">Mengunduh pembaruan…</string>
     <string name="pembaruan_gagal">Pembaruan gagal, coba lagi</string>
+    <string name="iklan_label">Iklan</string>
+    <string name="iklan_lewati">Lewati</string>
+    <string name="iklan_lewati_dalam">Lewati dalam %1$d</string>
 </resources>

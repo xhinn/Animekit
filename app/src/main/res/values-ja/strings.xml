@@ -509,4 +509,7 @@
     <string name="perbarui">更新</string>
     <string name="mengunduh_pembaruan">アップデートをダウンロード中…</string>
     <string name="pembaruan_gagal">アップデートに失敗しました。もう一度お試しください</string>
+    <string name="iklan_label">広告</string>
+    <string name="iklan_lewati">スキップ</string>
+    <string name="iklan_lewati_dalam">%1$d秒後にスキップ</string>
 </resources>
