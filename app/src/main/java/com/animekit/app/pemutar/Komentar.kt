@@ -1,6 +1,7 @@
 package com.animekit.app.pemutar
 
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -44,7 +45,23 @@ import com.animekit.app.ui.TintaLembut
 @Composable
 fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
                   modifier: Modifier = Modifier,
-                  spoiler: Boolean = false, onSpoiler: (() -> Unit)? = null) {
+                  spoiler: Boolean = false, onSpoiler: (() -> Unit)? = null,
+                  terkunci: Boolean = false) {
+    // Belum masuk: hanya foto di kiri dan gembok di tengah kolom.
+    if (terkunci) {
+        Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFF1F1F1F))
+            .padding(horizontal = 4.dp)) {
+            Box(Modifier.align(Alignment.CenterStart)) { FotoProfilKomentar() }
+            Icon(Icons.Outlined.Lock, androidx.compose.ui.res.stringResource(
+                com.animekit.app.R.string.masuk),
+                tint = TintaLembut,
+                modifier = Modifier.align(Alignment.Center).size(22.dp))
+        }
+        return
+    }
     val bisaKirim = draf.value.isNotBlank()
     // Kedua ujung radius 24; kiri sepusat dengan foto 40 dp, kanan dengan tombol kirim.
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

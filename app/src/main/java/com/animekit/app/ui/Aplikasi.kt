@@ -537,9 +537,28 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
             val diMasuk = (profil == null || tahanMasuk) &&
                 ((tab == 4 && halamanAkun.value == "masuk") ||
                     (tab == 3 && masukDiPustaka))
+            // Kembali dari layar Masuk: halaman dasar muncul dengan
+            // transisi yang sama seperti kembali dari submenu.
+            val majuDasar = remember { Animatable(1f) }
+            var masukPernahTampil by remember { mutableStateOf(false) }
+            LaunchedEffect(diMasuk) {
+                if (diMasuk) masukPernahTampil = true
+                else if (masukPernahTampil) {
+                    masukPernahTampil = false
+                    majuDasar.snapTo(0f)
+                    majuDasar.animateTo(1f,
+                        tween(DURASI_MASUK, delayMillis = DURASI_KELUAR))
+                }
+            }
             // Halaman dasar: tetap terpasang, tidak digambar selagi
             // tertutup penuh, tidak dibaca pembaca layar.
             Box(Modifier.fillMaxSize()
+                .graphicsLayer {
+                    alpha = majuDasar.value
+                    val skala = SKALA_AWAL + (1f - SKALA_AWAL) * majuDasar.value
+                    scaleX = skala
+                    scaleY = skala
+                }
                 .drawWithContent {
                     if (lapis == null || majuDetail.value < 1f) drawContent() }
                 .then(if (tertutup || diMasuk) Modifier.clearAndSetSemantics { }

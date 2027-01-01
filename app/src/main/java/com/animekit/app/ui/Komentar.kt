@@ -30,8 +30,6 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
-import com.animekit.app.data.MasukGoogleException
-import com.animekit.app.data.GalatMasukGoogle
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -522,15 +520,10 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
     }
     val lingkup = rememberCoroutineScope()
     val teksGagalMasuk = stringResource(R.string.masuk_google_gagal)
-    var mintaMasuk by remember { mutableStateOf(false) }
     var mintaVerifikasi by remember { mutableStateOf(false) }
-    var sedangMasuk by remember { mutableStateOf(false) }
-    // Tamu melihat kolom yang sama (foto + isian); ketuk = dialog masuk.
+    // Tamu: kolom terkunci, tidak bisa ditekan.
     if (profil == null) Box(bawah) {
-        KolomKomentar(draf, onKirim = {}, onSpoiler = {})
-        Box(Modifier.matchParentSize()
-            .clickable(enabled = !sedangMasuk) { mintaMasuk = true })
-        if (sedangMasuk) Pemuatan(Modifier.align(Alignment.Center))
+        KolomKomentar(draf, onKirim = {}, terkunci = true)
     }
     // Email belum terverifikasi: kolom tertutup sampai verifikasi.
     if (profil != null && profil?.emailTerverifikasi == false)
@@ -559,34 +552,6 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
         },
         dismissButton = {
             TextButton(onClick = { mintaVerifikasi = false }) {
-                Text(stringResource(R.string.batal)) }
-        })
-    if (mintaMasuk && profil == null) LembarDialog(
-        onDismissRequest = { mintaMasuk = false },
-        title = { Text(stringResource(R.string.komentar_dialog_judul)) },
-        text = { Text(stringResource(R.string.komentar_dialog_masuk)) },
-        confirmButton = {
-            TextButton(onClick = {
-                mintaMasuk = false
-                sedangMasuk = true
-                lingkup.launch {
-                    try {
-                        profil = MasukGoogle.masuk(ctx)
-                        galat = ""
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Batal oleh pengguna bukan kegagalan.
-                        if ((e as? MasukGoogleException)?.galat != GalatMasukGoogle.BATAL)
-                            galat = teksGagalMasuk
-                    } finally {
-                        sedangMasuk = false
-                    }
-                }
-            }) { Text(stringResource(R.string.masuk)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { mintaMasuk = false }) {
                 Text(stringResource(R.string.batal)) }
         })
     if (profil != null && profil?.emailTerverifikasi != false)

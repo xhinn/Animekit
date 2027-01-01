@@ -1476,14 +1476,20 @@ private fun LayarMasuk(
     var lewatEmail by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(false) }
     var dokumen by remember { mutableStateOf("") }
-    if (dokumen.isNotEmpty()) {
-        LayarDokumen(dokumen) { dokumen = "" }
-        return
-    }
-    if (lewatEmail) {
-        LayarMasukEmail(onKembali = { lewatEmail = false }, onBerhasil = onTutup)
-        return
-    }
+    // Email dan dokumen berganti dengan transisi yang sama dengan halaman lain.
+    // Latar hitam supaya halaman di belakang tidak tembus saat berganti.
+    Box(Modifier.fillMaxSize().background(Hitam)) {
+        androidx.compose.animation.AnimatedContent(
+            when {
+                dokumen.isNotEmpty() -> dokumen
+                lewatEmail -> "email"
+                else -> ""
+            },
+            transitionSpec = { gantiHalaman() }, label = "masuk") { sub ->
+            when (sub) {
+                "email" -> LayarMasukEmail(
+                    onKembali = { lewatEmail = false }, onBerhasil = onTutup)
+                "" -> {
     // Latar: video campuran adegan memenuhi layar, makin gelap ke bawah
     // sampai hitam (pola etalase hidup); logo dan tombol diam di depan.
     Box(Modifier.fillMaxSize().background(Hitam)) {
@@ -1548,6 +1554,11 @@ private fun LayarMasuk(
             ) { posisi ->
                 teksSyarat.getStringAnnotations("dokumen", posisi, posisi)
                     .firstOrNull()?.let { dokumen = it.item }
+            }
+        }
+                    }
+                }
+                else -> LayarDokumen(sub) { dokumen = "" }
             }
         }
     }
