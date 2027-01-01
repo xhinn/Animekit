@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
@@ -505,16 +506,20 @@ private fun BarisLembar(teks: String, ikon: ImageVector?, modifier: Modifier,
 
 
 
-/** Sakelar seragam aplikasi: kecil, sudut 4 seperti tombol lain. */
+/** Sakelar seragam: pil bergaris, bulatan berisi centang (aktif) atau silang (mati). */
 @Composable
 fun SaklarApp(nilai: Boolean, onUbah: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val geser by animateDpAsState(if (nilai) 19.dp else 3.dp, label = "saklar")
     Box(modifier.toggleable(value = nilai, role = Role.Switch, onValueChange = onUbah)
-        .size(36.dp, 20.dp).clip(CircleShape)
-        .background(if (nilai) Putih else KremGelap)) {
-        Box(Modifier.align(Alignment.CenterStart).offset(x = geser).size(14.dp)
-            .clip(CircleShape)
-            .background(if (nilai) Hitam else TintaLembut))
+        .size(38.dp, 22.dp)
+        .border(2.dp, if (nilai) Putih else TintaLembut, CircleShape)) {
+        Box(Modifier.align(Alignment.CenterStart).offset(x = geser).size(16.dp)
+            .clip(CircleShape).background(Putih),
+            contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(
+                if (nilai) Icons.Rounded.Check else Icons.Rounded.Close, null,
+                tint = Hitam, modifier = Modifier.size(12.dp))
+        }
     }
 }
 
