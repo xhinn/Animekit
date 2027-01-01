@@ -2,6 +2,7 @@
 
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Info
@@ -436,7 +436,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                             menu = false; tanyaHapus = true }
                         else {
                             ItemMenuKomentar(
-                                if (terlapor) Icons.Filled.Check else Icons.Outlined.Flag,
+                                if (terlapor) Icons.Rounded.Check else Icons.Outlined.Flag,
                                 stringResource(R.string.laporkan)) {
                                 val kunciLapor = "$ruang/${k.id}/$uid"
                                 val sudah = prefs.getStringSet("lapor", emptySet())
@@ -454,7 +454,7 @@ fun ColumnScope.KomentarEpisode(idJudul: Int, episode: Int,
                                     .addOnFailureListener { menu = false; galat = teksLaporanGagal }
                             }
                             ItemMenuKomentar(
-                                if (terblokir) Icons.Filled.Check else Icons.Outlined.Block,
+                                if (terblokir) Icons.Rounded.Check else Icons.Outlined.Block,
                                 stringResource(R.string.komentar_blokir)) {
                                 terblokir = true
                                 // Disimpan langsung agar tetap berlaku bila layar ditutup.

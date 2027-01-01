@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -474,7 +474,7 @@ fun LembarPilihan(pilihan: List<String>, terpilih: String,
             .padding(top = 12.dp, bottom = 16.dp)) {
             pilihan.forEach { p ->
                 val on = p == terpilih
-                BarisLembar(p, if (on) Icons.Filled.Check else null,
+                BarisLembar(p, if (on) Icons.Rounded.Check else null,
                     Modifier.selectable(selected = on, role = Role.RadioButton) {
                         tutup(p)
                     }, keterangan[p].orEmpty())
@@ -516,4 +516,18 @@ fun SaklarApp(nilai: Boolean, onUbah: (Boolean) -> Unit, modifier: Modifier = Mo
             .clip(CircleShape)
             .background(if (nilai) Hitam else TintaLembut))
     }
+}
+
+/** Ikon unduh tunggal aplikasi: panah dengan wadah, bergaris, ujung bulat. */
+val IkonUnduh: ImageVector by lazy {
+    ImageVector.Builder("Unduh", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5l5-5M12 4v12"
+            ).toNodes(),
+            stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round)
+    }.build()
 }

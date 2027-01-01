@@ -1,4 +1,8 @@
 package com.animekit.app.pemutar
+import com.animekit.app.ui.IkonUnduh
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Lock
 import com.animekit.app.ui.KomentarEpisode
 import com.animekit.app.ui.LembarDialog
 import androidx.activity.compose.BackHandler
@@ -86,8 +90,6 @@ import androidx.compose.material.icons.rounded.SkipPrevious as IkonSebelum
 import androidx.compose.material.icons.rounded.Fullscreen as IkonPenuh
 import androidx.compose.material.icons.rounded.FullscreenExit as IkonKecil
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.filled.Forward10
@@ -101,7 +103,6 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Crop
@@ -110,7 +111,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
@@ -2637,7 +2637,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
             if (terkunci && tampil) Box(Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth().padding(bottom = uk.padBawah),
                 Alignment.Center) {
-                MenuBawahPutar(Icons.Filled.Lock, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.buka_kunci), uk) {
+                MenuBawahPutar(Icons.Outlined.Lock, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.buka_kunci), uk) {
                     terkunci = false; tampil = true; ketukan++
                 }
             }
@@ -2790,7 +2790,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                         com.animekit.app.data.DiscordKanal.UNDANGAN_LAPORAN,
                         android.widget.Toast.LENGTH_LONG).show()
             }
-            if (!offline) AksiPutar(Icons.Outlined.FileDownload,
+            if (!offline) AksiPutar(IkonUnduh,
                 com.animekit.app.R.string.unduh) { dialogUnduh = true }
             }
             Spacer(Modifier.height(16.dp))
@@ -3283,8 +3283,8 @@ private fun KontrolPutar(
                 IkonDatar(Icons.Filled.Cast, 36.dp, 20.dp) {
                     bukaCastTv(ctxCast)
                 }
-                if (layarPenuh) IkonDatar(Icons.Filled.VideoLibrary, 36.dp, 20.dp) { onDaftarEpisode() }
-                IkonDatar(Icons.Filled.Lock, 36.dp, 20.dp) { onKunci() }
+                if (layarPenuh) IkonDatar(Icons.Outlined.VideoLibrary, 36.dp, 20.dp) { onDaftarEpisode() }
+                IkonDatar(Icons.Outlined.Lock, 36.dp, 20.dp) { onKunci() }
             }
             if (tengah) Row(Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(uk.jarakTengah),
@@ -3533,7 +3533,7 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (track) 0.dp else 16.dp)) {
         if (!track) {
-            if (aktif) Icon(Icons.Filled.Check, null, tint = Putih,
+            if (aktif) Icon(Icons.Rounded.Check, null, tint = Putih,
                 modifier = Modifier.size(24.dp))
             else Spacer(Modifier.size(24.dp))
         }
@@ -3544,7 +3544,7 @@ private fun BarisPilihan(teks: String, aktif: Boolean, uk: UkPanel,
         if (ket != null) Text(ket, color = AbuPutar, fontSize = uk.nilai,
             fontWeight = FontWeight.Medium)
         if (track) {
-            if (aktif) Icon(Icons.Filled.Check, null, tint = Putih,
+            if (aktif) Icon(Icons.Rounded.Check, null, tint = Putih,
                 modifier = Modifier.size(18.dp))
             else Spacer(Modifier.size(18.dp))
         }

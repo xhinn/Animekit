@@ -1,5 +1,8 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.drawWithContent
@@ -55,12 +58,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -1287,7 +1287,7 @@ private fun LayarBeranda(daftar: List<Judul>, entriBaru: List<EntriBaru>,
                                     Text(labelEpisode(ctx, j.judul, target.episode), color = Putih,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                Icon(Icons.Filled.Info, tDetail, tint = Putih,
+                                Icon(Icons.Outlined.Info, tDetail, tint = Putih,
                                     modifier = Modifier.size(48.dp)
                                         .clickable { onDetail(j) }.padding(12.dp))
                             }
@@ -1762,7 +1762,7 @@ private fun LayarIntip(daftarMentah: List<Judul>, tampak: Boolean,
                         Simpanan.ubahFavorit(ctx, j.id)
                         favoritSet = Simpanan.favorit(ctx)
                     }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(if (disimpan) Icons.Filled.Check else Icons.Filled.Add,
+                        Icon(if (disimpan) Icons.Rounded.Check else Icons.Rounded.Add,
                             stringResource(R.string.daftar_saya), tint = Putih,
                             modifier = Modifier.size(24.dp))
                         Text(stringResource(R.string.daftar_saya), color = Putih, fontSize = 10.sp,

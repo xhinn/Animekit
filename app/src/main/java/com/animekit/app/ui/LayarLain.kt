@@ -1,8 +1,10 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clipToBounds
@@ -62,9 +64,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
@@ -647,7 +646,7 @@ private fun KartuMendatar(j: Judul, episode: Int, fraksi: Float,
                 Text(labelEpisode(LocalContext.current, j.judul, episode), color = Putih,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            Icon(Icons.Filled.Info, stringResource(R.string.detail), tint = Putih,
+            Icon(Icons.Outlined.Info, stringResource(R.string.detail), tint = Putih,
                 modifier = Modifier.size(48.dp)
                     .clickable { onDetail() }.padding(12.dp))
         }
@@ -660,7 +659,7 @@ private fun Kosong(teks: String, unduhan: Boolean = false) {
     Column(Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Icon(if (unduhan) Icons.Filled.Download else Icons.Outlined.Inbox, null, tint = Color(0xFFABABAB),
+        Icon(if (unduhan) IkonUnduh else Icons.Outlined.Inbox, null, tint = Color(0xFFABABAB),
             modifier = Modifier.size(32.dp))
         Spacer(Modifier.height(8.dp))
         Text(teks, color = Color(0xFFABABAB), fontSize = 13.sp, lineHeight = 19.5.sp,
@@ -1335,7 +1334,7 @@ private fun BarisPilihanBahasaAkun(teks: String, terpilih: Boolean,
         verticalAlignment = Alignment.CenterVertically) {
         Text(teks, color = Putih, fontWeight = FontWeight.Bold,
             fontSize = 14.sp, modifier = Modifier.weight(1f))
-        if (terpilih) Icon(Icons.Filled.Check, stringResource(R.string.terpilih), tint = Putih,
+        if (terpilih) Icon(Icons.Rounded.Check, stringResource(R.string.terpilih), tint = Putih,
             modifier = Modifier.size(24.dp))
     }
 }
@@ -1622,7 +1621,7 @@ private fun KartuLangganan(vip: Boolean, onUpgrade: () -> Unit) {
             fontWeight = if (vip) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.weight(1f).padding(end = 12.dp))
         if (vip) {
-            Icon(Icons.Filled.CheckCircle, null, tint = Putih,
+            Icon(Icons.Outlined.CheckCircle, null, tint = Putih,
                 modifier = Modifier.size(20.dp))
         } else {
             Text(stringResource(R.string.upgrade), color = Putih,

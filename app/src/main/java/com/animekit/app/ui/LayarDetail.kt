@@ -1,5 +1,6 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.outlined.Notifications
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -36,18 +37,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.filled.Check
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.Notifications
 import androidx.core.content.ContextCompat
 import com.animekit.app.CekEpisode
 import com.animekit.app.data.InfoTayang
@@ -381,8 +379,8 @@ fun LayarDetail(judul: Judul, onKembali: () -> Unit, onPutar: (Int) -> Unit,
                     .clickable { ubahPengingatDetail() },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (pengingat) Icons.Filled.Check
-                        else Icons.Filled.Notifications,
+                    Icon(if (pengingat) Icons.Rounded.Check
+                        else Icons.Outlined.Notifications,
                         null, tint = Hitam,
                         modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
@@ -638,7 +636,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                 fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.width(24.dp)) {
-                Icon(Icons.Outlined.FileDownload, null, tint = Putih,
+                Icon(IkonUnduh, null, tint = Putih,
                     modifier = Modifier.size(24.dp))
             }
         }
@@ -736,7 +734,7 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                         modifier = Modifier.size(48.dp)
                             .clickable { onUnduh(listOf(ep)) }) {
                         Icon(if (selesaiEp) Icons.Rounded.Check
-                            else Icons.Outlined.FileDownload,
+                            else IkonUnduh,
                             stringResource(if (selesaiEp) R.string.sudah_diunduh
                             else R.string.unduh_episode_label),
                             tint = Putih, modifier = Modifier.size(24.dp))

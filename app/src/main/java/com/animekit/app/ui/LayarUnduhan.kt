@@ -1,5 +1,7 @@
 package com.animekit.app.ui
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.border
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.heightIn
@@ -32,10 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -123,7 +122,7 @@ fun LayarUnduhan(daftar: List<Judul>,
             Column(Modifier.fillMaxSize().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Filled.Download, null, tint = TintaLembut,
+                Icon(IkonUnduh, null, tint = TintaLembut,
                     modifier = Modifier.size(24.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(androidx.compose.ui.res.stringResource(
@@ -232,7 +231,7 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                     if (!item.satuBerkas || item.kualitasAktual == 0 ||
                             item.audioAktual.isBlank())
                         AksiUnduhan(Icons.Filled.Refresh, res(R.string.ulang), onLanjut)
-                    AksiUnduhan(Icons.Filled.Delete, res(R.string.hapus), onHapus)
+                    AksiUnduhan(Icons.Outlined.Delete, res(R.string.hapus), onHapus)
                 }
                 StatusUnduhan.JALAN, StatusUnduhan.ANTRE,
                 StatusUnduhan.TUNGGU_WIFI -> {
@@ -245,7 +244,7 @@ private fun BarisUnduhan(item: ItemUnduhan, judulKatalog: Judul?,
                 }
                 StatusUnduhan.GAGAL -> {
                     AksiUnduhan(Icons.Filled.Refresh, res(R.string.ulang), onLanjut)
-                    AksiUnduhan(Icons.Filled.Delete, res(R.string.hapus), onHapus)
+                    AksiUnduhan(Icons.Outlined.Delete, res(R.string.hapus), onHapus)
                 }
             }
         }
@@ -582,7 +581,7 @@ private fun BarisPilihUnduh(label: String, dipilih: Boolean,
         .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), Alignment.Center) {
-            if (dipilih) Icon(Icons.Filled.Check, null, tint = Putih,
+            if (dipilih) Icon(Icons.Rounded.Check, null, tint = Putih,
                 modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(8.dp))

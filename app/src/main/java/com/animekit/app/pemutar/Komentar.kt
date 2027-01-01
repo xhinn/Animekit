@@ -1,10 +1,11 @@
 package com.animekit.app.pemutar
 
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -71,7 +71,7 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
             val nama = androidx.compose.ui.res.stringResource(com.animekit.app.R.string.komentar_spoiler)
             androidx.compose.material3.IconToggleButton(checked = spoiler,
                 onCheckedChange = { onSpoiler() }) {
-                Icon(Icons.Filled.VisibilityOff, nama,
+                Icon(Icons.Outlined.VisibilityOff, nama,
                     tint = if (spoiler) Color.White else TintaLembut,
                     modifier = Modifier.size(22.dp))
             }
@@ -79,7 +79,7 @@ fun KolomKomentar(draf: MutableState<String>, onKirim: (String) -> Unit,
         IconButton(enabled = bisaKirim, onClick = {
             onKirim(draf.value.trim())
         }) {
-            Icon(Icons.AutoMirrored.Filled.Send, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kirim),
+            Icon(Icons.AutoMirrored.Outlined.Send, androidx.compose.ui.res.stringResource(com.animekit.app.R.string.kirim),
                 tint = if (bisaKirim) Tinta else TintaLembut,
                 modifier = Modifier.size(24.dp))
         }
