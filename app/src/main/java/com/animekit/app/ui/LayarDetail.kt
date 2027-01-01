@@ -707,23 +707,23 @@ private fun DaftarEpisode(judul: Judul, aktif: Int,
                         }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(stringResource(R.string.episode_nomor, ep), color = Putih,
+                        Text("EP $ep", color = Putih,
                             fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
-                        if (durasi.isNotEmpty()) Text(durasi,
-                            color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1)
-                        if (terakhir?.episode == ep) Text(
-                            stringResource(R.string.terakhir_ditonton),
-                            color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        if (ditonton != null) Row(
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Visibility,
-                                stringResource(R.string.ditonton_label),
-                                tint = Color(0xFFABABAB), modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text(com.animekit.app.data.formatDitonton(ditonton),
-                                color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (durasi.isNotEmpty()) {
+                                Text(durasi, color = Color(0xFFABABAB),
+                                    fontSize = 11.sp, maxLines = 1)
+                                if (ditonton != null) Spacer(Modifier.width(10.dp))
+                            }
+                            if (ditonton != null) {
+                                Icon(Icons.Outlined.Visibility,
+                                    stringResource(R.string.ditonton_label),
+                                    tint = Color(0xFFABABAB), modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(com.animekit.app.data.formatDitonton(ditonton),
+                                    color = Color(0xFFABABAB), fontSize = 11.sp, maxLines = 1)
+                            }
                         }
                     }
                     val itemEp = unduhan.filter {
