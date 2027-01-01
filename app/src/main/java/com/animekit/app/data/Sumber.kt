@@ -1487,7 +1487,8 @@ object Sumber {
                          cadanganEpisode: List<Int> = emptyList(),
                          judulTeks: String = "", donghua: Boolean = false,
                          ctx: Context? = null, dariAntre: Boolean = false,
-                         segmenPertama: Boolean = false) {
+                         segmenPertama: Boolean = false,
+                         onDurasi: ((Int) -> Unit)? = null) {
         // Pra-ambil nyata (Detail/episode berikut) mengalahkan
         // antre spekulatif Beranda.
         if (!dariAntre) antrePra?.cancel()
@@ -1552,6 +1553,12 @@ object Sumber {
                 val (daftar, urlVarian) = if (varian == null)
                     master to basisMaster
                 else teks(gabung(basisMaster, varian))
+                // Durasi asli episode dari EXTINF playlist yang
+                // sudah diambil pra-ambil ini: katalog/AniList
+                // kosong (donghua durasi metadata null) tetap
+                // tampil durasi tanpa permintaan baru.
+                durasiPlaylistDetik(daftar).takeIf { it > 60 }
+                    ?.let { d -> runCatching { onDurasi?.invoke(d) } }
                 // Segmen pertama ke cache segmen HP, HANYA episode
                 // aktif di Detail (segmenPertama=true dari
                 // LayarDetail; antre Beranda/episode berikut tidak,
@@ -1627,3 +1634,10 @@ object Sumber {
 
 
 
+
+/** Total durasi playlist media (detik) dari EXTINF;
+ *  0 bila bukan playlist media/tidak terbaca. */
+internal fun durasiPlaylistDetik(daftar: String): Int =
+    Regex("""#EXTINF:([0-9]+(?:\.[0-9]+)?)""").findAll(daftar)
+        .sumOf { it.groupValues[1].toDoubleOrNull() ?: 0.0 }
+        .let { if (it in 1.0..21600.0) it.toInt() else 0 }

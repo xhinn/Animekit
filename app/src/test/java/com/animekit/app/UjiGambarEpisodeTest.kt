@@ -5,6 +5,7 @@ import com.animekit.app.data.uraiGambarEpisode
 import com.animekit.app.data.formatDitonton
 import com.animekit.app.data.uraiDitonton
 import com.animekit.app.data.uraiDurasiDetik
+import com.animekit.app.data.durasiPlaylistDetik
 import com.animekit.app.data.uraiThumbnailStreaming
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,5 +72,14 @@ class UjiGambarEpisodeTest {
         assertEquals(1200, uraiDurasiDetik(JSONObject("""{"duration":20}""")))
         assertEquals(0, uraiDurasiDetik(JSONObject("""{"duration":null}""")))
         assertEquals(0, uraiDurasiDetik(JSONObject("{}")))
+    }
+
+    @Test
+    fun durasiPlaylistDariExtinf() {
+        // Pola Daxia: 241 segmen, total 1201,4 detik = 20 mnt.
+        val daftar = "#EXTM3U\n#EXTINF:5.0,\na.ts\n#EXTINF:1196.4,\nb.ts\n"
+        assertEquals(1201, durasiPlaylistDetik(daftar))
+        assertEquals(0, durasiPlaylistDetik("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n720/index.m3u8\n"))
+        assertEquals(0, durasiPlaylistDetik(""))
     }
 }
