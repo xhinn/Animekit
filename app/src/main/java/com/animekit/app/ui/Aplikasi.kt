@@ -505,6 +505,10 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
     // Cuplikan tidak dibuat ulang diam-diam selagi tab lain tampil.
     androidx.compose.runtime.SideEffect {
         if (tab != 2 && (putar != null || bukaNotif)) intipPernah = false }
+    // Menandai pemutar pernah tampil, agar halaman di bawahnya
+    // memudar masuk saat pemutar ditutup (bukan saat app dibuka).
+    val pernahPutar = remember { booleanArrayOf(false) }
+    if (putar != null) pernahPutar[0] = true
     when {
         putar != null -> Box(Modifier.fillMaxSize().background(Hitam)
             .masukPemutar()) {
@@ -524,7 +528,8 @@ fun Aplikasi(bukaIdAwal: Int = 0, episodeAwal: Int = 1) {
                 },
                 unduhanLokal = putarLokal)
         }
-        else -> Box(Modifier.fillMaxSize()) {
+        else -> Box(Modifier.fillMaxSize().background(Hitam)
+            .then(if (pernahPutar[0]) Modifier.masukPemutar() else Modifier)) {
             val tertutup = detail != null
             val lapis = detail ?: detailLapis
             // Layar Masuk dari Akun/Pustaka: lapisan di atas tab,
