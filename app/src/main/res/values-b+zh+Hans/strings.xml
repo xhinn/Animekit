@@ -510,6 +510,4 @@
     <string name="mengunduh_pembaruan">正在下载更新…</string>
     <string name="pembaruan_gagal">更新失败，请重试</string>
     <string name="iklan_label">广告</string>
-    <string name="iklan_lewati">跳过</string>
-    <string name="iklan_lewati_dalam">%1$d 秒后跳过</string>
 </resources>

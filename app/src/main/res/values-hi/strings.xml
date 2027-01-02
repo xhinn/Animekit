@@ -510,6 +510,4 @@
     <string name="mengunduh_pembaruan">अपडेट डाउनलोड हो रहा है…</string>
     <string name="pembaruan_gagal">अपडेट विफल रहा, फिर से कोशिश करें</string>
     <string name="iklan_label">विज्ञापन</string>
-    <string name="iklan_lewati">छोड़ें</string>
-    <string name="iklan_lewati_dalam">%1$d में छोड़ें</string>
 </resources>

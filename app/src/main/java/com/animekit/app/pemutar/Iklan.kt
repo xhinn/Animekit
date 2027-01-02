@@ -79,13 +79,13 @@ private fun kirimLacak(url: String) {
 }
 
 /** Iklan video di kotak pemutar sebelum episode: satu kali,
- *  bisa dilewati sesudah 5 detik. Gagal/kosong = langsung
+ *  ditonton sampai habis, tanpa tombol Lewati.
+ *  Gagal/kosong = langsung
  *  selesai, episode tidak pernah terhalang. */
 @Composable
 internal fun LapisanIklan(onSelesai: () -> Unit) {
     val ctx = LocalContext.current
     var iklan by remember { mutableStateOf<IklanVideo?>(null) }
-    var detik by remember { mutableStateOf(0) }
     var selesai by remember { mutableStateOf(false) }
     fun tutup() { if (!selesai) { selesai = true; onSelesai() } }
     val player = remember { ExoPlayer.Builder(ctx).build() }
@@ -98,16 +98,15 @@ internal fun LapisanIklan(onSelesai: () -> Unit) {
             player.playWhenReady = true; player.prepare()
         }
     }
-    // Batas keras 35 detik + hitung detik untuk tombol Lewati.
+    // Batas keras 35 detik; tanpa Lewati, selesai saat video habis.
     LaunchedEffect(iklan) {
         val i = iklan ?: return@LaunchedEffect
         i.kesan.forEach(::kirimLacak)
         val terkirim = mutableSetOf<String>()
         var n = 0
-        while (n < 35 && !selesai) {
+        while (n < 70 && !selesai)  // 70 x 500ms = batas keras 35 detik {
             delay(500); n++
             val pos = player.currentPosition
-            detik = (pos / 1000).toInt()
             i.lacak.filter { pos >= it.first && it.second !in terkirim }
                 .forEach { terkirim += it.second; kirimLacak(it.second) }
             if (player.playbackState == Player.STATE_ENDED) tutup()
@@ -136,21 +135,5 @@ internal fun LapisanIklan(onSelesai: () -> Unit) {
                 .padding(12.dp).clip(RoundedCornerShape(4.dp))
                 .background(Color(0x99000000))
                 .padding(horizontal = 8.dp, vertical = 3.dp))
-        if (detik >= 5) Text(stringResource(R.string.iklan_lewati),
-            color = Color.White, fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = 56.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xCC000000))
-                .clickable { tutup() }
-                .padding(horizontal = 16.dp, vertical = 10.dp))
-        else Text(stringResource(R.string.iklan_lewati_dalam, 5 - detik),
-            color = Color.White, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = 56.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0x99000000))
-                .padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }

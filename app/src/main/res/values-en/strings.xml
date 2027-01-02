@@ -511,6 +511,4 @@
     <string name="mengunduh_pembaruan">Downloading update…</string>
     <string name="pembaruan_gagal">Update failed, try again</string>
     <string name="iklan_label">Ad</string>
-    <string name="iklan_lewati">Skip</string>
-    <string name="iklan_lewati_dalam">Skip in %1$d</string>
 </resources>

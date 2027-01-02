@@ -510,6 +510,4 @@
     <string name="mengunduh_pembaruan">Téléchargement de la mise à jour…</string>
     <string name="pembaruan_gagal">Échec de la mise à jour, réessayez</string>
     <string name="iklan_label">Publicité</string>
-    <string name="iklan_lewati">Ignorer</string>
-    <string name="iklan_lewati_dalam">Ignorer dans %1$d</string>
 </resources>

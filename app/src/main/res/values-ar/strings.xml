@@ -510,6 +510,4 @@
     <string name="mengunduh_pembaruan">جارٍ تنزيل التحديث…</string>
     <string name="pembaruan_gagal">فشل التحديث، حاول مرة أخرى</string>
     <string name="iklan_label">إعلان</string>
-    <string name="iklan_lewati">تخطي</string>
-    <string name="iklan_lewati_dalam">تخطي خلال %1$d</string>
 </resources>

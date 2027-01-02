@@ -510,6 +510,4 @@
     <string name="mengunduh_pembaruan">업데이트 다운로드 중…</string>
     <string name="pembaruan_gagal">업데이트에 실패했습니다. 다시 시도하세요</string>
     <string name="iklan_label">광고</string>
-    <string name="iklan_lewati">건너뛰기</string>
-    <string name="iklan_lewati_dalam">%1$d초 후 건너뛰기</string>
 </resources>

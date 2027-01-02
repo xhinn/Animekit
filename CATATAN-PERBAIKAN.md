@@ -6,6 +6,16 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Iklan penuh tanpa Lewati
+- Tanggal: 2027-01-02
+- Oleh: Muse
+- Status: selesai
+- Permintaan pengguna: iklan penuh, ditonton sampai habis baru episode mulai
+- Perubahan: tombol Lewati dan hitung mundur dihapus; iklan selesai saat video habis (batas keras 35 detik tetap), gagal/kosong langsung lewat; string Lewati dihapus 11 bahasa
+- File: pemutar/Iklan.kt, strings.xml 11 bahasa
+- Cara memeriksa: akun gratis, putar episode; iklan tampil tanpa Lewati, sesudah habis video jalan sendiri. Premium dan offline tetap bebas iklan
+- Jangan dibalik: tanpa tombol Lewati atas perintah pengguna; batas keras dan jalan gagal/kosong wajib tetap supaya episode tidak terhalang
+
 ## Iklan tidak pernah tampil diperbaiki
 - Tanggal: 2027-01-02
 - Oleh: Muse
