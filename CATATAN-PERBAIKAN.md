@@ -6,6 +6,33 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Kontrol episode disembunyikan selama iklan
+- Tanggal: 2027-01-02
+- Oleh: Claude
+- Status: belum diuji di perangkat
+- Permintaan pengguna: perbaiki kontrol yang menimpa iklan
+- Perubahan: judul, tombol, garis waktu, dan gestur pemutar tidak tampil selama iklan; ketukan membuka tautan iklan; ada lingkaran memuat
+- File: pemutar/LayarPutar.kt, pemutar/Iklan.kt
+- Cara memeriksa: putar episode; saat iklan hanya video dan label, tombol Kembali HP tetap berfungsi, sesudahnya kontrol normal
+
+## Iklan dijeda di latar dan tidak menahan episode saat macet
+- Tanggal: 2027-01-02
+- Oleh: Claude
+- Status: belum diuji di perangkat
+- Permintaan pengguna: perbaiki bug nomor 1 dan 3
+- Perubahan: iklan dijeda saat aplikasi di latar, macet 8 detik dilewati, label dan laporan tayang hanya saat video tampil
+- File: pemutar/Iklan.kt, pemutar/LayarPutar.kt
+- Cara memeriksa: tekan Home saat iklan (suara berhenti, lanjut saat kembali); jaringan lambat, iklan macet dilewati
+
+## Iklan lebih tahan terhadap variasi respons
+- Tanggal: 2027-01-02
+- Oleh: Claude
+- Status: belum diuji di perangkat
+- Permintaan pengguna: iklan tidak muncul
+- Perubahan: CDATA berbaris baru terbaca, respons Wrapper diikuti, MP4 didahulukan, penyebab gagal dicatat ke Logcat (IklanAK)
+- File: pemutar/Iklan.kt, UjiIklanTest.kt
+- Cara memeriksa: akun gratis, putar episode online; bila iklan tidak tampil, lihat Logcat dengan tag IklanAK
+
 ## Iklan penuh tanpa Lewati
 - Tanggal: 2027-01-02
 - Oleh: Muse

@@ -316,7 +316,7 @@ private suspend fun simpanProgresLatar(ctx: Context, p: Progres) =
         Simpanan.simpanProgres(ctx, p)
     }
 
-private fun Context.cariActivity(): Activity? {
+internal fun Context.cariActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
     return null
@@ -2414,6 +2414,9 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     }
                 })
             if (!iklanSelesai) LapisanIklan { iklanSelesai = true }
+            // Selama iklan semua kontrol episode disembunyikan,
+            // dan ketukan sampai ke video iklan.
+            if (iklanSelesai) {
             // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
             // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
             // berakumulasi, cubit membesar cover / mengecil contain.
@@ -2764,6 +2767,7 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
                 onTutup = { panelBawah = "" },
                 modifier = Modifier.matchParentSize())
+            }
             }
         }
         if (!layarPenuh && !pip) KomentarEpisode(judul.id, episode) {
