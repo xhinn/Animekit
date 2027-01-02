@@ -6,6 +6,15 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Klik iklan dimatikan
+- Tanggal: 2027-01-02
+- Oleh: Claude
+- Status: belum diuji di perangkat
+- Permintaan pengguna: matikan klik iklan
+- Perubahan: ketuk video iklan tidak lagi membuka browser
+- File: pemutar/Iklan.kt
+- Cara memeriksa: ketuk iklan; tidak terjadi apa-apa
+
 ## Kontrol episode disembunyikan selama iklan
 - Tanggal: 2027-01-02
 - Oleh: Claude

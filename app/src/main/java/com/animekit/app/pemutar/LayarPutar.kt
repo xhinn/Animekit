@@ -2414,9 +2414,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                     }
                 })
             if (!iklanSelesai) LapisanIklan { iklanSelesai = true }
-            // Selama iklan semua kontrol episode disembunyikan,
-            // dan ketukan sampai ke video iklan.
-            if (iklanSelesai) {
             // Lapisan gestur pola REA (PlayerTapOverlay): ketuk sekali
             // tampil/sembunyi kontrol, ketuk ganda kiri/kanan -/+10 detik
             // berakumulasi, cubit membesar cover / mengecil contain.
@@ -2767,7 +2764,6 @@ private fun IsiPutar(judul: Judul, episode: Int, layarPenuhState: MutableState<B
                 onEpisode = { ep -> panelBawah = ""; onEpisode(ep) },
                 onTutup = { panelBawah = "" },
                 modifier = Modifier.matchParentSize())
-            }
             }
         }
         if (!layarPenuh && !pip) KomentarEpisode(judul.id, episode) {

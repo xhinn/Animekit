@@ -1,10 +1,7 @@
 package com.animekit.app.pemutar
 
-import android.content.Intent
-import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -27,7 +24,6 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.animekit.app.R
-import com.animekit.app.ui.Pemuatan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -203,12 +199,7 @@ internal fun LapisanIklan(onSelesai: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(factory = { c -> PlayerView(c).apply {
             this.player = player; useController = false
-        } }, Modifier.fillMaxSize().clickable {
-            iklan?.klik?.let { runCatching {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)))
-            } }
-        })
-        if (!tayang) Pemuatan(Modifier.align(Alignment.Center), ukuran = 36.dp)
+        } }, Modifier.fillMaxSize())
         if (tayang) Text(stringResource(R.string.iklan_label),
             color = Color.White, fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
