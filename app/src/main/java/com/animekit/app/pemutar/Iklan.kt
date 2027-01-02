@@ -104,7 +104,7 @@ internal fun LapisanIklan(onSelesai: () -> Unit) {
         i.kesan.forEach(::kirimLacak)
         val terkirim = mutableSetOf<String>()
         var n = 0
-        while (n < 70 && !selesai)  // 70 x 500ms = batas keras 35 detik {
+        while (n < 70 && !selesai) {  // 70 x 500ms = batas keras 35 detik
             delay(500); n++
             val pos = player.currentPosition
             i.lacak.filter { pos >= it.first && it.second !in terkirim }
