@@ -37,14 +37,17 @@ internal data class IklanVideo(
 )
 
 internal fun parseIklan(xml: String): IklanVideo? {
+    // Nama tag dibatasi persis (?=[\s>]): tanpa itu tag pembungkus
+    // seperti <MediaFiles> ikut tertangkap sebagai <MediaFile dan
+    // isinya (tag di dalamnya) tersaring, media jadi kosong.
     fun isi(tag: String): List<String> =
-        Regex("<$tag[^>]*>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</$tag>",
+        Regex("<$tag(?=[\\s>])[^>]*>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</$tag>",
             RegexOption.DOT_MATCHES_ALL).findAll(xml)
             .map { it.groupValues[1].trim() }.filter { it.startsWith("http") }
             .toList()
     val media = isi("MediaFile").firstOrNull() ?: return null
     val lacak = Regex(
-        "<Tracking[^>]*offset=\"00:00:(\\d+)\\.(\\d+)\"[^>]*>" +
+        "<Tracking(?=[\\s>])[^>]*offset=\"00:00:(\\d+)\\.(\\d+)\"[^>]*>" +
             "(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</Tracking>",
         RegexOption.DOT_MATCHES_ALL).findAll(xml).map {
         (it.groupValues[1].toLong() * 1000 +

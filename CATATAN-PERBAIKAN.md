@@ -6,6 +6,16 @@ dan "Jangan dibalik" pada entri terkait sebelum bekerja.
 
 <!-- ENTRI-BARU-DI-SINI -->
 
+## Iklan tidak pernah tampil diperbaiki
+- Tanggal: 2027-01-02
+- Oleh: Muse
+- Status: selesai
+- Permintaan pengguna: perbaiki bug iklan dan rilis 1.2.3
+- Perubahan: pembaca respons iklan membatasi nama tag persis, tag pembungkus tidak lagi tertangkap sebagai isi; berkas video iklan terbaca, iklan tampil sebelum episode
+- File: pemutar/Iklan.kt, UjiIklanTest.kt
+- Cara memeriksa: akun gratis, putar episode; iklan tampil, Lewati muncul sesudah 5 detik, sesudah selesai/dilewati video jalan sendiri. Premium dan offline tetap bebas iklan
+- Jangan dibalik: regex isi() dan Tracking wajib memakai batas nama tag (?=[\s>]); fixture tes wajib berstruktur pembungkus seperti respons asli
+
 ## Video langsung mulai sesudah iklan
 - Tanggal: 2027-01-01
 - Oleh: Claude
